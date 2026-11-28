@@ -28,6 +28,8 @@ const LANE_TIMEOUT_MS = 300_000;
 const MIN_KILL_GAP_MS = 250;
 const KILL_CHANCE_PER_LOCK = 0.2;
 const POLL_MS = 50;
+// Well above the worst commit latency seen on a slow CI runner (about 4 s).
+const RECOVERY_TIMEOUT_MS = 10_000;
 // A lane that keeps exiting on its own is broken; stop restarting it.
 const MAX_UNEXPECTED_EXITS_PER_LANE = 5;
 const DEADLINE_MS_PER_KILL = 3_000;
@@ -92,8 +94,15 @@ async function runKillingLanes(lanes: Array<Lane>, directory: string, kills: num
     await sleep(POLL_MS);
   }
 
-  // Let the survivors of the last kill commit again before stopping, so its recovery is measured too.
-  await sleep(MIN_KILL_GAP_MS);
+  // Wait for another writer to commit after the last kill before stopping, so its recovery is measured too.
+  const lastKill = killEvents.at(-1);
+  if (lastKill) {
+    const recoveryDeadline = performance.now() + RECOVERY_TIMEOUT_MS;
+    const hasRecovered = () => acks.some((ack) => ack.lane !== lastKill.lane && ack.at > lastKill.at);
+    while (!hasRecovered() && performance.now() < recoveryDeadline) {
+      await sleep(POLL_MS);
+    }
+  }
   isStopping = true;
   for (const child of running.values()) {
     child.kill();
