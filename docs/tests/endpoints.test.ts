@@ -152,6 +152,7 @@ async function expectMarkdownTwin(page: string, source: string) {
   if (lastUpdated) {
     expectedMarkdown = expectedMarkdown.replace(/^(# .+)$/m, `$1\n\nLast updated: ${lastUpdated}`);
   }
+  // Build the expected twin path here, not with markdownTwinPath, so a wrong rule fails this test.
   expectedMarkdown = expectedMarkdown.replace(
     /\]\((\/[^)\s#]*)(#[^)\s]*)?\)/g,
     (match, path, fragment = "") => {
@@ -607,6 +608,7 @@ test("every sitemap page has a Markdown twin", async () => {
       continue;
     }
     // Same rule as the rel="alternate" link in BaseLayout.
+    // Built here, not with markdownTwinPath, so a wrong rule fails this test.
     const twinPath = pathname === "/" ? "/index.md" : `${pathname.replace(/\/$/, "")}.md`;
     const response = await server.fetch(twinPath);
     // A route without a GET handler is built as the HTML 404 page under the .md name, so the body must not be HTML.
