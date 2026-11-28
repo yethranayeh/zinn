@@ -8,7 +8,7 @@ toc: true
 
 ## Handle errors and notices
 
-Without `--json`, handled errors are plain messages on stderr. With `--json`, they are one JSON document. In both modes, stdout stays empty and the command exits with code `1`. `zinn skill install` exits with the skills CLI's exit code instead. `zinn doctor` exits with code `1` and prints its checks on stdout when a check reports a warning or problem (see [Check for problems](/docs/cli/help#check-for-problems)). A JSON error contains a code and message, and may include known details, help, and diagnostics:
+Without `--json`, handled errors are plain messages on stderr. With `--json`, they are one JSON document. In both modes, stdout stays empty and the command exits with code `1`. `zinn skill install` and `zinn skill uninstall` exit with the skills CLI's exit code instead. `zinn doctor` exits with code `1` and prints its checks on stdout when a check reports a warning or problem (see [Check for problems](/docs/cli/help#check-for-problems)). A JSON error contains a code and message, and may include known details, help, and diagnostics:
 
 ```json
 {

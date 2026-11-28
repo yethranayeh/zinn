@@ -57,6 +57,14 @@ The command installs the skill bundled with your Zinn CLI, so the skill matches 
 
 <AgentSetup />
 
+To install the skill for one repository only, run the command with `--project` in that repository's folder:
+
+```sh title="Install the agent skill in a project"
+zinn skill install --project
+```
+
+The skills CLI writes the copy to `.agents/skills/zinn`, links it into agent folders such as `.claude/skills/zinn`, and records it in `skills-lock.json` in that folder. `zinn skill status` lists the installed copies and whether each matches your CLI. `zinn skill uninstall` removes the skill, from the current folder with `--project`. See [Agent skill](/docs/cli/help#agent-skill).
+
 ### Repository rule
 
 Add this line to your `AGENTS.md` or `CLAUDE.md`, then let the agent discover commands through `zinn --help`:
@@ -97,6 +105,8 @@ npx skills update -g
 
 After switching Node versions or package managers, run `zinn skill install` again instead. The CLI then lives in a new folder, and the command installs the skill from there.
 
+A copy installed with `--project` is updated only by rerunning `zinn skill install --project` in that project. `npx skills update` does not refresh it. `zinn skill status` names each copy that differs and the command that updates it.
+
 ### Upgrade core
 
 In a project that uses core, upgrade it there:
@@ -118,6 +128,12 @@ Older releases open an upgraded database read-only. For example, a newer CLI upg
 See [Data and backups](/docs/data) for backup, restore, and database-upgrade behavior.
 
 ## Uninstall
+
+If you installed the agent skill, remove it first, since `zinn skill uninstall` comes with the CLI. Run it with `--project` in each project with its own copy as well:
+
+```sh title="Remove the agent skill"
+zinn skill uninstall
+```
 
 Uninstalling the CLI also removes the core it brought:
 
