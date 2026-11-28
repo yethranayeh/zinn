@@ -143,6 +143,8 @@ test.each(parseRoutes(routes).filter((route) => route.effects.storage === "none"
     expect(JSON.parse(result.stdout)).toEqual(manifest);
   } else if (runsAnotherProgram) {
     expect(JSON.parse(result.stdout)).toEqual(anotherProgramResults[command]);
+  } else if (command === "skill status") {
+    expect(JSON.parse(result.stdout)).toEqual({ bundled: { path: expect.stringContaining(join("skills", "zinn")), reviewedVersion: expect.any(String) }, copies: [] });
   } else {
     expect(JSON.parse(result.stdout)).toMatchObject({ actor_name: "opencode", actor_source: "env:OPENCODE" });
   }

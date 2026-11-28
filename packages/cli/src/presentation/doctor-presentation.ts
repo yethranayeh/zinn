@@ -24,8 +24,11 @@ export function presentDoctor(
   };
 }
 
-export function formatDoctor(report: PresentedDoctor): string {
-  return report.checks
+/** A status label and message per row, with the remedy on its own line below when there is one */
+export function formatStatusRows(
+  rows: ReadonlyArray<{ status: DoctorStatus; message: string; remedy: string | null }>,
+): string {
+  return rows
     .flatMap(({ status, message, remedy }) => {
       const label = styleOutputText(STATUS_STYLES[status], status.padEnd(STATUS_WIDTH));
       const line = `${label} ${message}`;
@@ -33,4 +36,8 @@ export function formatDoctor(report: PresentedDoctor): string {
       return remedy === null ? [line] : [line, `${REMEDY_INDENT}${remedy}`];
     })
     .join("\n");
+}
+
+export function formatDoctor(report: PresentedDoctor): string {
+  return formatStatusRows(report.checks);
 }

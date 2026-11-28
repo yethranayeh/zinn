@@ -267,6 +267,18 @@ const fixtures: Record<string, Fixture[]> = {
   "capabilities": [{ schema: "Capabilities", args: [] }],
   "whoami": [{ schema: "Actor", args: [] }],
   "skill install": [{ schema: "SkillInstall", args: [], empty: true, env: (directory) => stubNpx(directory).env }],
+  "skill status": [
+    // Each case reads its own folder as HOME, so no other test's skill copy shows up.
+    { schema: "SkillStatus", args: [], empty: true, env: (directory) => ({ HOME: directory }), check: (v) => expect(v.copies).toEqual([]) },
+    {
+      schema: "SkillStatus", args: [], empty: true, env: (directory) => ({ HOME: directory }),
+      prepare: (directory) => {
+        mkdirSync(join(directory, ".agents", "skills", "zinn"), { recursive: true });
+        writeFileSync(join(directory, ".agents", "skills", "zinn", "SKILL.md"), "---\nname: zinn\nmetadata:\n  zinn-cli-reviewed-version: \"0.0.1\"\n---\n");
+      },
+      check: (v) => expect(v.copies).toMatchObject([{ scope: "home", reviewedVersion: "0.0.1", matches: false }]),
+    },
+  ],
   "skill uninstall": [{ schema: "SkillUninstall", args: [], empty: true, env: (directory) => stubNpx(directory).env }],
   "project create": [{ schema: "Project", args: ["NEW"] }],
   "project list": [{ schema: "ProjectList", args: [] }, { schema: "ProjectList", args: [], empty: true, prepare: createEmptyDatabase }],

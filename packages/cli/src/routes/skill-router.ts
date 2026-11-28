@@ -9,7 +9,7 @@ import { parseArgs } from "node:util";
 
 import { CliError } from "../errors.js";
 
-import { generateCommandUsage } from "../input.js";
+import { generateCommandUsage, noInput } from "../input.js";
 import {
   diagnostic,
   getOutputMode,
@@ -18,6 +18,10 @@ import {
   validateUniqueOptions,
 } from "../lib.js";
 import { jsonResult } from "../results.js";
+import {
+  formatSkillStatus,
+  presentSkillStatus,
+} from "../presentation/skill-status-presentation.js";
 import { bundledSkillDirectory, findSkillCopies, SKILL_NAME } from "../skill-copies.js";
 
 /** On Windows npx is `npx.cmd`, which Node only starts through a shell */
@@ -161,6 +165,37 @@ Runs npx --yes skills add <skill folder> -g -y, where the skill folder is the on
 Use --project to install into the current folder instead. It runs the same command without -g there, and the skills CLI records the copy in that folder's skills-lock.json.
 Rerun it after upgrading Zinn, or run npx skills update -g, which reads the same folder. Each project with its own copy needs zinn skill install --project rerun there after an upgrade.
 With --json, the skills CLI's output is reported as notices: on stderr after the result, or in error.diagnostics when it fails.`,
+  },
+  status: {
+    summary:
+      "List the Zinn agent skill copies and whether each matches the skill this CLI installs.",
+    effects: { domain: "none", storage: "none", external: [] },
+    confirmation: { kind: "none" },
+    input: noInput,
+    results: [jsonResult("SkillStatus")],
+    run: (args) => {
+      const { positionals } = parseArgs({
+        options: noInput.options,
+        args,
+        strict: true,
+        allowPositionals: true,
+      });
+      validatePositionals(positionals, noInput.forms[0]);
+      const workingFolder = process.cwd();
+      const status = presentSkillStatus(
+        findSkillCopies(homedir(), workingFolder),
+        bundledSkillDirectory,
+        workingFolder,
+      );
+      output(status, formatSkillStatus);
+    },
+    help: `${generateCommandUsage("skill status", noInput)}
+
+List the Zinn skill copies agents may load and whether each matches the skill this CLI installs.
+
+Checks ~/.agents/skills/zinn, ~/.claude/skills/zinn and the same two folders in the current folder, as zinn doctor does. Paths that reach one file through links count as one copy. Each copy that differs names the command that updates it.
+Reads local files only and changes nothing.
+Exits 0 when a copy differs. zinn doctor exits 1 then. With --json, matches says whether each copy matches.`,
   },
   uninstall: {
     summary: "Remove the Zinn agent skill using the skills CLI.",

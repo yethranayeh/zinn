@@ -10,32 +10,21 @@ import { generateCommandUsage, noInput } from "../input.js";
 import { output, validatePositionals } from "../lib.js";
 import { jsonResult } from "../results.js";
 import { formatDoctor, presentDoctor } from "../presentation/doctor-presentation.js";
-import { findSkillCopies } from "../skill-copies.js";
-
-const SKILL_INSTALL_COMMAND = "`zinn skill install`";
+import { describeSkillCopy } from "../presentation/skill-status-presentation.js";
+import { findSkillCopies, skillInstallCommand } from "../skill-copies.js";
 
 /** How to replace the differing copies, by where they are */
 function skillInstallRemedy(differing: ReadonlyArray<SkillCopy>, workingFolder: string) {
   const hasHomeCopy = differing.some(({ scope }) => scope === "home");
   const hasProjectCopy = differing.some(({ scope }) => scope === "project");
-  const projectCommand = `\`zinn skill install --project\` run in ${workingFolder}`;
+  const homeCommand = skillInstallCommand("home", workingFolder);
+  const projectCommand = skillInstallCommand("project", workingFolder);
 
   if (hasHomeCopy && hasProjectCopy) {
-    return `Update the skill with ${SKILL_INSTALL_COMMAND}, and with ${projectCommand}`;
+    return `Update the skill with ${homeCommand}, and with ${projectCommand}`;
   }
 
-  return `Update the skill with ${hasProjectCopy ? projectCommand : SKILL_INSTALL_COMMAND}`;
-}
-
-/** What is wrong with one differing copy */
-function describeDifference({ readable, reviewedVersion }: SkillCopy) {
-  if (!readable) {
-    return "cannot be read";
-  }
-
-  return reviewedVersion === null
-    ? "names no reviewed CLI version"
-    : `was reviewed for CLI ${reviewedVersion}`;
+  return `Update the skill with ${hasProjectCopy ? projectCommand : homeCommand}`;
 }
 
 function checkAgentSkill(): DoctorCheck<"agent_skill"> {
@@ -62,7 +51,7 @@ function checkAgentSkill(): DoctorCheck<"agent_skill"> {
     };
   }
 
-  const [first, ...others] = differing.map((copy) => `at ${copy.path} ${describeDifference(copy)}`);
+  const [first, ...others] = differing.map((copy) => `at ${copy.path} ${describeSkillCopy(copy)}`);
   const differences = [
     `The installed Zinn skill ${first}`,
     ...others.map((difference) => `the one ${difference}`),

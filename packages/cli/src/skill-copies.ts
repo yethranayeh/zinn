@@ -24,6 +24,8 @@ export type SkillCopyScope = "home" | "project";
 export type SkillCopy = {
   /** First checked path that resolves to this file */
   path: string;
+  /** The other checked paths that resolve to this file, in checking order */
+  links: Array<string>;
   realPath: string;
   /** Where this copy lives (e.g. project, user, or bundled) */
   scope: SkillCopyScope;
@@ -52,6 +54,13 @@ const SKILL_BASES: ReadonlyArray<{ scope: SkillCopyScope; segments: ReadonlyArra
   { scope: "project", segments: [".agents", "skills"] },
   { scope: "project", segments: [".claude", "skills"] },
 ];
+
+/** The command that replaces a copy in the given scope with the bundled skill */
+export function skillInstallCommand(scope: SkillCopyScope, workingFolder: string) {
+  return scope === "project"
+    ? `\`zinn skill install --project\` run in ${workingFolder}`
+    : "`zinn skill install`";
+}
 
 /** A skill file's reviewed CLI version, `null` when the file has none that can be read */
 export function readReviewedVersion(skill: string) {
@@ -102,9 +111,21 @@ export function findSkillCopies(home: string, workingFolder: string): SkillCopie
       SKILL_FILE_NAME,
     );
     const realPath = resolveRealPath(path);
-    const isAlreadyFound = copies.some((copy) => copy.realPath === realPath);
 
-    if (realPath === null || isAlreadyFound) {
+    if (realPath === null) {
+      continue;
+    }
+
+    const found = copies.find((copy) => copy.realPath === realPath);
+
+    if (found !== undefined) {
+      // A working folder equal to the home folder checks the same paths twice
+      const isNewPath = found.path !== path && !found.links.includes(path);
+
+      if (isNewPath) {
+        found.links.push(path);
+      }
+
       continue;
     }
 
@@ -119,6 +140,7 @@ export function findSkillCopies(home: string, workingFolder: string): SkillCopie
 
       copies.push({
         path,
+        links: [],
         realPath,
         scope,
         readable: false,
@@ -130,7 +152,7 @@ export function findSkillCopies(home: string, workingFolder: string): SkillCopie
 
     const reviewedVersion = readReviewedVersion(skill);
     const matches = reviewedVersion !== null && reviewedVersion === bundledVersion;
-    copies.push({ path, realPath, scope, readable: true, reviewedVersion, matches });
+    copies.push({ path, links: [], realPath, scope, readable: true, reviewedVersion, matches });
   }
 
   return { bundledVersion, copies };

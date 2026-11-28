@@ -388,6 +388,35 @@ export const skillUninstallSchema = z.strictObject({
     )
     .describe("The checked skill copies that the run removed, empty when it removed none."),
 });
+export const skillStatusSchema = z.strictObject({
+  bundled: z
+    .strictObject({
+      path: z
+        .string()
+        .describe("The skill folder inside the CLI package, which `zinn skill install` installs."),
+      reviewedVersion: nullableText.describe("The CLI version the bundled skill was reviewed for."),
+    })
+    .describe("The skill this CLI installs."),
+  copies: z
+    .array(
+      z.strictObject({
+        path: z.string().describe("The first checked path that reaches the skill file."),
+        links: z
+          .array(z.string())
+          .describe("The other checked paths that reach the same file, in checking order."),
+        scope: z.enum(["home", "project"]),
+        reviewedVersion: nullableText.describe(
+          "The CLI version the copy was reviewed for, null when it names none or cannot be read.",
+        ),
+        matches: z.boolean().describe("Whether its reviewed version matches the bundled skill."),
+        readable: z.boolean(),
+        remedy: nullableText.describe("The command that updates the copy, null when it matches."),
+      }),
+    )
+    .describe(
+      "One entry per skill file agents may load, in checking order, empty when there is none.",
+    ),
+});
 export const restoreSchema = z.strictObject({
   databasePath: z.string(),
   previousVersion: count.describe(
@@ -445,6 +474,7 @@ export const resultSchemas = {
   Reindex: reindexSchema,
   SkillInstall: skillInstallSchema,
   SkillUninstall: skillUninstallSchema,
+  SkillStatus: skillStatusSchema,
   ErrorEnvelope: errorDocumentSchema,
   Capabilities: capabilitiesSchema,
   JsonValue: jsonValueSchema,
@@ -474,6 +504,7 @@ export type PresentedMigrate = z.infer<typeof migrateSchema>;
 export type PresentedReindex = z.infer<typeof reindexSchema>;
 export type PresentedSkillInstall = z.infer<typeof skillInstallSchema>;
 export type PresentedSkillUninstall = z.infer<typeof skillUninstallSchema>;
+export type PresentedSkillStatus = z.infer<typeof skillStatusSchema>;
 
 /** Generates local references against the extracted schemas document in draft-07 spec */
 export function generateResultSchemas(schemas: Record<string, z.ZodType> = resultSchemas): {
