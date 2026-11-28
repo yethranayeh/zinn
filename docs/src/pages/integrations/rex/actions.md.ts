@@ -72,6 +72,8 @@ ${inlineMarkdown(actionIntroduction)}
 
 ${actionSummaries.map(({ action, description }) => `- \`${action}\` ${description}`).join("\n")}
 
+${inlineMarkdown(rexActions.insertTaskVideo.caption)} [Watch the video](${rexActions.insertTaskVideo.src}).
+
 ${actionSections.map(sectionMarkdown).join("\n\n")}
 
 [Actions source](${projectLinks.github}/tree/main/integrations/rex/zinn) · [Zinn theme for Rex](https://zinn.sh/integrations/rex/theme.md) · [All integrations](https://zinn.sh/integrations)

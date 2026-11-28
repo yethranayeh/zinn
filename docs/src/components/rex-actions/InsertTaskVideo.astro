@@ -1,0 +1,26 @@
+---
+import InlineText from "../inspector/InlineText.astro";
+
+import { rexActions } from "../../config/rex-actions";
+
+const { src, poster, caption } = rexActions.insertTaskVideo;
+---
+
+<figure class='m-0'>
+	<video
+		class='block aspect-video h-auto w-full rounded-xl border border-pewter bg-limestone'
+		controls
+		preload='none'
+		playsinline
+		width='1920'
+		height='1080'
+		poster={poster}
+		aria-describedby='insert-task-video-caption'>
+		<source src={src} type='video/mp4' />
+	</video>
+	<figcaption
+		id='insert-task-video-caption'
+		class='mt-3 leading-relaxed [&_code]:bg-[color-mix(in_srgb,currentColor_8%,transparent)] [&_code]:px-[0.22em] [&_code]:py-[0.05em] [&_code]:text-[0.85em] [&_code]:box-decoration-clone [&_code]:wrap-anywhere'>
+		<InlineText text={caption} />
+	</figcaption>
+</figure>

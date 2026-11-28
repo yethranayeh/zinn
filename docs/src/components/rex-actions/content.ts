@@ -274,7 +274,7 @@ export const actionSections: RexActionSection[] = [
         blocks: [
           {
             kind: "paragraph",
-            text: "An action asks for nothing it is given as an argument. With `project`, Zinn: New task files the task there without asking:",
+            text: "An action asks for nothing it is given as an argument. With `project`, `Zinn: New task` files the task there without asking:",
           },
         ],
       },
@@ -304,7 +304,7 @@ export const actionSections: RexActionSection[] = [
         blocks: [
           {
             kind: "paragraph",
-            text: "Zinn: Insert task takes `task` to paste that task without showing the list:",
+            text: "`Zinn: Insert task` takes `task` to paste that task without showing the list:",
           },
         ],
       },
@@ -316,7 +316,7 @@ export const actionSections: RexActionSection[] = [
       },
       {
         kind: "prose",
-        blocks: [{ kind: "paragraph", text: "Zinn: Resume session takes `task` the same way." }],
+        blocks: [{ kind: "paragraph", text: "`Zinn: Resume session` takes `task` the same way." }],
       },
     ],
   },
@@ -335,7 +335,7 @@ export const actionSections: RexActionSection[] = [
           },
           {
             kind: "paragraph",
-            text: "Each use of Zinn: New task makes at most two calls, `project list` and `task create`, or only `task create` when `project` is given. Each use of Zinn: Insert task makes at most two, `task list` and `task view`, or only `task view` when `task` is given. Each use of Zinn: Resume session makes at most two, `task list` and `activity list`, or only `activity list` when `task` is given.",
+            text: "Each use of `Zinn: New task` makes at most two calls, `project list` and `task create`, or only `task create` when `project` is given. Each use of `Zinn: Insert task` makes at most two, `task list` and `task view`, or only `task view` when `task` is given. Each use of `Zinn: Resume session` makes at most two, `task list` and `activity list`, or only `activity list` when `task` is given.",
           },
           {
             kind: "paragraph",

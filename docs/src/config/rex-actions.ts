@@ -33,9 +33,16 @@ export const rexActions = {
   versionCheck: 'require("zinn").version',
   changelog: "/changelog",
   site: "https://www.superlogical.com/rex",
+  insertTaskVideo: {
+    src: "https://res.cloudinary.com/drwbqceye/video/upload/vc_h264,q_auto/v1795888404/zinn-rex-insert_pylv2l.mp4",
+    poster:
+      "https://res.cloudinary.com/drwbqceye/video/upload/so_16,w_1280,f_auto,q_auto/v1795888404/zinn-rex-insert_pylv2l.jpg",
+    caption:
+      "`Zinn: Insert task`, bound to <kbd>⌘</kbd> + <kbd>I</kbd>, pastes a task into a diary in vim, then into the commit message.",
+  },
   configDocs: "https://www.superlogical.com/rex/docs/customize/config#file-location",
   introduction:
-    "Three palette actions for Rex. Zinn: New task files a task. Zinn: Insert task pastes one into the program in the pane. Zinn: Resume session opens the agent conversation that changed one.",
+    "Three palette actions for Rex. `Zinn: New task` files a task. `Zinn: Insert task` pastes one into the program in the pane. `Zinn: Resume session` opens the agent conversation that changed one.",
   // The action files, served from `downloadBase`. Every .lua file in integrations/rex/zinn is listed here.
   files: [
     "init.lua",

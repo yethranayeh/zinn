@@ -10,6 +10,7 @@ import CardTitle from "../../components/ui/card/CardTitle.astro";
 import Chip from "../../components/ui/chip/Chip.astro";
 import Icon from "../../components/ui/icon/Icon.astro";
 import MarkdownH1 from "../../components/MarkdownH1.astro";
+import InlineText from "../../components/inspector/InlineText.astro";
 
 import { integrationsHub } from "../../config/integrations-hub";
 import { hostLogos, integrations } from "../../config/integrations";
@@ -41,7 +42,9 @@ import { hostLogos, integrations } from "../../config/integrations";
 								<CardTitle>{entry.title}</CardTitle>
 								<Chip image={hostLogos[entry.host]}>{entry.host}</Chip>
 							</CardHeader>
-							<p class='text-base leading-relaxed'>{entry.description}</p>
+							<p class='text-base leading-relaxed [&_code]:bg-[color-mix(in_srgb,currentColor_8%,transparent)] [&_code]:px-[0.22em] [&_code]:py-[0.05em] [&_code]:text-[0.85em] [&_code]:box-decoration-clone [&_code]:wrap-anywhere'>
+								<InlineText text={entry.description} />
+							</p>
 						</CardContent>
 						<CardFooter>
 							<CardAction>

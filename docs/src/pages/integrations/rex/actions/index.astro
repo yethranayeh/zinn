@@ -10,6 +10,7 @@ import ActionSummaryItem from "../../../../components/rex-actions/ActionSummaryI
 import InlineText from "../../../../components/inspector/InlineText.astro";
 import Icon from "../../../../components/ui/icon/Icon.astro";
 import InsertTaskFigure from "../../../../components/rex-actions/InsertTaskFigure.astro";
+import InsertTaskVideo from "../../../../components/rex-actions/InsertTaskVideo.astro";
 import MarkdownH1 from "../../../../components/MarkdownH1.astro";
 
 import { actionIntroduction, actionSections, actionSummaries } from "../../../../components/rex-actions/content";
@@ -18,7 +19,7 @@ import { rexActions } from "../../../../config/rex-actions";
 ---
 
 <BaseLayout title='Rex actions' description={rexActions.description}>
-	<div class='site-container py-8 md:py-12'>
+	<div class='site-container py-8 md:py-12 space-y-8'>
 		<Breadcrumbs />
 
 		<section class='pb-9 md:pb-12' aria-labelledby='actions-heading'>
@@ -41,8 +42,12 @@ import { rexActions } from "../../../../config/rex-actions";
 			</div>
 		</section>
 
-		<div class='pb-10 md:pb-12'>
+		<div>
 			<InsertTaskFigure />
+		</div>
+
+		<div>
+			<InsertTaskVideo />
 		</div>
 	</div>
 
