@@ -234,7 +234,7 @@ export const actionSections: RexActionSection[] = [
             kind: "details",
             summary: "Windows",
             paragraph:
-              "On Windows, the folder goes in `%AppData%\\rex\\`. Windows 10 and later include `curl` and `tar`, so in Command Prompt this fetches the folder from GitHub:",
+              "On Windows, the folder goes in `%AppData%\\rex\\`. Windows 10 and later include `curl` and `tar` in System32, so in Command Prompt this fetches the folder from GitHub:",
             code: {
               kind: "code",
               label: "Download the Zinn actions for Rex on Windows",

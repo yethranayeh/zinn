@@ -34,10 +34,10 @@ Then load it in `init.lua` and run `rex config reload`:
 require("zinn")
 ```
 
-On Windows, the folder goes in `%AppData%\rex\`. Windows 10 and later include `curl` and `tar`, so in Command Prompt:
+On Windows, the folder goes in `%AppData%\rex\`. Windows 10 and later include `curl` and `tar` in System32, so in Command Prompt:
 
 ```bat
-curl -fsSL https://codeload.github.com/yethranayeh/zinn/tar.gz/main | tar -xz -C "%AppData%\rex" --strip-components=3 zinn-main/integrations/rex/zinn
+"%SystemRoot%\System32\curl.exe" -fsSL https://codeload.github.com/yethranayeh/zinn/tar.gz/main | "%SystemRoot%\System32\tar.exe" -xz -C "%AppData%\rex" --strip-components=3 zinn-main/integrations/rex/zinn
 ```
 
 To load one action only, require it by name, such as `require("zinn.new_task")`.

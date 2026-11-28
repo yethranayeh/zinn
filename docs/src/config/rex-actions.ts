@@ -58,7 +58,7 @@ export const rexActions = {
     'curl -fsSL --create-dirs "https://zinn.sh/integrations/rex/actions/zinn/{init,cli,notify,task_picker,new_task,insert_task,resume_session}.lua" -o "${XDG_CONFIG_HOME:-$HOME/.config}/rex/zinn/#1.lua"',
   ],
   windowsCommand:
-    'curl -fsSL https://codeload.github.com/yethranayeh/zinn/tar.gz/main | tar -xz -C "%AppData%\\rex" --strip-components=3 zinn-main/integrations/rex/zinn',
+    '"%SystemRoot%\\System32\\curl.exe" -fsSL https://codeload.github.com/yethranayeh/zinn/tar.gz/main | "%SystemRoot%\\System32\\tar.exe" -xz -C "%AppData%\\rex" --strip-components=3 zinn-main/integrations/rex/zinn',
   require: 'require("zinn")',
   reload: "rex config reload",
   bindings: [
