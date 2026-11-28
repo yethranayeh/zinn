@@ -1,0 +1,35 @@
+---
+version: 0.46.0
+date: "2026-11-28"
+cli: 0.46.0
+core: 0.35.0
+---
+
+### Added
+
+- `task search` shows matching excerpts from task titles, descriptions and comments. `--json --with-matches` adds structured excerpts with highlight ranges, and core's `task.search` takes `includeMatches: true`. See [Search tasks](/docs/cli/tasks#search-tasks).
+- `zinn skill install --project` installs the agent skill into the current folder, `zinn skill status` lists the installed copies and whether each matches the CLI, and `zinn skill uninstall` removes the skill, from the current folder with `--project`. Rerun `zinn skill install --project` in each project with its own copy after upgrading. See [Agent skill](/docs/cli/help#agent-skill).
+- Activity records add `actor_directory`, the absolute path of the folder a CLI command ran in. `whoami`, activity output and `task blame --json` show it, and library callers can set `Actor.directory`. Records from before the upgrade have a `null` directory. See [Actor identity](/docs/cli/identity#who-am-i).
+  - **Schema version 8:** the field is new. A published release upgrades an existing database on first use after saving a backup, and `zinn migrate` runs the upgrade on request. An older Zinn can read the upgraded database but refuses changes to it.
+- Each command in `zinn capabilities --json` declares `effects.external`: `files` when it writes files outside Zinn's store, `network` when it may go online. Only `skill install` and `skill uninstall` declare any. See [Capabilities](/docs/scripting/capabilities).
+
+### Changed
+
+- **Breaking Node.js:** the CLI and core require Node.js 24.16.0 or newer. On Node.js 24.15, Zinn read stored text only up to its first NUL character, so a comment or description showed only the text before it, and `task search` could not find the rest. Upgrade Node.js before upgrading Zinn. See [Install](/docs/installation).
+- The schema adds a unique index on a task's project and number, so no two tasks share a key such as `APP-12`.
+  - **Schema version 7:** a published release upgrades an existing database on first use after saving a backup, and `zinn migrate` runs the upgrade on request. An older Zinn can read the upgraded database but refuses changes to it. If two tasks already share a key, the upgrade stops, leaves the database as it was, and names each shared key.
+- `zinn doctor` checks the Zinn skill copies in the home and current folders, not only `~/.agents/skills/zinn`, and names each copy that differs with the command that updates it. See [Check for problems](/docs/cli/help#check-for-problems).
+- `zinn backup` checks the copy's SQLite integrity and foreign keys before reporting success. If verification fails, Zinn keeps the copy for recovery and reports its path. See [Data and backups](/docs/data#back-up-the-database).
+- When `task move` names a column `Archive` or `Archived` that the project does not have, the error suggests `zinn task archive` with the same task keys. A real column with either name still takes the move.
+- `zinn task heartbeat --help` and `zinn task release --help` match the claim rules. The holder's heartbeat on its own expired claim renews it unless someone claimed the task since, and only the holder can release a claim, even after expiry. See [CLI](/docs/cli/next#claim-tasks).
+- `task list` and `task search` read the labels of all printed tasks at once. A list of 10,000 tasks prints in about a tenth of a second, where it took about two seconds. Core adds `task.label.getAllByTaskIds` for the same read.
+
+### Fixed
+
+- Database read commands use one committed snapshot, even when another process changes the database between lookups. Core exposes `readSnapshot` to compose several reads in the same snapshot. See [Data and backups](/docs/data#store-files-and-paths) and [Core storage](/docs/core/storage#read-together).
+- Zinn pauses automatic upgrades after a failed or interrupted attempt that saved a backup. Run `zinn migrate` after fixing the cause to retry. The error and later notices name the saved backup, in `error.details.backupPath` with `--json`. See [Data and backups](/docs/data#upgrade-a-database).
+- Zinn reports that an upgrade or restore applied if connection cleanup fails after commit. The error names the retained backup when one was saved, and with `--json`, `error.details.applied` is `true`. See [Errors and diagnostics](/docs/scripting/errors#details-and-diagnostics).
+- `zinn backup` fails if the source database disappears before it is opened for copying. Zinn cleans up partial snapshots after a failed rename when possible, and reports the retained snapshot path if a directory sync fails after the rename. See [Data and backups](/docs/data#back-up-the-database).
+- When several option values on one command begin with a dash, the error names each of them, and its suggested command joins every one to its flag with `=`. See [Text values](/docs/cli/conventions#text-values).
+- The `activity list --changed` pattern in `zinn capabilities --json` matches the arguments the CLI accepts, and CLI help lists `due_at` among the fields that take no value. See [Filter by changes](/docs/cli/activity#filter-by-changes).
+- A successful `zinn skill install` leaves a telemetry record. See [Telemetry](/docs/data/telemetry).
