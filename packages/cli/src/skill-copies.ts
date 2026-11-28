@@ -79,7 +79,10 @@ export function readReviewedVersion(skill: string) {
   return match[1] ?? match[2] ?? match[3] ?? null;
 }
 
-/** The file a path reaches after following links, `null` when it reaches nothing */
+/**
+ * The file a path reaches after following links, `null` when it reaches nothing.
+ * Any other failure gives the path itself, so the read that follows reports the copy as unreadable.
+ */
 function resolveRealPath(path: string) {
   try {
     return realpathSync(path);
@@ -88,7 +91,7 @@ function resolveRealPath(path: string) {
       return null;
     }
 
-    throw error;
+    return path;
   }
 }
 

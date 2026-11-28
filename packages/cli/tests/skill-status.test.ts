@@ -1,6 +1,6 @@
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -15,6 +15,12 @@ const bundledSkillVersion = /zinn-cli-reviewed-version:\s*"([^"]+)"/.exec(
   readFileSync(join(bundledSkillFolder, "SKILL.md"), "utf8"),
 )![1]!;
 const staleVersion = `${bundledSkillVersion}-old`;
+/** File modes stop reads only off Windows and for users other than root */
+const doFileModesBind = process.platform !== "win32" && process.getuid?.() !== 0;
+/** Grants no access to anyone */
+const NO_ACCESS_MODE = 0o000;
+/** Owner read and write, everyone else read */
+const DEFAULT_FILE_MODE = 0o644;
 
 type Folders = { root: string; home: string; cwd: string; store: string };
 
@@ -128,4 +134,16 @@ test("a copy that cannot be read is listed as unreadable with the install remedy
   const { text, result } = await status(folders);
   expect(result.copies).toEqual([{ path, links: [], scope: "home", reviewedVersion: null, matches: false, readable: false, remedy: expect.stringContaining("zinn skill install") }]);
   expect(text).toContain(path);
+}));
+
+test.skipIf(!doFileModesBind)("a SKILL.md without read permission is listed as unreadable", () => withFolders(async (folders) => {
+  const path = installSkill(bundledSkillVersion, join(folders.home, ".agents", "skills"));
+  chmodSync(path, NO_ACCESS_MODE);
+  try {
+    const { text, result } = await status(folders);
+    expect(result.copies).toEqual([{ path, links: [], scope: "home", reviewedVersion: null, matches: false, readable: false, remedy: expect.stringContaining("zinn skill install") }]);
+    expect(text).toContain(path);
+  } finally {
+    chmodSync(path, DEFAULT_FILE_MODE);
+  }
 }));
