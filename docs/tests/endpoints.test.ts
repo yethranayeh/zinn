@@ -136,6 +136,8 @@ async function expectMarkdownTwin(page: string, source: string) {
     .replace(/^import Kbd from "[^"]+";\n/m, "")
     .replace(/^import TopicIndex from "[^"]+";\n/m, "")
     .replace(/^import TypeShape from "[^"]+";\n/m, "")
+    .replace(/^import \{ minimumNodeVersion \} from "[^"]+";\n/m, "")
+    .replaceAll("{minimumNodeVersion}", minimumNodeVersion)
     .replace(/^\n/, "")
     .replace(/<Kbd\b[^>]*>([\s\S]*?)<\/Kbd>/g, (_match, label) => `\`${label.trim()}\``)
     .replace("<AgentSetup />\n\n", "")

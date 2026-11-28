@@ -1,5 +1,6 @@
 import { getTopicIndex } from "../components/docs/topic-index";
 import { typeShape, typeShapeProps } from "../components/docs/type-shape";
+import { minimumNodeVersion } from "../config/site";
 import { markdownTwinPath } from "./twin-path";
 
 // HTML controls are omitted. Content indexes, notes and key labels keep their text.
@@ -28,6 +29,8 @@ export async function markdownBody(body: string, pageId: string) {
     .replace(/^import Kbd from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import TopicIndex from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import TypeShape from ["'][^"']+["'];\r?\n/m, "")
+    .replace(/^import \{ minimumNodeVersion \} from ["'][^"']+["'];\r?\n/m, "")
+    .replaceAll("{minimumNodeVersion}", minimumNodeVersion)
     .replace(/^\r?\n/, "")
     .replace(/<Kbd\b[^>]*>([\s\S]*?)<\/Kbd>/g, (_match, label: string) => `\`${label.trim()}\``)
     .replace(/^<AgentSetup \/>\r?\n\r?\n/m, "")

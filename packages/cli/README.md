@@ -11,7 +11,7 @@ The command-line interface for [Zinn](https://zinn.sh), local kanban and task ma
 npm i -g @zinn-dev/cli
 ```
 
-Requires [Node.js](https://nodejs.org/) 24.15.0 or newer. See [Install](https://zinn.sh/docs/installation) for package setup and upgrade instructions.
+Requires [Node.js](https://nodejs.org/) 24.16.0 or newer. See [Install](https://zinn.sh/docs/installation) for package setup and upgrade instructions.
 
 ## Use
 

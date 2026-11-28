@@ -1,11 +1,12 @@
 ---
 title: Install
 toc: true
-description: Install, upgrade and uninstall the Zinn CLI and core library with npm. Zinn runs on Node.js 24.15.0 or newer, and on Bun.
+description: Install, upgrade and uninstall the Zinn CLI and core library with npm. Zinn runs on Node.js 24.16.0 or newer, and on Bun.
 ---
 
 import AgentSetup from "../../components/AgentSetup.astro";
 import Aside from "../../components/ui/aside/Aside.astro";
+import { minimumNodeVersion } from "../../config/site";
 
 # Install Zinn
 
@@ -13,9 +14,9 @@ Zinn is published on npm as two packages: the CLI, [@zinn-dev/cli](https://www.n
 
 ## Requirements
 
-The CLI and core run on [Node.js](https://nodejs.org/) 24.15.0 or newer. Core also runs on Bun, and the CLI can run on Bun through `bunx`.
+The CLI and core run on [Node.js](https://nodejs.org/) {minimumNodeVersion} or newer. Core also runs on Bun, and the CLI can run on Bun through `bunx`.
 
-On a Node.js 24 release older than 24.15.0, npm installs Zinn with an engine warning, and every command that opens the database prints an `ExperimentalWarning` about SQLite to stderr. Output on stdout, including `--json`, is unaffected.
+On a Node.js 24 release older than {minimumNodeVersion}, npm installs Zinn with an engine warning and Zinn reads stored text only up to its first NUL character. On releases older than 24.15.0, every command that opens the database also prints an `ExperimentalWarning` about SQLite to stderr. Output on stdout, including `--json`, is unaffected.
 
 ## Install the CLI
 

@@ -6,6 +6,7 @@ description: Use Zinn's core library with an explicitly configured database and 
 ---
 
 import TopicIndex from "../../components/docs/TopicIndex.astro";
+import { minimumNodeVersion } from "../../config/site";
 
 # Core library
 
@@ -17,7 +18,7 @@ import TopicIndex from "../../components/docs/TopicIndex.astro";
 npm i @zinn-dev/core
 ```
 
-Core requires Node.js 24.15.0 or newer and also runs on Bun.
+Core requires Node.js {minimumNodeVersion} or newer and also runs on Bun.
 
 ## Configure the library
 

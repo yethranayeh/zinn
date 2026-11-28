@@ -11,7 +11,7 @@ The shared operations and SQLite storage for [Zinn](https://zinn.sh).
 npm i @zinn-dev/core
 ```
 
-Requires [Node.js](https://nodejs.org/) 24.15.0 or newer. Core also runs on [Bun](https://bun.sh).
+Requires [Node.js](https://nodejs.org/) 24.16.0 or newer. Core also runs on [Bun](https://bun.sh).
 
 ## Use
 

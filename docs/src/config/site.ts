@@ -1,3 +1,5 @@
+import { engines } from "../../../packages/cli/package.json";
+
 export const isProductionSite =
   import.meta.env.PROD && import.meta.env.PUBLIC_SITE_ENV === "production";
 
@@ -17,7 +19,8 @@ export const homepage = {
 
 export const installCommand = "npm i -g @zinn-dev/cli";
 
-export const minimumNodeVersion = "24.15.0";
+/** The lowest Node.js version the CLI supports, read from its engines field (">=X.Y.Z" gives "X.Y.Z") */
+export const minimumNodeVersion = engines.node.replace(/^>=/, "");
 
 export const agentSetupPrompt = `Install Zinn (https://zinn.sh), a command-line kanban board.
 1. Run \`node --version\`. Zinn needs Node ${minimumNodeVersion} or newer. If Node is missing or older, stop and tell me; do not change my Node installation.
