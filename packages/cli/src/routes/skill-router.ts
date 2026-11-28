@@ -4,6 +4,7 @@ import type { StdioOptions } from "node:child_process";
 import type { CommandInput } from "../input.js";
 
 import { spawn } from "node:child_process";
+import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 
 import { CliError } from "../errors.js";
@@ -17,7 +18,7 @@ import {
   validateUniqueOptions,
 } from "../lib.js";
 import { jsonResult } from "../results.js";
-import { bundledSkillDirectory, SKILL_NAME } from "../skill-copies.js";
+import { bundledSkillDirectory, findSkillCopies, SKILL_NAME } from "../skill-copies.js";
 
 /** On Windows npx is `npx.cmd`, which Node only starts through a shell */
 const needsShell = process.platform === "win32";
@@ -169,6 +170,7 @@ With --json, the skills CLI's output is reported as notices: on stderr after the
     results: [jsonResult("SkillUninstall")],
     run: async (args) => {
       const isProject = parseSkillScope(args);
+      const copiesBefore = findSkillCopies(homedir(), process.cwd()).copies;
       const exitCode = await runSkillsCli(
         ["remove", SKILL_NAME],
         isProject,
@@ -176,8 +178,15 @@ With --json, the skills CLI's output is reported as notices: on stderr after the
       );
       throwOnSkillsCliFailure(exitCode, {});
 
-      const removed: PresentedSkillUninstall = { name: SKILL_NAME };
-      output(removed, () => "");
+      const realPathsAfter = new Set(
+        findSkillCopies(homedir(), process.cwd()).copies.map((copy) => copy.realPath),
+      );
+      const result: PresentedSkillUninstall = {
+        removed: copiesBefore
+          .filter((copy) => !realPathsAfter.has(copy.realPath))
+          .map(({ path, scope }) => ({ path, scope })),
+      };
+      output(result, () => "");
     },
     help: `${generateCommandUsage("skill uninstall", skillInputs.uninstall)}
 
@@ -187,6 +196,7 @@ Runs npx --yes skills remove zinn -g -y and passes the skills CLI's output and e
 Use --project to remove the copy in the current folder instead. It runs the same command without -g there.
 The skill is removed by its name, zinn, so a copy installed from another source, such as the GitHub repository, is removed too.
 zinn skill install puts the skill back.
+With --json, the result lists the removed copies among ~/.agents/skills/zinn, ~/.claude/skills/zinn and the same two folders in the current folder, though the skills CLI may also remove copies in other agent folders.
 With --json, the skills CLI's output is reported as notices: on stderr after the result, or in error.diagnostics when it fails.`,
   },
 } satisfies RouteDef;

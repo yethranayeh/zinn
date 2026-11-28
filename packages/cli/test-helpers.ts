@@ -69,8 +69,9 @@ export function runZinn(
 
 /**
  * Puts a stub npx in a bin folder inside dir. It writes each argument it receives on its own line
- * to npx-args.txt and its working directory to npx-cwd.txt beside it, prints a line on stdout
- * and exits with STUB_NPX_EXIT (default 0).
+ *  to `npx-args.txt` and its working directory to `npx-cwd.txt` beside it, prints a line on stdout
+ *  and exits with `STUB_NPX_EXIT` (default 0).
+ * When `STUB_NPX_REMOVE` names a folder, it deletes that folder before exiting.
  * Returns env that puts the stub first on PATH.
  */
 export function stubNpx(dir: string) {
@@ -79,7 +80,7 @@ export function stubNpx(dir: string) {
   const script = join(bin, "npx");
   writeFileSync(
     script,
-    `#!/bin/sh\nprintf '%s\\n' "$@" > "${join(bin, "npx-args.txt")}"\npwd -P > "${join(bin, "npx-cwd.txt")}"\necho "stub npx ran"\nexit "\${STUB_NPX_EXIT:-0}"\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$@" > "${join(bin, "npx-args.txt")}"\npwd -P > "${join(bin, "npx-cwd.txt")}"\nif [ -n "$STUB_NPX_REMOVE" ]; then rm -rf "$STUB_NPX_REMOVE"; fi\necho "stub npx ran"\nexit "\${STUB_NPX_EXIT:-0}"\n`,
   );
   chmodSync(script, 0o755);
   return {

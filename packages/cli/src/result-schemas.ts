@@ -379,7 +379,14 @@ export const skillInstallSchema = z.strictObject({
   source: z.string().describe("The skill folder inside the CLI package that was installed."),
 });
 export const skillUninstallSchema = z.strictObject({
-  name: z.string().describe("The name of the skill that was removed."),
+  removed: z
+    .array(
+      z.strictObject({
+        path: z.string().describe("The first checked path that reached the removed skill file."),
+        scope: z.enum(["home", "project"]),
+      }),
+    )
+    .describe("The checked skill copies that the run removed, empty when it removed none."),
 });
 export const restoreSchema = z.strictObject({
   databasePath: z.string(),

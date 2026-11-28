@@ -113,7 +113,7 @@ test("discovery is deterministic across settings, stores, cwd, locale and debug 
 // The --json result of each command that runs another program, given the stub npx.
 const anotherProgramResults: Record<string, unknown> = {
   "skill install": { source: expect.stringContaining(join("skills", "zinn")) },
-  "skill uninstall": { name: "zinn" },
+  "skill uninstall": { removed: [] },
 };
 
 test.each(parseRoutes(routes).filter((route) => route.effects.storage === "none").map((route) => [route.command, route.effects.external] as const))("%s bypasses settings, storage policy, SQLite and Bun process APIs", async (command, external) => {
