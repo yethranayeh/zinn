@@ -146,6 +146,7 @@ export async function runZinn(
       stderr: "pipe",
       stdin: "ignore",
       env,
+      windowsHide: true,
     });
   } catch (error) {
     return { ok: false, error: `cannot run zinn: ${errorText(error)}` };
