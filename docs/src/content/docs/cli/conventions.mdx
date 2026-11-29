@@ -97,9 +97,11 @@ zinn task search -- -flag
 
 Parser and routing error messages are capped at 1,024 UTF-16 units. Short repair commands preserve the original values. Longer repairs give guidance and mark the full command as omitted, so apply the correction to your original input.
 
+Use `--column` to select a column on `task create`, `task list`, `task search` and `task next`. If you pass `--status`, Zinn refuses the command and suggests the `--column` form.
+
 ### Repeated flags
 
-A flag can be given once.
+A flag can be given once, counting its [aliases](/docs/cli/help#option-aliases) as the same flag.
 Only these flags repeat:
 
 - `--label` on `task create`, `task list` and `task search`,

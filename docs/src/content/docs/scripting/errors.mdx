@@ -73,6 +73,8 @@ A failed upgrade attempt returns its own error. If the attempt saved a backup, t
 
 Parser and routing errors use the same message in text mode and `error.message`, capped at 1,024 UTF-16 units. Omitted text is marked with an ellipsis, and oversized repair commands are replaced with guidance. `error.help` and structured details retain their complete values.
 
+In text mode, a guessed long option with a specific correction prints the diagnostic by itself on stderr. A one-line correction stays visible through `2>&1 | head -1` or `2>&1 | tail -1`. Copy the complete diagnostic to recover a command whose quoted values span lines. An unknown option without a correction also prints usage.
+
 ### Color and debug output
 
 Text output is colored only in a terminal unless `NO_COLOR` disables it. `FORCE_COLOR=0` disables color. Any other nonempty value enables it, including when output is piped. `ZINN_DEBUG=1` prints route details to stderr without changing stdout. Other `ZINN_DEBUG` values do nothing.
