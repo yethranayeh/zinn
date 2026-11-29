@@ -1,4 +1,11 @@
-import type { KeyedTask, KeyedTaskChange, Task, TaskChange, TaskWithKey } from "../types.js";
+import type {
+  KeyedTask,
+  KeyedTaskChange,
+  Project,
+  Task,
+  TaskChange,
+  TaskWithKey,
+} from "../types.js";
 import type {
   TaskCreateInput,
   TaskEditInput,
@@ -61,6 +68,7 @@ import {
   describeRelation,
   getInsertionIndex,
   requireColumnByName,
+  missingColumnError,
   findByName,
   resolveDescription,
   requireExpectedValues,
@@ -92,37 +100,46 @@ function filterTasksByLabels<T extends Pick<Task, "id">>(
   return tasks.filter((taskMatch) => taskIdsByLabel.every((taskIds) => taskIds.has(taskMatch.id)));
 }
 
-function getTaskListColumnIds(columnName: string | undefined, projectId: string | undefined) {
+function getTaskListColumnIds(columnName: string | undefined, project: Project | undefined) {
   if (columnName === undefined) {
     return undefined;
   }
 
-  const projectIds =
-    projectId === undefined
-      ? dbProject.getAll().map((projectMatch) => projectMatch.id)
-      : [projectId];
-  const matchingColumnIds = new Set<string>();
+  if (project !== undefined) {
+    const columns = dbColumn.getAllByProjectId(project.id);
+    return [requireColumnByName(project, columns, columnName).columnMatch.id];
+  }
 
-  for (const id of projectIds) {
-    const columnMatch = findByName(dbColumn.getAllByProjectId(id), columnName);
+  const projects = dbProject
+    .getAll()
+    .sort((left, right) => left.key.localeCompare(right.key, "en"));
+  const columnsByProject = projects.map(({ id }) => dbColumn.getAllByProjectId(id));
+  const matchingColumnIds: Array<string> = [];
+
+  for (const columns of columnsByProject) {
+    const columnMatch = findByName(columns, columnName);
     if (columnMatch !== undefined) {
-      matchingColumnIds.add(columnMatch.id);
+      matchingColumnIds.push(columnMatch.id);
     }
   }
 
-  return [...matchingColumnIds];
+  if (matchingColumnIds.length === 0) {
+    throw missingColumnError(columnName, columnsByProject.flat());
+  }
+
+  return matchingColumnIds;
 }
 
 function filterTasksByColumn<T extends Pick<Task, "column_id">>(
   tasks: Array<T>,
   columnName: string | undefined,
-  projectId: string | undefined,
+  project: Project | undefined,
 ) {
   if (columnName === undefined) {
     return tasks;
   }
 
-  const columnIds = new Set(getTaskListColumnIds(columnName, projectId));
+  const columnIds = new Set(getTaskListColumnIds(columnName, project));
   return tasks.filter((taskMatch) => columnIds.has(taskMatch.column_id));
 }
 
@@ -140,7 +157,7 @@ function requireProject(projectKey: string) {
 }
 
 function resolveTaskListSelection(props: TaskListInput) {
-  const taskProject = props.projectKey == null ? null : requireProject(props.projectKey);
+  const taskProject = props.projectKey === undefined ? undefined : requireProject(props.projectKey);
 
   const labelIds =
     props.labelNames === undefined || props.labelNames.length === 0
@@ -151,7 +168,7 @@ function resolveTaskListSelection(props: TaskListInput) {
     archive: props.archive,
     state: props.state,
     labelIds,
-    columnIds: getTaskListColumnIds(props.columnName, taskProject?.id),
+    columnIds: getTaskListColumnIds(props.columnName, taskProject),
     dueSince: props.dueSince,
     dueUntil: props.dueUntil,
     sort: props.sort,
@@ -614,7 +631,7 @@ export const task = {
         props.projectKey === undefined ? undefined : requireProject(props.projectKey);
       const taskMatch = dbTask.getNext({
         projectId: taskProject?.id,
-        columnIds: getTaskListColumnIds(props.columnName, taskProject?.id),
+        columnIds: getTaskListColumnIds(props.columnName, taskProject),
         now: Date.now(),
       });
 
@@ -632,20 +649,9 @@ export const task = {
     const props = validateTaskInput(taskSearchSchema, input);
     return readSnapshot(() => {
       const archive = props.archive ?? "active";
-      let projectId: string | undefined;
-
-      if (props.projectKey != null) {
-        const projectMatch = dbProject.getByKey(props.projectKey);
-
-        if (projectMatch == null) {
-          throw new CoreError(`Project with key "${props.projectKey}" does not exist`, "missing", {
-            entity: "project",
-            key: props.projectKey,
-          });
-        }
-
-        projectId = projectMatch.id;
-      }
+      const taskProject =
+        props.projectKey === undefined ? undefined : requireProject(props.projectKey);
+      const projectId = taskProject?.id;
 
       const keyMatch = findTaskByExactKey(props.query);
       const isKeyMatchInScope =
@@ -671,7 +677,7 @@ export const task = {
         filterTasksByColumn(
           filterTasksByLabels([...pinnedTasks, ...textMatches], props.labelNames),
           props.columnName,
-          projectId,
+          taskProject,
         ),
         props,
       );

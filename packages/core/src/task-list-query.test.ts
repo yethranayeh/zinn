@@ -105,21 +105,56 @@ test("board and due limits materialize filtered task rows before returning", () 
   });
 });
 
-test("unknown columns select nothing while label and project errors keep their precedence", () => {
+test("task lists and pages report the available columns in the selected scope", () => {
   withTestStore(() => {
-    project.create({ key: "APP" }, actor);
+    project.create({ key: "BBB" }, actor);
+    project.create({ key: "AAA", name: "App" }, actor);
+    column.edit({ projectKey: "BBB", columnName: "Review", name: "REVIEW" }, actor);
+    column.edit({ projectKey: "BBB", columnName: "Doing", name: "Working" }, actor);
+    column.order({ projectKey: "AAA", columnName: "Review", direction: "first" }, actor);
 
-    expect(task.getAll({ projectKey: "APP", columnName: "missing" })).toEqual([]);
-    expect(() => task.getAll({ projectKey: "APP", columnName: "missing", labelNames: ["missing"] }))
-      .toThrow(expect.objectContaining({
+    for (const list of [task.getAll, task.getPage]) {
+      expect(() => list({ projectKey: "AAA", columnName: "Working" })).toThrow(expect.objectContaining({
         kind: "missing",
-        facts: expect.objectContaining({ entity: "label" }),
+        facts: { entity: "column", key: "Working" },
+        message: expect.stringMatching(/App.*"Working".*"Review".*"Backlog".*"TODO".*"Doing".*"Done".*"Cancelled"/),
       }));
-    expect(() => task.getAll({ projectKey: "MISSING", labelNames: ["missing"] }))
-      .toThrow(expect.objectContaining({
+
+      const global = () => list({ columnName: "Missing" });
+      expect(global).toThrow(expect.objectContaining({
         kind: "missing",
-        facts: expect.objectContaining({ entity: "project" }),
+        facts: { entity: "column", key: "Missing" },
+        message: expect.stringMatching(/No project.*"Missing".*"Review".*"Backlog".*"TODO".*"Doing".*"Done".*"Cancelled".*"Working"/),
       }));
+      expect(global).not.toThrow(/"REVIEW"/);
+
+      expect(() => list({ projectKey: "AAA", columnName: "Missing", labelNames: ["missing"] }))
+        .toThrow(expect.objectContaining({
+          kind: "missing",
+          facts: expect.objectContaining({ entity: "label" }),
+        }));
+      expect(() => list({ projectKey: "MISSING", columnName: "Missing", labelNames: ["missing"] }))
+        .toThrow(expect.objectContaining({
+          kind: "missing",
+          facts: expect.objectContaining({ entity: "project" }),
+        }));
+    }
+    expect(task.getAll({ columnName: "working" })).toEqual([]);
+    expect(task.getPage({ columnName: "working", limit: 1 })).toEqual({ tasks: [], hasMore: false });
+  });
+});
+
+test("a global column filter reports no available columns when there are no projects", () => {
+  withTestStore(() => {
+    getDb({ createsDatabase: true });
+    const input = { columnName: "Missing" };
+    for (const query of [task.getAll, task.getPage, task.next, () => task.search({ ...input, query: "missing" })]) {
+      expect(() => query(input)).toThrow(expect.objectContaining({
+        kind: "missing",
+        facts: { entity: "column", key: "Missing" },
+        message: expect.stringContaining("no available columns"),
+      }));
+    }
   });
 });
 
@@ -207,8 +242,8 @@ test("task lists and pages reuse selected project keys without per-task project 
         }
       }
       projectReads.length = 0;
-      expect(task.getAll({ columnName: "missing" })).toEqual([]);
-      expect(task.getPage({ columnName: "missing", limit: 1 })).toEqual({ tasks: [], hasMore: false });
+      expect(task.getAll({ columnName: "Review" })).toEqual([]);
+      expect(task.getPage({ columnName: "Review", limit: 1 })).toEqual({ tasks: [], hasMore: false });
       expect(projectReads).toEqual([]);
     } finally {
       reader.mockRestore();

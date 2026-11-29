@@ -35,7 +35,7 @@ test("task next reports an empty answer with exit 0 and JSON null", async () => 
     await runZinn(["project", "create", "APP"], testDir);
 
     const text = await runZinn(["task", "next", "APP"], testDir);
-    const json = await runZinn(["--json", "task", "next", "APP"], testDir);
+    const json = await runZinn(["--json", "task", "next", "APP", "--column", "Review"], testDir);
 
     expect(text.code).toBe(0);
     expect(text.stdout.trim().split("\n")).toHaveLength(1);
@@ -43,6 +43,23 @@ test("task next reports an empty answer with exit 0 and JSON null", async () => 
     expect(json.code).toBe(0);
     expect(json.stderr).toBe("");
     expect(JSON.parse(json.stdout)).toBeNull();
+  });
+});
+
+test("task next reports an unknown column even if no work is ready", async () => {
+  await withIsolatedZinnDir(async (testDir) => {
+    await runZinn(["project", "create", "APP"], testDir);
+    const text = await runZinn(["task", "next", "APP", "--column", "Missing"], testDir);
+    expect(text).toMatchObject({ code: 1, stdout: "" });
+    expect(text.stderr).toMatch(/APP.*"Missing".*"Backlog".*"Review"/);
+
+    const json = await runZinn(["task", "next", "--column", "Missing", "--json"], testDir);
+    expect(json).toMatchObject({ code: 1, stdout: "" });
+    expect(errorDocumentSchema.parse(JSON.parse(json.stderr)).error).toMatchObject({
+      code: "not_found",
+      message: expect.stringMatching(/No project.*"Missing".*"Review"/),
+      details: { entity: "column", key: "Missing", source: "explicit" },
+    });
   });
 });
 

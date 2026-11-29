@@ -42,7 +42,7 @@ test("task list sorts filtered tasks before limiting with unchanged text and JSO
       { args: ["--all-projects", "--column", "done"], keys: ["OTHER-1", "APP-2"] },
       { args: ["--all-projects", "--all", "--label", "BUG", "--label", "CLI"], keys: ["OTHER-1", "APP-3", "APP-2"] },
       { args: ["app", "--all", "--column", "DONE", "--label", "bug", "--label", "cli"], keys: ["APP-3", "APP-2"] },
-      { args: ["APP", "--column", "missing"], keys: [] },
+      { args: ["APP", "--column", "Review"], keys: [] },
     ];
     for (const { args, keys } of cases) {
       for (const limit of [[], ["--limit", "2"]]) {

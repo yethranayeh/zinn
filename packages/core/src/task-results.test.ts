@@ -285,11 +285,11 @@ test("column filtering narrows ordered project and global lists together with la
       assert.deepEqual(keys({ columnName: "Doing", archive: "archived" }), ["BBB-1"]);
       assert.deepEqual(keys({ columnName: "Doing", archive: "all" }), ["AAA-1", "BBB-3", "BBB-2", "BBB-1"]);
       for (const projectKey of [undefined, "BBB", "CCC"]) {
-        for (const columnName of ["Nowhere", "Review", "Progress"]) {
-          assert.deepEqual(task.getAll({ projectKey, columnName, archive: "all" }), []);
-        }
+        assert.deepEqual(task.getAll({ projectKey, columnName: "Review", archive: "all" }), []);
       }
-      assert.deepEqual(keys({ projectKey: "CCC", columnName: "Doing" }), []);
+      assert.throws(() => keys({ projectKey: "CCC", columnName: "Doing" }), {
+        kind: "missing", facts: { entity: "column", key: "Doing" },
+      });
       assert.deepEqual(keys({ projectKey: "IDLE" }), []);
       assert.throws(() => task.getAll({ columnName: "Nowhere", labelNames: ["missing"] }), /label/);
       assert.throws(() => task.getAll({ projectKey: "NOPE", columnName: "Nowhere" }), (error) => error instanceof CoreError && error.kind === "missing");
@@ -328,7 +328,11 @@ test("task create places a task last in the named column and a bad column saves 
       const activityBefore = count("activity");
       assert.throws(
         () => task.create({ project_id: app.id, title: "Lost", description: null, columnName: "Nowhere" }, actor),
-        (error) => error instanceof CoreError && error.kind === "missing" && error.facts.entity === "column" && error.facts.key === "Nowhere",
+        {
+          kind: "missing",
+          facts: { entity: "column", key: "Nowhere" },
+          message: /App.*"Nowhere".*"Backlog".*"TODO".*"Doing".*"Review".*"Done".*"Cancelled"/,
+        },
       );
       assert.equal(count("task"), tasksBefore);
       assert.equal(count("activity"), activityBefore);

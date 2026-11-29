@@ -1,6 +1,6 @@
 import { test } from "bun:test";
 import { strict as assert } from "node:assert";
-import { comment, label, project, reindex, task } from "../index";
+import { column, comment, label, project, reindex, task } from "../index";
 import { getDb } from "./db";
 import { CoreError } from "./errors";
 import { withTestStore } from "./testing";
@@ -304,6 +304,7 @@ test("label filters apply before archive counting and limits", () => {
 test("column filters match an exact column name across projects", () => {
   runSearchCheck(({ human, app, create, keys }) => {
     const other = project.create({ key: "OTHER" }, human);
+    column.create({ projectKey: other.key, name: "Working", category: "in_progress" }, human);
     create("Alpha checklist");
     task.create({ project_id: app.id, title: "Beta checklist", columnName: "Review" }, human);
     task.create({ project_id: app.id, title: "Gamma checklist", columnName: "Done" }, human);
@@ -313,8 +314,21 @@ test("column filters match an exact column name across projects", () => {
     assert.deepEqual(keys("checklist", { columnName: "REVIEW" }), ["APP-2"]);
     assert.deepEqual(keys("checklist", { columnName: "done", projectKey: "APP" }), ["APP-3"]);
     assert.deepEqual(keys("checklist", { columnName: "done", projectKey: "OTHER" }), ["OTHER-1"]);
-    assert.deepEqual(keys("checklist", { columnName: "Nope" }), []);
+    assert.deepEqual(keys("checklist", { columnName: "Working" }), []);
+    assert.deepEqual(keys("nomatches", { projectKey: "APP", columnName: "Review" }), []);
     assert.deepEqual(keys("checklist", { columnName: "Backlog", limit: 1 }), ["APP-1"]);
+    assert.throws(() => keys("nomatches", { columnName: "Nope" }), {
+      kind: "missing", facts: { entity: "column", key: "Nope" },
+    });
+    assert.throws(() => keys("nomatches", { projectKey: "APP", columnName: "Working" }), {
+      kind: "missing", facts: { entity: "column", key: "Working" },
+    });
+    assert.throws(() => keys("nomatches", { columnName: "Nope", labelNames: ["missing"] }), {
+      kind: "missing", facts: { entity: "label", key: "missing" },
+    });
+    assert.throws(() => keys("nomatches", { projectKey: "NOPE", columnName: "Nope", labelNames: ["missing"] }), {
+      kind: "missing", facts: { entity: "project", key: "NOPE" },
+    });
   });
 });
 

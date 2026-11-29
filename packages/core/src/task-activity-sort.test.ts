@@ -114,7 +114,7 @@ test("activity sorting composes with every task filter and keeps board order on 
       ]);
       for (const projectKey of [undefined, "app"]) {
         for (const archive of [undefined, "active", "archived", "all"] as const) {
-          for (const columnName of [undefined, "done", "missing"]) {
+          for (const columnName of [undefined, "done", "review"]) {
             for (const labelNames of [undefined, ["BUG", "CLI"], ["absent"]]) {
               const input = { projectKey, archive, columnName, labelNames };
               const boardOrder = task.getAll(input);

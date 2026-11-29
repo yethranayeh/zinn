@@ -49,10 +49,12 @@ test("task move to a missing Archived column points to task archive and changes 
     const json = await runZinn(["--json", "task", "move", "SHELF-1", "SHELF-2", "Archived"], testDir);
 
     expect(text.code).toBe(1);
+    expect(text.stderr).toContain('"Review"');
     expect(text.stderr).toContain("zinn task archive SHELF-1 SHELF-2");
     expect(json.code).toBe(1);
     expect(errorDocumentSchema.parse(JSON.parse(json.stderr)).error).toMatchObject({
       code: "not_found",
+      message: expect.stringContaining('"Review"'),
       details: { entity: "column", key: "Archived", source: "explicit" },
     });
     expect((await runZinn(["task", "list", "SHELF"], testDir)).stdout).toMatch(/^SHELF-1 \| Backlog[^\n]*\nSHELF-2 \| Backlog/);
@@ -267,7 +269,8 @@ test("task move --from rejects a column the project does not have", async () => 
     expect(result.code).toBe(1);
     expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
       code: "not_found",
-      details: { entity: "column", key: "Later" },
+      message: expect.stringMatching(/"Later".*"Backlog".*"Done"/),
+      details: { entity: "column", key: "Later", source: "explicit" },
     });
     expect(countMoves(testDir)).toBe(0);
   });

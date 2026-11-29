@@ -122,6 +122,9 @@ const searchMatchesConstraint = {
   requires: "option:json",
 } as const satisfies InputConstraint;
 
+const columnFilterHelp =
+  "--column matches an exact name in the selected projects, ignoring case. An unknown name reports the available columns.";
+
 /** Moves tasks, and points a move to a missing Archived column at task archive. */
 function moveOrPointToArchive(taskKeys: Array<string>, targetColumn: string, fromColumn?: string) {
   try {
@@ -687,8 +690,8 @@ List active tasks by default.
 ${projectScopeDescription}
 --state open lists tasks outside done and cancelled columns, and --state closed lists tasks in them.
 Use --archived to list archived tasks or --all to list both.
-Repeat --label to require every specified label.
---column matches an exact column name. Column and label matching ignore case.
+Repeat --label to require every specified label, ignoring case.
+${columnFilterHelp}
 All supplied filters must match.
 --sort activity lists the most recently active tasks first, including comments and relations.
 Equal activity times keep board order. Without --sort, board order is preserved.
@@ -795,7 +798,7 @@ A task-key query overrides the configured default project; a typed project key s
 By default, only active tasks are searched. Use --archived to search archived tasks or --all to search both.
 --limit <n>: ${listLimitDescription}
 Repeat --label to require every specified label, ignoring case.
---column matches an exact column name. Column and label matching ignore case.
+${columnFilterHelp}
 ${deadlineFilterHelp}
 
 Use --json --with-matches to include excerpts and highlight ranges. --limit counts tasks.
@@ -848,7 +851,8 @@ Only dependency relations hold a task back. A task with a live claim is skipped,
 Ready tasks in todo columns come before those in backlog columns, whatever their priority.
 Within each, tasks are ordered by priority (urgent first, unset last), then the earliest deadline with undated tasks last, then the oldest task.
 ${projectScopeDescription}
---column takes ready tasks from one column instead, matching its exact name and ignoring case. Any column but a done or cancelled one can hold them.
+${columnFilterHelp}
+With --column, tasks in any matching column can qualify unless it is done or cancelled.
 When no task is ready, the command exits 0. With --json, it prints null.
 To take the task, move it with task move --from, which fails if another caller moved it first. Then show that you are working on it with task claim.
 task next <project> --column <working column> returns in-progress work with no live claim.

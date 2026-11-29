@@ -247,10 +247,15 @@ test("task next limits ready tasks to one column by name, ignoring case", () => 
     createTask(app.id, "Backlog task", { priority: "urgent" });
     const todo = createTask(app.id, "TODO task", { columnName: "TODO" });
     const otherTodo = createTask(other.id, "Other TODO task", { priority: "low", columnName: "TODO" });
+    createTask(app.id, "Finished", { columnName: "Done" });
 
     expect(task.next({ columnName: "todo" })?.key).toBe(otherTodo.key);
     expect(task.next({ projectKey: app.key, columnName: "todo" })?.key).toBe(todo.key);
-    expect(task.next({ columnName: "Missing" })).toBeNull();
+    expect(() => task.next({ columnName: "Missing" })).toThrow(expect.objectContaining({
+      kind: "missing",
+      facts: { entity: "column", key: "Missing" },
+    }));
+    expect(task.next({ projectKey: app.key, columnName: "Review" })).toBeNull();
     expect(task.next({ columnName: "Done" })).toBeNull();
   });
 });
@@ -261,7 +266,7 @@ test("task next rejects an unknown project", () => {
 
     let failure: unknown;
     try {
-      task.next({ projectKey: "NOPE" });
+      task.next({ projectKey: "NOPE", columnName: "Missing" });
     } catch (error) {
       failure = error;
     }

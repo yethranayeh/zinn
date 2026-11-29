@@ -304,7 +304,7 @@ const fixtures: Record<string, Fixture[]> = {
   "task create": [{ schema: "Task", args: ["APP", "--title", "New task"] }],
   "task list": [
     { schema: "TaskList", args: ["APP"] },
-    { schema: "TaskList", args: ["APP", "--column", "Absent"] },
+    { schema: "TaskList", args: ["APP", "--column", "Review"], check: (value) => expect(value).toEqual([]) },
     { schema: "TaskList", args: ["APP", "--archived"], prepare: async (dir) => { await success(dir, ["task", "archive", "APP-1"]); } },
     { schema: "TaskList", args: ["APP", "--all"], prepare: async (dir) => { await success(dir, ["task", "archive", "APP-1"]); } },
   ],

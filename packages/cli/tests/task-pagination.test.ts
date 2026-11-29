@@ -154,6 +154,16 @@ test("task list continuation preserves filters, project scope, router flags and 
     expect(JSON.parse(globalContinuation.stdout)).toEqual(expectedGlobal.slice(2));
     expect(globalContinuation.stderr).toBe("");
 
+    await run("project", "column", "edit", "APP", "--name", "Renamed", "--", specialColumn);
+    const rejectedContinuation = await executeContinuation(directory, appCommand);
+    expect(rejectedContinuation).toMatchObject({ code: 1, stdout: "" });
+    expect(jsonError(rejectedContinuation.stderr)).toMatchObject({
+      code: "not_found",
+      message: expect.stringContaining('"Renamed"'),
+      details: { entity: "column", key: specialColumn, source: "explicit" },
+    });
+    await run("project", "column", "edit", "APP", `--name=${specialColumn}`, "Renamed");
+
     const textPage = await run(
       "task",
       "list",

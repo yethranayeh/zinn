@@ -309,15 +309,33 @@ export function findByName<T extends { name: string }>(matches: Array<T>, name: 
   return matches.find((match) => standardizeName(match.name) === standardizeName(name));
 }
 
+export function missingColumnError(name: string, columns: Array<Column>, project?: Project) {
+  const scope = project === undefined ? "No project has" : `${project.name} does not have`;
+  const names = new Map<string, string>();
+
+  for (const column of columns) {
+    const normalizedName = standardizeName(column.name);
+    if (!names.has(normalizedName)) {
+      names.set(normalizedName, column.name);
+    }
+  }
+
+  const available =
+    names.size === 0
+      ? "There are no available columns"
+      : `Available columns are ${Array.from(names.values(), (name) => JSON.stringify(name)).join(", ")}`;
+
+  return new CoreError(`${scope} a column named "${name}". ${available}`, "missing", {
+    entity: "column",
+    key: name,
+  });
+}
+
 export function requireColumnByName(project: Project, projectColumns: Array<Column>, name: string) {
   const columnMatch = findByName(projectColumns, validateTaskInput(columnNameSchema, name));
 
   if (columnMatch == null) {
-    // TODO: maybe a `did you mean` type of fuzzy check for misspelllings
-    throw new CoreError(`${project.name} does not have a column named "${name}"`, "missing", {
-      entity: "column",
-      key: name,
-    });
+    throw missingColumnError(name, projectColumns, project);
   }
 
   return { columnMatch, columnIndex: projectColumns.indexOf(columnMatch) };

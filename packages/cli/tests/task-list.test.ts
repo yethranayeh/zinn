@@ -47,12 +47,44 @@ test("task list --column filters project and global results with labels and arch
     expect(text.stdout).toContain("AAA-2");
     expect(text.stdout).not.toContain("AAA-3");
 
-    expect(await keys("AAA", "--column", "Nowhere")).toEqual([]);
-    expect(await run("task", "list", "AAA", "--column", "Nowhere")).toEqual({ stdout: "", stderr: "", code: 0 });
+    expect(await keys("AAA", "--column", "Review")).toEqual([]);
+    expect(await run("task", "list", "AAA", "--column", "Review")).toEqual({ stdout: "", stderr: "", code: 0 });
+    const rejected = await run("task", "list", "AAA", "--column", "Nowhere", "--limit", "1");
+    expect(rejected).toMatchObject({ code: 1, stdout: "" });
+    expect(rejected.stderr).toMatch(/AAA.*"Nowhere".*"Backlog".*"TODO".*"Done"/);
+    const rejectedJson = await run("task", "list", "AAA", "--column", "Nowhere", "--json");
+    expect(rejectedJson).toMatchObject({ code: 1, stdout: "" });
+    expect(errorDocumentSchema.parse(JSON.parse(rejectedJson.stderr)).error).toMatchObject({
+      code: "not_found",
+      message: expect.stringContaining('"Review"'),
+      details: { entity: "column", key: "Nowhere", source: "explicit" },
+    });
     const repeated = await run("--json", "task", "list", "--column", "Review", "--column", "Done");
     expect(repeated.code).toBe(1);
     expect(errorDocumentSchema.parse(JSON.parse(repeated.stderr)).error).toMatchObject({ code: "invalid_input", details: { argument: "--column" } });
     expect((await run("task", "list", "--help")).stdout).toContain("[--column <name>]");
+  });
+});
+
+test("task list column lookup follows the default project and --all-projects", async () => {
+  await withIsolatedZinnDir(async (testDir) => {
+    const run = (...args: Array<string>) => runZinn(args, testDir);
+    expect((await run("project", "create", "APP")).code).toBe(0);
+    expect((await run("project", "create", "OTHER")).code).toBe(0);
+    expect((await run("project", "column", "create", "--category", "todo", "OTHER", "Working")).code).toBe(0);
+    expect((await run("task", "create", "OTHER", "--title", "Available elsewhere", "--column", "Working")).code).toBe(0);
+    await Bun.write(join(testDir, "settings.json"), JSON.stringify({ defaultProject: "APP" }));
+
+    const scoped = await run("task", "list", "--column", "working", "--json");
+    expect(scoped).toMatchObject({ code: 1, stdout: "" });
+    expect(errorDocumentSchema.parse(JSON.parse(scoped.stderr)).error).toMatchObject({
+      code: "not_found",
+      message: expect.stringMatching(/APP.*"working".*"Backlog"/),
+      details: { entity: "column", key: "working", source: "explicit" },
+    });
+    const global = await run("task", "list", "--all-projects", "--column", "working", "--json");
+    expect(global).toMatchObject({ code: 0, stderr: "" });
+    expect(JSON.parse(global.stdout)).toMatchObject([{ key: "OTHER-1" }]);
   });
 });
 
