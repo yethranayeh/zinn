@@ -84,6 +84,21 @@ for (const runtime of ["node", "bun"]) {
     });
   });
 
+  test(`${runtime}: built task commands accept --body as their text option`, async () => {
+    await withIsolatedZinnDir(async (directory) => {
+      const run = async (args: string[]) => {
+        const result = await runBuilt(runtime, [...args, "--json"], directory);
+        expect(result.code, result.stderr).toBe(0);
+        return JSON.parse(result.stdout);
+      };
+      await run(["project", "create", "APP"]);
+      expect((await run(["task", "create", "APP", "--title", "Example", "--body", "Created"])).description).toBe("Created");
+      expect((await run(["task", "edit", "APP-1", "--body=Edited"])).description).toBe("Edited");
+      expect((await run(["task", "comment", "create", "APP-1", "--body", "Noted"])).text).toBe("Noted");
+      expect((await run(["task", "comment", "edit", "APP-1#1", "--body=Revised"])).text).toBe("Revised");
+    });
+  });
+
   test(`${runtime}: built whoami reports declared identity without creating storage`, async () => {
     await withIsolatedZinnDir(async (directory) => {
       const declarations = { CODEX_SESSION_ID: "session", CODEX_THREAD_ID: "thread", ZINN_MODEL: "model" };
@@ -435,7 +450,7 @@ for (const runtime of ["node", "bun"]) {
     await withIsolatedZinnDir(async (directory) => {
       const routerUrl = pathToFileURL(join(outputDirectory, "src/routes/router.js")).href;
       const code = `import(${JSON.stringify(routerUrl)}).then(async ({ createRouter }) => {
-        const router = createRouter({ fail: { help: "Usage: zinn fail", async run() { throw new Error("async build failure"); } } });
+        const router = createRouter({ fail: { input: { options: {}, forms: [{ id: "default", positionals: [] }], constraints: [] }, help: "Usage: zinn fail", async run() { throw new Error("async build failure"); } } });
         await router.route(["fail", "--json"]);
       });`;
       const result = Bun.spawnSync([runtime, "--eval", code], { env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory } });

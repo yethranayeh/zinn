@@ -77,7 +77,8 @@ export function parseArgsOptions(options: InputOptions, aliases = optionAliasEnt
     ...Object.fromEntries(
       aliases.map(([alias, name]) => {
         const { type, multiple } = options[name]!;
-        return [alias, { type, multiple }];
+        // Node's parseArgs rejects a multiple key that is present but not a boolean.
+        return [alias, multiple === undefined ? { type } : { type, multiple }];
       }),
     ),
   };

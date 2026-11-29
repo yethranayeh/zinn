@@ -382,23 +382,32 @@ export function validateTaskKey(taskKey: string) {
   }
 }
 
-export function validateUniqueOptions(tokens: ParsedTokens, options: InputOptions) {
+/** `typedSpellings` maps an argument index to the flag the caller typed there, when it differs from the token name */
+export function validateUniqueOptions(
+  tokens: ParsedTokens,
+  options: InputOptions,
+  typedSpellings = new Map<number, string>(),
+) {
   const repeatableOptions = Object.keys(options).filter((name) => options[name]!.multiple);
-  const parsedArgs = new Set<string>();
+  const firstSpellings = new Map<string, string>();
 
   for (const token of tokens) {
     if (token.kind !== "option") {
       continue;
     }
 
+    const spelling = typedSpellings.get(token.index) ?? `--${token.name}`;
+    const firstSpelling = firstSpellings.get(token.name);
     const isRepeatable = repeatableOptions.includes(token.name);
-    if (parsedArgs.has(token.name) && !isRepeatable) {
-      quit(`Option "--${token.name}" can only be specified once`, undefined, {
-        argument: `--${token.name}`,
-      });
+    if (firstSpelling !== undefined && !isRepeatable) {
+      const message =
+        firstSpelling === spelling
+          ? `Option "${spelling}" can only be specified once`
+          : `Options "${firstSpelling}" and "${spelling}" are the same option, which can only be specified once`;
+      quit(message, undefined, { argument: `--${token.name}` });
     }
 
-    parsedArgs.add(token.name);
+    firstSpellings.set(token.name, spelling);
   }
 }
 
@@ -417,10 +426,12 @@ export function parseOptionArgs<Options extends InputOptions>(
     });
   const aliases = optionAliasEntries(options);
   let parsed = parse(args, parseArgsOptions(options, aliases));
+  let typedSpellings: Map<number, string> | undefined;
 
   if (aliases.length > 0) {
     const aliasNames = new Map(aliases);
     let canonicalArgs: Array<string> | undefined;
+    typedSpellings = new Map();
     for (const token of parsed.tokens) {
       if (token.kind !== "option") {
         continue;
@@ -429,6 +440,7 @@ export function parseOptionArgs<Options extends InputOptions>(
       const name = aliasNames.get(token.name);
       if (name !== undefined) {
         canonicalArgs ??= [...args];
+        typedSpellings.set(token.index, token.rawName);
         canonicalArgs[token.index] = `--${name}${token.inlineValue ? `=${token.value}` : ""}`;
       }
     }
@@ -438,7 +450,7 @@ export function parseOptionArgs<Options extends InputOptions>(
       parsed = parse(canonicalArgs, options);
     }
   }
-  validateUniqueOptions(parsed.tokens, options);
+  validateUniqueOptions(parsed.tokens, options, typedSpellings);
 
   // TypeScript widens the result inside this generic function, but callers get the precise type.
   return parsed as ParsedCommandArgs<Options>;

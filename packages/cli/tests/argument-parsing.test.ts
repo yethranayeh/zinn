@@ -410,6 +410,16 @@ for (const command of [
         expect(refused.stdout).toBe("");
         const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
         expect(error.details?.argument).toBe(argument);
+        if (argument === canonicalFlag) {
+          // A repeated input names the spellings the caller typed.
+          const typedFlags = extraArgs.filter((word) => word.startsWith("--")).map((word) => word.split("=")[0]!);
+          for (const flag of typedFlags) {
+            expect(error.message).toContain(`"${flag}"`);
+          }
+          if (!typedFlags.includes(canonicalFlag)) {
+            expect(error.message).not.toContain(canonicalFlag);
+          }
+        }
         if (extraArgs.at(-1) === "- item") {
           expect(error.message).toContain("--body='- item'");
         }
@@ -534,14 +544,16 @@ test("guessed flag corrections survive either end of a pipe and keep complete JS
     expect(boundary.stderr).toContain("zinn task search");
     expect(boundary.stderr).toContain(atLimit.replace("'", "'\\''"));
 
+    const longValue = "x".repeat(1100);
+    // An oversized correction names the fix but leaves out the long value it would have to repeat.
     const cases = [
       { args: searchArgs(probe), facts: ["zinn task search", "--column Doing"], hasUsage: false },
-      { args: searchArgs(atLimit + "x"), facts: ["--column", "omitted"], hasUsage: false },
-      { args: ["task", "edit", "SHOP-1", "--status", "x".repeat(1100)], facts: ["task move", "omitted"], hasUsage: false },
-      { args: ["task", "relation", "create", "SHOP-1", `--depends-on=${"x".repeat(1100)}`], facts: ["--type dependency", "omitted"], hasUsage: false },
+      { args: searchArgs(atLimit + "x"), facts: ["--column"], omits: atLimit, hasUsage: false },
+      { args: ["task", "edit", "SHOP-1", "--status", longValue], facts: ["task move"], omits: longValue, hasUsage: false },
+      { args: ["task", "relation", "create", "SHOP-1", `--depends-on=${longValue}`], facts: ["--type dependency"], omits: longValue, hasUsage: false },
       { args: ["task", "search", "test", "--bogus"], facts: ["--bogus"], hasUsage: true },
     ];
-    for (const { args, facts, hasUsage } of cases) {
+    for (const { args, facts, omits, hasUsage } of cases) {
       const text = await runZinn(args, dir);
       expect(text.code).toBe(1);
       expect(text.stdout).toBe("");
@@ -554,6 +566,9 @@ test("guessed flag corrections survive either end of a pipe and keep complete JS
         if (!hasUsage || filter === "head") {
           for (const fact of facts) {
             expect(piped.stdout).toContain(fact);
+          }
+          if (omits !== undefined) {
+            expect(piped.stdout).not.toContain(omits);
           }
         }
       }
