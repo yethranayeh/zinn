@@ -52,8 +52,11 @@ import {
   presentColumn,
   presentColumnTaskCounts,
 } from "../presentation/column-presentation.js";
-import { formatProjectList, presentProject } from "../presentation/project-presentation.js";
-import { formatSection } from "../presentation/section.js";
+import {
+  formatProjectDetail,
+  formatProjectList,
+  presentProject,
+} from "../presentation/project-presentation.js";
 import { currentActor } from "../actor.js";
 import {
   checkDefaultProject,
@@ -376,24 +379,7 @@ Example: zinn project list`,
         };
       });
 
-      output(presentedProject, (viewedProject) => {
-        // The full description follows as its own section, so the row leaves out the preview.
-        const sections = [formatProjectList([viewedProject], { showsDescriptionPreview: false })];
-
-        if (viewedProject.description != null) {
-          sections.push(formatSection("Description", viewedProject.description));
-        }
-
-        if (viewedProject.columns.length > 0) {
-          const columnTaskCounts = formatColumnList(viewedProject.columns, {
-            showsTaskCounts: true,
-            archivedTaskCount: viewedProject.archivedTaskCount,
-          });
-          sections.push(formatSection("Columns", columnTaskCounts));
-        }
-
-        return sections.join("\n\n");
-      });
+      output(presentedProject, formatProjectDetail);
     },
     help: `${generateCommandUsage("project view", projectInputs.view)}
 

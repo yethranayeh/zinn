@@ -1,7 +1,13 @@
-import type { PresentedProject, PresentedProjectListEntry } from "../result-schemas.js";
+import type {
+  PresentedProject,
+  PresentedProjectListEntry,
+  PresentedProjectView,
+} from "../result-schemas.js";
 
+import { formatColumnList } from "./column-presentation.js";
 import { formatDescriptionPreview } from "./description-presentation.js";
 import { formatCellSeparator, formatRows } from "./row-layout.js";
+import { formatSection } from "./section.js";
 
 type ProjectRow = PresentedProject & { taskCounts?: PresentedProjectListEntry["taskCounts"] };
 type ProjectRowOptions = { showsDescriptionPreview?: boolean; showsTaskCounts?: boolean };
@@ -39,4 +45,24 @@ export function formatProjectList(
       return [{ text: presented.key }, { text: `${presented.name}${description}` }];
     }),
   );
+}
+
+/** The project row followed by its description and column task count sections, each shown when it has content */
+export function formatProjectDetail(presentedProject: PresentedProjectView) {
+  // The full description follows as its own section, so the row leaves out the preview.
+  const sections = [formatProjectList([presentedProject], { showsDescriptionPreview: false })];
+
+  if (presentedProject.description != null) {
+    sections.push(formatSection("Description", presentedProject.description));
+  }
+
+  if (presentedProject.columns.length > 0) {
+    const columnTaskCounts = formatColumnList(presentedProject.columns, {
+      showsTaskCounts: true,
+      archivedTaskCount: presentedProject.archivedTaskCount,
+    });
+    sections.push(formatSection("Columns", columnTaskCounts));
+  }
+
+  return sections.join("\n\n");
 }

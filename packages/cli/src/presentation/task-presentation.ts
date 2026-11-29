@@ -2,6 +2,7 @@ import type { TaskSearchMatch, TaskWithKey } from "@zinn-dev/core";
 import type { RowCell } from "./row-layout.js";
 import type { PresentedTask, PresentedTaskDetail } from "../result-schemas.js";
 import type { ColumnBoard } from "./column-presentation.js";
+import type { PresentedActivity } from "./activity-presentation.js";
 
 import { label, task } from "@zinn-dev/core";
 
@@ -9,10 +10,15 @@ import { columnNameCell, columnPlacement, createColumnBoard } from "./column-pre
 import { labelNameCell } from "./label-presentation.js";
 import { formatCell, formatCellSeparator, formatRows } from "./row-layout.js";
 import { formatLocalTime } from "./time.js";
-import { formatActorLabel } from "./activity-presentation.js";
+import { formatActivityList, formatActorLabel } from "./activity-presentation.js";
+import { formatCommentList } from "./comment-presentation.js";
+import { formatRelationList } from "./relation-presentation.js";
+import { formatSection } from "./section.js";
 import { styleOutputText } from "./color.js";
 
 const EMPTY_CELL_MARKER = "-";
+// Fallback width for section rules when there is no terminal width (e.g., when piped).
+const DEFAULT_SECTION_SEPARATOR_WIDTH = 60;
 const LABEL_NAME_SEPARATOR = ", ";
 
 export function taskPriorityCell(
@@ -200,4 +206,54 @@ export function formatTaskTimestamps(task: Pick<PresentedTaskDetail, "created_at
       { text: `Task updated at: ${formatLocalTime(task.updated_at)}`, style: "dim" },
     ],
   ]);
+}
+
+/**
+ * The task row followed by its description, relation, comment
+ *  and history sections, each shown when it has content.
+ * Section rules span `terminalWidth` when it is positive.
+ */
+export function formatTaskDetail(
+  presentedTask: PresentedTaskDetail,
+  options: {
+    history?: Array<PresentedActivity>;
+    labelColorsByName?: ReadonlyMap<string, string>;
+    terminalWidth?: number;
+  } = {},
+) {
+  const hasTerminalWidth = options.terminalWidth !== undefined && options.terminalWidth > 0;
+  const sectionOptions = {
+    separatorWidth: hasTerminalWidth ? options.terminalWidth : DEFAULT_SECTION_SEPARATOR_WIDTH,
+  };
+  const relations = formatRelationList(presentedTask.relations);
+  const comments = formatCommentList(presentedTask.comments);
+  const history = formatActivityList(options.history ?? []);
+  const isArchived = presentedTask.status === "Archived";
+  const sections = [
+    formatTaskList([presentedTask], {
+      showsStatus: isArchived,
+      showsFullPriority: true,
+      showsClaimDetail: true,
+      labelColorsByName: options.labelColorsByName,
+    }),
+  ];
+
+  if (presentedTask.description != null) {
+    sections.push(formatSection("Description", presentedTask.description, sectionOptions));
+  }
+
+  if (relations.length > 0) {
+    sections.push(formatSection("Relations", relations, sectionOptions));
+  }
+
+  if (comments.length > 0) {
+    sections.push(formatSection("Comments", comments, sectionOptions));
+  }
+
+  if (history.length > 0) {
+    sections.push(formatSection("History", history, sectionOptions));
+  }
+
+  sections.push(formatTaskTimestamps(presentedTask));
+  return sections.join("\n\n");
 }

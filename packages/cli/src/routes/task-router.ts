@@ -80,19 +80,14 @@ import {
 } from "../project.js";
 import { relationRouter } from "./relation-router.js";
 import { commentRouter } from "./comment-router.js";
-import { formatRelationList, presentRelations } from "../presentation/relation-presentation.js";
-import { formatCommentList, presentComments } from "../presentation/comment-presentation.js";
-import { formatSection } from "../presentation/section.js";
-import {
-  abbreviateActivityIds,
-  formatActivityList,
-  presentActivities,
-} from "../presentation/activity-presentation.js";
+import { presentRelations } from "../presentation/relation-presentation.js";
+import { presentComments } from "../presentation/comment-presentation.js";
+import { abbreviateActivityIds, presentActivities } from "../presentation/activity-presentation.js";
 import { formatTaskBlame } from "../presentation/task-blame-presentation.js";
 import { createColumnBoard } from "../presentation/column-presentation.js";
 import {
+  formatTaskDetail,
   formatTaskList,
-  formatTaskTimestamps,
   getLabelColorsByName,
   presentTask,
   presentTaskSearchResults,
@@ -916,47 +911,13 @@ Examples:
         };
       });
 
-      output(viewedTask, (t) => {
-        const MIN_SECTION_SEPARATOR_WIDTH = 60;
-
-        const terminalWidth = process.stdout.columns;
-        const hasTerminalWidth = process.stdout.isTTY === true && terminalWidth > 0;
-
-        const sectionOptions = {
-          separatorWidth: hasTerminalWidth ? terminalWidth : MIN_SECTION_SEPARATOR_WIDTH,
-        };
-        const relations = formatRelationList(t.relations);
-        const comments = formatCommentList(t.comments);
-        const isArchived = t.status === "Archived";
-        const sections = [
-          formatTaskList([t], {
-            showsStatus: isArchived,
-            showsFullPriority: true,
-            showsClaimDetail: true,
-            labelColorsByName,
-          }),
-        ];
-
-        if (t.description != null) {
-          sections.push(formatSection("Description", t.description, sectionOptions));
-        }
-
-        if (relations.length > 0) {
-          sections.push(formatSection("Relations", relations, sectionOptions));
-        }
-
-        if (comments.length > 0) {
-          sections.push(formatSection("Comments", comments, sectionOptions));
-        }
-
-        const formattedHistory = formatActivityList(history);
-        if (formattedHistory.length > 0) {
-          sections.push(formatSection("History", formattedHistory, sectionOptions));
-        }
-
-        sections.push(formatTaskTimestamps(t));
-        return sections.join("\n\n");
-      });
+      output(viewedTask, (t) =>
+        formatTaskDetail(t, {
+          history,
+          labelColorsByName,
+          terminalWidth: process.stdout.isTTY === true ? process.stdout.columns : undefined,
+        }),
+      );
     },
     help: `${generateCommandUsage("task view", taskInputs.view)}
 
