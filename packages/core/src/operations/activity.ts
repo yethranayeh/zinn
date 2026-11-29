@@ -16,7 +16,7 @@ import {
 import { parseTaskKey, validateTaskInput } from "../schemas/task.js";
 import { parseClientChain } from "../schemas/actor.js";
 import { timestampSchema } from "../schemas/timestamp.js";
-import { standardizeName, standardizeProjectKey } from "../lib.js";
+import { standardizeName } from "../lib.js";
 import {
   getChangedLabelNames,
   getRecordedLabelNames,
@@ -24,7 +24,13 @@ import {
   getRecordedNullableText,
   isRecord,
 } from "./recorded-changes.js";
-import { attachTaskKey, findTaskByExactKey, requireSingleIdMatch } from "./shared.js";
+import {
+  attachActivityTaskKeys,
+  attachTaskKey,
+  findTaskByExactKey,
+  getDeletedTaskSnapshots,
+  requireSingleIdMatch,
+} from "./shared.js";
 import { getDb, readSnapshot } from "../db.js";
 import { readFileIdentity } from "../database-path.js";
 import { getStorage } from "../storage.js";
@@ -168,33 +174,6 @@ function resolveProjectMembers({
   }
 
   return { projectIds: [...projectIds], columnIds: [...columnIds], taskIds: [...taskIds] };
-}
-
-/** Deleted task snapshots recording one of the IDs or keys, newest first, with their deletion events */
-function getDeletedTaskSnapshots({ taskIds = [], taskKeys = [] }: dbActivity.TaskDeletionMatch) {
-  const ids = new Set(taskIds);
-  const keys = new Set(taskKeys);
-
-  return dbActivity.getTaskDeletionEvents({ taskIds, taskKeys }).flatMap((event) => {
-    const recorded: Array<Record<string, unknown>> =
-      event.entity_type === "task"
-        ? [{ id: event.entity_id, key: event.changes?.key, title: event.changes?.title }]
-        : Array.isArray(event.changes?.tasks)
-          ? event.changes.tasks.filter(isRecord)
-          : [];
-
-    return recorded.flatMap(({ id, key, title }) => {
-      const isMatchingSnapshot =
-        typeof id === "string" &&
-        typeof key === "string" &&
-        typeof title === "string" &&
-        (ids.has(id) || keys.has(standardizeProjectKey(key)));
-
-      return isMatchingSnapshot
-        ? [{ event, identity: { id, key, title, status: "deleted" as const } }]
-        : [];
-    });
-  });
 }
 
 /** Task keys in the stored form, such as APP-1 for app-1 */
@@ -468,6 +447,8 @@ export const activity = {
     return requireSingleIdMatch("activity", id, dbActivity.getByIdPrefix(hexPrefix));
   },
   getIds: dbActivity.getIds,
+  /** The events with the key of the task each one is about, as hooks receive them */
+  attachTaskKeys: (events: Array<Activity>) => readSnapshot(() => attachActivityTaskKeys(events)),
   getTaskIdentities: (input: string | ActivityTaskSelector) => {
     const props = validateTaskInput(
       activityListSchema,

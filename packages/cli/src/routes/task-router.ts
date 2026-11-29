@@ -81,11 +81,7 @@ import { relationRouter } from "./relation-router.js";
 import { commentRouter } from "./comment-router.js";
 import { presentRelations } from "../presentation/relation-presentation.js";
 import { presentComments } from "../presentation/comment-presentation.js";
-import {
-  abbreviateActivityIds,
-  presentActivities,
-  presentActivityRecords,
-} from "../presentation/activity-presentation.js";
+import { abbreviateActivityIds, presentActivities } from "../presentation/activity-presentation.js";
 import { formatTaskBlame } from "../presentation/task-blame-presentation.js";
 import { createColumnBoard } from "../presentation/column-presentation.js";
 import {
@@ -861,7 +857,7 @@ Examples:
           values.history === true && !isText
             ? ({
                 ...detail,
-                activity: presentActivityRecords(events),
+                activity: activity.attachTaskKeys(events),
               } satisfies PresentedTaskDetailHistory)
             : detail;
 

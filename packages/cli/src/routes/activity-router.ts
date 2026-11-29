@@ -24,11 +24,7 @@ import { parseTimestampInput } from "../timestamp-input.js";
 import { formatListContinuation } from "../list-continuation.js";
 import { diagnostic, getOutputMode, output, outputStream, quit, parseCommandArgs } from "../lib.js";
 import { followUntilStopped } from "../follow.js";
-import {
-  formatActivityList,
-  presentActivities,
-  presentActivityRecords,
-} from "../presentation/activity-presentation.js";
+import { formatActivityList, presentActivities } from "../presentation/activity-presentation.js";
 
 const changedFieldList = activityChangedFieldSchema.options.join(", ");
 const changedFieldListFormatter = new Intl.ListFormat("en-GB");
@@ -215,7 +211,7 @@ export const activityRouter = {
       };
       const presentEvents = (events: Array<Activity>) =>
         getOutputMode() === "json"
-          ? { events: presentActivityRecords(events), presented: [] }
+          ? { events: activity.attachTaskKeys(events), presented: [] }
           : { events, presented: presentActivities(events, selection) };
 
       if (values.follow === true) {
@@ -348,7 +344,7 @@ Examples:
       const { viewed, presented } = readWithActivityPresentation(activityIdSchema, id, () => {
         const event = activity.getById(id);
         return getOutputMode() === "json"
-          ? { viewed: presentActivityRecords([event])[0]!, presented: [] }
+          ? { viewed: activity.attachTaskKeys([event])[0]!, presented: [] }
           : { viewed: event, presented: presentActivities([event], { showsFullIds: true }) };
       });
       output(viewed, () => formatActivityList(presented, { showsDetails: true }));

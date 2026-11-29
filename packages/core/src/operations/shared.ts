@@ -25,7 +25,9 @@ import { descriptionSchema } from "../schemas/description.js";
 import { commentTextSchema } from "../schemas/comment.js";
 import { CLAIM_WORK_LIMIT_MS, validateTaskInput } from "../schemas/task.js";
 import { parseTaskKey, positiveIntegerPattern } from "../schemas/task.js";
+import { activityTaskIdSchema, activityTaskKeySchema } from "../schemas/activity.js";
 import { assembleSearchEntry } from "../search-entry.js";
+import { isRecord } from "./recorded-changes.js";
 
 import * as dbProject from "../db/project.js";
 import * as dbTask from "../db/task.js";
@@ -412,21 +414,97 @@ export function recordActivity(
   });
 
   if (isRecordingChange()) {
-    recordChange({ ...created, task_key: findActivityTaskKey(created) });
+    recordChange(attachActivityTaskKeys([created])[0]!);
   }
 }
 
 /**
- * The key of the task a record is about
- * Looked up while the task still exists, or `null` for other entities.
+ * Each event with the key of the task it is about, or `null` for other entities and unrecoverable keys.
+ * A valid key in the event's own create or delete snapshot comes first,
+ * then the existing task, then the newest snapshot that recorded the task's deletion.
  */
-function findActivityTaskKey(record: Activity) {
-  if (record.entity_type !== "task") {
+export function attachActivityTaskKeys(
+  events: Array<Activity>,
+): Array<Activity & { task_key: string | null }> {
+  const records = events.map((event) => ({ ...event, task_key: findSnapshotTaskKey(event) }));
+  const unresolvedIds = new Set<string>();
+  for (const record of records) {
+    const taskId = activityTaskIdSchema.safeParse(record.entity_id);
+    if (record.entity_type === "task" && record.task_key === null && taskId.success) {
+      unresolvedIds.add(taskId.data);
+    }
+  }
+
+  if (unresolvedIds.size === 0) {
+    return records;
+  }
+
+  const keys = new Map<string, string>();
+  for (const { project_key, ...row } of dbTask.getAllByIds([...unresolvedIds])) {
+    keys.set(row.id, attachTaskKey(row, project_key).key);
+  }
+
+  const deletedIds = [...unresolvedIds].filter((id) => !keys.has(id));
+  if (deletedIds.length > 0) {
+    for (const { identity } of getDeletedTaskSnapshots({ taskIds: deletedIds })) {
+      const recordedKey = activityTaskKeySchema.safeParse(identity.key);
+      if (!keys.has(identity.id) && recordedKey.success) {
+        keys.set(identity.id, recordedKey.data);
+      }
+    }
+  }
+
+  return records.map((record) => {
+    const taskId = activityTaskIdSchema.safeParse(record.entity_id);
+    const isUnresolvedTask = record.entity_type === "task" && record.task_key === null;
+    if (!isUnresolvedTask || !taskId.success) {
+      return record;
+    }
+
+    return { ...record, task_key: keys.get(taskId.data) ?? null };
+  });
+}
+
+/** A valid task key recorded in a task's create or delete snapshot */
+function findSnapshotTaskKey(event: Activity) {
+  const isTaskSnapshot =
+    event.entity_type === "task" && (event.action === "create" || event.action === "delete");
+  if (!isTaskSnapshot) {
     return null;
   }
 
-  const taskMatch = dbTask.getById(record.entity_id);
-  return taskMatch == null ? null : attachTaskKey(taskMatch).key;
+  const recordedKey = activityTaskKeySchema.safeParse(event.changes?.key);
+  return recordedKey.success ? recordedKey.data : null;
+}
+
+/** Deleted task snapshots recording one of the IDs or keys, newest first, with their deletion events */
+export function getDeletedTaskSnapshots({
+  taskIds = [],
+  taskKeys = [],
+}: dbActivity.TaskDeletionMatch) {
+  const ids = new Set(taskIds);
+  const keys = new Set(taskKeys);
+
+  return dbActivity.getTaskDeletionEvents({ taskIds, taskKeys }).flatMap((event) => {
+    const recorded: Array<Record<string, unknown>> =
+      event.entity_type === "task"
+        ? [{ id: event.entity_id, key: event.changes?.key, title: event.changes?.title }]
+        : Array.isArray(event.changes?.tasks)
+          ? event.changes.tasks.filter(isRecord)
+          : [];
+
+    return recorded.flatMap(({ id, key, title }) => {
+      const isMatchingSnapshot =
+        typeof id === "string" &&
+        typeof key === "string" &&
+        typeof title === "string" &&
+        (ids.has(id) || keys.has(standardizeProjectKey(key)));
+
+      return isMatchingSnapshot
+        ? [{ event, identity: { id, key, title, status: "deleted" as const } }]
+        : [];
+    });
+  });
 }
 
 export function recordTaskActivity(

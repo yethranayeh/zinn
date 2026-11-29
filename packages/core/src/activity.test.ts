@@ -313,6 +313,38 @@ test("explicit current-task selection includes archived tasks and reports missin
   });
 });
 
+test("task keys attach to activity events from snapshots, existing tasks and deletion history", () => {
+  runActivityCheck(({ human, agent, app, insertEvent }) => {
+    const active = task.create({ project_id: app.id, title: "Active" }, human);
+    const archived = task.create({ project_id: app.id, title: "Archived" }, human);
+    const deleted = task.create({ project_id: app.id, title: "Deleted" }, human);
+    task.edit({ taskKey: archived.key, priority: "high" }, agent);
+    task.archive(archived.key, agent);
+    task.edit({ taskKey: deleted.key, priority: "high" }, agent);
+    task.delete(deleted.key, agent);
+    const gone = project.create({ key: "GONE" }, human);
+    const inGone = task.create({ project_id: gone.id, title: "In a deleted project" }, human);
+    task.edit({ taskKey: inGone.key, priority: "low" }, agent);
+    project.delete("GONE", human);
+    const unknownId = crypto.randomUUID();
+    insertEvent({ id: crypto.randomUUID(), created_at: 1, entity_id: unknownId });
+
+    const events = activity.getAll({}).events;
+    const keys = activity.attachTaskKeys(events);
+    const keyOf = (entityId: string, action: string) => keys.find((event) => event.entity_id === entityId && event.action === action)!.task_key;
+
+    assert.deepEqual(keys.map(({ task_key, ...event }) => event), events);
+    assert.equal(keyOf(active.id, "create"), active.key);
+    assert.equal(keyOf(archived.id, "edit"), archived.key);
+    assert.equal(keyOf(deleted.id, "edit"), deleted.key);
+    assert.equal(keyOf(deleted.id, "delete"), deleted.key);
+    assert.equal(keyOf(inGone.id, "edit"), inGone.key);
+    assert.equal(keyOf(unknownId, "edit"), null);
+    assert.equal(keyOf(app.id, "create"), null);
+    assert.deepEqual(activity.attachTaskKeys([]), []);
+  });
+});
+
 test("current task identities match IDs and keys of active and archived tasks without reading history", () => {
   runActivityCheck(({ human, agent, app }) => {
     const other = project.create({ key: "OPS" }, human);

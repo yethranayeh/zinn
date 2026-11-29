@@ -16,7 +16,7 @@ Core exports the `Activity` type for a recorded event. `created_at` is in epoch 
 
 The `id` identifies the activity event itself. `actor_name` can be `null` for an unnamed agent. Optional actor metadata is `null` when absent. Payloads and IDs are preserved in full, including after deletion. Project deletion events keep the project's `entity_id`, with removed task IDs in `changes.tasks`.
 
-[Hooks](/docs/hooks) receive these same records, with the task's key added as `task_key`.
+`activity.attachTaskKeys(events)` returns the given records with `task_key` added: the key of the task each event is about, or `null` for other entities and keys that cannot be recovered. A valid key in the event's own create or delete snapshot comes first, then the existing task, then the newest recorded deletion of that task, including a project deletion. [Hooks](/docs/hooks) and the CLI's activity JSON carry the same `task_key`.
 
 ## Read and page through activity
 
