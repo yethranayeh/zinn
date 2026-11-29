@@ -67,10 +67,20 @@ test("column deletion permits no columns and task creation rolls back numbering 
     }
     assert.deepEqual(column.getTaskCountsByProjectKey("APP"), { columns: [], archivedTaskCount: 0 });
     const before = snapshot(getDb());
-    for (const columnName of [undefined, "Backlog"]) {
-      assert.throws(() => task.create({ project_id: app.id, title: "Refused", columnName }, actor),
-        (error) => error instanceof CoreError && error.facts.reason === "no_columns" &&
-          !error.message.includes("zinn"));
+    for (const [columnName, kind, facts] of [
+      [undefined, "conflict", { entity: "project", key: "APP", reason: "no_columns" }],
+      [" Backlog ", "missing", { entity: "column", key: "Backlog" }],
+    ] as const) {
+      assert.throws(
+        () => task.create({ project_id: app.id, title: "Refused", columnName }, actor),
+        (error) => {
+          assert.ok(error instanceof CoreError);
+          assert.equal(error.kind, kind);
+          assert.deepEqual(error.facts, facts);
+          assert.ok(!error.message.includes("zinn"));
+          return true;
+        },
+      );
       assert.deepEqual(snapshot(getDb()), before);
     }
     column.create({ projectKey: "APP", name: "Recovered", category: "todo" }, actor);

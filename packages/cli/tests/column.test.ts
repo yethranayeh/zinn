@@ -91,9 +91,27 @@ test("projects with no columns support reads, maintenance, recovery and deletion
     expect(failed.code).toBe(1);
     expect(failed.stdout).toBe("");
     const error = errorDocumentSchema.parse(JSON.parse(failed.stderr)).error;
-    expect(error.details).toMatchObject({ reason: "no_columns", key: "COL" });
+    expect(error).toMatchObject({
+      code: "conflict",
+      details: { entity: "project", key: "COL", reason: "no_columns" },
+    });
     expect(error.message).toContain("zinn project column create COL <name>");
     expect(error.message).toContain("--category");
+
+    const readCounts = () => withTestDb(dir, (db) => ({
+      tasks: db.query("SELECT count(*) FROM task").get(),
+      activity: db.query("SELECT count(*) FROM activity").get(),
+    }));
+    const before = readCounts();
+    const missing = await runZinn(["task", "create", "COL", "--title", "Refused", "--column", " Missing ", "--json"], dir);
+    expect(missing.code).toBe(1);
+    expect(missing.stdout).toBe("");
+    expect(errorDocumentSchema.parse(JSON.parse(missing.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "column", key: "Missing", source: "explicit" },
+    });
+    expect(readCounts()).toEqual(before);
+
     expect((await runZinn(["project", "column", "create", "--category", "todo", "COL", "Recovered"], dir)).code).toBe(0);
     const created = await runZinn(["task", "create", "COL", "--title", "Recovered", "--json"], dir);
     expect(created.code).toBe(0);

@@ -516,7 +516,8 @@ export const task = {
       }
 
       const projectColumns = dbColumn.getAllByProjectId(task.project_id);
-      if (projectColumns.length === 0) {
+      const defaultColumnMissing = task.columnName === undefined && projectColumns.length === 0;
+      if (defaultColumnMissing) {
         throw new CoreError(`Project "${project.key}" does not have any columns`, "conflict", {
           entity: "project",
           key: project.key,
