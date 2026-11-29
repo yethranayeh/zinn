@@ -48,12 +48,11 @@ import {
   output,
   outputChanges,
   quit,
-  validatePositionals,
+  parseCommandArgs,
   validateTaskKey,
   validateOrderForms,
   requireStringOption,
   renameFlag,
-  validateUniqueOptions,
 } from "../lib.js";
 import {
   resolveTextEdit,
@@ -514,15 +513,7 @@ export const taskRouter = {
       ],
     },
     run: async (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: taskInputs.create.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-      validateUniqueOptions(tokens, taskInputs.create.options);
-      validatePositionals(positionals, taskInputs.create.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, taskInputs.create);
 
       const projectChoice = chooseProjectKey(positionals[0], { required: true })!;
       const title = requireStringOption(
@@ -595,16 +586,7 @@ Examples:
     input: taskInputs.list,
     results: [jsonResult("TaskList")],
     run: (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: taskInputs.list.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-
-      validateUniqueOptions(tokens, taskInputs.list.options);
-      validatePositionals(positionals, taskInputs.list.forms[0]);
+      const { values, positionals, tokens } = parseCommandArgs(args, taskInputs.list);
 
       if (violatesConstraint(archiveConstraint, getOptionInputs(values))) {
         quit('Use either "--archived" or "--all", not both', undefined, { argument: "--archived" });
@@ -711,16 +693,7 @@ Example: zinn task list MDR --label cli`,
       jsonResult("TaskSearchResults", { kind: "booleanOption", name: "with-matches", value: true }),
     ],
     run: (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: taskInputs.search.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-
-      validateUniqueOptions(tokens, taskInputs.search.options);
-      validatePositionals(positionals, taskInputs.search.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, taskInputs.search);
 
       const query = positionals[0]!;
 
@@ -807,16 +780,7 @@ Example: zinn task search 'refinement quota' MDR --limit 5`,
     input: taskInputs.next,
     results: [jsonResult("NextTask")],
     run: (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: taskInputs.next.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-
-      validateUniqueOptions(tokens, taskInputs.next.options);
-      validatePositionals(positionals, taskInputs.next.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, taskInputs.next);
 
       const projectChoice = chooseProjectKey(positionals[0], {
         allProjects: values["all-projects"],
@@ -867,15 +831,7 @@ Examples:
     input: taskInputs.view,
     results: taskDetailResults,
     run: (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: taskInputs.view.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-      validateUniqueOptions(tokens, taskInputs.view.options);
-      validatePositionals(positionals, taskInputs.view.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, taskInputs.view);
       const taskKey = positionals[0]!;
       validateTaskKey(taskKey);
 
@@ -942,13 +898,7 @@ Examples:
     input: taskInputs.blame,
     results: [jsonResult("TaskBlame")],
     run: (args) => {
-      const { positionals } = parseArgs({
-        args,
-        options: taskInputs.blame.options,
-        allowPositionals: true,
-        strict: true,
-      });
-      validatePositionals(positionals, taskInputs.blame.forms[0]);
+      const { positionals } = parseCommandArgs(args, taskInputs.blame);
       const { blame, textOptions } = readSnapshot(() => {
         const blame = task.blame(positionals[0]!);
         if (getOutputMode() === "json") {
@@ -994,16 +944,7 @@ Example: zinn task blame MDR-1`,
     input: taskInputs.edit,
     results: [jsonResult("TaskChange")],
     run: async (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: taskInputs.edit.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-
-      validateUniqueOptions(tokens, taskInputs.edit.options);
-      validatePositionals(positionals, taskInputs.edit.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, taskInputs.edit);
 
       const taskKey = positionals[0]!;
       const fields = {
@@ -1085,15 +1026,7 @@ Examples:
     input: taskInputs.move,
     results: taskChangeResults,
     run: (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        options: taskInputs.move.options,
-        args,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-      validateUniqueOptions(tokens, taskInputs.move.options);
-      validatePositionals(positionals, taskInputs.move.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, taskInputs.move);
 
       const taskKeys = positionals.slice(0, -1);
       const targetColumn = positionals.at(-1)!;
@@ -1129,12 +1062,7 @@ Examples:
     input: taskInputs.order,
     results: taskChangeResults,
     run: (args) => {
-      const { positionals } = parseArgs({
-        options: taskInputs.order.options,
-        args,
-        allowPositionals: true,
-        strict: true,
-      });
+      const { positionals } = parseCommandArgs(args, taskInputs.order);
       const form = validateOrderForms(positionals, taskInputs.order.forms);
       const taskKeys = positionals.slice(0, form.directionIndex);
       let orders: ReturnType<typeof task.orderMany>;
@@ -1234,15 +1162,7 @@ Example: zinn task unarchive MDR-1 MDR-2`,
     input: taskInputs.claim,
     results: [jsonResult("TaskChange")],
     run: (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: taskInputs.claim.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-      validateUniqueOptions(tokens, taskInputs.claim.options);
-      validatePositionals(positionals, taskInputs.claim.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, taskInputs.claim);
 
       const lease = requireStringOption(
         taskInputs.claim.options.lease,
@@ -1340,15 +1260,7 @@ Example: zinn task release MDR-1`,
       jsonResult("TaskList", { kind: "positionalCount", name: "task-key", min: 2, max: null }),
     ],
     run: async (args: Array<string>) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: taskInputs.delete.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-      validateUniqueOptions(tokens, taskInputs.delete.options);
-      validatePositionals(positionals, taskInputs.delete.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, taskInputs.delete);
 
       const taskKeys = taskDeleteManySchema.parse(positionals);
       const taskMatches = taskKeys.map((taskKey) => task.getByKey(taskKey));
@@ -1430,27 +1342,13 @@ With --json, changed is false when none of the labels were attached.`,
 } satisfies RouteDef;
 
 function parseTaskKeys(args: Array<string>) {
-  const { positionals } = parseArgs({
-    options: taskInputs.archive.options,
-    args,
-    allowPositionals: true,
-    strict: true,
-  });
-
-  validatePositionals(positionals, taskInputs.archive.forms[0]);
+  const { positionals } = parseCommandArgs(args, taskInputs.archive);
 
   return positionals;
 }
 
 function parseClaimedTaskKey(args: Array<string>) {
-  const { positionals } = parseArgs({
-    options: taskInputs.heartbeat.options,
-    args,
-    allowPositionals: true,
-    strict: true,
-  });
-
-  validatePositionals(positionals, taskInputs.heartbeat.forms[0]);
+  const { positionals } = parseCommandArgs(args, taskInputs.heartbeat);
 
   return positionals[0]!;
 }
@@ -1470,14 +1368,7 @@ function outputClaimChange(
 }
 
 function parseTaskLabelArgs(args: string[]) {
-  const { positionals } = parseArgs({
-    options: taskInputs.label_add.options,
-    args,
-    strict: true,
-    allowPositionals: true,
-  });
-
-  validatePositionals(positionals, taskInputs.label_add.forms[0]);
+  const { positionals } = parseCommandArgs(args, taskInputs.label_add);
 
   return { taskKey: positionals[0]!, labelNames: positionals.slice(1) };
 }

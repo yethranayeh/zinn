@@ -14,9 +14,8 @@ import {
   confirmationDescription,
   quit,
   requireStringOption,
-  validatePositionals,
+  parseCommandArgs,
   validateTaskKey,
-  validateUniqueOptions,
 } from "../lib.js";
 import { currentActor } from "../actor.js";
 import {
@@ -86,16 +85,7 @@ function relationFlagSuggestions(action: "create" | "delete") {
 
 function parseRelationArgs(args: string[], action: "create" | "delete") {
   const input = relationInputs[action];
-  const { values, positionals, tokens } = parseArgs({
-    args,
-    options: input.options,
-    allowPositionals: true,
-    strict: true,
-    tokens: true,
-  });
-
-  validateUniqueOptions(tokens, input.options);
-  validatePositionals(positionals, input.forms[0]);
+  const { values, positionals } = parseCommandArgs(args, input);
 
   const type = requireStringOption(
     relationPairInput.options.type,
@@ -238,14 +228,7 @@ Example: zinn task relation create APP-1 APP-2 --type dependency`,
     input: relationInputs.list,
     results: [jsonResult("RelationList")],
     run: (args) => {
-      const { positionals } = parseArgs({
-        options: relationInputs.list.options,
-        args,
-        allowPositionals: true,
-        strict: true,
-      });
-
-      validatePositionals(positionals, relationInputs.list.forms[0]);
+      const { positionals } = parseCommandArgs(args, relationInputs.list);
 
       const taskKey = positionals[0]!;
       validateTaskKey(taskKey);

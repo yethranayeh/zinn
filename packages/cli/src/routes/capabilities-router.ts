@@ -1,9 +1,7 @@
 import type { Command } from "../types.js";
 
-import { parseArgs } from "node:util";
-
 import { generateCommandUsage, noInput } from "../input.js";
-import { getOutputMode, output, validatePositionals } from "../lib.js";
+import { getOutputMode, output, parseCommandArgs } from "../lib.js";
 import { formatCapabilities } from "../presentation/capabilities-presentation.js";
 import { jsonResult } from "../results.js";
 
@@ -14,14 +12,7 @@ export const capabilitiesCommand = {
   input: noInput,
   results: [jsonResult("Capabilities")],
   run: async (args) => {
-    const { positionals } = parseArgs({
-      options: noInput.options,
-      args,
-      strict: true,
-      allowPositionals: true,
-    });
-
-    validatePositionals(positionals, noInput.forms[0]);
+    parseCommandArgs(args, noInput);
 
     const { generateCapabilities, getCapabilitySummary } = await import("../capabilities.js");
     if (getOutputMode() === "json") {

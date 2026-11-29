@@ -2,12 +2,11 @@ import type { PresentedMigrate } from "../result-schemas.js";
 import type { Command } from "../types.js";
 
 import { jsonResult } from "../results.js";
-import { parseArgs } from "node:util";
 import { migrate, DatabaseChangeAppliedError, MigrationRefusedError } from "@zinn-dev/core";
 
 import { generateCommandUsage, noInput } from "../input.js";
 import { reportLockWait } from "../database.js";
-import { diagnostic, output, validatePositionals } from "../lib.js";
+import { diagnostic, output, parseCommandArgs } from "../lib.js";
 import packageJson from "../../package.json" with { type: "json" };
 
 export const migrateCommand = {
@@ -17,13 +16,7 @@ export const migrateCommand = {
   input: noInput,
   results: [jsonResult("Migrate")],
   run: (args) => {
-    const { positionals } = parseArgs({
-      options: noInput.options,
-      args,
-      strict: true,
-      allowPositionals: true,
-    });
-    validatePositionals(positionals, noInput.forms[0]);
+    parseCommandArgs(args, noInput);
 
     try {
       const result: PresentedMigrate = migrate.run({

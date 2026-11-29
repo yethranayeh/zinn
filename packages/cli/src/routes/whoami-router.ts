@@ -1,10 +1,8 @@
 import type { Command } from "../types.js";
 
-import { parseArgs } from "node:util";
-
 import { currentActor } from "../actor.js";
 import { generateCommandUsage, noInput } from "../input.js";
-import { output, validatePositionals } from "../lib.js";
+import { output, parseCommandArgs } from "../lib.js";
 import { formatActor, presentActor } from "../presentation/activity-presentation.js";
 import { jsonResult } from "../results.js";
 
@@ -15,13 +13,7 @@ export const whoamiCommand = {
   input: noInput,
   results: [jsonResult("Actor")],
   run: (args) => {
-    const { positionals } = parseArgs({
-      options: noInput.options,
-      args,
-      strict: true,
-      allowPositionals: true,
-    });
-    validatePositionals(positionals, noInput.forms[0]);
+    parseCommandArgs(args, noInput);
     output(presentActor(currentActor()), formatActor);
   },
   help: `${generateCommandUsage("whoami", noInput)}

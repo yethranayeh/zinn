@@ -2,11 +2,10 @@ import type { PresentedBackup } from "../result-schemas.js";
 import type { Command } from "../types.js";
 
 import { jsonResult } from "../results.js";
-import { parseArgs } from "node:util";
 import { backup } from "@zinn-dev/core";
 
 import { generateCommandUsage, noInput } from "../input.js";
-import { output, validatePositionals } from "../lib.js";
+import { output, parseCommandArgs } from "../lib.js";
 import packageJson from "../../package.json" with { type: "json" };
 
 export const backupCommand = {
@@ -17,13 +16,7 @@ export const backupCommand = {
   input: noInput,
   results: [jsonResult("Backup")],
   run: (args) => {
-    const { positionals } = parseArgs({
-      options: noInput.options,
-      args,
-      strict: true,
-      allowPositionals: true,
-    });
-    validatePositionals(positionals, noInput.forms[0]);
+    parseCommandArgs(args, noInput);
 
     const created: PresentedBackup = backup.create({ client: "cli", version: packageJson.version });
 

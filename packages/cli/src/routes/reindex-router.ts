@@ -2,12 +2,11 @@ import type { PresentedReindex } from "../result-schemas.js";
 import type { Command } from "../types.js";
 
 import { jsonResult } from "../results.js";
-import { parseArgs } from "node:util";
 import { reindex } from "@zinn-dev/core";
 
 import { reportLockWait } from "../database.js";
 import { generateCommandUsage, noInput } from "../input.js";
-import { output, validatePositionals } from "../lib.js";
+import { output, parseCommandArgs } from "../lib.js";
 
 export const reindexCommand = {
   summary:
@@ -17,13 +16,7 @@ export const reindexCommand = {
   input: noInput,
   results: [jsonResult("Reindex")],
   run: (args) => {
-    const { positionals } = parseArgs({
-      options: noInput.options,
-      args,
-      strict: true,
-      allowPositionals: true,
-    });
-    validatePositionals(positionals, noInput.forms[0]);
+    parseCommandArgs(args, noInput);
 
     const result: PresentedReindex = reindex.run({ onWait: reportLockWait });
 

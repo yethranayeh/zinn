@@ -4,7 +4,6 @@ import type { PresentedProjectView, PresentedProjectListEntry } from "../result-
 import type { ColumnCategory } from "@zinn-dev/core";
 
 import { jsonResult } from "../results.js";
-import { parseArgs } from "node:util";
 import {
   column,
   project,
@@ -27,10 +26,9 @@ import {
   output,
   outputChanges,
   quit,
-  validatePositionals,
+  parseCommandArgs,
   validateOrderForms,
   requireStringOption,
-  validateUniqueOptions,
 } from "../lib.js";
 import {
   resolveTextEdit,
@@ -270,16 +268,7 @@ export const projectRouter = {
     input: projectInputs.create,
     results: [jsonResult("Project")],
     run: async (args: Array<string>) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: projectInputs.create.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-
-      validateUniqueOptions(tokens, projectInputs.create.options);
-      validatePositionals(positionals, projectInputs.create.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, projectInputs.create);
 
       const projectKey = positionals[0]!;
       checkFieldsBeforeText(projectCreateSchema, { key: projectKey, name: values.name });
@@ -320,13 +309,7 @@ Example: zinn project create MDR --name 'Macrodata Refinement'`,
     input: projectInputs.list,
     results: [jsonResult("ProjectList")],
     run: (args: Array<string>) => {
-      const { positionals } = parseArgs({
-        options: projectInputs.list.options,
-        args,
-        allowPositionals: true,
-        strict: true,
-      });
-      validatePositionals(positionals, projectInputs.list.forms[0]);
+      parseCommandArgs(args, projectInputs.list);
 
       const projects: Array<PresentedProjectListEntry> = project
         .getAllWithTaskCounts()
@@ -349,13 +332,7 @@ Example: zinn project list`,
     input: projectInputs.view,
     results: [jsonResult("ProjectView")],
     run: (args: Array<string>) => {
-      const { positionals } = parseArgs({
-        options: projectInputs.view.options,
-        args,
-        allowPositionals: true,
-        strict: true,
-      });
-      validatePositionals(positionals, projectInputs.view.forms[0]);
+      const { positionals } = parseCommandArgs(args, projectInputs.view);
 
       const projectChoice = chooseProjectKey(positionals[0], { required: true })!;
       const projectKey = projectChoice.key;
@@ -396,16 +373,7 @@ Example: zinn project view MDR`,
     input: projectInputs.edit,
     results: [jsonResult("ProjectChange")],
     run: async (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: projectInputs.edit.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-
-      validateUniqueOptions(tokens, projectInputs.edit.options);
-      validatePositionals(positionals, projectInputs.edit.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, projectInputs.edit);
 
       const projectChoice = chooseProjectKey(positionals[0], { required: true })!;
       const expected = projectExpectations.parseValues(values);
@@ -472,15 +440,7 @@ Examples:
     input: projectInputs.delete,
     results: [jsonResult("Project")],
     run: async (args: Array<string>) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: projectInputs.delete.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-      validateUniqueOptions(tokens, projectInputs.delete.options);
-      validatePositionals(positionals, projectInputs.delete.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, projectInputs.delete);
 
       const typedProjectKey = positionals[0];
       const projectKey = resolveProjectKey(typedProjectKey, { required: true })!;
@@ -548,15 +508,7 @@ Example: zinn project delete MDR`,
       input: projectInputs.column_create,
       results: [jsonResult("Column")],
       run: (args: Array<string>) => {
-        const { values, positionals, tokens } = parseArgs({
-          options: projectInputs.column_create.options,
-          args,
-          allowPositionals: true,
-          strict: true,
-          tokens: true,
-        });
-        validateUniqueOptions(tokens, projectInputs.column_create.options);
-        validatePositionals(positionals, projectInputs.column_create.forms[0]);
+        const { values, positionals } = parseCommandArgs(args, projectInputs.column_create);
 
         const category = requireStringOption(
           projectInputs.column_create.options.category,
@@ -595,13 +547,7 @@ Example: zinn project column create MDR Boardlog --category backlog`,
       input: projectInputs.column_list,
       results: [jsonResult("ColumnList")],
       run: (args: Array<string>) => {
-        const { positionals } = parseArgs({
-          options: projectInputs.column_list.options,
-          args,
-          allowPositionals: true,
-          strict: true,
-        });
-        validatePositionals(positionals, projectInputs.column_list.forms[0]);
+        const { positionals } = parseCommandArgs(args, projectInputs.column_list);
 
         const projectChoice = chooseProjectKey(positionals[0], { required: true })!;
         const columns = readSnapshot(() => {
@@ -631,16 +577,7 @@ Example: zinn project column list MDR`,
       input: projectInputs.column_edit,
       results: [jsonResult("ColumnChange")],
       run: async (args: Array<string>) => {
-        const { values, positionals, tokens } = parseArgs({
-          args,
-          options: projectInputs.column_edit.options,
-          allowPositionals: true,
-          strict: true,
-          tokens: true,
-        });
-
-        validateUniqueOptions(tokens, projectInputs.column_edit.options);
-        validatePositionals(positionals, projectInputs.column_edit.forms[0]);
+        const { values, positionals } = parseCommandArgs(args, projectInputs.column_edit);
 
         if (violatesConstraint(columnEditConstraint, getOptionInputs(values))) {
           quit("Provide an edit flag: --name or --category", undefined, { field: [] });
@@ -699,12 +636,7 @@ Examples:
       input: projectInputs.column_order,
       results: [jsonResult("ColumnChange")],
       run: (args: Array<string>) => {
-        const { positionals } = parseArgs({
-          options: projectInputs.column_order.options,
-          args,
-          allowPositionals: true,
-          strict: true,
-        });
+        const { positionals } = parseCommandArgs(args, projectInputs.column_order);
         const form = validateOrderForms(positionals, projectInputs.column_order.forms);
         const projectKey = positionals[0]!;
         const columnName = positionals[1]!;
@@ -752,15 +684,7 @@ Example: zinn project column order MDR Review before Doing`,
       input: projectInputs.column_delete,
       results: [jsonResult("Column")],
       run: async (args) => {
-        const { values, positionals, tokens } = parseArgs({
-          args,
-          options: projectInputs.column_delete.options,
-          allowPositionals: true,
-          strict: true,
-          tokens: true,
-        });
-        validateUniqueOptions(tokens, projectInputs.column_delete.options);
-        validatePositionals(positionals, projectInputs.column_delete.forms[0]);
+        const { values, positionals } = parseCommandArgs(args, projectInputs.column_delete);
 
         const props = columnDeleteSchema.parse({
           projectKey: positionals[0],

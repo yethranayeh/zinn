@@ -2,7 +2,6 @@ import type { CommandInput, InputConstraint } from "../input.js";
 import type { RouteDef } from "../types.js";
 
 import { jsonResult } from "../results.js";
-import { parseArgs } from "node:util";
 import { comment } from "@zinn-dev/core";
 
 import {
@@ -19,8 +18,7 @@ import {
   outputChanges,
   quit,
   renameFlag,
-  validatePositionals,
-  validateUniqueOptions,
+  parseCommandArgs,
 } from "../lib.js";
 import {
   resolveTextEdit,
@@ -59,16 +57,7 @@ function requireCommentText(values: { text?: string; "text-file"?: string }) {
 }
 
 async function parseTextArgs(args: Array<string>) {
-  const { values, positionals, tokens } = parseArgs({
-    args,
-    options: commentInputs.create.options,
-    allowPositionals: true,
-    strict: true,
-    tokens: true,
-  });
-
-  validateUniqueOptions(tokens, commentInputs.create.options);
-  validatePositionals(positionals, commentInputs.create.forms[0]);
+  const { values, positionals } = parseCommandArgs(args, commentInputs.create);
   requireCommentText(values);
 
   const text = await resolveTextInput(values.text, values["text-file"], "--text");
@@ -77,16 +66,7 @@ async function parseTextArgs(args: Array<string>) {
 }
 
 async function parseCommentEditArgs(args: Array<string>) {
-  const { values, positionals, tokens } = parseArgs({
-    args,
-    options: commentInputs.edit.options,
-    allowPositionals: true,
-    strict: true,
-    tokens: true,
-  });
-
-  validateUniqueOptions(tokens, commentInputs.edit.options);
-  validatePositionals(positionals, commentInputs.edit.forms[0]);
+  const { values, positionals } = parseCommandArgs(args, commentInputs.edit);
 
   commentExpectations.parseValues(values);
   checkSingleStdinReader(values, ["--text", ...commentExpectations.textFlags]);
@@ -207,13 +187,7 @@ Example: zinn task comment create MDR-1 --text 'Ready for review'`,
     input: commentInputs.list,
     results: [jsonResult("CommentList")],
     run: (args) => {
-      const { positionals } = parseArgs({
-        options: commentInputs.list.options,
-        args,
-        allowPositionals: true,
-        strict: true,
-      });
-      validatePositionals(positionals, commentInputs.list.forms[0]);
+      const { positionals } = parseCommandArgs(args, commentInputs.list);
       output(presentComments(positionals[0]!), formatCommentList);
     },
     help: `${generateCommandUsage("task comment list", commentInputs.list)}
@@ -229,13 +203,7 @@ Example: zinn task comment list MDR-1`,
     input: commentInputs.view,
     results: [jsonResult("Comment")],
     run: (args) => {
-      const { positionals } = parseArgs({
-        options: commentInputs.view.options,
-        args,
-        allowPositionals: true,
-        strict: true,
-      });
-      validatePositionals(positionals, commentInputs.view.forms[0]);
+      const { positionals } = parseCommandArgs(args, commentInputs.view);
       output(presentComment(comment.getByKey(positionals[0]!)), (entry) =>
         formatCommentList([entry], { showsCreatedAt: false }),
       );
@@ -301,15 +269,7 @@ Examples:
     input: commentInputs.delete,
     results: [jsonResult("Comment")],
     run: async (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: commentInputs.delete.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-      validateUniqueOptions(tokens, commentInputs.delete.options);
-      validatePositionals(positionals, commentInputs.delete.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, commentInputs.delete);
 
       const commentMatch = comment.getByKey(positionals[0]!);
       const canDelete = await confirmAction(

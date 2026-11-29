@@ -5,7 +5,6 @@ import type { CommandInput } from "../input.js";
 
 import { listLimitOption, listLimitDescription, parseListLimit } from "../list-limit.js";
 import { jsonResult } from "../results.js";
-import { parseArgs } from "node:util";
 import {
   activity,
   activityActionSchema,
@@ -30,8 +29,7 @@ import {
   output,
   outputStream,
   quit,
-  validatePositionals,
-  validateUniqueOptions,
+  parseCommandArgs,
 } from "../lib.js";
 import { followUntilStopped } from "../follow.js";
 import { formatActivityList, presentActivities } from "../presentation/activity-presentation.js";
@@ -159,15 +157,7 @@ export const activityRouter = {
       jsonResult("Activity", { kind: "booleanOption", name: "follow", value: true }, "json-lines"),
     ],
     run: (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: activityInputs.list.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-      validateUniqueOptions(tokens, activityInputs.list.options);
-      validatePositionals(positionals, activityInputs.list.forms[0]);
+      const { values, tokens } = parseCommandArgs(args, activityInputs.list);
 
       const [selectorConstraint, deletedHistoryConstraint, ...followConstraints] =
         activityInputs.list.constraints;
@@ -356,14 +346,7 @@ Examples:
     input: activityInputs.view,
     results: [jsonResult("Activity")],
     run: (args) => {
-      const { positionals } = parseArgs({
-        options: activityInputs.view.options,
-        args,
-        allowPositionals: true,
-        strict: true,
-      });
-
-      validatePositionals(positionals, activityInputs.view.forms[0]);
+      const { positionals } = parseCommandArgs(args, activityInputs.view);
 
       const id = positionals[0]!;
       const { viewed, presented } = readWithActivityPresentation(activityIdSchema, id, () => {

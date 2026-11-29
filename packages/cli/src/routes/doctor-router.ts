@@ -3,11 +3,10 @@ import type { Command } from "../types.js";
 import type { SkillCopy } from "../skill-copies.js";
 
 import { homedir } from "node:os";
-import { parseArgs } from "node:util";
 import { doctor } from "@zinn-dev/core";
 
 import { generateCommandUsage, noInput } from "../input.js";
-import { output, validatePositionals } from "../lib.js";
+import { output, parseCommandArgs } from "../lib.js";
 import { jsonResult } from "../results.js";
 import { formatDoctor, presentDoctor } from "../presentation/doctor-presentation.js";
 import { describeSkillCopy } from "../presentation/skill-status-presentation.js";
@@ -77,13 +76,7 @@ export const doctorCommand = {
   input: noInput,
   results: [{ ...jsonResult("Doctor"), findingsExitCode: 1 }],
   run: (args) => {
-    const { positionals } = parseArgs({
-      options: noInput.options,
-      args,
-      strict: true,
-      allowPositionals: true,
-    });
-    validatePositionals(positionals, noInput.forms[0]);
+    parseCommandArgs(args, noInput);
     const report = presentDoctor(doctor.check(), checkAgentSkill());
     output(report, formatDoctor);
 

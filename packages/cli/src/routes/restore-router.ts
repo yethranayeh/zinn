@@ -2,7 +2,6 @@ import type { PresentedRestore } from "../result-schemas.js";
 import type { Command } from "../types.js";
 import type { CommandInput } from "../input.js";
 
-import { parseArgs } from "node:util";
 import { resolve } from "node:path";
 import {
   backup,
@@ -20,8 +19,7 @@ import {
   askConfirmation,
   diagnostic,
   output,
-  validatePositionals,
-  validateUniqueOptions,
+  parseCommandArgs,
 } from "../lib.js";
 import packageJson from "../../package.json" with { type: "json" };
 
@@ -45,15 +43,7 @@ export const restoreCommand = {
   input: restoreInputs.command,
   results: [jsonResult("Restore")],
   run: async (args) => {
-    const { positionals, values, tokens } = parseArgs({
-      args,
-      strict: true,
-      allowPositionals: true,
-      tokens: true,
-      options: restoreInputs.command.options,
-    });
-    validateUniqueOptions(tokens, restoreInputs.command.options);
-    validatePositionals(positionals, restoreInputs.command.forms[0]);
+    const { positionals, values } = parseCommandArgs(args, restoreInputs.command);
 
     const path = resolve(positionals[0]!);
     const storage = getBackupStorage();

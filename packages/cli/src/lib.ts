@@ -1,5 +1,5 @@
 import type { ParseArgsOptionsConfig } from "node:util";
-import type { InputForm, InputOptions, InputOption } from "./input.js";
+import type { CommandInput, InputForm, InputOptions, InputOption } from "./input.js";
 import type { ErrorCode, ErrorDetails } from "./errors.js";
 
 import { basename } from "node:path";
@@ -27,6 +27,16 @@ import { formatParserReasonPreview } from "./presentation/description-presentati
 import { writeRunRecord } from "./telemetry.js";
 
 type ParsedTokens = NonNullable<ReturnType<typeof parseArgs>["tokens"]>;
+/** What strict parseArgs with tokens returns for these options */
+type ParsedCommandArgs<Options extends ParseArgsOptionsConfig> = ReturnType<
+  typeof parseArgs<{
+    args: Array<string>;
+    options: Options;
+    allowPositionals: true;
+    strict: true;
+    tokens: true;
+  }>
+>;
 type OutputMode = "text" | "json";
 
 let outputMode: OutputMode = "text";
@@ -382,6 +392,32 @@ export function validateUniqueOptions(tokens: ParsedTokens, options: InputOption
 
     parsedArgs.add(token.name);
   }
+}
+
+/**
+ * Parses a command's words strictly against its input, then rejects repeated singular options.
+ * A single form also checks the positionals. With several forms the caller selects one.
+ */
+export function parseCommandArgs<Input extends CommandInput & { options: ParseArgsOptionsConfig }>(
+  args: Array<string>,
+  input: Input,
+): ParsedCommandArgs<Input["options"]> {
+  const parsed = parseArgs({
+    args,
+    options: input.options,
+    allowPositionals: true,
+    strict: true,
+    tokens: true,
+  });
+  validateUniqueOptions(parsed.tokens, input.options);
+
+  const [onlyForm] = input.forms;
+  if (onlyForm !== undefined && input.forms.length === 1) {
+    validatePositionals(parsed.positionals, onlyForm);
+  }
+
+  // TypeScript widens the result inside this generic function, but callers get the precise type.
+  return parsed as ParsedCommandArgs<Input["options"]>;
 }
 
 /** The choices a positional accepts; positionals without choices contribute never. */

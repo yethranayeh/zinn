@@ -5,7 +5,6 @@ import type { CommandInput } from "../input.js";
 
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
-import { parseArgs } from "node:util";
 
 import { CliError } from "../errors.js";
 
@@ -14,8 +13,7 @@ import {
   diagnostic,
   getOutputMode,
   output,
-  validatePositionals,
-  validateUniqueOptions,
+  parseCommandArgs,
 } from "../lib.js";
 import { jsonResult } from "../results.js";
 import {
@@ -52,16 +50,7 @@ const skillInputs = {
 
 /** Parses the shared skill command arguments and says whether the command targets the current folder */
 function parseSkillScope(args: Array<string>) {
-  const { positionals, values, tokens } = parseArgs({
-    options: skillScopeInput.options,
-    args,
-    strict: true,
-    allowPositionals: true,
-    tokens: true,
-  });
-
-  validateUniqueOptions(tokens, skillScopeInput.options);
-  validatePositionals(positionals, skillScopeInput.forms[0]);
+  const { values } = parseCommandArgs(args, skillScopeInput);
 
   return values.project === true;
 }
@@ -174,13 +163,7 @@ With --json, the skills CLI's output is reported as notices: on stderr after the
     input: noInput,
     results: [jsonResult("SkillStatus")],
     run: (args) => {
-      const { positionals } = parseArgs({
-        options: noInput.options,
-        args,
-        strict: true,
-        allowPositionals: true,
-      });
-      validatePositionals(positionals, noInput.forms[0]);
+      parseCommandArgs(args, noInput);
       const workingFolder = process.cwd();
       const status = presentSkillStatus(
         findSkillCopies(homedir(), workingFolder),

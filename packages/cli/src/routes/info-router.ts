@@ -1,11 +1,10 @@
 import type { Command } from "../types.js";
 
 import { jsonResult } from "../results.js";
-import { parseArgs } from "node:util";
 import { info } from "@zinn-dev/core";
 
 import { generateCommandUsage, noInput } from "../input.js";
-import { output, validatePositionals } from "../lib.js";
+import { output, parseCommandArgs } from "../lib.js";
 import { formatInfo, presentInfo } from "../presentation/info-presentation.js";
 
 export const infoCommand = {
@@ -16,13 +15,7 @@ export const infoCommand = {
   input: noInput,
   results: [jsonResult("Info")],
   run: (args) => {
-    const { positionals } = parseArgs({
-      options: noInput.options,
-      args,
-      strict: true,
-      allowPositionals: true,
-    });
-    validatePositionals(positionals, noInput.forms[0]);
+    parseCommandArgs(args, noInput);
     output(presentInfo(info.get()), formatInfo);
   },
   help: `${generateCommandUsage("info", noInput)}

@@ -2,7 +2,6 @@ import type { CommandInput, InputOption } from "../input.js";
 import type { RouteDef } from "../types.js";
 
 import { jsonResult } from "../results.js";
-import { parseArgs } from "node:util";
 import {
   label,
   labelColorSchema,
@@ -19,8 +18,7 @@ import {
   dashValueHelp,
   output,
   outputChanges,
-  validatePositionals,
-  validateUniqueOptions,
+  parseCommandArgs,
 } from "../lib.js";
 import {
   resolveTextEdit,
@@ -125,16 +123,7 @@ export const labelRouter = {
     input: labelInputs.create,
     results: [jsonResult("Label")],
     run: async (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: labelInputs.create.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-
-      validateUniqueOptions(tokens, labelInputs.create.options);
-      validatePositionals(positionals, labelInputs.create.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, labelInputs.create);
 
       checkFieldsBeforeText(labelCreateSchema, { name: positionals[0], color: values.color });
       const description = await resolveTextInput(
@@ -175,13 +164,7 @@ Example: zinn label create bug --description 'Unexpected behavior' --color red`,
     input: labelInputs.list,
     results: [jsonResult("LabelList")],
     run: (args) => {
-      const { positionals } = parseArgs({
-        options: labelInputs.list.options,
-        args,
-        strict: true,
-        allowPositionals: true,
-      });
-      validatePositionals(positionals, labelInputs.list.forms[0]);
+      parseCommandArgs(args, labelInputs.list);
 
       output(label.getAll().map(presentLabel), (entries) =>
         formatLabelList(entries, { showsDescriptionPreview: true }),
@@ -200,13 +183,7 @@ Use label view <name> for the full description. --json keeps the full text.`,
     input: labelInputs.view,
     results: [jsonResult("Label")],
     run: (args) => {
-      const { positionals } = parseArgs({
-        args,
-        options: labelInputs.view.options,
-        strict: true,
-        allowPositionals: true,
-      });
-      validatePositionals(positionals, labelInputs.view.forms[0]);
+      const { positionals } = parseCommandArgs(args, labelInputs.view);
 
       const props = labelDeleteSchema.parse({ name: positionals[0] });
       const labelMatch = label.getByName(props.name);
@@ -234,16 +211,7 @@ Example: zinn label view bug`,
     input: labelInputs.edit,
     results: [jsonResult("LabelChange")],
     run: async (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: labelInputs.edit.options,
-        allowPositionals: true,
-        strict: true,
-        tokens: true,
-      });
-
-      validateUniqueOptions(tokens, labelInputs.edit.options);
-      validatePositionals(positionals, labelInputs.edit.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, labelInputs.edit);
 
       const expected = labelExpectations.parseValues(values);
       checkFieldsBeforeText(labelEditSchema, {
@@ -305,16 +273,7 @@ Examples:
     input: labelInputs.delete,
     results: [jsonResult("Label")],
     run: async (args) => {
-      const { values, positionals, tokens } = parseArgs({
-        args,
-        options: labelInputs.delete.options,
-        strict: true,
-        allowPositionals: true,
-        tokens: true,
-      });
-
-      validateUniqueOptions(tokens, labelInputs.delete.options);
-      validatePositionals(positionals, labelInputs.delete.forms[0]);
+      const { values, positionals } = parseCommandArgs(args, labelInputs.delete);
 
       const props = labelDeleteSchema.parse({ name: positionals[0] });
       const labelMatch = label.getByName(props.name);
