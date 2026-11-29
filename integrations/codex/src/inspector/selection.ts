@@ -17,10 +17,11 @@ import { join } from "node:path";
 import { argvKeys } from "../shared/keys";
 import { resolveChat } from "./references";
 import { readTask } from "./task-reader";
+import { presentInspectorClaim, type InspectorClaim } from "./claims";
 
 type SelectionSettings = Pick<Settings, "store" | "dataDirectory">;
 export type SelectionContext = { scope: string | null; warning?: string };
-export type InspectorRead = TaskRead & { selection: SelectionContext };
+export type InspectorRead = TaskRead & { selection: SelectionContext; claim: InspectorClaim | null };
 export type SelectionSave = { saved: boolean; warning?: string };
 
 // A selection record contains only a format version and one task key.
@@ -108,7 +109,11 @@ export async function readInspectorTask(
     rawKey === undefined ? readSelection(settings, context) : context;
   const key = rawKey ?? restored.key;
   const result = await readTask(settings, key, reader, signal);
-  return { ...result, selection: { scope: restored.scope, warning: restored.warning } };
+  return {
+    ...result,
+    claim: presentInspectorClaim(result.task?.claim, resolveChat(metadata).session),
+    selection: { scope: restored.scope, warning: restored.warning },
+  };
 }
 
 export function rememberSelection(

@@ -7,6 +7,8 @@ import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { packageIntegration } from "../package";
+import type { RecentRead } from "../src/inspector/references";
+import type { InspectorRead } from "../src/inspector/selection";
 import { INSPECTOR_VERSION } from "../src/runtime";
 import { EVENTS } from "../src/hooks/observe";
 import { CODEX_CLIENT, MINIMUM_CLI_VERSION } from "../src/shared/cli";
@@ -62,6 +64,107 @@ async function connect(config = context.config, overrides: NodeJS.ProcessEnv = {
     }
     return client;
 }
+
+test("packaged inspector scopes claims by the CLI holder and the selected store", async () => {
+    const firstStore = join(context.directory, "claim-store-one");
+    const secondStore = join(context.directory, "claim-store-two");
+    const chatOne = { thread_id: "claim-chat-one" };
+    const chatTwo = { threadId: "claim-chat-two" };
+    const delegatedThread = "claim-child";
+    const chatOneSession = { CODEX_SESSION_ID: chatOne.thread_id };
+    const chatTwoThread = { CODEX_THREAD_ID: chatTwo.threadId };
+    const delegated = { ...chatOneSession, CODEX_THREAD_ID: delegatedThread };
+    const cliAs = (store: string, identity: NodeJS.ProcessEnv, args: string[]) => {
+        const result = Bun.spawnSync(["node", cliPath, ...args, "--json"], {
+            env: { ...context.env, ZINN_DIR: store, ...identity },
+        });
+        expect(result.exitCode, result.stderr.toString()).toBe(0);
+        return JSON.parse(result.stdout.toString());
+    };
+    expect(cliAs(firstStore, delegated, ["whoami"])).toMatchObject({
+        actor_kind: "agent", actor_session_id: chatOne.thread_id, actor_thread_id: delegatedThread,
+    });
+
+    for (const store of [firstStore, secondStore]) {
+        mkdirSync(store);
+        context.cli(["project", "create", "OWN"], store);
+        context.cli(["task", "create", "OWN", "--title", "Matching key"], store);
+    }
+    for (const title of ["Session-only claim", "Human claim", "Thread does not override session", "Unclaimed"]) {
+        context.cli(["task", "create", "OWN", "--title", title], firstStore);
+    }
+    context.cli(["project", "create", "SIDE"], firstStore);
+    context.cli(["task", "create", "SIDE", "--title", "Unmentioned outside the default project"], firstStore);
+    writeFileSync(join(firstStore, "settings.json"), JSON.stringify({ defaultProject: "OWN" }));
+    for (const [key, env] of [
+        ["OWN-1", delegated],
+        ["OWN-2", { ...chatOneSession, CODEX_SANDBOX: "seatbelt" }],
+        ["OWN-3", {}],
+        ["OWN-4", { CODEX_SESSION_ID: chatTwo.threadId, CODEX_THREAD_ID: chatOne.thread_id }],
+        ["SIDE-1", { CODEX_THREAD_ID: chatOne.thread_id }],
+    ] as const) {
+        cliAs(firstStore, env, ["task", "claim", key, "--lease", "1h"]);
+    }
+    cliAs(secondStore, chatTwoThread, ["task", "claim", "OWN-1", "--lease", "1h"]);
+    persist(context.settings.dataDirectory, {
+        version: 1, session: chatOne.thread_id, ts: new Date().toISOString(), replyFailedStore: null,
+        references: ["OWN-1", "OWN-2", "OWN-3", "OWN-4", "OWN-5"].map((key) => ({ key, source: "argv", store: firstStore })),
+    });
+
+    const read = async (client: Client, name: string, args: Record<string, string>, metadata?: Record<string, string>) =>
+        (await client.callTool({ name, arguments: args, _meta: metadata })).structuredContent;
+    const recent = async (client: Client, metadata?: Record<string, string>) =>
+        await read(client, "recent_tasks", {}, metadata) as RecentRead;
+    const inspect = async (client: Client, metadata?: Record<string, string>) =>
+        await read(client, "inspect_task", { key: "OWN-1" }, metadata) as InspectorRead;
+    const options = join(context.directory, "claim-options.json");
+    const cliLog = join(context.directory, "claim-list-argv.jsonl");
+    const cliWrapper = join(context.directory, "claim-cli.mjs");
+    writeFileSync(cliWrapper, `import { appendFileSync } from 'node:fs';
+appendFileSync(${JSON.stringify(cliLog)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+await import(${JSON.stringify(pathToFileURL(cliPath).href)});`);
+    writeFileSync(options, JSON.stringify({ ...context.settings, store: firstStore, cli: ["node", cliWrapper] }));
+    const first = await connect(options);
+    try {
+        writeFileSync(cliLog, "");
+        const firstRead = await recent(first, chatOne);
+        expect(firstRead.store).toBe(firstStore);
+        expect(firstRead.held.map(({ key }) => key).sort()).toEqual(["OWN-1", "OWN-2", "SIDE-1"]);
+        expect(firstRead.references.map(({ task }) => [task?.key, task?.claim?.ownership])).toEqual([
+            ["OWN-1", "chat"], ["OWN-2", "chat"], ["OWN-3", "other"], ["OWN-4", "other"], ["OWN-5", undefined],
+        ]);
+        expect(readFileSync(cliLog, "utf8").trim().split("\n").map((line) => JSON.parse(line))).toEqual([
+            ["--version"], ["task", "list", "--all", "--all-projects", "--json"],
+        ]);
+        const secondRead = await recent(first, chatTwo);
+        expect(secondRead).toMatchObject({ kind: "no_feed", references: [], held: [{ key: "OWN-4" }] });
+        expect((await recent(first, { thread_id: delegatedThread })).held).toEqual([]);
+        const detail = await inspect(first, chatOne);
+        expect(detail.claim).toMatchObject({
+            ownership: "chat", sessionId: chatOne.thread_id, threadId: delegatedThread,
+            claimedAt: detail.task?.claim?.claimed_at, expiresAt: detail.task?.claim?.expires_at,
+        });
+        for (const metadata of [undefined, { ...chatOne, ...chatTwo }]) {
+            expect((await recent(first, metadata)).held).toEqual([]);
+            expect(await inspect(first, metadata)).toMatchObject({
+                kind: "ready", claim: { ownership: "unknown", holder: "codex (agent)" },
+            });
+        }
+    } finally {
+        await first.close();
+    }
+
+    writeFileSync(options, JSON.stringify({ ...context.settings, store: secondStore }));
+    const second = await connect(options);
+    try {
+        expect(await recent(second, chatOne)).toMatchObject({ store: secondStore, held: [] });
+        expect(await inspect(second, chatOne)).toMatchObject({ claim: { ownership: "other" } });
+        expect((await recent(second, chatTwo)).held.map(({ key }) => key)).toEqual(["OWN-1"]);
+    } finally {
+        await second.close();
+    }
+}, 30_000);
+
 test("relocated panel loads fixed-home options and preserves an explicit inspector store", async () => {
     const home = join(context.directory, "canonical-options-home");
     const unrelatedStore = join(context.directory, "canonical-options-unselected-store");

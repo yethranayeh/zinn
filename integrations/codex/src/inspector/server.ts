@@ -206,9 +206,9 @@ registerAppTool(
   server,
   "recent_tasks",
   {
-    title: "Recent tasks in this chat",
+    title: "Observed and held tasks in this chat",
     description:
-      "Read this chat's observed task references from host request metadata and the selected local database.",
+      "Read this chat's observed task references and live claims in the selected local database.",
     inputSchema: {},
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: { ui: { visibility: ["app"] } },

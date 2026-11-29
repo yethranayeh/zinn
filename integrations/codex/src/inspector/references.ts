@@ -4,16 +4,22 @@ import type { CliReader } from "../shared/cli";
 
 import { readFeed } from "../shared/feed";
 import { readTaskList } from "../shared/cli";
+import { isLiveClaim, presentInspectorClaim, type InspectorClaim } from "./claims";
+
+type TaskSummary = Pick<PresentedTask, "key" | "title" | "column" | "status"> & {
+  claim: InspectorClaim | null;
+};
 
 type ReadReference = {
   key: string;
   source: string | null;
-  task?: Pick<PresentedTask, "key" | "title" | "column" | "status">;
+  task?: TaskSummary;
 };
 export type RecentRead = {
   kind: "ready" | "absent_metadata" | "conflicting_metadata" | "no_feed" | "error";
   store: string;
   references: Array<ReadReference>;
+  held: Array<TaskSummary>;
   incomplete: number;
   atCapacity: boolean;
   replyFailures?: number;
@@ -43,7 +49,7 @@ export async function readRecent(
   metadata?: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<RecentRead> {
-  const empty = { store: settings.store, references: [], incomplete: 0, atCapacity: false };
+  const empty = { store: settings.store, references: [], held: [], incomplete: 0, atCapacity: false };
   const binding = resolveChat(metadata);
 
   if (binding.session === undefined) {
@@ -53,49 +59,42 @@ export async function readRecent(
     };
   }
 
+  let result: RecentRead;
   try {
     const feed = readFeed(settings.dataDirectory, binding.session, settings.store);
-    if (!feed.present) {
-      return { ...empty, kind: "no_feed" };
-    }
-
-    const result = {
+    result = {
       ...empty,
+      kind: feed.present ? "ready" : "no_feed",
       references: feed.references,
       incomplete: feed.incomplete,
       atCapacity: feed.atCapacity,
       replyFailures: feed.replyFailures,
     };
+  } catch {
+    result = { ...empty, kind: "error", error: "Could not read this chat's observed references." };
+  }
 
-    if (feed.references.length === 0) {
-      return { ...result, kind: "ready" };
-    }
-
-    const tasks = await readTaskList(reader, signal);
-    if (!tasks.ok || !Array.isArray(tasks.value)) {
-      return {
-        ...result,
-        kind: "error",
-        error: tasks.ok ? "Unexpected task list from Zinn." : tasks.error,
-      };
-    }
-
-    const byKey = new Map<string, PresentedTask>(tasks.value.map((task) => [task.key, task]));
+  const tasks = await readTaskList(reader, signal, { allProjects: true });
+  if (!tasks.ok || !Array.isArray(tasks.value)) {
     return {
       ...result,
-      kind: "ready",
-      references: feed.references.map(({ key, source }) => {
-        const task = byKey.get(key);
-        return {
-          key,
-          source,
-          task: task
-            ? { key: task.key, title: task.title, column: task.column, status: task.status }
-            : undefined,
-        };
-      }),
+      kind: "error",
+      error: tasks.ok ? "Unexpected task list from Zinn." : tasks.error,
     };
-  } catch {
-    return { ...empty, kind: "error", error: "Could not read this chat's observed references." };
   }
+
+  const now = Date.now();
+  const byKey = new Map<string, TaskSummary>();
+  for (const { key, title, column, status, claim } of tasks.value) {
+    const summary = { key, title, column, status, claim: presentInspectorClaim(claim, binding.session) };
+    byKey.set(key, summary);
+    if (isLiveClaim(summary.claim, now) && summary.claim.ownership === "chat") {
+      result.held.push(summary);
+    }
+  }
+  result.references = result.references.map((reference) => ({
+    ...reference,
+    task: byKey.get(reference.key),
+  }));
+  return result;
 }

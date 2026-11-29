@@ -209,6 +209,14 @@ export function createCliReader(
   };
 }
 
-export function readTaskList(reader: CliReader, signal?: AbortSignal) {
-  return reader.run<Array<PresentedTask>>(["task", "list", "--all"], signal);
+export function readTaskList(
+  reader: CliReader,
+  signal?: AbortSignal,
+  { allProjects = false } = {},
+) {
+  const args = ["task", "list", "--all"];
+  if (allProjects) {
+    args.push("--all-projects");
+  }
+  return reader.run<Array<PresentedTask>>(args, signal);
 }

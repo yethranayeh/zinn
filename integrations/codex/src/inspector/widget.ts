@@ -10,6 +10,7 @@ import type { PresentedTaskDetail } from "../../../../packages/cli/src/result-sc
 
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import { INSPECTOR_VERSION, RECENT_POLL_MS } from "../runtime";
+import { isLiveClaim, type InspectorClaim } from "./claims";
 import {
   EDIT_FIELDS,
   applyConflictChoices,
@@ -32,6 +33,8 @@ const recentList = document.querySelector<HTMLElement>("#recent-list")!;
 const recentStatus = document.querySelector<HTMLElement>("#recent-status")!;
 const recentCount = document.querySelector<HTMLElement>("#recent-count")!;
 const referencesToggle = document.querySelector<HTMLButtonElement>("#references-toggle")!;
+const held = document.querySelector<HTMLElement>("#held")!;
+const heldList = document.querySelector<HTMLElement>("#held-list")!;
 const discardPrompt = document.querySelector<HTMLElement>("#discard-prompt")!;
 const keepEditing = document.querySelector<HTMLButtonElement>("#keep-editing")!;
 // Keep the selected task near the lookup even when a chat has many references.
@@ -45,10 +48,13 @@ let disposed = false;
 let recentLoading = false;
 let recentPending = false;
 let recentVersion = 0;
-let referenceSignature = "";
+let taskLinksSignature = "";
 let referencesExpanded = false;
 let moving = false;
 let polling: ReturnType<typeof setInterval> | undefined;
+let claimExpiry: ReturnType<typeof setTimeout> | undefined;
+let recentValue: RecentRead | undefined;
+let detailClaim: InspectorClaim | null = null;
 let selectionSave = Promise.resolve();
 let selectionIntentVersion = 0;
 let draft: { form: HTMLFormElement; changes(): TaskEdits } | undefined;
@@ -83,7 +89,9 @@ document.querySelector("#discard-changes")!.addEventListener("click", () => {
 });
 
 function markSelection() {
-  for (const button of recentList.querySelectorAll<HTMLButtonElement>("button")) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "#recent-list button, #held-list button",
+  )) {
     button.setAttribute("aria-current", String(button.dataset.key === selected));
   }
 }
@@ -106,6 +114,7 @@ function showReferences() {
 }
 
 function renderRecent(value: RecentRead) {
+  recentValue = value;
   const messages: Record<RecentRead["kind"], string> = {
     ready: value.references.length
       ? "Observed CLI calls, dispatches and completed replies."
@@ -133,71 +142,130 @@ function renderRecent(value: RecentRead) {
 
   recentStatus.textContent = [messages[value.kind], ...warnings].join(" ");
   recentCount.textContent = value.references.length ? String(value.references.length) : "";
-  const signature = JSON.stringify([value.kind === "ready", value.references]);
-  if (signature === referenceSignature) {
-    return;
-  }
+  updateClaimDisplays();
+}
 
-  referenceSignature = signature;
-  const focused = document.activeElement as HTMLElement | null;
-  const hadReferenceFocus =
-    focused !== null && (recentList.contains(focused) || focused === referencesToggle);
+type TaskLinkRow = {
+  key: string;
+  title: string;
+  meta?: string;
+  ownership?: InspectorClaim["ownership"];
+};
+
+const claimMarks = {
+  chat: { symbol: "◆", label: "Live claim held by this chat" },
+  other: { symbol: "◇", label: "Live claim held by another holder" },
+  unknown: { symbol: "◇", label: "Live claim" },
+};
+
+function renderTaskLinks(list: HTMLElement, rows: TaskLinkRow[]) {
   const existing = new Map(
-    [...recentList.querySelectorAll<HTMLButtonElement>("button")].map((button) => [
+    [...list.querySelectorAll<HTMLButtonElement>("button")].map((button) => [
       button.dataset.key!,
       button,
     ]),
   );
-  const retained = new Set<string>();
-  value.references.forEach((reference, index) => {
-    const task = reference.task;
-    const missing = value.kind === "ready" && task === undefined;
-    const state = task
-      ? task.status === "Archived"
-        ? "Archived"
-        : task.column
-      : missing
-        ? "Not in this store"
-        : "Cannot verify";
-    let button = existing.get(reference.key);
+  rows.forEach(({ key, title, meta, ownership }, index) => {
+    let button = existing.get(key);
     if (!button) {
       button = template<HTMLButtonElement>("reference-template");
-      button.dataset.key = reference.key;
+      button.dataset.key = key;
       button.addEventListener("click", () => {
-        void openTask(reference.key, { focusHeading: true, remember: true });
+        void openTask(key, { focusHeading: true, remember: true });
       });
     }
-    button.querySelector<HTMLElement>("[data-key]")!.textContent = reference.key;
-    button.querySelector<HTMLElement>("[data-title]")!.textContent = task?.title ?? state;
+    button.querySelector<HTMLElement>("[data-key]")!.textContent = key;
+    button.querySelector<HTMLElement>("[data-title]")!.textContent = title;
     const metadata = button.querySelector<HTMLElement>("[data-meta]")!;
-    metadata.textContent = state;
-    metadata.hidden = task === undefined;
-    button.title = task?.title ?? state;
-    retained.add(reference.key);
-    if (recentList.children[index] !== button) {
-      recentList.insertBefore(button, recentList.children[index] ?? null);
+    metadata.textContent = meta ?? "";
+    metadata.hidden = meta === undefined;
+    const mark = button.querySelector<HTMLElement>("[data-claim-mark]")!;
+    const presentation = ownership === undefined ? undefined : claimMarks[ownership];
+    mark.hidden = presentation === undefined;
+    mark.querySelector<HTMLElement>("[aria-hidden]")!.textContent = presentation?.symbol ?? "";
+    mark.querySelector<HTMLElement>(".sr-only")!.textContent = presentation?.label ?? "";
+    mark.title = presentation?.label ?? "";
+    button.title = title;
+    existing.delete(key);
+    if (list.children[index] !== button) {
+      list.insertBefore(button, list.children[index] ?? null);
     }
   });
-  for (const [key, button] of existing) {
-    if (!retained.has(key)) {
-      button.remove();
-    }
+  for (const button of existing.values()) {
+    button.remove();
   }
-  const focusedBeyondCollapsedList =
-    hadReferenceFocus &&
-    focused.isConnected &&
-    [...recentList.children].indexOf(focused) >= COLLAPSED_REFERENCE_COUNT;
-  if (focusedBeyondCollapsedList) {
+}
+
+function renderRecentAndHeld(value: RecentRead, now: number) {
+  const referenceRows = value.references.map(({ key, task }): TaskLinkRow => ({
+    key,
+    title: task?.title ?? (value.kind === "ready" ? "Not in this store" : "Cannot verify"),
+    meta: task?.status === "Archived" ? "Archived" : task?.column,
+    ownership: isLiveClaim(task?.claim, now) ? task.claim.ownership : undefined,
+  }));
+  const heldRows = value.held
+    .filter((task) => isLiveClaim(task.claim, now))
+    .map(({ key, title }): TaskLinkRow => ({ key, title }));
+  const signature = JSON.stringify([referenceRows, heldRows]);
+  if (signature === taskLinksSignature) {
+    return;
+  }
+  taskLinksSignature = signature;
+
+  const focused = document.activeElement as HTMLElement;
+  const focusedReference = recentList.contains(focused);
+  const focusedHeld = heldList.contains(focused);
+  const hadListFocus = (focusedReference || focusedHeld || focused === referencesToggle) &&
+    document.hasFocus();
+  renderTaskLinks(recentList, referenceRows);
+  renderTaskLinks(heldList, heldRows);
+  held.hidden = heldRows.length === 0;
+  if (focusedReference && [...recentList.children].indexOf(focused) >= COLLAPSED_REFERENCE_COUNT) {
     referencesExpanded = true;
   }
   showReferences();
   markSelection();
-  if (hadReferenceFocus && document.hasFocus() && document.activeElement === document.body) {
+  if (hadListFocus && document.activeElement === document.body) {
     if (focused.isConnected && !focused.hidden) {
       focused.focus({ preventScroll: true });
     } else {
-      recentStatus.focus({ preventScroll: true });
+      const equivalent = focusedHeld
+        ? [...recentList.querySelectorAll<HTMLButtonElement>("button")]
+            .find((button) => button.dataset.key === focused.dataset.key && !button.hidden)
+        : undefined;
+      (equivalent ?? recentStatus).focus({ preventScroll: true });
     }
+  }
+}
+
+function updateClaimDisplays() {
+  clearTimeout(claimExpiry);
+  if (disposed || document.hidden) {
+    return;
+  }
+
+  const now = Date.now();
+  if (recentValue) {
+    renderRecentAndHeld(recentValue, now);
+  }
+  const expiryLabel = detail.querySelector<HTMLElement>("[data-expiry-label]");
+  if (detailClaim && expiryLabel) {
+    expiryLabel.textContent = isLiveClaim(detailClaim, now) ? "Expires" : "Expired";
+  }
+
+  let nextExpiry = Infinity;
+  const claims = [
+    detailClaim,
+    ...(recentValue?.references.map(({ task }) => task?.claim) ?? []),
+    ...(recentValue?.held.map(({ claim }) => claim) ?? []),
+  ];
+  for (const claim of claims) {
+    if (isLiveClaim(claim, now)) {
+      nextExpiry = Math.min(nextExpiry, claim.expiresAt);
+    }
+  }
+  if (Number.isFinite(nextExpiry)) {
+    claimExpiry = setTimeout(updateClaimDisplays, Math.max(0, nextExpiry - Date.now()));
   }
 }
 
@@ -230,6 +298,7 @@ async function refreshRecent() {
         kind: "error",
         store: "",
         references: [],
+        held: [],
         incomplete: 0,
         atCapacity: false,
         error: String(error),
@@ -247,6 +316,7 @@ async function refreshRecent() {
 function stopPolling() {
   recentVersion++;
   clearInterval(polling);
+  clearTimeout(claimExpiry);
   polling = undefined;
 }
 
@@ -255,6 +325,7 @@ function startPolling() {
     return;
   }
   stopPolling();
+  updateClaimDisplays();
   void refreshRecent();
   polling = setInterval(() => {
     void refreshRecent();
@@ -393,7 +464,12 @@ function renderMove(task: PresentedTaskDetail, container: HTMLElement) {
   })();
 }
 
-function renderTaskContents(article: HTMLElement, task: PresentedTaskDetail, fetchedAt: string) {
+function renderTaskContents(
+  article: HTMLElement,
+  task: PresentedTaskDetail,
+  fetchedAt: string,
+  claim: InspectorClaim | null,
+) {
   article.querySelector<HTMLElement>("[data-task-key]")!.textContent = task.key;
   article.querySelector<HTMLElement>("h1")!.textContent = task.title;
   article.querySelector<HTMLElement>("[data-column]")!.textContent = task.column;
@@ -406,6 +482,28 @@ function renderTaskContents(article: HTMLElement, task: PresentedTaskDetail, fet
     task.description ?? "No description.";
   article.querySelector<HTMLElement>("[data-read-time]")!.textContent =
     `Read at ${new Date(fetchedAt).toLocaleTimeString()}`;
+
+  detailClaim = claim;
+  article.querySelector<HTMLElement>("[data-claim]")!.hidden = !claim;
+  if (claim) {
+    const chatLabel = claim.ownership === "chat" ? " · This chat" : "";
+    article.querySelector<HTMLElement>("[data-claim-holder]")!.textContent = claim.holder + chatLabel;
+    const identity = article.querySelector<HTMLElement>("[data-claim-identity]")!;
+    identity.hidden = claim.sessionId === null && claim.threadId === null;
+    identity.textContent = claim.sessionId
+      ? `Session ${claim.sessionId}`
+      : claim.threadId
+        ? `Thread ${claim.threadId}`
+        : "";
+    const claimTimes = [["start", claim.claimedAt], ["expiry", claim.expiresAt]] as const;
+    for (const [dataName, timestamp] of claimTimes) {
+      const time = article.querySelector<HTMLTimeElement>(`[data-claim-${dataName}]`)!;
+      const date = new Date(timestamp);
+      time.dateTime = date.toISOString();
+      time.textContent = date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+    }
+  }
+  updateClaimDisplays();
 }
 
 function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
@@ -523,7 +621,7 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
           }
 
           conflict.saved = editValues(fresh.task);
-          renderTaskContents(article, fresh.task, fresh.fetchedAt);
+          renderTaskContents(article, fresh.task, fresh.fetchedAt, fresh.claim);
           form.querySelector<HTMLElement>("[data-save-error-message]")!.textContent =
             "Current values read. Your draft is kept. Choose which values to keep, then apply your choices.";
         } catch (error) {
@@ -765,7 +863,7 @@ async function saveEdits(
           }
         } else {
           currentTask = fresh.task;
-          renderTaskContents(form.closest("article")!, fresh.task, fresh.fetchedAt);
+          renderTaskContents(form.closest("article")!, fresh.task, fresh.fetchedAt, fresh.claim);
           message += conflicted
             ? " Review conflicts to choose which values to keep before saving again."
             : " Current task read. Review it before explicitly retrying Save. Your draft is kept.";
@@ -813,11 +911,11 @@ async function saveEdits(
   void refreshRecent();
 }
 
-function renderTask(task: PresentedTaskDetail, fetchedAt: string) {
+function renderTask(task: PresentedTaskDetail, fetchedAt: string, claim: InspectorClaim | null) {
   const article = template<HTMLElement>("task-template");
-  renderTaskContents(article, task, fetchedAt);
-  const sections = article.querySelector<HTMLElement>("[data-sections]")!;
   detail.replaceChildren(article);
+  renderTaskContents(article, task, fetchedAt, claim);
+  const sections = article.querySelector<HTMLElement>("[data-sections]")!;
   renderMove(task, article.querySelector<HTMLElement>("[data-move]")!);
   renderEdit(task, article);
   if (task.relations?.length) {
@@ -873,6 +971,8 @@ function renderState(heading: string, message: string, action?: "lookup" | "retr
     }
   });
   detail.replaceChildren(block);
+  detailClaim = null;
+  updateClaimDisplays();
 }
 
 function render(value: InspectorRead) {
@@ -882,10 +982,10 @@ function render(value: InspectorRead) {
 
   if (value.kind === "ready" && value.task && value.fetchedAt) {
     selected = value.task.key;
-    renderTask(value.task, value.fetchedAt);
+    renderTask(value.task, value.fetchedAt, value.claim);
     status.textContent = `Opened ${selected}.`;
   } else if (value.kind === "idle") {
-    renderState("No task selected", "Enter a task key or choose an observed reference.", "lookup");
+    renderState("No task selected", "Enter a task key or choose one from the lists.", "lookup");
   } else {
     renderState(
       value.kind === "missing"

@@ -70,6 +70,10 @@ const fieldClass =
 				hidden>Show all references</Button
 			>
 		</nav>
+		<nav id='held' aria-labelledby='held-heading' class='mb-5 min-w-0' hidden>
+			<h2 id='held-heading' class='text-xs font-semibold'>Held by this chat</h2>
+			<div id='held-list' class='mt-2 flex max-h-40 min-w-0 flex-col gap-1 overflow-y-auto p-0.5 [&>button]:shrink-0'></div>
+		</nav>
 
 		<Separator />
 		<main id='detail' aria-busy='true' class='min-w-0 py-5'>
@@ -93,6 +97,18 @@ const fieldClass =
 					</dl>
 					<p data-labels class='text-xs wrap-anywhere'></p>
 				</header>
+				<section data-claim aria-label='Claim' class='min-w-0' hidden>
+					<h2 class='mb-2 text-xs font-semibold'>Claim</h2>
+					<dl class='flex flex-wrap gap-x-5 gap-y-2 text-xs'>
+						<div class='min-w-0'>
+							<dt class='text-muted-foreground'>Holder</dt>
+							<dd data-claim-holder class='wrap-anywhere'></dd>
+							<dd data-claim-identity class='text-muted-foreground wrap-anywhere'></dd>
+						</div>
+						<div><dt class='text-muted-foreground'>Started</dt><dd><time data-claim-start></time></dd></div>
+						<div><dt data-expiry-label class='text-muted-foreground'>Expires</dt><dd><time data-claim-expiry></time></dd></div>
+					</dl>
+				</section>
 				<div data-move></div>
 				<div data-edit>
 					<Button data-start-edit variant='outline' animated class={buttonClass}>Edit</Button>
