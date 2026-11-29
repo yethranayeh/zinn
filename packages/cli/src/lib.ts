@@ -1,6 +1,7 @@
 import type { ParseArgsOptionsConfig } from "node:util";
 import type { CommandInput, InputForm, InputOptions, InputOption } from "./input.js";
 import type { ErrorCode, ErrorDetails } from "./errors.js";
+import type { FlagCorrection } from "./types.js";
 
 import { basename } from "node:path";
 import { once } from "node:events";
@@ -19,7 +20,9 @@ import { writeFailureLog } from "./failure-log.js";
 import {
   isJsonFlag,
   isRouterFlag,
+  optionAliasEntries,
   OPTION_SEPARATOR,
+  parseArgsOptions,
   positionalWords,
   splitAtOptionSeparator,
 } from "./input.js";
@@ -313,7 +316,12 @@ export function renderFailure(reason: unknown): void {
       console.error(message);
     }
 
-    console.error(failure.help == null ? failure.message : `${failure.message}\n\n${failure.help}`);
+    const omitTextHelp = reason instanceof CliError && reason.omitTextHelp;
+    console.error(
+      failure.help == null || omitTextHelp
+        ? failure.message
+        : `${failure.message}\n\n${failure.help}`,
+    );
 
     if (logPath !== undefined) {
       console.error(`Full log: ${logPath}`);
@@ -394,30 +402,58 @@ export function validateUniqueOptions(tokens: ParsedTokens, options: InputOption
   }
 }
 
-/**
- * Parses a command's words strictly against its input, then rejects repeated singular options.
- * A single form also checks the positionals. With several forms the caller selects one.
- */
-export function parseCommandArgs<Input extends CommandInput & { options: ParseArgsOptionsConfig }>(
+/** Parses command options and collects positionals before checking their form. */
+export function parseOptionArgs<Options extends InputOptions>(
   args: Array<string>,
-  input: Input,
-): ParsedCommandArgs<Input["options"]> {
-  const parsed = parseArgs({
-    args,
-    options: input.options,
-    allowPositionals: true,
-    strict: true,
-    tokens: true,
-  });
-  validateUniqueOptions(parsed.tokens, input.options);
+  options: Options,
+) {
+  const parse = (words: Array<string>, spellings: ParseArgsOptionsConfig) =>
+    parseArgs({
+      args: words,
+      options: spellings,
+      allowPositionals: true,
+      strict: true,
+      tokens: true,
+    });
+  const aliases = optionAliasEntries(options);
+  let parsed = parse(args, parseArgsOptions(options, aliases));
+
+  if (aliases.length > 0) {
+    const aliasNames = new Map(aliases);
+    let canonicalArgs: Array<string> | undefined;
+    for (const token of parsed.tokens) {
+      if (token.kind !== "option") {
+        continue;
+      }
+
+      const name = aliasNames.get(token.name);
+      if (name !== undefined) {
+        canonicalArgs ??= [...args];
+        canonicalArgs[token.index] = `--${name}${token.inlineValue ? `=${token.value}` : ""}`;
+      }
+    }
+
+    // Merge both spellings before checking duplicates and passing values to the command.
+    if (canonicalArgs !== undefined) {
+      parsed = parse(canonicalArgs, options);
+    }
+  }
+  validateUniqueOptions(parsed.tokens, options);
+
+  // TypeScript widens the result inside this generic function, but callers get the precise type.
+  return parsed as ParsedCommandArgs<Options>;
+}
+
+/** Checks the positionals of a command with a single form. With several forms the caller selects one. */
+export function parseCommandArgs<Input extends CommandInput>(args: Array<string>, input: Input) {
+  const parsed = parseOptionArgs<Input["options"]>(args, input.options);
 
   const [onlyForm] = input.forms;
   if (onlyForm !== undefined && input.forms.length === 1) {
     validatePositionals(parsed.positionals, onlyForm);
   }
 
-  // TypeScript widens the result inside this generic function, but callers get the precise type.
-  return parsed as ParsedCommandArgs<Input["options"]>;
+  return parsed;
 }
 
 /** The choices a positional accepts; positionals without choices contribute never. */
@@ -593,7 +629,7 @@ export function formatCommand(args: Array<string>) {
 }
 
 /** The words of the command a user likely meant by a flag the command does not take, if known. */
-type SuggestFor = (flag: string) => { args: Array<string>; route: Array<string> } | undefined;
+type SuggestFor = (flag: string) => (FlagCorrection & { route: Array<string> }) | undefined;
 
 /** Renames an option without changing values or words after `--` */
 export function renameFlag(
@@ -631,7 +667,7 @@ function unknownOptionMessage(
   args: Array<string>,
   suggestFor: SuggestFor,
   route: Array<string>,
-): { message: string; suggestedRoute?: Array<string> } {
+): { message: string; suggestedRoute?: Array<string>; omitTextHelp?: boolean } {
   const flag = UNKNOWN_LONG_OPTION_PATTERN.exec(message)?.[1];
   if (flag !== undefined) {
     const suggestion = suggestFor(flag);
@@ -641,13 +677,16 @@ function unknownOptionMessage(
     }
 
     const { optionWords, passthroughWords } = splitAtOptionSeparator(suggestion.args);
-    const correctedArgs = [...optionWords, ...args.filter(isRouterFlag), ...passthroughWords];
+    const routerFlags = splitAtOptionSeparator(args).optionWords.filter(isRouterFlag);
+    const correctedArgs = [...optionWords, ...routerFlags, ...passthroughWords];
+
     return {
       message: boundParserMessage(`${reason}. Did you mean: ${formatCommand(correctedArgs)}`, {
-        reason,
-        guidance: "See usage for accepted arguments. Full command omitted because it is long.",
+        reason: `${reason}.`,
+        guidance: `${suggestion.guidance} Full command omitted because it is long.`,
       }),
       suggestedRoute: suggestion.route,
+      omitTextHelp: true,
     };
   }
 
@@ -719,13 +758,15 @@ export function parseArgsFailure(
   const argument = /(?:Unknown option|Option) '(-[^' ]+)/.exec(error.message)?.[1];
   if (code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
     const hint = unknownOptionMessage(error.message, args, suggestFor, route);
-    return new CliError(
+    const failure = new CliError(
       hint.message,
       "invalid_input",
       { argument, reason: "unknown_option" },
       undefined,
       hint.suggestedRoute,
     );
+    failure.omitTextHelp = hint.omitTextHelp ?? false;
+    return failure;
   }
 
   const dashMessage = dashValueMessage(error, args, options);

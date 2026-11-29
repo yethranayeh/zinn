@@ -17,7 +17,13 @@ import {
 
 import packageJson from "../package.json" with { type: "json" };
 import { detectAgent, readExecutionIdentity } from "./actor.js";
-import { isHelpFlag, isRouterFlag, routerOptions, splitAtOptionSeparator } from "./input.js";
+import {
+  isHelpFlag,
+  isRouterFlag,
+  parseArgsOptions,
+  routerOptions,
+  splitAtOptionSeparator,
+} from "./input.js";
 import { currentRuntime, readRunClock } from "./run-facts.js";
 import { ensureFolderInStore } from "./store-folder.js";
 
@@ -202,8 +208,10 @@ function countPositionals() {
     return undefined;
   }
 
-  const options = matchedRun.match.input.options as ParseArgsOptionsConfig;
-  const tokens = readTokens(matchedRun.commandArgs, options);
+  const tokens = readTokens(
+    matchedRun.commandArgs,
+    parseArgsOptions(matchedRun.match.input.options),
+  );
 
   return tokens.filter((token) => token.kind === "positional").length;
 }
@@ -226,8 +234,7 @@ function describeFailure({ failure, logFileName }: RunOutcome) {
 
 function createRecord(outcome: RunOutcome, startedAt: Date, elapsedMs: number) {
   const words = process.argv.slice(2);
-  const known =
-    matchedRun === null ? {} : (matchedRun.match.input.options as ParseArgsOptionsConfig);
+  const known = matchedRun === null ? {} : parseArgsOptions(matchedRun.match.input.options);
 
   return {
     v: RECORD_VERSION,

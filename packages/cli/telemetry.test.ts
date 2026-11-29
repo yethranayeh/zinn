@@ -76,6 +76,23 @@ function expectSameResult(result: Run, expected: Run) {
 }
 
 describe("telemetry record", () => {
+  test("option aliases keep their typed names and value forms without retaining values", async () => {
+    await withIsolatedZinnDir(async (store) => {
+      await createProject(store);
+      for (const name of ["--description", "--body"]) {
+        for (const valueForm of ["next", "joined"]) {
+          const option = valueForm === "next" ? [name, SECRET_TITLE] : [`${name}=${SECRET_TITLE}`];
+          const result = await runZinn(["task", "create", "APP", "--title", "Example", ...option], store);
+          expect(result.code).toBe(0);
+          const record = lastRecord(store);
+          expect(record.options).toEqual([{ name: "--title", valueForm: "next" }, { name, valueForm }]);
+          expect(record.positionals).toBe(1);
+          expect(JSON.stringify(record)).not.toContain(SECRET_TITLE);
+        }
+      }
+    });
+  });
+
   test("a successful write and read carry the run's facts", async () => {
     await withIsolatedZinnDir(async (store) => {
       await createProject(store);

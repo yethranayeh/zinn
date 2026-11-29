@@ -17,7 +17,6 @@ import {
   output,
   outputChanges,
   quit,
-  renameFlag,
   parseCommandArgs,
 } from "../lib.js";
 import {
@@ -80,10 +79,16 @@ async function parseCommentEditArgs(args: Array<string>) {
   return { key: positionals[0]!, text: text!, expected };
 }
 
+const commentTextOption = {
+  type: "string",
+  value: { kind: "text", name: "text" },
+  aliases: ["body"],
+} as const;
+
 const commentInputs = {
   create: {
     options: {
-      text: { type: "string", value: { kind: "text", name: "text" } },
+      text: commentTextOption,
       "text-file": textFileOption,
     },
     forms: [
@@ -116,7 +121,7 @@ const commentInputs = {
   },
   edit: {
     options: {
-      text: { type: "string", value: { kind: "text", name: "text" } },
+      text: commentTextOption,
       "text-file": textFileOption,
       ...textEditOptions,
       ...commentExpectations.options,
@@ -154,14 +159,6 @@ export const commentRouter = {
     confirmation: { kind: "none" },
     input: commentInputs.create,
     results: [jsonResult("Comment")],
-    guessedFlags: {
-      "--body": (args) => [
-        "task",
-        "comment",
-        "create",
-        ...renameFlag(args, commentInputs.create.options, "body", "text"),
-      ],
-    },
     run: async (args) => {
       const props = await parseTextArgs(args);
       const created = comment.create({ taskKey: props.key, text: props.text }, currentActor());
@@ -222,14 +219,6 @@ Example: zinn task comment view 'MDR-1#1'`,
     confirmation: { kind: "none" },
     input: commentInputs.edit,
     results: [jsonResult("CommentChange")],
-    guessedFlags: {
-      "--body": (args) => [
-        "task",
-        "comment",
-        "edit",
-        ...renameFlag(args, commentInputs.edit.options, "body", "text"),
-      ],
-    },
     run: async (args) => {
       const props = await parseCommentEditArgs(args);
       const edited = comment.edit(

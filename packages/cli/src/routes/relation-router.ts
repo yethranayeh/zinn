@@ -77,7 +77,10 @@ function relationFlagSuggestions(action: "create" | "delete") {
       return undefined;
     }
 
-    return ["task", "relation", action, positionals[0]!, guessed.value, "--type", type];
+    return {
+      args: ["task", "relation", action, positionals[0]!, guessed.value, "--type", type],
+      guidance: `Pass both task keys as positional arguments and use --type ${type}.`,
+    };
   };
 
   return Object.fromEntries([...guessedRelationTypes.keys()].map((name) => [`--${name}`, suggest]));

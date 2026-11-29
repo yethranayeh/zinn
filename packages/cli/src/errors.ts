@@ -135,6 +135,7 @@ export type ClassifiedFailure = Omit<CliFailure, "message"> & { suggestedRoute?:
 export class CliError extends Error {
   /** The process exit code, when it is not the usual 1 */
   exitCode?: number;
+  omitTextHelp = false;
 
   constructor(
     message: string,

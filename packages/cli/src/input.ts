@@ -10,6 +10,7 @@ export const inputValueSchema = z.strictObject({
 });
 export const inputOptionSchema = z.strictObject({
   type: z.enum(["string", "boolean"]),
+  aliases: z.array(z.string()).readonly().optional(),
   short: z.string().optional(),
   multiple: z.boolean().optional(),
   default: z.union([z.string(), z.boolean(), z.array(z.string()), z.array(z.boolean())]).optional(),
@@ -58,6 +59,29 @@ export type InputForm = z.infer<typeof inputFormSchema>;
 export type InputReference = z.infer<typeof inputReferenceSchema>;
 export type InputConstraint = z.infer<typeof inputConstraintSchema>;
 export type CommandInput = z.infer<typeof commandInputSchema>;
+
+export function optionAliasEntries(options: InputOptions) {
+  return Object.entries(options).flatMap(([name, option]) =>
+    (option.aliases ?? []).map((alias) => [alias, name] as const),
+  );
+}
+
+/** Lets `parseArgs` recognize and tokenize the spelling the caller used */
+export function parseArgsOptions(options: InputOptions, aliases = optionAliasEntries(options)) {
+  if (aliases.length === 0) {
+    return options;
+  }
+
+  return {
+    ...options,
+    ...Object.fromEntries(
+      aliases.map(([alias, name]) => {
+        const { type, multiple } = options[name]!;
+        return [alias, { type, multiple }];
+      }),
+    ),
+  };
+}
 
 export const taskKeyPositional = {
   name: "task-key",

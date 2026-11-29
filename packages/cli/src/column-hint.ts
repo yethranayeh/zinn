@@ -12,7 +12,7 @@ import {
   splitAtOptionSeparator,
   violatesConstraint,
 } from "./input.js";
-import { formatCommand, UsageError, validateUniqueOptions } from "./lib.js";
+import { formatCommand, parseOptionArgs, UsageError } from "./lib.js";
 import { chooseProjectKey } from "./project.js";
 
 type Word = { value: string; index: number };
@@ -115,15 +115,7 @@ export function quotedColumnHint(
     }
     const args = rawArgs.slice(argumentStart);
     const options: InputOptions = { ...route.input.options, ...routerOptions };
-    const { tokens, values } = parseArgs({
-      args,
-      options,
-      allowPositionals: true,
-      strict: true,
-      tokens: true,
-    });
-
-    validateUniqueOptions(tokens, options);
+    const { tokens, values } = parseOptionArgs(args, options);
 
     const optionInputs = getOptionInputs(values);
     const hasMissingOption = Object.entries(route.input.options).some(

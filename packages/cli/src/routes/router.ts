@@ -1,5 +1,5 @@
-import type { ParseArgsOptionsConfig } from "node:util";
-import type { Command, ParsedRoute, RouteDef } from "../types.js";
+import type { Command, FlagCorrection, ParsedRoute, RouteDef } from "../types.js";
+import type { InputOptions } from "../input.js";
 
 import { parseArgs } from "node:util";
 
@@ -10,6 +10,8 @@ import {
   usageLabel,
   isHelpFlag,
   isRouterFlag,
+  optionAliasEntries,
+  parseArgsOptions,
   splitAtOptionSeparator,
 } from "../input.js";
 import { getCommandAliases } from "./aliases.js";
@@ -29,6 +31,7 @@ import {
   parseArgsFailure,
   prepareOutput,
   quit,
+  renameFlag,
   renderFailure,
   UsageError,
   validateUniqueOptions,
@@ -56,14 +59,22 @@ function getUsage(help: string) {
   return help.split("\n\n")[0]!;
 }
 
-function getCommandHelp(help: string, aliases: Array<string>[]) {
-  if (aliases.length === 0) {
+function getCommandHelp(help: string, aliases: Array<Array<string>>, options: InputOptions) {
+  const aliasLines = [];
+  if (aliases.length > 0) {
+    aliasLines.push(`Alias: ${aliases.map((path) => `zinn ${path.join(" ")}`).join(", ")}`);
+  }
+  const optionAliases = optionAliasEntries(options);
+  if (optionAliases.length > 0) {
+    const spellings = optionAliases.map(([alias, name]) => `--${alias} for --${name}`);
+    aliasLines.push(`Option aliases: ${spellings.join(", ")}`);
+  }
+  if (aliasLines.length === 0) {
     return help;
   }
 
   const [usage, ...details] = help.split("\n\n");
-  const aliasLine = `Alias: ${aliases.map((path) => `zinn ${path.join(" ")}`).join(", ")}`;
-  return [usage, aliasLine, ...details].join("\n\n");
+  return [usage, aliasLines.join("\n"), ...details].join("\n\n");
 }
 
 function toCommand(args: Array<string>) {
@@ -233,7 +244,7 @@ export function parseRoutes(routesDef: RouteDef, prefix?: string) {
         ...definition,
         command: combinedRoute,
         aliases,
-        help: getCommandHelp(definition.help, aliases),
+        help: getCommandHelp(definition.help, aliases, definition.input.options),
       });
     } else {
       const result = parseRoutes(definition, combinedRoute);
@@ -242,6 +253,26 @@ export function parseRoutes(routesDef: RouteDef, prefix?: string) {
   }
 
   return routeDefinitions;
+}
+
+function correctGuessedFlag(
+  match: ParsedRoute,
+  flag: string,
+  args: Array<string>,
+): FlagCorrection | undefined {
+  const selectsTaskColumn = match.command.startsWith("task ") && "column" in match.input.options;
+
+  if (flag === "--status" && selectsTaskColumn) {
+    return {
+      args: [
+        ...match.command.split(" "),
+        ...renameFlag(args, parseArgsOptions(match.input.options), "status", "column"),
+      ],
+      guidance: "Use --column instead.",
+    };
+  }
+
+  return match.guessedFlags?.[flag]?.(args);
 }
 
 async function route(
@@ -342,16 +373,16 @@ async function route(
     }
 
     const suggestFor = (flag: string) => {
-      const suggestion = match.guessedFlags?.[flag]?.(commandArgs);
+      const suggestion = correctGuessedFlag(match, flag, commandArgs);
       if (suggestion === undefined) {
         return undefined;
       }
 
-      const target = findCommand(parsedRoutes, suggestion);
+      const target = findCommand(parsedRoutes, suggestion.args);
 
       return target === undefined
         ? undefined
-        : { args: suggestion, route: target.match.command.split(" ") };
+        : { ...suggestion, route: target.match.command.split(" ") };
     };
 
     if (isParseArgsError(err)) {
@@ -360,7 +391,7 @@ async function route(
         rawArgs,
         suggestFor,
         match.command.split(" "),
-        match.input.options as ParseArgsOptionsConfig,
+        parseArgsOptions(match.input.options),
       );
       parserFailure!.help = getUsage(match.help);
       throw parserFailure;

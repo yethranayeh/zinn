@@ -44,6 +44,26 @@ test("the emitted contract covers every route and finite result, including itsel
   });
   expect(commands.get("skill install")!.effects.external).toEqual(["files", "network"]);
   expect(commands.get("skill uninstall")!.effects.external).toEqual(["files", "network"]);
+  for (const [path, name] of [
+    ["task create", "description"],
+    ["task edit", "description"],
+    ["task comment create", "text"],
+    ["task comment edit", "text"],
+  ] as const) {
+    const descriptor = commands.get(path)!;
+    expect(descriptor.input.options[name]?.aliases).toEqual(["body"]);
+    expect(descriptor.input.options).not.toHaveProperty("body");
+    const help = await runCli([...descriptor.path, "--help"], {
+      cwd: packageDirectory, env: { ...env, ZINN_DIR: root },
+    });
+    expect(help.code).toBe(0);
+    const [usage, aliases] = help.stdout.split("\n\n");
+    expect(usage).toContain(`--${name}`);
+    expect(usage).not.toContain("--body");
+    expect(aliases).toContain("--body");
+    expect(aliases).toContain(`--${name}`);
+    expect(aliases).toContain(`zinn ${descriptor.aliases[0]!.join(" ")}`);
+  }
   const validator = capabilityValidator(actual);
   for (const route of parseRoutes(routes)) {
     const command = commands.get(route.command);

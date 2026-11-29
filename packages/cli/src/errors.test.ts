@@ -228,7 +228,7 @@ test("ZINN-346: canonical repair routes survive rendering limits and never enter
   const routes = new URL("./routes/routes.ts", import.meta.url).pathname;
   const router = new URL("./routes/router.ts", import.meta.url).pathname;
   const cases = [
-    { args: ["task", "new", "APP", "--body", "description"], route: ["task", "create"] },
+    { args: ["task", "new", "APP", "--title", "Follow-up", "--status", "In Progress"], route: ["task", "create"] },
     { args: ["task", "edit", "APP-1", "--status", "Review"], route: ["task", "move"] },
     { args: ["task", "new", "APP", "--description", "- bullet"], route: ["task", "create"] },
     { args: ["task", "show", "-later"], route: ["task", "view"] },
@@ -236,7 +236,7 @@ test("ZINN-346: canonical repair routes survive rendering limits and never enter
     { args: ["task", "nonsense"], route: ["task"] },
     { args: ["nonsense"], route: [] },
     { args: ["task", "new", "APP", "--description", "- " + "x".repeat(1600)], route: ["task", "create"] },
-    { args: ["task", "new", "APP", "--body", "x".repeat(1600)], route: ["task", "create"] },
+    { args: ["task", "new", "APP", "--title", "x".repeat(1600), "--status", "In Progress"], route: ["task", "create"] },
     { args: ["task", "show", "APP-1", "--bad"], route: null },
     { args: ["task", "view"], route: null },
   ];

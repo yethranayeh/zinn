@@ -5,7 +5,7 @@ import type {
   PresentedTaskDetail,
   PresentedTaskDetailHistory,
 } from "../result-schemas.js";
-import type { RouteDef } from "../types.js";
+import type { FlagCorrection, RouteDef } from "../types.js";
 import type { CommandInput, InputConstraint } from "../input.js";
 
 import { jsonResult, taskDetailResults, taskChangeResults } from "../results.js";
@@ -37,6 +37,7 @@ import {
   taskKeyPositional,
   archiveConstraint,
   getOptionInputs,
+  parseArgsOptions,
   violatesConstraint,
 } from "../input.js";
 import {
@@ -52,7 +53,6 @@ import {
   validateTaskKey,
   validateOrderForms,
   requireStringOption,
-  renameFlag,
 } from "../lib.js";
 import {
   resolveTextEdit,
@@ -94,7 +94,10 @@ import {
 } from "../presentation/task-presentation.js";
 
 // A column is changed with task move, so a guessed --status or --column suggests it with the same task keys.
-function suggestTaskMove(args: Array<string>, options: ParseArgsOptionsConfig = {}) {
+function suggestTaskMove(
+  args: Array<string>,
+  options: ParseArgsOptionsConfig = {},
+): FlagCorrection {
   const { values, positionals } = parseArgs({
     args,
     options,
@@ -104,7 +107,10 @@ function suggestTaskMove(args: Array<string>, options: ParseArgsOptionsConfig = 
   const guessedColumn = values.status ?? values.column;
   const columnWords = typeof guessedColumn === "string" ? [guessedColumn] : [];
 
-  return ["task", "move", ...positionals, ...columnWords];
+  return {
+    args: ["task", "move", ...positionals, ...columnWords],
+    guidance: "Use task move with the destination column as a positional argument.",
+  };
 }
 
 // Project view lists the archived count beside the columns, so "Archived" reads like a move target.
@@ -230,11 +236,17 @@ const taskEditConstraint = {
   ],
 } as const satisfies InputConstraint;
 
+const taskDescriptionOption = {
+  type: "string",
+  value: { kind: "text", name: "text" },
+  aliases: ["body"],
+} as const;
+
 const taskInputs = {
   create: {
     options: {
       title: { type: "string", required: true, value: { kind: "text", name: "text" } },
-      description: { type: "string", value: { kind: "text", name: "text" } },
+      description: taskDescriptionOption,
       "description-file": textFileOption,
       priority: priorityOption,
       due: dueOption,
@@ -355,7 +367,7 @@ const taskInputs = {
   edit: {
     options: {
       title: { type: "string", value: { kind: "text", name: "text" } },
-      description: { type: "string", value: { kind: "text", name: "text" } },
+      description: taskDescriptionOption,
       "description-file": textFileOption,
       ...textEditOptions,
       priority: priorityOption,
@@ -500,18 +512,6 @@ export const taskRouter = {
     confirmation: { kind: "none" },
     input: taskInputs.create,
     results: [jsonResult("Task")],
-    guessedFlags: {
-      "--status": (args) => [
-        "task",
-        "create",
-        ...renameFlag(args, taskInputs.create.options, "status", "column"),
-      ],
-      "--body": (args) => [
-        "task",
-        "create",
-        ...renameFlag(args, taskInputs.create.options, "body", "description"),
-      ],
-    },
     run: async (args) => {
       const { values, positionals } = parseCommandArgs(args, taskInputs.create);
 
@@ -1010,13 +1010,8 @@ Examples:
   zinn task edit MDR-1 --description 'Bring waffles.' --append
   zinn task edit MDR-1 --title 'Refine the Cold Harbor file' --expect-title 'Refine the files'`,
     guessedFlags: {
-      "--status": (args) => suggestTaskMove(args, taskInputs.edit.options),
-      "--column": (args) => suggestTaskMove(args, taskInputs.edit.options),
-      "--body": (args) => [
-        "task",
-        "edit",
-        ...renameFlag(args, taskInputs.edit.options, "body", "description"),
-      ],
+      "--status": (args) => suggestTaskMove(args, parseArgsOptions(taskInputs.edit.options)),
+      "--column": (args) => suggestTaskMove(args, parseArgsOptions(taskInputs.edit.options)),
     },
   },
   move: {

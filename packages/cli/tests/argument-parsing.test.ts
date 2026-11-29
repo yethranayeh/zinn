@@ -335,11 +335,13 @@ for (const command of [
   ["task", "comment", "create"],
   ["task", "comment", "edit"],
 ]) {
-  test(`${command.join(" ")} corrects --body with a runnable command that preserves text and modifiers`, async () => {
+  test(`${command.join(" ")} accepts --body as the same text input as its canonical flag`, async () => {
     await withIsolatedZinnDir(async (dir) => {
       expect((await runZinn(["project", "create", "SHOP"], dir)).code).toBe(0);
       const isComment = command.includes("comment");
       const isEdit = command.at(-1) === "edit";
+      const textField = isComment ? "text" : "description";
+      const canonicalFlag = `--${textField}`;
       const initialText = "Keep --body twice: --body";
       const body = "It's literal: $(false) `false`\n--body=keep";
       const title = "Keep the other task fields";
@@ -357,7 +359,8 @@ for (const command of [
       }));
 
       for (const mode of modes) {
-        for (const bodyArgs of [["--body", body], [`--body=${body}`]]) {
+        const textArgs = [canonicalFlag, "--body"].flatMap((flag) => [[flag, body], [`${flag}=${body}`]]);
+        for (const bodyArgs of textArgs) {
           const seed = await runZinn([
             "task", "create", "SHOP", "--title", "Seed task", "--description", initialText, "--json",
           ], dir);
@@ -372,25 +375,13 @@ for (const command of [
             target = JSON.parse(comment.stdout).key;
           }
 
-          const before = snapshot();
           const otherFlags = isComment ? [] : ["--title", title, "--priority", "high"];
-          const refused = await runZinn([
+          const written = await runZinn([
             ...command, target, ...otherFlags, ...bodyArgs, ...mode.args, "--json",
           ], dir);
-          expect(refused.code).toBe(1);
-          expect(refused.stdout).toBe("");
-          expect(snapshot()).toEqual(before);
-
-          const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
-          expect(error.details).toMatchObject({ argument: "--body" });
-          const shownArgs = error.message.match(/zinn ([\s\S]*)$/)![1]!;
-          const corrected = await runProcessAsync([
-            "/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH,
-          ], { env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir });
-          expect(corrected.code).toBe(0);
-          expect(corrected.stderr).toBe("");
-          const result = JSON.parse(corrected.stdout);
-          const textField = isComment ? "text" : "description";
+          expect(written.code).toBe(0);
+          expect(written.stderr).toBe("");
+          const result = JSON.parse(written.stdout);
           expect(result[textField]).toBe(mode.expected);
           if (!isComment) {
             expect(result).toMatchObject({ title, priority: "high" });
@@ -402,9 +393,47 @@ for (const command of [
           expect(JSON.parse(viewed.stdout)[textField]).toBe(mode.expected);
         }
       }
+
+      const seedTarget = isComment && isEdit ? "SHOP-1#1" : isEdit || isComment ? "SHOP-1" : "SHOP";
+      const titleArgs = !isComment && !isEdit ? ["--title", title] : [];
+      const before = snapshot();
+      for (const [extraArgs, argument] of [
+        [["--body=First", `${canonicalFlag}=Second`], canonicalFlag],
+        [[`${canonicalFlag}=First`, "--body", "Second"], canonicalFlag],
+        [["--body=First", "--body", "Second"], canonicalFlag],
+        [["--body=First", `${canonicalFlag}-file`, "unread-file"], `${canonicalFlag}-file`],
+        [["--body"], "--body"],
+        [["--body", "- item"], "--body"],
+      ] as const) {
+        const refused = await runZinn([...command, seedTarget, ...titleArgs, ...extraArgs, "--json"], dir);
+        expect(refused.code).toBe(1);
+        expect(refused.stdout).toBe("");
+        const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
+        expect(error.details?.argument).toBe(argument);
+        if (extraArgs.at(-1) === "- item") {
+          expect(error.message).toContain("--body='- item'");
+        }
+        expect(snapshot()).toEqual(before);
+      }
     });
-  });
+  }, 15_000);
 }
+
+test("project and label descriptions still refuse --body", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    for (const object of ["project", "label"]) {
+      for (const action of ["create", "edit"]) {
+        const refused = await runZinn([object, action, "SHOP", "--body=text", "--json"], dir);
+        expect(refused.code).toBe(1);
+        expect(refused.stdout).toBe("");
+        const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
+        expect(error.details).toMatchObject({ argument: "--body", reason: "unknown_option" });
+        expect(error.help).toBe(commandUsages.get(`${object} ${action}`));
+      }
+    }
+    expect(existsSync(join(dir, "data"))).toBe(false);
+  });
+});
 
 test("a guessed --status on task create suggests --column and preserves the other creation arguments", async () => {
   await withIsolatedZinnDir(async (dir) => {
@@ -415,17 +444,17 @@ test("a guessed --status on task create suggests --column and preserves the othe
     const description = "Keep --status=Done as text\nwith a second line";
 
     const cases = [
-      { statusArgs: ["--status", "Doing"], projectAfterOptions: false },
-      { statusArgs: ["--status=Doing"], projectAfterOptions: false },
-      { statusArgs: ["--status", "Doing"], projectAfterOptions: true },
+      { statusArgs: ["--status", "Doing"], projectAfterOptions: false, json: true },
+      { statusArgs: ["--status=Doing"], projectAfterOptions: false, json: true },
+      { statusArgs: ["--status", "Doing"], projectAfterOptions: true, json: false },
     ];
-    for (const { statusArgs, projectAfterOptions } of cases) {
+    for (const { statusArgs, projectAfterOptions, json } of cases) {
       const before = (await runZinn(["task", "list", "SHOP", "--json"], dir)).stdout;
       const activityBefore = await runZinn(["activity", "list", "--project", "SHOP", "--json"], dir);
       expect(activityBefore.code).toBe(0);
       const refused = await runZinn([
-        "task", "create", ...(projectAfterOptions ? [] : ["SHOP"]), "--title", title, "--description", description,
-        ...statusArgs, "--label", "bug", "--label", "urgent", "--priority", "high", "--json",
+        "task", "create", ...(projectAfterOptions ? [] : ["SHOP"]), "--title", title, "--body", description,
+        ...statusArgs, "--label", "bug", "--label", "urgent", "--priority", "high", ...(json ? ["--json"] : []),
         ...(projectAfterOptions ? ["--", "SHOP"] : []),
       ], dir);
       expect(refused.code).toBe(1);
@@ -435,10 +464,15 @@ test("a guessed --status on task create suggests --column and preserves the othe
       expect(activityAfter.code).toBe(0);
       expect(activityAfter.stdout).toBe(activityBefore.stdout);
 
-      const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
-      expect(error.details).toMatchObject({ argument: "--status" });
-      const shownArgs = error.message.match(/zinn (task create [\s\S]*)$/)![1]!;
-      const created = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH], {
+      let message = refused.stderr.trimEnd();
+      if (json) {
+        const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
+        expect(error.details).toMatchObject({ argument: "--status" });
+        expect(error.help).toBe(commandUsages.get("task create"));
+        message = error.message;
+      }
+      const shownArgs = message.match(/zinn (task create [\s\S]*)$/)![1]!;
+      const created = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0"${json ? "" : " --json"} ${shownArgs}`, CLI_PATH], {
         env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir,
       });
       expect(created.code).toBe(0);
@@ -447,6 +481,92 @@ test("a guessed --status on task create suggests --column and preserves the othe
         title, description, column: "Doing", priority: "high", labels: ["bug", "urgent"],
       });
     }
+  });
+});
+
+test("task commands with a column filter point --status to --column", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    expect((await runZinn(["project", "create", "SHOP"], dir)).code).toBe(0);
+    expect((await runZinn(["task", "create", "SHOP", "--title", "refine the numbers", "--column", "Doing"], dir)).code).toBe(0);
+    const filterCommands = parseRoutes(routes).filter(({ command, input, effects }) =>
+      command.startsWith("task ") && "column" in input.options && effects.domain === "read",
+    );
+    expect(filterCommands.length).toBeGreaterThan(0);
+    for (const { command } of filterCommands) {
+      const args = [...command.split(" "), ...commandWords[command]!.words];
+      const expected = await runZinn([...args, "--column", "Doing", "--json"], dir);
+      expect(expected.code).toBe(0);
+      for (const statusArgs of [["--status", "Doing"], ["--status=Doing"]]) {
+        const refused = await runZinn([...args, ...statusArgs, "--json"], dir);
+        expect(refused.code).toBe(1);
+        expect(refused.stdout).toBe("");
+        const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
+        expect(error.details).toMatchObject({ argument: "--status", reason: "unknown_option" });
+        expect(error.help).toBe(commandUsages.get(command));
+        const shownArgs = error.message.match(/zinn (.*)$/)![1]!;
+        const corrected = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH], {
+          env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir,
+        });
+        expect(corrected).toEqual(expected);
+      }
+    }
+
+    const literalWords = ["--", "--json", "SHOP"];
+    const refused = await runZinn(["task", "search", "--status=Doing", ...literalWords], dir);
+    expect(refused.code).toBe(1);
+    expect(refused.stdout).toBe("");
+    expect(refused.stderr).toContain("zinn task search --column=Doing -- --json SHOP");
+  });
+});
+
+test("guessed flag corrections survive either end of a pipe and keep complete JSON usage", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    const shellRun = (script: string, args: string[]) => runProcessAsync(
+      ["/bin/sh", "-c", script, process.execPath, CLI_PATH, ...args],
+      { env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir },
+    );
+    const searchArgs = (text: string) => ["task", "search", text, "SHOP", "--status", "Doing"];
+    const probe = "😀'x";
+    const short = await runZinn(searchArgs(probe), dir);
+    const atLimit = probe + "x".repeat(1024 - short.stderr.trimEnd().length);
+    const boundary = await runZinn(searchArgs(atLimit), dir);
+    expect(boundary.stderr.trimEnd()).toHaveLength(1024);
+    expect(boundary.stderr).toContain("zinn task search");
+    expect(boundary.stderr).toContain(atLimit.replace("'", "'\\''"));
+
+    const cases = [
+      { args: searchArgs(probe), facts: ["zinn task search", "--column Doing"], hasUsage: false },
+      { args: searchArgs(atLimit + "x"), facts: ["--column", "omitted"], hasUsage: false },
+      { args: ["task", "edit", "SHOP-1", "--status", "x".repeat(1100)], facts: ["task move", "omitted"], hasUsage: false },
+      { args: ["task", "relation", "create", "SHOP-1", `--depends-on=${"x".repeat(1100)}`], facts: ["--type dependency", "omitted"], hasUsage: false },
+      { args: ["task", "search", "test", "--bogus"], facts: ["--bogus"], hasUsage: true },
+    ];
+    for (const { args, facts, hasUsage } of cases) {
+      const text = await runZinn(args, dir);
+      expect(text.code).toBe(1);
+      expect(text.stdout).toBe("");
+      expect(text.stderr.includes("Usage:")).toBe(hasUsage);
+      const lines = text.stderr.trimEnd().split("\n");
+      expect(lines.length === 1).toBe(!hasUsage);
+      for (const [filter, line] of [["head", lines[0]], ["tail", lines.at(-1)]]) {
+        const piped = await shellRun(`"$0" "$@" 2>&1 | ${filter} -1`, args);
+        expect(piped).toEqual({ code: 0, stdout: `${line}\n`, stderr: "" });
+        if (!hasUsage || filter === "head") {
+          for (const fact of facts) {
+            expect(piped.stdout).toContain(fact);
+          }
+        }
+      }
+      expect(await shellRun('exec "$0" "$@" 2>/dev/null', args)).toEqual({ code: 1, stdout: "", stderr: "" });
+
+      const json = await runZinn([...args, "--json"], dir);
+      expect(json.code).toBe(1);
+      expect(json.stdout).toBe("");
+      const { error } = errorDocumentSchema.parse(JSON.parse(json.stderr));
+      expect(error.help).toBe(commandUsages.get(args.slice(0, args[1] === "relation" ? 3 : 2).join(" ")));
+      expect(error.message.replace(" --json", "")).toBe(text.stderr.split("\n\n")[0]!.trimEnd());
+    }
+    expect(existsSync(join(dir, "data"))).toBe(false);
   });
 });
 
@@ -553,7 +673,6 @@ test("long parser and routing errors bound both output modes without changing er
       { args: ["task", "create", "APP", "--title", "Kept", "--description", `- ${"👨‍👩‍👧‍👦".repeat(200)}`], argument: "--description", facts: ["--description", "="], repair: true },
       { args: ["task", "search", `-${longText}`], facts: ["--"], repair: true },
       { args: ["task", "search", `-${longText}`, "--unknown"], facts: ["--"] },
-      { args: ["task", "create", "APP", "--title", "Kept", "--body", longText], argument: "--body", facts: ["--body"], repair: true },
       { args: ["project", "list", `--${longText}`], argument: `--${longText}`, facts: ["--"] },
       { args: ["project", "list", longText], field: [], facts: ["…"] },
       { args: ["task", "order", "APP-1", longText], argument: "direction", facts: ["…"] },

@@ -137,6 +137,7 @@ test("asynchronous handler failures use the router's JSON error boundary", () =>
       import { createRouter } from ${JSON.stringify(routerPath)};
       import { UsageError } from ${JSON.stringify(libPath)};
       const router = createRouter({ example: {
+        ...${JSON.stringify(commandMetadata)},
         help: "Usage: zinn example <value>\\n\\nDetails",
         run: async () => { await Promise.resolve(); throw new ${errorType}("<value>"); },
       } });

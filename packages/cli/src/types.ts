@@ -18,6 +18,11 @@ export const commandConfirmationSchema = z.strictObject({
   description: z.string().optional(),
 });
 
+export type FlagCorrection = {
+  args: Array<string>;
+  guidance: string;
+};
+
 export type Command = {
   input: CommandInput;
   results: readonly CommandResult[];
@@ -27,7 +32,7 @@ export type Command = {
   run: (args: Array<string>) => void | Promise<void>;
   help: string;
   // For a flag that is **guessed** rather than what is actually available
-  guessedFlags?: Record<string, (args: Array<string>) => Array<string> | undefined>;
+  guessedFlags?: Record<string, (args: Array<string>) => FlagCorrection | undefined>;
 };
 export type ParsedRoute = {
   command: string;
