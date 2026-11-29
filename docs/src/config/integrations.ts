@@ -107,9 +107,17 @@ export const integrations: IntegrationEntry[] = [
     title: "Zinn actions",
     host: "Rex",
     label: "Rex actions",
-    description: rexActions.introduction,
+    description:
+      "From the Rex palette: file a task, paste one into a pane, or reopen the conversation that changed a task.",
     action: "View actions",
+    image: {
+      src: cloudinaryImage(rexActions.cardPreview.src, 1280),
+      alt: rexActions.cardPreview.alt,
+      width: rexActions.cardPreview.width,
+      height: rexActions.cardPreview.height,
+    },
     markdown: {
+      introduction: rexActions.introduction,
       links: (url) =>
         `[View the actions](${url}) for installation, key bindings, arguments and calls to Zinn.`,
     },

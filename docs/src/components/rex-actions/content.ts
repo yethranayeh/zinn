@@ -17,9 +17,18 @@ export interface RexCodeBlock {
 
 export type RexActionBlock = { kind: "prose"; blocks: RexProseElement[] } | RexCodeBlock;
 
+export interface RexActionScreenshot {
+  src: string;
+  alt: string;
+  title: string;
+  width: number;
+  height: number;
+}
+
 export interface RexActionDescription {
   title: string;
   blocks: RexActionBlock[];
+  screenshot?: RexActionScreenshot;
 }
 
 export interface RexActionSection {
@@ -33,6 +42,9 @@ export interface RexActionSection {
 }
 
 export const actionIntroduction = `Three palette actions for [Rex](${rexActions.site}).`;
+
+// One dialog enlarges every action screenshot on the page.
+export const actionLightboxId = "rex-actions-lightbox";
 
 export const actionSummaries = [
   { action: "Zinn: New task", description: "files a task." },
@@ -64,6 +76,7 @@ export const actionSections: RexActionSection[] = [
     actions: [
       {
         title: "Zinn: New task",
+        screenshot: rexActions.screenshots.newTask,
         blocks: [
           {
             kind: "prose",
@@ -78,6 +91,7 @@ export const actionSections: RexActionSection[] = [
       },
       {
         title: "Zinn: Insert task",
+        screenshot: rexActions.screenshots.insertTask,
         blocks: [
           {
             kind: "prose",
@@ -115,6 +129,7 @@ export const actionSections: RexActionSection[] = [
       },
       {
         title: "Zinn: Resume session",
+        screenshot: rexActions.screenshots.resumeSession,
         blocks: [
           {
             kind: "prose",

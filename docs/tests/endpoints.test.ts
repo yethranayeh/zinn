@@ -1031,6 +1031,12 @@ test("Rex actions page, its Markdown twin and each action file download", async 
   expect(html).toContain(`rel="canonical" href="https://zinn.sh${rexActions.path}/"`);
   expect(html).toContain("data-insert-task-figure");
   expect(html).toContain('href="#installation"');
+  // Every action screenshot opens the page's one enlarged view.
+  const screenshots = Object.values(rexActions.screenshots);
+  for (const { src } of screenshots) {
+    expect(html).toContain(`href="${src}"`);
+  }
+  expect(html.match(/data-lightbox="rex-actions-lightbox"/g)).toHaveLength(screenshots.length);
 
   const markdownResponse = await server.fetch(`${rexActions.path}.md`);
   expect(markdownResponse.status).toBe(200);

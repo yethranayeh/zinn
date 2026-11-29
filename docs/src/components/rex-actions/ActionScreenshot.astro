@@ -1,0 +1,42 @@
+---
+import Icon from "../ui/icon/Icon.astro";
+
+import { cloudinaryImage, cloudinarySources } from "../../images/cloudinary";
+
+interface Props {
+	lightbox: string;
+	src: string;
+	alt: string;
+	title: string;
+	width: number;
+	height: number;
+}
+
+const { lightbox, src, alt, title, width, height } = Astro.props;
+const sizes = "(min-width: 80rem) calc(50vw - 4.5rem), calc(100vw - 5rem)";
+---
+
+<a
+	class='relative mb-5 block cursor-zoom-in border border-pewter no-underline focus-visible:outline-offset-4'
+	href={src}
+	target='_blank'
+	rel='noopener'
+	data-lightbox={lightbox}
+	data-lightbox-title={title}
+	aria-label={`Enlarge ${title}`}>
+	<img
+		class='block h-auto w-full'
+		src={cloudinaryImage(src, 1280)}
+		srcset={cloudinarySources(src)}
+		sizes={sizes}
+		alt={alt}
+		width={width}
+		height={height}
+		loading='lazy'
+		decoding='async'
+	/>
+	<span
+		class='absolute right-2 bottom-2 inline-flex items-center gap-2 border border-pewter bg-limestone px-2 py-1.5 font-mono text-[10px] text-soot'>
+		Enlarge <Icon name='external-link' class='size-3.5' />
+	</span>
+</a>

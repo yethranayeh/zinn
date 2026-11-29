@@ -43,6 +43,36 @@ export const rexActions = {
   configDocs: "https://www.superlogical.com/rex/docs/customize/config#file-location",
   introduction:
     "Three palette actions for Rex. `Zinn: New task` files a task. `Zinn: Insert task` pastes one into the program in the pane. `Zinn: Resume session` opens the agent conversation that changed one.",
+  cardPreview: {
+    src: "https://res.cloudinary.com/drwbqceye/image/upload/v1795975542/rex-actions-palette_f7uncp.png",
+    alt: "The Rex palette filtered to zinn, listing the New task, Insert task and Resume session actions",
+    width: 1376,
+    height: 860,
+  },
+  // Captured at 3118x1850, so each one opens enlarged at its full size.
+  screenshots: {
+    newTask: {
+      src: "https://res.cloudinary.com/drwbqceye/image/upload/v1795975544/rex-actions-new-task_g9zz02.png",
+      alt: "Zinn: New task in the Rex palette, asking for a task title over a shell pane",
+      title: "Zinn: New task",
+      width: 3118,
+      height: 1850,
+    },
+    insertTask: {
+      src: "https://res.cloudinary.com/drwbqceye/image/upload/v1795975548/rex-actions-insert-task_qsv5ed.png",
+      alt: "Zinn: Insert task in the Rex palette, listing open tasks over a vim pane",
+      title: "Zinn: Insert task",
+      width: 3118,
+      height: 1850,
+    },
+    resumeSession: {
+      src: "https://res.cloudinary.com/drwbqceye/image/upload/v1795975546/rex-actions-resume-session_x2hyyr.png",
+      alt: "Zinn: Resume session in the Rex palette, listing open tasks over a shell pane",
+      title: "Zinn: Resume session",
+      width: 3118,
+      height: 1850,
+    },
+  },
   // The action files, served from `downloadBase`. Every .lua file in integrations/rex/zinn is listed here.
   files: [
     "init.lua",

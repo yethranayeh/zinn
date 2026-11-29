@@ -9,11 +9,17 @@ import ActionSection from "../../../../components/rex-actions/ActionSection.astr
 import ActionSummaryItem from "../../../../components/rex-actions/ActionSummaryItem.astro";
 import InlineText from "../../../../components/inspector/InlineText.astro";
 import Icon from "../../../../components/ui/icon/Icon.astro";
+import ImageLightbox from "../../../../components/ImageLightbox.astro";
 import InsertTaskFigure from "../../../../components/rex-actions/InsertTaskFigure.astro";
 import InsertTaskVideo from "../../../../components/rex-actions/InsertTaskVideo.astro";
 import MarkdownH1 from "../../../../components/MarkdownH1.astro";
 
-import { actionIntroduction, actionSections, actionSummaries } from "../../../../components/rex-actions/content";
+import {
+	actionIntroduction,
+	actionLightboxId,
+	actionSections,
+	actionSummaries,
+} from "../../../../components/rex-actions/content";
 import { projectLinks } from "../../../../config/site";
 import { rexActions } from "../../../../config/rex-actions";
 ---
@@ -61,7 +67,13 @@ import { rexActions } from "../../../../config/rex-actions";
 				titleSide={section.titleSide}>
 				{section.id === "actions" && <ActionPaletteFlow slot='visualization' />}
 				{section.actions?.map((action, index) => (
-					<ActionDescription title={action.title} blocks={action.blocks} first={index === 0} />
+					<ActionDescription
+						title={action.title}
+						blocks={action.blocks}
+						screenshot={action.screenshot}
+						lightbox={actionLightboxId}
+						first={index === 0}
+					/>
 				))}
 				{section.blocks && <ActionContentBlocks blocks={section.blocks} />}
 			</ActionSection>
@@ -79,4 +91,5 @@ import { rexActions } from "../../../../config/rex-actions";
 			>
 		</div>
 	</div>
+	<ImageLightbox id={actionLightboxId} />
 </BaseLayout>
