@@ -97,7 +97,9 @@ test("task view history orders timestamp ties and preserves full records for onl
     ]);
     const viewed = await runZinn(["task", "view", "APP-1", "--history", "--json"], directory);
     expect(viewed.code).toBe(0);
-    expect(JSON.parse(viewed.stdout).activity).toEqual([events[2], events[0], events[1]]);
+    expect(JSON.parse(viewed.stdout).activity).toEqual(
+      [events[2], events[0], events[1]].map((event) => ({ ...event, task_key: "APP-1" })),
+    );
     const previews = await runZinn(["activity", "list", "--task", "APP-1"], directory);
     const text = await runZinn(["task", "view", "APP-1", "--history"], directory);
     expect(text.code).toBe(0);

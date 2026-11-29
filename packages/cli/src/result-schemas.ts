@@ -168,6 +168,9 @@ export const activitySchema = z.strictObject({
       `Known entity types: ${activityEntityTypeSchema.options.join(", ")}. Other stored values may occur.`,
     ),
   entity_id: z.string().describe("Stored ID of the affected entity."),
+  task_key: nullableText.describe(
+    "Key of the task identified by entity_id. Null for non-task events or when the key is unavailable.",
+  ),
   action: z
     .string()
     .describe(

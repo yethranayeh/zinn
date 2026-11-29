@@ -79,7 +79,7 @@ An omitted project key uses [defaultProject](/docs/settings), or every project w
 
 `task view --history` includes the inspected task's recorded activity, newest first by time, then event ID. Reorders and comment changes are included. Use `activity view <activity-id>` for full recorded changes. See [Activity](/docs/cli/activity#activity) for timestamps, event IDs, and record fields.
 
-With `--history --json`, the task gains an `activity` array of full activity records. It returns `[]` when no events are recorded. Without `--history`, this field is _omitted_.
+With `--history --json`, the task gains an `activity` array of [full activity records](/docs/cli/activity#view-records-and-json), each with `task_key`. It returns `[]` when no events are recorded. Without `--history`, this field is _omitted_.
 
 If a project is deleted and recreated with the same key, `task view --history` shows only the _current_ task's history. `activity list --task <key> --show-deleted` also includes history for **deleted tasks** that previously had that same key.
 

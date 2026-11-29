@@ -43,7 +43,10 @@ test("activity task-key selection refuses missing current tasks with explicit de
     }
     const history = await run("activity", "list", "--task", "APP-1", "--show-deleted", "--json");
     expect(history.code).toBe(0);
-    expect(JSON.parse(history.stdout).map((event: Activity) => event.action)).toEqual(["delete", "create"]);
+    expect(JSON.parse(history.stdout)).toMatchObject([
+      { action: "delete", task_key: "APP-1" },
+      { action: "create", task_key: "APP-1" },
+    ]);
     expect(withTestDb(directory, (db) => db.query("SELECT * FROM activity ORDER BY id").all())).toEqual(before);
     withTestDb(directory, (db) => db.run("ALTER TABLE task RENAME TO unavailable_task"));
     const broken = await run("activity", "list", "--task", "APP-1", "--json");
@@ -70,8 +73,10 @@ test("activity exact task IDs retain identity, status and original project delet
     await run("task", "edit", "APP-1", "--title", "Changed task");
     const firstHistory = JSON.parse(await run("activity", "list", "--task", "APP-1", "--json"));
     const first = { id: firstHistory[0].entity_id as string };
+    expect(firstHistory[0]).toMatchObject({ action: "edit", task_key: "APP-1" });
     await run("project", "delete", "APP", "--yes");
     const deletion = JSON.parse(await run("activity", "list", "--json")).find((event: Activity) => event.entity_type === "project" && event.action === "delete");
+    expect(deletion.task_key).toBeNull();
     await run("project", "create", "APP");
     await run("task", "create", "APP", "--title", "New task");
     const secondHistory = JSON.parse(await run("activity", "list", "--task", "APP-1", "--json"));
@@ -98,24 +103,29 @@ test("activity exact task IDs retain identity, status and original project delet
     expect(await run("activity", "list", "--task", "APP-1")).not.toContain("[archived]");
     const archivedEvents = JSON.parse(await run("activity", "list", "--task", "APP-1", "--json"));
     expect(archivedEvents.every((event: Activity) => event.entity_id === second.id)).toBe(true);
+    expect(archivedEvents[0]).toMatchObject({ action: "archive", task_key: "APP-1" });
+    expect(JSON.parse(await run("activity", "view", firstHistory[0].id, "--json"))).toEqual(firstHistory[0]);
     expect(JSON.parse(await run("activity", "list", "--task-id", first.id, "--session", "missing", "--limit", "1", "--json"))).toEqual([]);
     await run("task", "delete", "APP-1", "--yes");
     const deleted = await run("activity", "list", "--task-id", second.id, "--limit", "1");
     expect(deleted).toContain(second.id);
     expect(deleted).toContain("deleted");
     expect(deleted).not.toContain(first.id);
+    expect(JSON.parse(await run("activity", "list", "--task-id", second.id, "--action", "archive", "--json")))
+      .toEqual([archivedEvents[0]]);
   });
 });
 
 test("activity exact task IDs preserve empty histories and conjunctive session/thread filtering", async () => {
   await withIsolatedZinnDir(async (directory) => {
     const taskId = "abcdef12-1234-7000-8000-123456abcdef";
-    const events = await seedRecordedActivity(directory, [
+    const stored = await seedRecordedActivity(directory, [
       { id: "11111111-1111-7111-8111-111111111111", entity_id: taskId, created_at: 1, actor_session_id: "Session/one", actor_thread_id: "Thread/one", changes: { future: { text: "Full\ntext", values: [null, 2] } } },
       { id: "11111111-2111-7111-8111-111111111111", entity_id: taskId, created_at: 2, actor_session_id: "Session/one", actor_thread_id: "Thread/two" },
       { id: "11111111-3111-7111-8111-111111111111", entity_id: taskId, created_at: 1, actor_session_id: "Session/one", actor_thread_id: "Thread/one" },
       { id: "11111111-4111-7111-8111-111111111111", entity_id: "abcdef12-1234-7000-8000-123456abcdee", created_at: 3 },
     ]);
+    const events = stored.map((event) => ({ ...event, task_key: null }));
     const before = withTestDb(directory, (db) => db.query("SELECT * FROM activity ORDER BY id").all());
     const query = (...flags: Array<string>) => runZinn(["activity", "list", "--task-id", taskId, ...flags, "--json"], directory);
     expect(JSON.parse((await query()).stdout)).toEqual([events[1], events[2], events[0]]);
@@ -139,11 +149,12 @@ test("activity exact task IDs preserve empty histories and conjunctive session/t
 
 test("activity JSON preserves full matching records, parsed payloads and deterministic ordering", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const events = await seedRecordedActivity(directory, [
+    const stored = await seedRecordedActivity(directory, [
       { id: "11111111-1234-7000-8000-123456abcde1", created_at: 1, entity_type: "project", action: "create", changes: { key: "OLD", name: "Old project", columns: [] } },
       { id: "11111111-1234-7000-8000-123456abcde2", created_at: 2, entity_type: "column", action: "order", actor_name: null, actor_source: "adapter/test", actor_session_id: "session/1", actor_thread_id: "thread/2", actor_agent: "general", actor_model: "vendor/model", actor_effort: "medium" },
       { id: "11111111-1234-7000-8000-123456abcde3", created_at: 2, entity_type: "label", action: "delete", actor_email: null, changes: { name: "Old label", description: "Full\ntext", future: { values: [1, null] } } },
     ]);
+    const events = stored.map((event) => ({ ...event, task_key: null }));
     const listed = await runZinn(["activity", "list", "--json"], directory);
     expect(listed.code).toBe(0);
     expect(JSON.parse(listed.stdout)).toEqual([events[2], events[1], events[0]]);
@@ -162,6 +173,26 @@ test("activity JSON preserves full matching records, parsed payloads and determi
     expect(identityOf("project OLD")).toContain("deleted");
     expect(identityOf("label Old label")).toContain("deleted");
     expect(identityOf("column 1111")).toContain("deleted");
+  });
+});
+
+test("activity uses a valid task key from the event's own create or delete snapshot", async () => {
+  await withIsolatedZinnDir(async (directory) => {
+    const entityId = "abcdef12-1234-7000-8000-123456abcdef";
+    const events = await seedRecordedActivity(directory, [
+      { id: "11111111-1234-7000-8000-123456abcde1", entity_id: entityId, created_at: 1, action: "create", changes: { key: "OLD-1" } },
+      { id: "11111111-1234-7000-8000-123456abcde2", entity_id: entityId, created_at: 2, action: "edit", changes: { key: "OTHER-1" } },
+      { id: "11111111-1234-7000-8000-123456abcde3", entity_id: entityId, created_at: 3, action: "delete", changes: { key: "GONE-1", title: "Deleted task" } },
+      { id: "11111111-1234-7000-8000-123456abcde4", created_at: 4, action: "create", changes: { key: "BAD-0" } },
+    ]);
+    const keys = ["OLD-1", "GONE-1", "GONE-1", null];
+    const expected = events.map((event, index) => ({ ...event, task_key: keys[index] }));
+    const list = await runZinn(["activity", "list", "--json"], directory);
+    expect(list.code, list.stderr).toBe(0);
+    expect(JSON.parse(list.stdout)).toEqual(expected.toReversed());
+    const create = await runZinn(["activity", "view", events[0]!.id, "--json"], directory);
+    expect(create.code, create.stderr).toBe(0);
+    expect(JSON.parse(create.stdout)).toEqual(expected[0]);
   });
 });
 
@@ -381,7 +412,8 @@ test("activity continuation commands preserve filters, globals and shell-sensiti
       action: index % 2 === 0 ? "edit" as const : "comment_create" as const,
       changes: { priority: [null, "high"], title: ["before", "after"] },
     })));
-    const expected = records.filter((event) => event.action === "edit").toReversed();
+    const presented = records.map((event) => ({ ...event, task_key: null }));
+    const expected = presented.filter((event) => event.action === "edit").toReversed();
     const args = ["activity", "list", `--session=${session}`, "--thread", thread,
       "--since", "0", "--until", "6", "--action", "edit", "--action", "comment_create",
       "--changed", "priority=HIGH", "--changed", "priority=low", "--changed", "title",
@@ -413,7 +445,7 @@ test("activity continuation commands preserve filters, globals and shell-sensiti
     const uncapped = await runZinn(["activity", "list", "--starting-after", expected[0]!.id, "--json"], directory);
     expect(uncapped.code).toBe(0);
     expect(uncapped.stderr).toBe("");
-    expect(JSON.parse(uncapped.stdout)).toEqual(records.toReversed().slice(1));
+    expect(JSON.parse(uncapped.stdout)).toEqual(presented.toReversed().slice(1));
   });
 });
 
@@ -427,7 +459,7 @@ test("activity continuation shares lookup errors and accepts compact and prefix 
     for (const id of [records[1]!.id.toUpperCase().replaceAll("-", ""), "abcdef12-2"]) {
       const result = await runZinn(["activity", "list", "--starting-after", id, "--until", "10", "--json"], directory);
       expect(result.code).toBe(0);
-      expect(JSON.parse(result.stdout)).toEqual([records[0]!]);
+      expect(JSON.parse(result.stdout)).toEqual([{ ...records[0], task_key: null }]);
       expect(result.stderr).toBe("");
     }
     for (const id of ["abcdef", "abcdef12", "ffffffff", "bad-id"]) {
@@ -497,7 +529,7 @@ test("activity view accepts normalized IDs and reports malformed, short and miss
     for (const input of [id, id.toUpperCase(), id.replaceAll("-", ""), "ABCDEF12", "ABCDEF12-1", "ABCDEF121"]) {
       const result = await runZinn(["activity", "view", input, "--json"], directory);
       expect(result.code).toBe(0);
-      expect(JSON.parse(result.stdout)).toEqual(event);
+      expect(JSON.parse(result.stdout)).toEqual({ ...event, task_key: null });
     }
     for (const [input, expected] of [
       ["abcdef1", { code: "invalid_input", details: { field: [] } }],
@@ -709,7 +741,7 @@ test("activity finds explicit task deletions and deletion-only historical snapsh
     expect(explicit.stdout).toContain("Delete me");
     const [snapshot] = await seedRecordedActivity(directory, [{ id: "abcdef12-1234-7000-8000-123456abcdef", entity_type: "project", action: "delete",
       changes: { key: "GONE", tasks: [{ id: "old-task", key: "GONE-2", title: "Snapshot only" }] } }]);
-    expect(JSON.parse((await runZinn(["activity", "list", "--task", "gone-2", "--show-deleted", "--json"], directory)).stdout)).toEqual([snapshot]);
+    expect(JSON.parse((await runZinn(["activity", "list", "--task", "gone-2", "--show-deleted", "--json"], directory)).stdout)).toEqual([{ ...snapshot, task_key: null }]);
     expect((await runZinn(["activity", "list", "--task", "GONE-2", "--show-deleted"], directory)).stdout).toContain("removed GONE-2 (old-task)");
   });
 });
@@ -763,7 +795,7 @@ test("activity views preserve recorded text, actor/entity identity, unknown fiel
     const listed = (await runZinn(["activity", "list"], directory)).stdout;
     expect(listed).toContain("description changed");
     expect(listed).not.toContain(oldText);
-    expect(JSON.parse((await runZinn(["activity", "view", id, "--json"], directory)).stdout)).toEqual(event);
+    expect(JSON.parse((await runZinn(["activity", "view", id, "--json"], directory)).stdout)).toEqual({ ...event, task_key: null });
     const [commentEvent] = await seedRecordedActivity(directory, [{ id: "fedcba98-1234-7000-8000-123456abcdef", action: "comment_create",
       changes: { comment: { id: "old-comment", key: "APP-1#1", text: oldText } } }]);
     expect((await runZinn(["activity", "view", commentEvent!.id], directory)).stdout).toContain(oldText);

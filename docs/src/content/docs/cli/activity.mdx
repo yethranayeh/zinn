@@ -121,6 +121,10 @@ Activity text uses local dates and times with a UTC offset. `activity list` uses
 
 With `--json`, list returns an array of [activity records](/docs/core/activity#activity-records) and view returns one. With `--follow --json`, list prints each record as one JSON object on its own line.
 
-With `--show-deleted`, readable keys can include different identities after a project is deleted and recreated. Group JSON records by (`entity_type`, `entity_id`) to keep their histories distinct, or use `--task-id` or `--project-id` for one identity.
+Every full CLI activity record includes `task_key`, including the records in `task view --history --json`. For a task event, Zinn uses a valid key recorded in that event's create or delete snapshot, or looks up the task by `entity_id` in the database and deletion history. This covers active and archived tasks, individual deletions and tasks included in a project deletion. The field is `null` for non-task events and when the key cannot be recovered.
 
-Hooks receive these same records on stdin, with the task's key added as `task_key`. See [Hooks](/docs/hooks).
+Readable keys can be reused after a project is deleted and recreated. Group task events by `entity_id` and verify that a task opened by `task_key` has the same ID. When grouping events across entity types, use (`entity_type`, `entity_id`). Use `--task-id` or `--project-id` to select one identity.
+
+Clients validating against an older strict result schema must refresh it with `zinn capabilities --json`. See [Version compatibility](/docs/scripting/capabilities#version-compatibility).
+
+[Hooks](/docs/hooks) also supply `task_key` on the activity records they receive.

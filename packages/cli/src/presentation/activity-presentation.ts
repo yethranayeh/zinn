@@ -1,5 +1,5 @@
 import type { Activity, ActivityAction, ActivityTaskIdentity, Actor } from "@zinn-dev/core";
-import type { PresentedActor } from "../result-schemas.js";
+import type { PresentedActivity as JsonActivity, PresentedActor } from "../result-schemas.js";
 
 import {
   activity,
@@ -31,6 +31,8 @@ export type PresentedActivity = {
   navigation: NavigationIdentity;
   removedTasks: Array<ActivityTaskIdentity>;
 };
+
+type ActivityRecord = Activity & Pick<JsonActivity, "task_key">;
 
 const RECORDED_FIELDS = new Set([
   "id",
@@ -316,6 +318,52 @@ function parseTaskIds(values: Iterable<unknown>) {
     const parsed = activityTaskIdSchema.safeParse(value);
     return parsed.success ? [parsed.data] : [];
   });
+}
+
+export function presentActivityRecords(events: Array<Activity>): Array<ActivityRecord> {
+  const taskIds = new Set<string>();
+  const unresolved: Array<{ record: ActivityRecord; taskId: string }> = [];
+  const records = events.map((event) => {
+    const record: ActivityRecord = { ...event, task_key: null };
+    if (event.entity_type !== "task") {
+      return record;
+    }
+
+    if (event.action === "create" || event.action === "delete") {
+      const recordedKey = activityTaskKeySchema.safeParse(event.changes?.key);
+      if (recordedKey.success) {
+        record.task_key = recordedKey.data;
+        return record;
+      }
+    }
+
+    const taskId = activityTaskIdSchema.safeParse(event.entity_id);
+    if (taskId.success) {
+      taskIds.add(taskId.data);
+      unresolved.push({ record, taskId: taskId.data });
+    }
+    return record;
+  });
+
+  if (taskIds.size === 0) {
+    return records;
+  }
+
+  const keys = new Map(
+    activity.getCurrentTaskIdentities({ taskIds: [...taskIds] }).map(({ id, key }) => [id, key]),
+  );
+  const missingIds = [...taskIds].filter((id) => !keys.has(id));
+  for (const { id, key } of activity.getDeletedTaskIdentities({ taskIds: missingIds })) {
+    const recordedKey = activityTaskKeySchema.safeParse(key);
+    if (recordedKey.success) {
+      keys.set(id, recordedKey.data);
+    }
+  }
+  for (const { record, taskId } of unresolved) {
+    record.task_key = keys.get(taskId) ?? null;
+  }
+
+  return records;
 }
 
 export function presentActivities(

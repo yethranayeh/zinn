@@ -1,5 +1,4 @@
 import type { Activity, ActivityFollowInput } from "@zinn-dev/core";
-import type { PresentedActivity } from "../result-schemas.js";
 import type { RouteDef } from "../types.js";
 import type { CommandInput } from "../input.js";
 
@@ -23,16 +22,13 @@ import { generateCommandUsage, getOptionInputs, violatesConstraint } from "../in
 import { CliError } from "../errors.js";
 import { parseTimestampInput } from "../timestamp-input.js";
 import { formatListContinuation } from "../list-continuation.js";
-import {
-  diagnostic,
-  getOutputMode,
-  output,
-  outputStream,
-  quit,
-  parseCommandArgs,
-} from "../lib.js";
+import { diagnostic, getOutputMode, output, outputStream, quit, parseCommandArgs } from "../lib.js";
 import { followUntilStopped } from "../follow.js";
-import { formatActivityList, presentActivities } from "../presentation/activity-presentation.js";
+import {
+  formatActivityList,
+  presentActivities,
+  presentActivityRecords,
+} from "../presentation/activity-presentation.js";
 
 const changedFieldList = activityChangedFieldSchema.options.join(", ");
 const changedFieldListFormatter = new Intl.ListFormat("en-GB");
@@ -217,8 +213,10 @@ export const activityRouter = {
         since: parseTimestampInput(values.since, "--since"),
         until: parseTimestampInput(values.until, "--until"),
       };
-      const presentTextEvents = (events: Array<Activity>) =>
-        getOutputMode() === "text" ? presentActivities(events, selection) : [];
+      const presentEvents = (events: Array<Activity>) =>
+        getOutputMode() === "json"
+          ? { events: presentActivityRecords(events), presented: [] }
+          : { events, presented: presentActivities(events, selection) };
 
       if (values.follow === true) {
         const follower = readSelectedActivity(values, () => activity.follow(filters));
@@ -227,9 +225,7 @@ export const activityRouter = {
           const polled = readSelectedActivity(values, () =>
             readSnapshot(() => {
               const polled = follower.poll();
-              return "stopped" in polled
-                ? polled
-                : { ...polled, presented: presentTextEvents(polled.events) };
+              return "stopped" in polled ? polled : presentEvents(polled.events);
             }),
           );
 
@@ -254,7 +250,7 @@ export const activityRouter = {
       const page = readSelectedActivity(values, () =>
         readWithActivityPresentation(activityListSchema, input, () => {
           const page = activity.getAll(input);
-          return { ...page, presented: presentTextEvents(page.events) };
+          return { ...page, ...presentEvents(page.events) };
         }),
       );
 
@@ -350,10 +346,10 @@ Examples:
 
       const id = positionals[0]!;
       const { viewed, presented } = readWithActivityPresentation(activityIdSchema, id, () => {
-        const viewed = activity.getById(id) satisfies PresentedActivity;
-        const presented =
-          getOutputMode() === "text" ? presentActivities([viewed], { showsFullIds: true }) : [];
-        return { viewed, presented };
+        const event = activity.getById(id);
+        return getOutputMode() === "json"
+          ? { viewed: presentActivityRecords([event])[0]!, presented: [] }
+          : { viewed: event, presented: presentActivities([event], { showsFullIds: true }) };
       });
       output(viewed, () => formatActivityList(presented, { showsDetails: true }));
     },
@@ -369,16 +365,12 @@ Example: zinn activity view 019abcdf-1234-7`,
   },
 } satisfies RouteDef;
 
-/** Text adds database lookups. Validate the input before opening their shared snapshot. */
+/** Validate input before opening the snapshot shared by activity reads and their lookups. */
 function readWithActivityPresentation<Result>(
   schema: typeof activityListSchema | typeof activityIdSchema,
   input: unknown,
   read: () => Result,
 ): Result {
-  if (getOutputMode() === "json") {
-    return read();
-  }
-
   const validation = schema.safeParse(input);
   if (!validation.success) {
     throw new InputValidationError(validation.error.issues);

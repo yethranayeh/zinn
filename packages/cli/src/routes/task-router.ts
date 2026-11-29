@@ -81,7 +81,11 @@ import { relationRouter } from "./relation-router.js";
 import { commentRouter } from "./comment-router.js";
 import { presentRelations } from "../presentation/relation-presentation.js";
 import { presentComments } from "../presentation/comment-presentation.js";
-import { abbreviateActivityIds, presentActivities } from "../presentation/activity-presentation.js";
+import {
+  abbreviateActivityIds,
+  presentActivities,
+  presentActivityRecords,
+} from "../presentation/activity-presentation.js";
 import { formatTaskBlame } from "../presentation/task-blame-presentation.js";
 import { createColumnBoard } from "../presentation/column-presentation.js";
 import {
@@ -843,26 +847,27 @@ Examples:
           relations: presentRelations(taskMatch, board),
           comments: presentComments(taskMatch.key),
         };
-        const viewedTask =
+        const events =
           values.history === true
+            ? task
+                .activity(taskMatch.key)
+                .sort(
+                  (left, right) =>
+                    right.created_at - left.created_at || right.id.localeCompare(left.id),
+                )
+            : [];
+        const isText = getOutputMode() === "text";
+        const viewedTask =
+          values.history === true && !isText
             ? ({
                 ...detail,
-                activity: task
-                  .activity(taskMatch.key)
-                  .sort(
-                    (left, right) =>
-                      right.created_at - left.created_at || right.id.localeCompare(left.id),
-                  ),
+                activity: presentActivityRecords(events),
               } satisfies PresentedTaskDetailHistory)
             : detail;
-        const isText = getOutputMode() === "text";
 
         return {
           viewedTask,
-          history:
-            isText && "activity" in viewedTask
-              ? presentActivities(viewedTask.activity, { keysFromEventsOnly: true })
-              : [],
+          history: isText ? presentActivities(events, { keysFromEventsOnly: true }) : [],
           labelColorsByName: isText ? getLabelColorsByName() : undefined,
         };
       });

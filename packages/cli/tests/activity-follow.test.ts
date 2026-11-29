@@ -164,8 +164,11 @@ test("a follower prints each event other processes commit, oldest first, and not
     const firstFollowed = recorded.findIndex((event: { id: string }) => event.id === followed[0]!.id);
     expect(firstFollowed).toBeGreaterThanOrEqual(earlierIds.length);
     expect(followed).toEqual(recorded.slice(firstFollowed));
-    expect(followed.filter((event) => event.entity_id === landed.id).map((event) => event.action))
-      .toEqual(["create", "move", "comment_create"]);
+    expect(followed.filter((event) => event.entity_id === landed.id)).toMatchObject([
+      { action: "create", task_key: landed.key },
+      { action: "move", task_key: landed.key },
+      { action: "comment_create", task_key: landed.key },
+    ]);
     for (const id of earlierIds) {
       expect(jsonFollower.text()).not.toContain(id);
     }

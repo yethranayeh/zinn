@@ -129,10 +129,14 @@ test("raw changes remain open while activity and administrative objects are clos
   const activity = {
     id: "event", created_at: 1, actor_name: null, actor_email: null, actor_kind: "agent",
     actor_source: null, actor_session_id: null, actor_thread_id: null, actor_agent: null,
-    actor_model: null, actor_effort: null, actor_client: null, actor_directory: null, entity_type: "task", entity_id: "task-id", action: "order", changes: null,
+    actor_model: null, actor_effort: null, actor_client: null, actor_directory: null, entity_type: "task", entity_id: "task-id", task_key: null, action: "order", changes: null,
   };
   const validate = ajv.getSchema("results#/definitions/Activity")!;
   expect(validate(activity)).toBe(true);
+  expect(validate({ ...activity, task_key: "APP-1" })).toBe(true);
+  expect(validate({ ...activity, task_key: 1 })).toBe(false);
+  const { task_key, ...withoutKey } = activity;
+  expect(validate(withoutKey)).toBe(false);
   expect(validate({ ...activity, changes: { future: { values: [null, true, 2, "x"] } } })).toBe(true);
   for (const changes of [[], "text", 3]) {
     expect(validate({ ...activity, changes })).toBe(false);

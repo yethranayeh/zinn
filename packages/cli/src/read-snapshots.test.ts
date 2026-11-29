@@ -203,6 +203,25 @@ for (const { name, args, mode = "json", match, write } of reads) {
   });
 }
 
+test.each(["activity list", "activity view"])("%s keeps task keys in the activity read snapshot", (name) => {
+  withTestStore((directory) => {
+    const { main } = seedStore(directory);
+    const [event] = activity.getAll({ actions: ["comment_create"] }).events;
+    const isList = name === "activity list";
+    const args = isList ? ["--action", "comment_create"] : [event!.id];
+    const match = isList ? /SELECT \* FROM activity WHERE action IN/ : /SELECT \* FROM activity\s+WHERE id >=/;
+    const read = () => {
+      const result = captureRead(name, args, "json");
+      return isList ? result[0] : result;
+    };
+    const during = betweenReads(match, () => {
+      commitIn(directory, (db) => db.run("UPDATE task SET number = 9 WHERE id = ?", [main.id]));
+    }, read);
+    expect(during).toMatchObject({ id: event!.id, entity_id: main.id, task_key: "APP-1" });
+    expect(read()).toEqual({ ...during, task_key: "APP-9" });
+  });
+});
+
 test("doctor classifies and checks tables on one inspection snapshot", () => {
   withTestStore((directory) => {
     seedStore(directory);

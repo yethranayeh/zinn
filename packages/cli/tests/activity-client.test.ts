@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import type { Activity } from "@zinn-dev/core";
 
 import packageJson from "../package.json";
 import { resultSchemas } from "../src/result-schemas";
@@ -13,9 +12,9 @@ test("CLI writes, whoami, activity JSON and text carry the client chain and supp
       expect(result.code, result.stderr).toBe(0);
       return result;
     };
-    const list = async (...flags: string[]): Promise<Activity[]> => {
+    const list = async (...flags: string[]) => {
       const result = await run(["activity", "list", ...flags, "--json"]);
-      return resultSchemas.ActivityList.parse(JSON.parse(result.stdout)) as Activity[];
+      return resultSchemas.ActivityList.parse(JSON.parse(result.stdout));
     };
     await run(["project", "create", "APP"]);
     const declarations = [undefined, "", " \t ", "  rex/0.9 zinn-opencode:panel/0.3.0  ", "zinn-opencode/0.4.0"];

@@ -320,7 +320,13 @@ const fixtures: Record<string, Fixture[]> = {
   ],
   "task view": [
     { schema: "TaskDetail", args: ["APP-1"], check: (value) => expect(Object.hasOwn(value, "activity")).toBe(false) },
-    { schema: "TaskDetailHistory", args: ["APP-1", "--history"], check: (value) => expect(value.activity.length).toBeGreaterThan(0) },
+    { schema: "TaskDetailHistory", args: ["APP-1", "--history"], check: (value) => {
+      expect(value.activity.length).toBeGreaterThan(0);
+      expect(value.activity[0].task_key).toBe("APP-1");
+      const validate = ajv.getSchema("results#/definitions/TaskDetailHistory")!;
+      const { task_key, ...withoutKey } = value.activity[0];
+      expect(validate({ ...value, activity: [withoutKey] })).toBe(false);
+    } },
     { schema: "TaskDetailHistory", args: ["APP-1", "--history"], prepare: (dir) => editFixture(dir, "DELETE FROM activity"), check: (value) => expect(value.activity).toEqual([]) },
   ],
   "task blame": [{ schema: "TaskBlame", args: ["APP-1"] }],
