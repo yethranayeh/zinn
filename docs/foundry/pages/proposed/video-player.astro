@@ -1,0 +1,35 @@
+---
+import ComponentHeading from "../../components/ComponentHeading.astro";
+import Specimen from "../../components/Specimen.astro";
+import FoundryLayout from "../../layouts/FoundryLayout.astro";
+import VideoPlayer from "../../proposed/video-player/VideoPlayer.astro";
+
+const video = {
+	id: "rex-insert-task",
+	src: "https://res.cloudinary.com/drwbqceye/video/upload/vc_h264,q_auto/v1795888404/zinn-rex-insert_pylv2l.mp4",
+	poster:
+		"https://res.cloudinary.com/drwbqceye/video/upload/so_16,w_1280,f_auto,q_auto/v1795888404/zinn-rex-insert_pylv2l.jpg",
+	title: "Zinn: Insert task in Rex",
+	description: "Zinn: Insert task, bound to ⌘ + I, pastes a task into a diary in vim, then into the commit message."
+};
+---
+
+<FoundryLayout
+	title='VideoPlayer'
+	description='A video player proposal with Zinn themed playback, seeking, volume and fullscreen controls.'>
+	<ComponentHeading folder='video-player'>
+		<p>
+			A video player with playback, seeking, volume and fullscreen controls styled with Zinn's palette. Use it for short
+			demos that people may want to pause or revisit while reading.
+		</p>
+		<p>
+			Click the video to pause or resume. A square play button appears while it is paused. Halftone seeking, time,
+			volume and fullscreen share one control row. Open Volume controls to adjust the Rules track. The clip description
+			is available to screen readers.
+		</p>
+	</ComponentHeading>
+
+	<Specimen label='Click the video, seek with Halftone and adjust volume in its popover' block>
+		<VideoPlayer {...video} />
+	</Specimen>
+</FoundryLayout>

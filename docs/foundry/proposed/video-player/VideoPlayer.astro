@@ -1,0 +1,134 @@
+---
+import Icon from "../../../src/components/ui/icon/Icon.astro";
+import TextureSlider from "../../../src/components/ui/texture-slider/TextureSlider.astro";
+
+interface Props {
+	id: string;
+	src: string;
+	poster: string;
+	title: string;
+	description: string;
+}
+
+const { id, src, poster, title, description } = Astro.props;
+const seekId = id + "-seek";
+const volumeId = id + "-volume";
+const descriptionId = id + "-description";
+---
+
+<figure
+	data-video-player
+	class='m-0 border border-soot/30 bg-limestone text-soot [&:fullscreen]:flex [&:fullscreen]:flex-col'>
+	<div class='relative bg-soot in-[:fullscreen]:min-h-0 in-[:fullscreen]:flex-1'>
+		<video
+			data-video-media
+			class='block aspect-video w-full bg-soot object-contain in-[:fullscreen]:aspect-auto in-[:fullscreen]:h-full'
+			controls
+			preload='none'
+			playsinline
+			width='1920'
+			height='1080'
+			poster={poster}
+			aria-label={title}
+			aria-describedby={descriptionId}>
+			<source src={src} type='video/mp4' />
+		</video>
+
+		<button
+			hidden
+			type='button'
+			data-video-overlay-play
+			aria-label='Play video'
+			class='absolute top-1/2 left-1/2 z-10 inline-flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center border border-limestone/40 bg-soot text-limestone shadow-sm focus-visible:outline-2 focus-visible:outline-limestone focus-visible:outline-offset-4'>
+			<Icon name='play' class='size-7' />
+			<span class='sr-only'>Play video</span>
+		</button>
+	</div>
+
+	<div hidden data-video-custom-controls class='border-t border-soot/30 bg-limestone p-3 text-soot sm:p-4'>
+		<div class='flex min-w-0 items-center gap-2'>
+			<button
+				hidden
+				type='button'
+				data-video-pause
+				aria-label='Pause video'
+				class='inline-flex size-11 shrink-0 items-center justify-center border border-soot/40 hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2'>
+				<Icon name='pause' class='size-5' />
+				<span class='sr-only'>Pause video</span>
+			</button>
+
+			<label for={seekId} class='sr-only'>Seek through {title}</label>
+			<TextureSlider
+				texture='halftone'
+				id={seekId}
+				min='0'
+				max='1'
+				step='0.001'
+				value='0'
+				aria-valuetext='00:00 of 00:00'
+				class='min-w-0 flex-1 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-soot'
+			/>
+			<output data-video-time class='shrink-0 font-mono text-[0.65rem] tabular-nums'>00:00 / 00:00</output>
+
+			<details data-video-volume-control class='relative shrink-0'>
+				<summary
+					aria-label='Volume controls'
+					class='flex size-11 cursor-pointer list-none items-center justify-center border border-soot/40 hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden'>
+					<span data-video-volume-high><Icon name='volume' class='size-5' /></span>
+					<span hidden data-video-volume-muted><Icon name='volume-x' class='size-5' /></span>
+					<span class='sr-only'>Volume controls</span>
+				</summary>
+				<div
+					class='absolute right-0 bottom-full z-20 mb-2 w-56 border border-soot/30 bg-limestone p-3 text-soot shadow-sm'>
+					<div class='mb-1 flex items-center justify-between gap-2'>
+						<label data-video-volume-adjust for={volumeId} class='font-mono text-xs'>Volume</label>
+						<output data-video-volume-adjust data-video-volume-level class='font-mono text-xs tabular-nums'>80%</output>
+						<button
+							type='button'
+							data-video-mute
+							aria-label='Mute video'
+							aria-pressed='false'
+							class='inline-flex min-h-9 items-center gap-1 border border-soot/30 px-2 font-mono text-xs hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2'>
+							<span data-video-mute-high><Icon name='volume' class='size-4' /></span>
+							<span hidden data-video-mute-muted><Icon name='volume-x' class='size-4' /></span>
+							<span data-video-mute-label>Mute</span>
+							<span hidden data-video-unmute-label>Unmute</span>
+						</button>
+					</div>
+					<div data-video-volume-adjust>
+						<TextureSlider
+							texture='rules'
+							id={volumeId}
+							min='0'
+							max='1'
+							step='0.01'
+							value='0.8'
+							aria-valuetext='80 percent'
+							class='w-full [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-soot'
+						/>
+					</div>
+				</div>
+			</details>
+
+			<button
+				hidden
+				type='button'
+				data-video-fullscreen
+				aria-label='Enter full screen'
+				class='inline-flex size-11 shrink-0 items-center justify-center border border-soot/40 hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2'>
+				<span data-video-enter-fullscreen><Icon name='maximize' class='size-5' /></span>
+				<span hidden data-video-exit-fullscreen><Icon name='minimize' class='size-5' /></span>
+			</button>
+		</div>
+
+		<p data-video-status class='sr-only' role='status' aria-live='polite'>Paused</p>
+	</div>
+
+	<figcaption id={descriptionId} class='sr-only'>{description}</figcaption>
+</figure>
+
+<script>
+	import { setupVideoPlayers } from "./video-player";
+
+	setupVideoPlayers(document);
+</script>

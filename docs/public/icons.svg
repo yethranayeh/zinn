@@ -29,4 +29,24 @@
   <symbol id="search" viewBox="0 0 24 24">
     <path d="M22 22h-2v-2h2v2Zm-2-2h-2v-2h2v2Zm-6-2H6v-2h8v2Zm4 0h-2v-2h2v2ZM6 16H4v-2h2v2Zm10 0h-2v-2h2v2ZM4 14H2V6h2v8Zm14 0h-2V6h2v8ZM6 6H4V4h2v2Zm10 0h-2V4h2v2Zm-2-2H6V2h8v2Z"/>
   </symbol>
+  <!-- Pixelarticons by Gerrit Halfmann, MIT. See pixelarticons-LICENSE.txt. -->
+  <symbol id="play" viewBox="0 0 24 24">
+    <path d="M15 11h-2V9h2zm0 4h-2v-2h2zm-2 2h-2v-2h2zm0-8h-2V7h2zm-2-2H9V5h2zM9 21H7V3h2v18zm6-8h2v-2h-2zm-6 4h2v2H9z"/>
+  </symbol>
+  <symbol id="pause" viewBox="0 0 24 24">
+    <path d="M10 20H4V4h6v16Zm8-16v16h-6V4h6Zm-4 2v12h2V6h-2ZM6 18h2V6H6v12Z"/>
+  </symbol>
+  <symbol id="volume" viewBox="0 0 24 24">
+    <path d="M17 22h-2v-2h-2v-2h2V6h-2V4h2V2h2v20Zm-4-4h-2v-2h2v2ZM11 8v2H9v4h2v2H7V8h4Zm2 0h-2V6h2v2Z"/>
+  </symbol>
+  <symbol id="volume-x" viewBox="0 0 24 24">
+    <path d="M13 22h-2v-2H9v-2h2V6H9V4h2V2h2v20Zm-4-4H7v-2h2v2Zm-2-8H5v4h2v2H3V8h4v2Zm10.001 5.224h-2v-2H17v-2h-1.999v-2h2v2H19v2h-1.999v2Zm3.999 0h-2v-2h2v2Zm0-4h-2v-2h2v2ZM9 8H7V6h2v2Z"/>
+  </symbol>
+  <!-- Drawn for zinn.sh on the Pixelarticons grid. Minimize adapts Lucide's minimize, ISC. https://lucide.dev/icons/minimize -->
+  <symbol id="maximize" viewBox="0 0 24 24">
+    <path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/>
+  </symbol>
+  <symbol id="minimize" viewBox="0 0 24 24">
+    <path d="M8 3h2v7H3V8h5zm6 0h2v5h5v2h-7zM3 14h7v7H8v-5H3zm11 0h7v2h-5v5h-2z"/>
+  </symbol>
 </svg>

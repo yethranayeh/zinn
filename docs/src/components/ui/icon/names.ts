@@ -8,6 +8,13 @@ export const iconNames = [
   "download",
   "close",
   "search",
+  "play",
+  "pause",
+  "volume",
+  "volume-x",
+  // Drawn for zinn.sh, not part of Pixelarticons
+  "maximize",
+  "minimize",
 ] as const;
 
 export type IconName = (typeof iconNames)[number];
