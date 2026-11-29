@@ -495,3 +495,15 @@ test("project column edit changes a category, asking first only when the column 
     expect(JSON.parse(unchanged.stdout)).toMatchObject({ category: "done", changed: false });
   });
 });
+
+test("task move reports a missing column without the padding of the given name", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    await runZinn(["project", "create", "COL"], dir);
+    await runZinn(["task", "create", "COL", "--title", "Keep"], dir);
+    const result = await runZinn(["task", "move", "COL-1", " Later ", "--json"], dir);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe("");
+    const error = errorDocumentSchema.parse(JSON.parse(result.stderr)).error;
+    expect(error).toMatchObject({ code: "not_found", details: { entity: "column", key: "Later" } });
+  });
+});

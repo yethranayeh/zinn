@@ -332,10 +332,11 @@ export function missingColumnError(name: string, columns: Array<Column>, project
 }
 
 export function requireColumnByName(project: Project, projectColumns: Array<Column>, name: string) {
-  const columnMatch = findByName(projectColumns, validateTaskInput(columnNameSchema, name));
+  const normalizedName = validateTaskInput(columnNameSchema, name);
+  const columnMatch = findByName(projectColumns, normalizedName);
 
   if (columnMatch == null) {
-    throw missingColumnError(name, projectColumns, project);
+    throw missingColumnError(normalizedName, projectColumns, project);
   }
 
   return { columnMatch, columnIndex: projectColumns.indexOf(columnMatch) };

@@ -159,3 +159,23 @@ test("column task counts cover each column in board order, with archived tasks i
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("task move and moveMany report the normalized name of a missing column", () => {
+  const directory = mkdtempSync(join(tmpdir(), "zinn-columns-"));
+  try {
+    withStore(directory, () => {
+      const actor = { name: "Test Human", email: null, kind: "human" as const };
+      const app = project.create({ key: "APP", name: "App" }, actor);
+      const first = task.create({ project_id: app.id, title: "First", description: null }, actor);
+      const isMissingLater = (error: unknown) =>
+        error instanceof CoreError && error.kind === "missing" && error.facts.entity === "column" && error.facts.key === "Later" && error.message.includes('"Later"');
+
+      assert.throws(() => task.move({ taskKey: first.key, targetColumn: " Later " }, actor), isMissingLater);
+      assert.throws(() => task.move({ taskKey: first.key, targetColumn: "Done", fromColumn: " Later " }, actor), isMissingLater);
+      assert.throws(() => task.moveMany({ taskKeys: [first.key], targetColumn: " Later " }, actor), isMissingLater);
+      assert.throws(() => task.moveMany({ taskKeys: [first.key], targetColumn: "Done", fromColumn: " Later " }, actor), isMissingLater);
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
