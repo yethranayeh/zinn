@@ -13,7 +13,7 @@ import MarkdownH1 from "../../components/MarkdownH1.astro";
 import InlineText from "../../components/inspector/InlineText.astro";
 
 import { integrationsHub } from "../../config/integrations-hub";
-import { hostLogos, integrations } from "../../config/integrations";
+import { hostLogos, integrationGroups, integrations } from "../../config/integrations";
 ---
 
 <PageLayout title={integrationsHub.title} description={integrationsHub.description}>
@@ -21,39 +21,54 @@ import { hostLogos, integrations } from "../../config/integrations";
 
 	<p class='max-w-xl text-lg leading-relaxed'>{integrationsHub.description}</p>
 
-	<div class='mt-10 md:columns-2 md:gap-5'>
+	<div class='mt-10 space-y-12'>
 		{
-			integrations.map((entry) => (
-				<a class='group mb-5 block break-inside-avoid no-underline hover:no-underline' href={entry.path}>
-					<Card>
-						{entry.image && (
-							// The Firefox preview is a 680x92 strip, so it keeps its own ratio instead of the 16:10 crop.
-							<CardMedia class={entry.image.banner ? "aspect-[680/92]" : undefined}>
-								<img
-									src={entry.image.src}
-									alt={entry.image.alt}
-									width={entry.image.width}
-									height={entry.image.height}
-								/>
-							</CardMedia>
-						)}
-						<CardContent>
-							<CardHeader>
-								<CardTitle>{entry.title}</CardTitle>
-								<Chip image={hostLogos[entry.host]}>{entry.host}</Chip>
-							</CardHeader>
-							<p class='text-base leading-relaxed [&_code]:bg-[color-mix(in_srgb,currentColor_8%,transparent)] [&_code]:px-[0.22em] [&_code]:py-[0.05em] [&_code]:text-[0.85em] [&_code]:box-decoration-clone [&_code]:wrap-anywhere'>
-								<InlineText text={entry.description} />
-							</p>
-						</CardContent>
-						<CardFooter>
-							<CardAction>
-								{entry.action}
-								<Icon name='arrow-right' />
-							</CardAction>
-						</CardFooter>
-					</Card>
-				</a>
+			integrationGroups.map((group) => (
+				<section aria-labelledby={`${group.id}-heading`}>
+					<h2
+						id={`${group.id}-heading`}
+						class='mb-5 text-2xl leading-tight tracking-tight md:text-3xl'>
+						{group.title}
+					</h2>
+					<div class='md:columns-2 md:gap-5'>
+						{integrations
+							.filter((entry) => entry.kind === group.kind)
+							.map((entry) => (
+								<a
+									class='group mb-5 block break-inside-avoid no-underline hover:no-underline'
+									href={entry.path}>
+									<Card>
+										{entry.image && (
+											// The Firefox preview is a 680x92 strip, so it keeps its own ratio instead of the 16:10 crop.
+											<CardMedia class={entry.image.banner ? "aspect-[680/92]" : undefined}>
+												<img
+													src={entry.image.src}
+													alt={entry.image.alt}
+													width={entry.image.width}
+													height={entry.image.height}
+												/>
+											</CardMedia>
+										)}
+										<CardContent>
+											<CardHeader>
+												<CardTitle>{entry.title}</CardTitle>
+												<Chip image={hostLogos[entry.host]}>{entry.host}</Chip>
+											</CardHeader>
+											<p class='text-base leading-relaxed [&_code]:bg-[color-mix(in_srgb,currentColor_8%,transparent)] [&_code]:px-[0.22em] [&_code]:py-[0.05em] [&_code]:text-[0.85em] [&_code]:box-decoration-clone [&_code]:wrap-anywhere'>
+												<InlineText text={entry.description} />
+											</p>
+										</CardContent>
+										<CardFooter>
+											<CardAction>
+												{entry.action}
+												<Icon name='arrow-right' />
+											</CardAction>
+										</CardFooter>
+									</Card>
+								</a>
+							))}
+					</div>
+				</section>
 			))
 		}
 	</div>

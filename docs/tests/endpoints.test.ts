@@ -11,7 +11,7 @@ import {
 import { inspectorSections } from "../src/components/inspector/content";
 import { firefoxTheme } from "../src/config/firefox-theme";
 import { integrationsHub } from "../src/config/integrations-hub";
-import { integrations } from "../src/config/integrations";
+import { integrationGroups, integrations } from "../src/config/integrations";
 import {
   desktopBottomSlot,
   inspectorPluginConfig,
@@ -904,6 +904,30 @@ test("the integration gallery, Markdown index and llms.txt list the same detail 
   expect(galleryPaths).toEqual(detailPaths);
   expect(markdownPaths).toEqual(detailPaths);
   expect(discoveryPaths).toEqual([hubMarkdownPath, ...detailPaths.map(markdownTwinPath)]);
+});
+
+test("the integration gallery groups each entry under its workflow or theme heading", async () => {
+  const html = await (await server.fetch(integrationsHub.path)).text();
+  const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? "";
+  const headingStarts = integrationGroups.map(({ id, title }) => {
+    const heading = main.match(
+      new RegExp(`<h2\\b[^>]*id="${id}-heading"[^>]*>([\\s\\S]*?)</h2>`),
+    );
+    expect(heading?.[1]?.trim()).toBe(title);
+    return heading!.index!;
+  });
+  expect(headingStarts).toEqual([...headingStarts].sort((left, right) => left - right));
+
+  for (const [index, group] of integrationGroups.entries()) {
+    const segment = main.slice(headingStarts[index], headingStarts[index + 1] ?? main.length);
+    const paths = [...segment.matchAll(/<a\b[^>]*href="([^"]+)"/g)]
+      .map((match) => match[1]!)
+      .filter((path) => path.startsWith(`${integrationsHub.path}/`));
+    const groupPaths = integrations
+      .filter((entry) => entry.kind === group.kind)
+      .map(({ path }) => path);
+    expect(paths).toEqual(groupPaths);
+  }
 });
 
 test("integration routes expose the gallery, Markdown and canonical theme download", async () => {

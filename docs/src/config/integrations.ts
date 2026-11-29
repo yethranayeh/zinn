@@ -9,7 +9,10 @@ const opencodePreview = opencodeScenes.find((scene) => scene.id === "code")!;
 const rexPreview = rexScenes.find((scene) => scene.id === "shell")!;
 const [halftone, lattice] = firefoxTheme.themes;
 
+type IntegrationKind = "workflow" | "theme";
+
 type IntegrationEntry = {
+  kind: IntegrationKind;
   path: string;
   title: string;
   host: string;
@@ -34,8 +37,14 @@ export const hostLogos: Record<string, string> = {
   Rex: "/images/logos/rex.png",
 };
 
+export const integrationGroups: { kind: IntegrationKind; id: string; title: string }[] = [
+  { kind: "workflow", id: "workflow", title: "Workflow" },
+  { kind: "theme", id: "themes", title: "Themes" },
+];
+
 export const integrations: IntegrationEntry[] = [
   {
+    kind: "workflow",
     path: "/integrations/claude-code",
     title: "Zinn for Claude Code",
     host: "Claude Code",
@@ -53,6 +62,7 @@ export const integrations: IntegrationEntry[] = [
     },
   },
   {
+    kind: "workflow",
     path: opencodeInspector.path,
     title: opencodeInspector.title,
     host: "OpenCode",
@@ -74,6 +84,7 @@ export const integrations: IntegrationEntry[] = [
     },
   },
   {
+    kind: "workflow",
     path: "/integrations/codex",
     title: "Zinn for Codex",
     host: "Codex",
@@ -91,6 +102,24 @@ export const integrations: IntegrationEntry[] = [
     },
   },
   {
+    kind: "workflow",
+    path: rexActions.path,
+    title: "Zinn actions",
+    host: "Rex",
+    label: "Rex actions",
+    description: rexActions.introduction,
+    action: "View actions",
+    markdown: {
+      links: (url) =>
+        `[View the actions](${url}) for installation, key bindings, arguments and calls to Zinn.`,
+    },
+    discovery: {
+      description:
+        "Palette actions that file a new task and paste a task into a pane: requirements, installation, key bindings and calls to Zinn.",
+    },
+  },
+  {
+    kind: "theme",
     path: opencodeTheme.path,
     title: "Zinn theme",
     host: "OpenCode",
@@ -113,6 +142,7 @@ export const integrations: IntegrationEntry[] = [
     },
   },
   {
+    kind: "theme",
     path: rexTheme.path,
     title: "Zinn theme",
     host: "Rex",
@@ -136,22 +166,7 @@ export const integrations: IntegrationEntry[] = [
     },
   },
   {
-    path: rexActions.path,
-    title: "Zinn actions",
-    host: "Rex",
-    label: "Rex actions",
-    description: rexActions.introduction,
-    action: "View actions",
-    markdown: {
-      links: (url) =>
-        `[View the actions](${url}) for installation, key bindings, arguments and calls to Zinn.`,
-    },
-    discovery: {
-      description:
-        "Palette actions that file a new task and paste a task into a pane: requirements, installation, key bindings and calls to Zinn.",
-    },
-  },
-  {
+    kind: "theme",
     path: firefoxTheme.path,
     title: "Zinn theme",
     host: "Firefox",
