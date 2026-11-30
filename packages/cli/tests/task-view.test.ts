@@ -29,6 +29,12 @@ test("task view exposes stored timestamps after its content and history, using l
     const { views }: Capabilities = JSON.parse(discovery.stdout);
     const sections = views.taskDetail.sections;
     const times = sections.find((section) => section.id === "times")!;
+    const taskRow = sections.find((section) => section.id === "task")!;
+    // An active task's row has no status cell.
+    const rowCells = {
+      key: "TIME-1", column: "Backlog", priority: "High", title: "Timestamped",
+      due: expect.stringMatching(/^Due /), claim: expect.stringMatching(/^Claimed by /), labels: "timing",
+    };
     const timestampValues = { createdAt: "2026-01-15 11:07 +01:00", updatedAt: "2026-07-15 11:42 +02:00" };
 
     for (const history of [[], ["--history"]]) {
@@ -38,9 +44,9 @@ test("task view exposes stored timestamps after its content and history, using l
       const lines = viewed.stdout.trimEnd().split("\n");
       // Sections are blank-line separated: the task row comes first and the timestamps last.
       const headings = viewed.stdout.trimEnd().split("\n\n").slice(1, -1).map((section) => section.split("\n")[0]);
-      expect(lines[0]).toStartWith("TIME-1 | Backlog | High | Timestamped | Due ");
-      expect(lines[0]).toContain(" | Claimed by ");
-      expect(lines[0]).toEndWith(" | timing");
+      expect(lines[0]!.split(" | ")).toEqual(
+        taskRow.items.flatMap(({ role }) => (role === "status" ? [] : [rowCells[role]])),
+      );
       expect(headings).toEqual(sections.flatMap((section) => (
         "heading" in section && (!("onRequest" in section) || history.length > 0)
           ? [`${section.heading}:`]

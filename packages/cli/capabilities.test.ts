@@ -12,6 +12,7 @@ import { runCli, runProcessAsync } from "./testing";
 import { stubNpx } from "./test-helpers";
 import { capabilityValidator, checkCapabilityConsumer, checkCapabilityDiscovery, inventory } from "./capability-checks";
 import { commandAliases } from "./src/routes/aliases";
+import { relationTypeSchema, taskPrioritySchema } from "@zinn-dev/core";
 
 const root = mkdtempSync(join(tmpdir(), "zinn-capabilities-"));
 const packageDirectory = fileURLToPath(new URL(".", import.meta.url));
@@ -19,6 +20,11 @@ const entryPoint = join(packageDirectory, "index.ts");
 const manifest = generateCapabilities();
 const env = { ...TEST_ENVIRONMENT, ZINN_DEBUG: undefined, DEBUG: undefined, FORCE_COLOR: "0", BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" };
 afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+test("views words cover every priority and relation type core defines", () => {
+  expect(Object.keys(manifest.views.words.priorities).sort()).toEqual([...taskPrioritySchema.options].sort());
+  expect(Object.keys(manifest.views.words.relations).sort()).toEqual([...relationTypeSchema.options].sort());
+});
 
 test("the emitted contract covers every route and finite result, including itself", async () => {
   const actual = await checkCapabilityDiscovery({
