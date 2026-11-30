@@ -1,7 +1,8 @@
 # Zinn for Claude Code
 
-Experimental. Two Claude Code plugins that bring Zinn into a Claude Code session. Neither adds a tool, a
-prompt section or a model turn, so neither costs tokens.
+Experimental. Three Claude Code plugins that bring Zinn into a Claude Code session. `zinn` and
+`zinn-identity` add no tool, prompt section or model turn, so they cost no tokens. `zinn-tools` gives the
+model a tool only when you turn it on.
 
 - **`zinn`**: under each reply, a status mark and a short title for every Zinn task key the reply mentions,
   with a key the store does not have flagged as `✗ not in Zinn`. A task under a live claim says until when it
@@ -10,10 +11,12 @@ prompt section or a model turn, so neither costs tokens.
   the plugin is loaded, and names the task this session holds: `zinn ◆ ABC-7`.
 - **`zinn-identity`**: declares the session, subagent, model and effort to Zinn in each shell Claude Code
   starts, so Zinn's activity log tells sessions apart. See [actor identity](https://zinn.sh/docs/cli/identity).
+- **`zinn-tools`**: a `task` tool the model can call to look up a Zinn task by key. It is off until you turn
+  on its `taskLookup` option. When on, the tool's definition is sent with every request, about 230 tokens.
 
 ## Requirements
 
-- Claude Code 2.1.327 or newer, with mods (plugins with a hooks module).
+- Claude Code 2.1.327 or newer, with mods (plugins with a hooks module). `zinn-tools` needs 2.1.332 or newer.
 - The Zinn CLI on `PATH` as `zinn`. Tested with 0.45.0. The plugins read the store through it. Marks follow
   each column's category and claims show, both from 0.45.0. With an older CLI marks follow the column's name
   or its place on the board.
@@ -24,6 +27,7 @@ prompt section or a model turn, so neither costs tokens.
 claude plugin marketplace add yethranayeh/zinn --sparse .claude-plugin
 claude plugin install zinn@zinn
 claude plugin install zinn-identity@zinn
+claude plugin install zinn-tools@zinn
 ```
 
 Always add the marketplace with `--sparse .claude-plugin`. Each plugin is fetched from its own folder at the
@@ -40,6 +44,7 @@ Updates are manual. To get a new release:
 claude plugin marketplace update zinn
 claude plugin update zinn@zinn
 claude plugin update zinn-identity@zinn
+claude plugin update zinn-tools@zinn
 ```
 
 ## Use
@@ -59,6 +64,7 @@ To use the plugins from a clone, as they are on your branch:
 claude plugin marketplace add ./integrations/claude-code
 claude plugin install zinn@zinn-dev
 claude plugin install zinn-identity@zinn-dev
+claude plugin install zinn-tools@zinn-dev
 ```
 
 To try a plugin for one session without installing it:

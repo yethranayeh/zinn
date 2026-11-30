@@ -1,6 +1,7 @@
 // The plugin against the kit's stubbed engine. process.run is stubbed, so no store is touched and no model runs.
 import { test, expect, type Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
+import { VERSION } from '../hooks/register'
 
 const TOOL = 'mcp__zinn-tools__task'
 const ON = { options: { taskLookup: true } }
@@ -53,7 +54,7 @@ test('a found task: one argv call with the client chain, the task as the result'
   expect(String(r.result)).toContain('TRY-7: Dark mode for the dashboard')
   expect(w.runs).toHaveLength(1)
   expect(w.runs[0]!.argv).toEqual(['zinn', 'task', 'view', '--json', '--', 'TRY-7'])
-  expect(w.runs[0]!.env?.['ZINN_CLIENT']).toBe('outer/1 zinn-claude-code:tools/0.1.0-dev')
+  expect(w.runs[0]!.env?.['ZINN_CLIENT']).toBe(`outer/1 zinn-claude-code:tools/${VERSION}`)
 })
 
 test('a missing task: a tool error with the CLI code', ON, async ($, on) => {

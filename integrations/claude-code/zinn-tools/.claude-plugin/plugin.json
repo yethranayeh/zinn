@@ -1,6 +1,6 @@
 {
 	"name": "zinn-tools",
-	"version": "0.1.0-dev",
+	"version": "0.1.0",
 	"description": "A tool the model can call to look up a Zinn task by key. Off by default: the tool definition is sent with every request, about 230 tokens.",
 	"author": {
 		"name": "Zinn"

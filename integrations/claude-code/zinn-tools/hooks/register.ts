@@ -4,8 +4,10 @@ import type { EngineInterface, Register } from "claude-code";
 import { clientChain, clientToken } from "../lib/client";
 import { INPUT_SCHEMA, TOOL_DESCRIPTION, TOOL_NAME, lookupArgv, readLookup } from "../lib/task";
 
-const VERSION = "0.1.0-dev"; // the same as .claude-plugin/plugin.json. The check fails when the two differ
+const VERSION = "0.1.0"; // the same as .claude-plugin/plugin.json. The check fails when the two differ
 const LOOKUP_TIMEOUT_MS = 10_000;
+
+export { VERSION };
 
 async function zinnEnv($: EngineInterface): Promise<{ ZINN_CLIENT: string }> {
   const inherited = await $.env.get("ZINN_CLIENT").catch(() => undefined);
