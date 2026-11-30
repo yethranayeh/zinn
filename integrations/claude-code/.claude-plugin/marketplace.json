@@ -14,6 +14,11 @@
 			"name": "zinn-identity",
 			"source": "./zinn-identity",
 			"description": "Declares the Claude Code session, subagent, model and effort to Zinn in each shell. Environment only, costs no tokens."
+		},
+		{
+			"name": "zinn-tools",
+			"source": "./zinn-tools",
+			"description": "A task lookup tool the model can call. Off by default, about 230 tokens per request when on."
 		}
 	]
 }

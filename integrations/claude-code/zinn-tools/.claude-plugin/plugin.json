@@ -1,0 +1,19 @@
+{
+	"name": "zinn-tools",
+	"version": "0.1.0-dev",
+	"description": "A tool the model can call to look up a Zinn task by key. Off by default: the tool definition is sent with every request, about 230 tokens.",
+	"author": {
+		"name": "Zinn"
+	},
+	"engines": {
+		"claude-code": ">=2.1.332"
+	},
+	"userConfig": {
+		"taskLookup": {
+			"type": "boolean",
+			"title": "Task lookup tool",
+			"description": "Adds the tool task, which looks up a Zinn task by key through zinn task view and returns its title, column, priority, labels and first description paragraph. Its definition is sent with every request, about 230 tokens on Claude Code 2.1.332. It runs the CLI only when the model calls it. Off adds no tool.",
+			"default": false
+		}
+	}
+}
