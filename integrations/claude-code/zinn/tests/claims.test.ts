@@ -11,7 +11,11 @@ import { boardRows } from '../lib/pane/views'
 import { LAYOUTS } from '../lib/pane/resolve'
 import { readHeartbeat, readRelease } from '../lib/watch'
 import { claimJson, HOUR } from './fixtures'
-import { PROJECT, TASK } from './pane-fixtures'
+import { CAPABILITIES, PROJECT, TASK } from './pane-fixtures'
+import { parseViews, type Views } from '../lib/cli-views'
+
+const V = (parseViews(JSON.stringify(CAPABILITIES)) as { ok: true; views: Views }).views
+const GLYPHS = V.claimHolder
 
 const ME = 'b7e1c0de-0000-4000-8000-00000000c1a1'
 const OTHER = 'other-session'
@@ -75,8 +79,8 @@ test('legend: a held entry cuts its title by the claim part, so it is no wider t
 })
 
 test('footer: the latest held key in its own colour, the same for a key every time, then +N dim', () => {
-  expect(footerClaimSpans([])).toEqual([])
-  expect(footerClaimSpans(['CLM-1', 'CLM-2', 'CLM-9'])).toEqual([{ s: ' ◆ CLM-1', color: heldColor('CLM-1') }, { s: ' +2' }])
+  expect(footerClaimSpans([], GLYPHS.thisSession.glyph)).toEqual([])
+  expect(footerClaimSpans(['CLM-1', 'CLM-2', 'CLM-9'], GLYPHS.thisSession.glyph)).toEqual([{ s: ' ◆ CLM-1', color: heldColor('CLM-1') }, { s: ' +2' }])
   expect(HELD_COLORS).toContain(heldColor('CLM-1'))
   expect(new Set(['ZCC-1', 'ZCC-2', 'ZCC-3', 'ZCC-4', 'ZCC-5', 'ZCC-6', 'ZCC-7', 'ZCC-8'].map(heldColor)).size).toBeGreaterThan(1)
 })
@@ -86,29 +90,33 @@ test('wall time: the time alone today, the date with it on another day', () => {
   expect(wallTime(NOW + 3 * 24 * HOUR, NOW)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
 })
 
-test('board: ◆ for this session, ◇ for another, after the key; no cell on a board where nobody holds a task', () => {
+test('board: ◆ for this session, ◇ for another, ? when this session cannot tell, after the key; no cell on a board where nobody holds a task', () => {
   const tasks = ROWS.map(r => ({ ...r, is_first: true, is_last: false }))
   const b = parseBoard(JSON.stringify(PROJECT), JSON.stringify(tasks))
-  const rows = boardRows(b, { width: 100, showAll: true, claims: { me: ME, now: NOW } }).map(rowText)
+  const rows = boardRows(b, { width: 100, showAll: true, views: V, claims: { me: ME, now: NOW } }).map(rowText)
   const row = (key: string) => rows.find(r => r.includes(key))!
   expect(row('CLM-1')).toContain('CLM-1 ◆ │')
   expect(row('CLM-2')).toContain('CLM-2 ◇ │')
   for (const k of ['CLM-3', 'CLM-4', 'CLM-5']) expect(row(k)).toContain(`${k}   │`)
+  const unknown = boardRows(b, { width: 100, showAll: true, views: V, claims: { me: null, now: NOW } }).map(rowText)
+  for (const k of ['CLM-1', 'CLM-2']) expect(unknown.find(r => r.includes(k))).toContain(`${k} ? │`)
   const free = parseBoard(JSON.stringify(PROJECT), JSON.stringify(tasks.filter(t => t.key === 'CLM-4' || t.key === 'CLM-3')))
-  expect(boardRows(free, { width: 100, showAll: true, claims: { me: ME, now: NOW } }).map(rowText).find(r => r.includes('CLM-4'))).toContain('CLM-4 │')
+  expect(boardRows(free, { width: 100, showAll: true, views: V, claims: { me: ME, now: NOW } }).map(rowText).find(r => r.includes('CLM-4'))).toContain('CLM-4 │')
 })
 
-test('pane: one claim line in every layout, saying whose, since and until; an expired claim says so', () => {
+test('pane: one claim line in every layout, in the CLI words, saying whose, since and until; an expired claim says so', () => {
   const at = (c: object | null) => parseTask(JSON.stringify({ ...TASK, claim: c }))
   for (const layout of LAYOUTS) {
-    const text = (c: object | null) => layoutRows(layout, at(c), { width: 100, claims: { me: ME, now: NOW } }).map(rowText).join('\n')
+    const text = (c: object | null, me: string | null = ME) => layoutRows(layout, at(c), { width: 100, views: V, claims: { me, now: NOW } }).map(rowText).join('\n')
     expect(text(claimJson(ME, NOW + HOUR))).toContain(`◆ this session · claude-code_2-1-327_agent (agent) · since ${hm(NOW - HOUR)} · until ${hm(NOW + HOUR)}`)
-    expect(text(claimJson(OTHER, NOW + HOUR))).toContain('◇ another session')
+    expect(text(claimJson(OTHER, NOW + HOUR))).toContain('◇ another holder')
+    // This session's own id unknown: whether the claim is its own cannot be told.
+    expect(text(claimJson(ME, NOW + HOUR), null)).toContain(`? Claimed by claude-code_2-1-327_agent (agent) · since ${hm(NOW - HOUR)}`)
     expect(text(claimJson(OTHER, NOW - 60_000, 'expired'))).toContain(`expired claim · claude-code_2-1-327_agent (agent) · since ${hm(NOW - 60_000 - 2 * HOUR)} · expired ${hm(NOW - 60_000)}`)
     expect(text(null)).not.toContain('claim')
-    expect(text(null)).toBe(layoutRows(layout, at(null), { width: 100 }).map(rowText).join('\n'))
+    expect(text(null)).toBe(layoutRows(layout, at(null), { width: 100, views: V }).map(rowText).join('\n'))
   }
-  expect(claimLine(null, ME, NOW)).toBeNull()
+  expect(claimLine(null, ME, NOW, GLYPHS)).toBeNull()
 })
 
 test('expiry: the earliest live claim still to run out', () => {

@@ -69,6 +69,7 @@ import {
 import { restartVerdict, versionCheckApplies } from "../lib/version";
 import { showKey } from "./pane";
 import { VERSION, zinnEnv } from "./client";
+import { viewsNow, viewsProblem } from "./views";
 import {
   applyViews,
   changedColumns,
@@ -162,11 +163,12 @@ const clean = (v: string | undefined): string | null =>
   v !== undefined && v.trim() !== "" ? v.trim() : null;
 
 /** A fault the person should read: the engine is not the installed one, the key map did not load, the log failed. */
-const hasProblem = (): boolean => restartPrefix !== "" || mapFailed || logFailed;
+const hasProblem = (): boolean => restartPrefix !== "" || mapFailed || logFailed || viewsProblem() !== null;
 const statusNow = () => ({
   look: cfg?.look ?? "off",
   enabled: cfg?.enabled ?? true,
   mapNote,
+  viewsNote: viewsProblem() ?? "",
   restart: restartPrefix,
   own: stats(ownTimes),
   decorated,
@@ -1163,7 +1165,9 @@ export const registerMentions = (on: On, options: PluginOptions): void => {
         return next(e);
       }
       const drawn = next({ ...e, props: { ...e.props, modes: [...e.props.modes, footerLabelText(hasProblem())] } });
-      const claim = cfg.footerClaim ? footerClaimSpans(held) : [];
+      // The claim mark is the CLI's (hooks/views.ts). Without a usable description, no mark is drawn.
+      const views = viewsNow();
+      const claim = cfg.footerClaim && views.state === "ready" ? footerClaimSpans(held, views.views.claimHolder.thisSession.glyph) : [];
       if (claim.length === 0) {
         return drawn;
       }
@@ -1201,6 +1205,7 @@ export async function startMentions(
   options: PluginOptions,
   $: Dollar,
   e: SessionStartInput,
+  views: Promise<unknown>,
 ): Promise<void> {
   cfg = parseConfig(options, await readEnv($));
   homeP = null;
@@ -1226,7 +1231,7 @@ export async function startMentions(
   } catch (err) {
     registered = `refused: ${errText(err)}`;
   }
-  // The version check and the key map run side by side.
+  // The version check, the key map and the view description (started by register.tsx) run side by side.
   // The poll's baseline is read beside the map load, so a write that lands between the two is seen on the first tick.
   const baseline = cfg.enabled && cfg.pollSeconds > 0 ? activityHead($) : Promise.resolve(null);
   const [v, mapLine] = await Promise.all([
@@ -1234,6 +1239,7 @@ export async function startMentions(
     cfg.enabled
       ? reload($)
       : Promise.resolve(JSON.stringify({ ev: "map", ok: false, skipped: "disabled" })),
+    views,
   ]);
   // A running engine that is not the installed one draws nothing and says so.
   if (v.verdict === "restart needed") {

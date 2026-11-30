@@ -54,7 +54,7 @@ export function stats(values: readonly number[]): Stats {
 }
 
 /** The one status line. A failure leads, so it is never hidden behind the timing. */
-export function statusText(o: { look: Look; enabled: boolean; mapNote: string; restart: string; own: Stats; decorated: number }): string {
+export function statusText(o: { look: Look; enabled: boolean; mapNote: string; viewsNote?: string; restart: string; own: Stats; decorated: number }): string {
   if (o.restart !== '') {
     return `${o.restart}zinn draws nothing until then`
   }
@@ -62,7 +62,8 @@ export function statusText(o: { look: Look; enabled: boolean; mapNote: string; r
     return 'zinn off (userConfig enabled = false)'
   }
   const timing = o.decorated === 0 ? '' : ` · ${o.decorated} drawn, p95 ${o.own.p95} ms`
-  return `zinn ${o.look} · ${o.mapNote}${timing}`
+  const views = (o.viewsNote ?? '') === '' ? '' : ` · ${o.viewsNote}`
+  return `zinn ${o.look} · ${o.mapNote}${timing}${views}`
 }
 
 /**

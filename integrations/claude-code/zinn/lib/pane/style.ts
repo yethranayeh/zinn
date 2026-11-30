@@ -29,9 +29,6 @@ export function cut(s: string, max: number): string {
   return s.length <= max ? s : s.slice(0, Math.max(0, max - 1)).trimEnd() + '…'
 }
 
-/** The priority as the CLI's list prints it: one capital letter, `-` for none. */
-export const priorityLetter = (priority: string): string => (priority === '' ? '-' : priority[0]!.toUpperCase())
-
 /** Epoch milliseconds as `YYYY-MM-DD` (UTC, as the CLI prints its times). '' for none. */
 export function fmtDate(ms: number | null): string {
   if (ms === null || !Number.isFinite(ms)) {

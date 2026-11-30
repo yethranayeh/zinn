@@ -49,7 +49,6 @@ export type ZinnKeysMap = {
 export type ZinnTaskRelation = {
   type: string
   direction: 'outgoing' | 'incoming'
-  verb: string
   key: string
   column: string
   category: ZinnColumnCategory | null
@@ -80,6 +79,7 @@ export type ZinnTaskView = {
   commentCount: number
   comments: ZinnTaskComment[]
   dueAt: number | null
+  createdAt: number | null
   updatedAt: number | null
   claim: ZinnClaim | null
 }

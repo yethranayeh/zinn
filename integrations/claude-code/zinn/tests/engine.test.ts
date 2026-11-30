@@ -10,6 +10,7 @@ import { test, expect, mock } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 import type { On, PluginOptions, SessionEndReason } from 'claude-code'
 import { claimJson, HOUR, ROWS } from './fixtures'
+import { CAPABILITIES, VIEWS } from './pane-fixtures'
 import { END_RESERVE_MS, heldColor } from '../lib/claims'
 import type { KeyMapState } from '../lib/state'
 import { VERSION } from '../hooks/client'
@@ -24,11 +25,11 @@ const MAP_NAME = { plugin: 'zinn', key: 'map' } as const
 type Zinn = { exitCode: number; stdout: string; stderr?: string; isStdoutTruncated?: boolean } | 'throw'
 // 'hang': the release runs until its timeout on the mock clock, then rejects, as the engine's killed child does.
 type Release = Zinn | 'hang'
-type World = { drawn: string[]; summaries: (boolean | null)[]; runs: string[][]; status: string[]; toasts: string[]; registered: string[]; files: Map<string, string>; clock: ReturnType<typeof mock.clock>; zinn: Zinn[]; map: () => KeyMapState | undefined; modes: string[]; envs: { argv: string[]; env: Record<string, string> | undefined; timeoutMs: number | undefined }[]; logs: string[]; notified: string[]; surfaces: string[]; heartbeat: Record<string, Zinn>; release: Record<string, Release>; releaseHoldMs: number; sessionId: string; store: Map<string, unknown> }
+type World = { drawn: string[]; summaries: (boolean | null)[]; runs: string[][]; status: string[]; toasts: string[]; registered: string[]; files: Map<string, string>; clock: ReturnType<typeof mock.clock>; zinn: Zinn[]; map: () => KeyMapState | undefined; modes: string[]; envs: { argv: string[]; env: Record<string, string> | undefined; timeoutMs: number | undefined }[]; logs: string[]; notified: string[]; surfaces: string[]; heartbeat: Record<string, Zinn>; release: Record<string, Release>; releaseHoldMs: number; sessionId: string; store: Map<string, unknown>; capabilities: (Record<string, string> | undefined)[] }
 
-function world(on: On, o: { installed?: string; zinn?: Zinn | Zinn[]; env?: Record<string, string>; store?: Record<string, unknown> } = {}): World {
+function world(on: On, o: { installed?: string; zinn?: Zinn | Zinn[]; env?: Record<string, string>; store?: Record<string, unknown>; capabilities?: Zinn } = {}): World {
   const queue = Array.isArray(o.zinn) ? [...o.zinn] : [o.zinn ?? { exitCode: 0, stdout: JSON.stringify(ROWS) }]
-  const w: World = { drawn: [], summaries: [], runs: [], status: [], toasts: [], registered: [], files: new Map(), clock: undefined as never, zinn: queue, map: () => undefined, modes: [], envs: [], logs: [], notified: [], surfaces: ['terminal'], heartbeat: {}, release: {}, releaseHoldMs: 0, sessionId: SESSION, store: new Map(Object.entries(o.store ?? {})) }
+  const w: World = { drawn: [], summaries: [], runs: [], status: [], toasts: [], registered: [], files: new Map(), clock: undefined as never, zinn: queue, map: () => undefined, modes: [], envs: [], logs: [], notified: [], surfaces: ['terminal'], heartbeat: {}, release: {}, releaseHoldMs: 0, sessionId: SESSION, store: new Map(Object.entries(o.store ?? {})), capabilities: [] }
   w.clock = mock.clock(on, { now: Date.UTC(2026, 9, 12, 9, 0, 0) })
   mock.env(on, o.env ?? {})
   // The kit's Engine `$` has no `state` noun (tsc TS2339, runtime TypeError), but `state.get` and
@@ -55,9 +56,18 @@ function world(on: On, o: { installed?: string; zinn?: Zinn | Zinn[]; env?: Reco
   on('command.register', async (_$, e) => { w.registered.push(e.name); return { value: { command: e.name } } })
   on('process.run', async (_$, e) => {
     const argv = [...e.argv]
+    const res = (r: { exitCode: number; stdout: string; stderr?: string; isStdoutTruncated?: boolean }) => ({ value: { exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr ?? '', isStdoutTruncated: r.isStdoutTruncated ?? false, isStderrTruncated: false } })
+    // The CLI's task view description, read at session start: counted apart, so the store reads stay as they were.
+    if (argv[0] === 'zinn' && argv[1] === 'capabilities') {
+      w.capabilities.push(e.init?.env)
+      const c = o.capabilities ?? { exitCode: 0, stdout: JSON.stringify(CAPABILITIES) }
+      if (c === 'throw') {
+        throw new Error('spawn zinn ENOENT')
+      }
+      return res(c)
+    }
     w.runs.push(argv)
     w.envs.push({ argv, env: e.init?.env, timeoutMs: e.init?.timeoutMs })
-    const res = (r: { exitCode: number; stdout: string; stderr?: string; isStdoutTruncated?: boolean }) => ({ value: { exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr ?? '', isStdoutTruncated: r.isStdoutTruncated ?? false, isStderrTruncated: false } })
     if (argv[0] === 'claude') {
       return res({ exitCode: 0, stdout: `${o.installed ?? RUNNING} (Claude Code)\n` })
     }
@@ -669,6 +679,26 @@ test('statusLine off, from the variable: no line even with a fault', opts({ look
   await $.session.start(START)
   expect(w.status.filter(t => t !== '')).toEqual([])
   expect(await footer($, w)).toEqual(['focus', 'zinn ✗'])
+})
+
+test('ZCC-31 a CLI without the views description: the label says zinn ✗, the line names the side to update, and no claim mark is drawn', opts({ look: 'under' }), async ($, on) => {
+  const at = Date.UTC(2026, 9, 12, 9, 0, 0)
+  const rows = ROWS.map(r => (r.key === 'ZCC-6' ? { ...r, claim: claimJson(SESSION, at + HOUR) } : r))
+  const w = world(on, { zinn: { exitCode: 0, stdout: JSON.stringify(rows) }, capabilities: { exitCode: 0, stdout: JSON.stringify({ cli: { name: 'zinn', version: '0.46.0' } }) } })
+  await $.session.start(START)
+  expect(await footer($, w)).toEqual(['focus', 'zinn ✗'])
+  expect(w.status.at(-1)).toContain('Update the Zinn CLI')
+  expect(await footerClaim($)).toEqual([])
+})
+
+test('ZCC-31 the footer claim mark is the CLI\'s', opts({ look: 'under' }), async ($, on) => {
+  const at = Date.UTC(2026, 9, 12, 9, 0, 0)
+  const rows = ROWS.map(r => (r.key === 'ZCC-6' ? { ...r, claim: claimJson(SESSION, at + HOUR) } : r))
+  const glyph = '★'
+  const w = world(on, { zinn: { exitCode: 0, stdout: JSON.stringify(rows) }, capabilities: { exitCode: 0, stdout: JSON.stringify({ ...CAPABILITIES, views: { ...VIEWS, glyphs: { claimHolder: { ...VIEWS.glyphs.claimHolder, thisSession: { glyph, words: 'this session' } } } } }) } })
+  await $.session.start(START)
+  expect(w.capabilities).toHaveLength(1)
+  expect(await footerClaim($)).toEqual([{ s: ` ${glyph} ZCC-6`, color: heldColor('ZCC-6') }])
 })
 
 test('footerLabel false: no label; enabled false: no label either', opts({ look: 'under', footerLabel: false }), async ($, on) => {

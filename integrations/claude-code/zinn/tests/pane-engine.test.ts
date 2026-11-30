@@ -4,7 +4,7 @@
 // seating width and the j-goes-back, q-closes keys are looked at live.
 import { test, expect } from 'claude-code/testing'
 import type { On, PluginOptions } from 'claude-code'
-import { BARE, BOARD_TASKS, NOT_FOUND, PROJECT, PROJECTS, TASK } from './pane-fixtures'
+import { BARE, BOARD_TASKS, CAPABILITIES, NOT_FOUND, PROJECT, PROJECTS, TASK, VIEWS } from './pane-fixtures'
 import { VERSION } from '../hooks/client'
 
 declare const console: { log: (...args: unknown[]) => void }
@@ -12,10 +12,10 @@ declare const console: { log: (...args: unknown[]) => void }
 const SURFACES = ['terminal', 'desktop'] as const
 type Zinn = { exitCode: number; stdout: string; stderr?: string } | 'throw'
 type Seen = { kind: string; key: string; state: string; error?: string | null; tab?: string; showAll?: boolean }
-type World = { runs: string[][]; toasts: string[]; opens: { id: string; title?: string; focus?: true; closeOnEscape?: true }[]; registered: string[]; immediate: boolean[]; closes: string[]; selection: { text: string } | undefined; view: () => { stack: Seen[]; layout: string | null } | undefined; raw: () => unknown; seed: (value: unknown) => void; locked: boolean; envs: (Record<string, string> | undefined)[] }
+type World = { runs: string[][]; toasts: string[]; opens: { id: string; title?: string; focus?: true; closeOnEscape?: true }[]; registered: string[]; immediate: boolean[]; closes: string[]; selection: { text: string } | undefined; view: () => { stack: Seen[]; layout: string | null } | undefined; raw: () => unknown; seed: (value: unknown) => void; locked: boolean; envs: (Record<string, string> | undefined)[]; capabilities: (Record<string, string> | undefined)[] }
 
-function world(on: On, o: { task?: Zinn; board?: Zinn; projects?: Zinn; selection?: string; env?: Record<string, string>; placed?: boolean } = {}): World {
-  const w: World = { runs: [], toasts: [], opens: [], registered: [], immediate: [], closes: [], selection: o.selection === undefined ? undefined : { text: o.selection }, view: () => undefined, raw: () => undefined, seed: () => undefined, locked: false, envs: [] }
+function world(on: On, o: { task?: Zinn; board?: Zinn; projects?: Zinn; selection?: string; env?: Record<string, string>; placed?: boolean; capabilities?: Zinn | Zinn[] } = {}): World {
+  const w: World = { runs: [], toasts: [], opens: [], registered: [], immediate: [], closes: [], selection: o.selection === undefined ? undefined : { text: o.selection }, view: () => undefined, raw: () => undefined, seed: () => undefined, locked: false, envs: [], capabilities: [] }
   // The test is the state store. The mod keeps its value under a shape tag (`{ shape, value }`, the engine's Shaped).
   let stored: unknown
   let version = 0
@@ -55,6 +55,12 @@ function world(on: On, o: { task?: Zinn; board?: Zinn; projects?: Zinn; selectio
     }
     if (argv[1] === 'activity' || (argv[2] === 'list' && argv[3] === '--all')) {
       return answer({ exitCode: 0, stdout: '[]' })
+    }
+    // The CLI's task view description, read at session start: counted apart from the store reads.
+    if (argv[1] === 'capabilities') {
+      w.capabilities.push(e.init?.env)
+      const ok = { exitCode: 0, stdout: JSON.stringify(CAPABILITIES) }
+      return answer(Array.isArray(o.capabilities) ? (o.capabilities.shift() ?? ok) : (o.capabilities ?? ok))
     }
     w.runs.push(argv)
     w.envs.push(e.init?.env)
@@ -108,12 +114,56 @@ const names = (w: World): string[] => (w.view()?.stack ?? []).map(x => `${x.kind
 const mount = ($: { ui: { mount: (a: never) => Promise<unknown> } }, surface: (typeof SURFACES)[number] = 'terminal') =>
   $.ui.mount({ plugin: 'zinn', surface, component: 'Pane', requestId: 'zinn-show', props: PANE_PROPS, viewport: VIEW } as never) as Promise<{ drawn: () => Promise<unknown>; press: (a: { key: string }) => Promise<unknown>; find: (a: { key: string }) => Promise<{ text?: string } | undefined>; unmount: () => Promise<void> }>
 
-test('session.start registers /zinn-show, nothing else, and reads no store', opts({}), async ($, on) => {
+test('session.start registers /zinn-show, reads the task view description once, and reads no store', opts({}), async ($, on) => {
   const w = world(on)
   await $.session.start(START)
   expect(w.registered).toEqual(['zinn-show'])
   expect(w.immediate).toEqual([true]) // runs mid-turn, so a press does not wait for the turn
   expect(w.runs).toEqual([])
+  expect(w.capabilities).toEqual([{ ZINN_CLIENT: `zinn-claude-code:views/${VERSION}` }])
+  await $.command.run(RUN('ZCC-8'))
+  await $.command.run(RUN('ZCC'))
+  expect(w.capabilities).toHaveLength(1) // kept for the session
+})
+
+test('ZCC-31 a CLI without the views description: /zinn-show KEY and PROJECT say to update the CLI; no pane, no store read; the boards still open', opts({}), async ($, on) => {
+  const w = world(on, { capabilities: { exitCode: 0, stdout: JSON.stringify({ ...CAPABILITIES, cli: { name: 'zinn', version: '0.46.0' }, views: undefined }) } })
+  await $.session.start(START)
+  await $.command.run(RUN('ZCC-8'))
+  await $.command.run(RUN('ZCC'))
+  expect(w.toasts).toHaveLength(2)
+  for (const t of w.toasts) {
+    expect(t).toContain('Update the Zinn CLI')
+    expect(t).toContain('0.46.0')
+  }
+  expect(w.opens).toEqual([])
+  expect(w.runs).toEqual([])
+  await $.command.run(RUN(''))
+  expect(names(w)).toEqual(['projects:*:ready'])
+})
+
+test('ZCC-31 a views description of a newer major: /zinn-show KEY says to update the plugin', opts({}), async ($, on) => {
+  const w = world(on, { capabilities: { exitCode: 0, stdout: JSON.stringify({ ...CAPABILITIES, views: { ...VIEWS, version: '2.0' } }) } })
+  await $.session.start(START)
+  await $.command.run(RUN('ZCC-8'))
+  expect(w.toasts.length).toBe(1)
+  expect(w.toasts[0]).toContain('Update the zinn plugin')
+  expect(w.opens).toEqual([])
+})
+
+test('ZCC-31 a description that did not load at start is read again when the pane opens', opts({}), async ($, on) => {
+  const w = world(on, { capabilities: [{ exitCode: 1, stdout: '', stderr: 'boom' }] })
+  await $.session.start(START)
+  await $.command.run(RUN('ZCC-8'))
+  expect(w.capabilities).toHaveLength(2)
+  expect(names(w)).toEqual(['task:ZCC-8:ready'])
+  expect(w.toasts).toEqual([])
+})
+
+test('ZCC-31 pane off and no footer claim mark: the description is not read', opts({ pane: false, footerClaim: false }), async ($, on) => {
+  const w = world(on)
+  await $.session.start(START)
+  expect(w.capabilities).toEqual([])
 })
 
 test('ZCC-2 /zinn-show declares the pane in ZINN_CLIENT after the inherited chain', opts({}), async ($, on) => {
@@ -139,7 +189,7 @@ test('/zinn-show KEY: argv only, the pane opens with no Esc handling, the answer
   expect(w.runs).toEqual([['zinn', 'task', 'view', 'ZCC-8', '--json']])
   expect(w.opens).toEqual([{ id: 'zinn-show', title: 'ZCC-8', focus: true }]) // no closeOnEscape
   expect(names(w)).toEqual(['task:ZCC-8:ready'])
-  expect((w.raw() as { shape?: string }).shape).toBe('view-4') // kept under the shape tag
+  expect((w.raw() as { shape?: string }).shape).toBe('view-5') // kept under the shape tag
   expect(w.toasts).toEqual([])
 })
 
@@ -285,8 +335,8 @@ for (const layout of ['card', 'sectioned', 'table'] as const) {
       if (surface === 'terminal' && layout === 'card') {
         console.log('card tree:', t.slice(0, 600))
       }
-      for (const must of ['ZCC-8', 'Task detail pane', 'In Progress', 'medium', 'frontend', 'ZCC-6', 'ZCC-9', 'ZCC-16', 'modal']) expect(t).toContain(must)
-      expect(/2 comments|Comments {2}.*\"2\"/.test(t)).toBe(true)
+      for (const must of ['ZCC-8', 'Task detail pane', 'In Progress', 'Medium', 'frontend', 'ZCC-6', 'ZCC-9', 'ZCC-16', 'modal']) expect(t).toContain(must)
+      expect(t.includes('2 comments')).toBe(true) // the card drops the comments section, and the tab names their count
       await ui.unmount()
     }
   })

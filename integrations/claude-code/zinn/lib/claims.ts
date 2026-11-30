@@ -6,6 +6,7 @@
 //
 // A claim runs out without any write to the store, so a claim read as live may have expired since. Every
 // drawing judges `expires_at` against the clock.
+import type { ClaimGlyph, ClaimGlyphs } from './cli-views'
 import type { Span, ThemeColor } from './style'
 
 export type Claim = {
@@ -23,8 +24,6 @@ export type ClaimCtx = { me: string | null; now: number }
 /** Mine, another holder's, or a claim that ran out. */
 export type Holder = 'mine' | 'theirs' | 'expired'
 
-/** The board's mark after a held task's key. A character apart, so they differ with colour off too. */
-export const HOLDER_MARK: Readonly<Record<'mine' | 'theirs', string>> = { mine: '◆', theirs: '◇' }
 /** Another holder's claim is painted in this theme key. Mine stays dim. */
 export const THEIRS_COLOR: ThemeColor = 'warning'
 
@@ -85,34 +84,47 @@ export function legendClaim(c: Claim | null, me: string | null, now: number): Sp
     : [{ s: ` · held${until}`, style: { color: THEIRS_COLOR } }]
 }
 
-/** The board's mark cell for one task: the holder's mark, or a space. Expired claims draw nothing. */
-export function boardMark(c: Claim | null, me: string | null, now: number): Span {
+/**
+ * Which of the CLI's claim marks (`views.glyphs.claimHolder`) a live claim gets: this session's, another holder's,
+ * or unknown ownership when this session's own id is unknown. Null for no claim or one that ran out.
+ */
+export function claimMarkOf(c: Claim | null, me: string | null, now: number): keyof ClaimGlyphs | null {
   const h = holderOf(c, me, now)
-  if (h === 'mine') {
-    return { s: HOLDER_MARK.mine, style: {} }
+  if (h === null || h === 'expired') {
+    return null
   }
-  if (h === 'theirs') {
-    return { s: HOLDER_MARK.theirs, style: { color: THEIRS_COLOR } }
+  if (me === null) {
+    return 'unknownOwnership'
   }
-  return { s: ' ', style: {} }
+  return h === 'mine' ? 'thisSession' : 'otherHolder'
+}
+
+const markStyle = (mark: keyof ClaimGlyphs): Span['style'] => (mark === 'otherHolder' ? { color: THEIRS_COLOR } : {})
+
+/** The board's mark cell for one task: the holder's mark, or a space. Expired claims draw nothing. */
+export function boardMark(c: Claim | null, me: string | null, now: number, glyphs: ClaimGlyphs): Span {
+  const mark = claimMarkOf(c, me, now)
+  return mark === null ? { s: ' ', style: {} } : { s: glyphs[mark].glyph, style: markStyle(mark) }
 }
 
 /**
  * The pane's claim line: `◆ this session · claude-code_2-1-327_agent (agent) · since 20:24 · until 22:24`.
+ * When this session's own id is unknown: `? Claimed by claude-code_2-1-327_agent (agent) · …`.
  * An expired claim says `expired` and when. Null when the task has no claim.
  */
-export function claimLine(c: Claim | null, me: string | null, now: number): Span[] | null {
+export function claimLine(c: Claim | null, me: string | null, now: number, glyphs: ClaimGlyphs): Span[] | null {
   const h = holderOf(c, me, now)
   if (h === null) {
     return null
   }
   const dim = (s: string): Span => ({ s, style: { dimColor: true } })
-  const out: Span[] =
-    h === 'mine' ? [{ s: `${HOLDER_MARK.mine} this session`, style: {} }]
-      : h === 'theirs' ? [{ s: `${HOLDER_MARK.theirs} another session`, style: { color: THEIRS_COLOR } }]
-        : [dim('expired claim')]
+  const mark = claimMarkOf(c, me, now)
   const who = [c!.actorName, c!.actorKind === '' ? '' : `(${c!.actorKind})`].filter(Boolean).join(' ')
-  if (who !== '') {
+  const g: ClaimGlyph | null = mark === null ? null : glyphs[mark]
+  // Unknown ownership names the holder in its words: `? Claimed by NAME`.
+  const byName = mark === 'unknownOwnership' && who !== ''
+  const out: Span[] = g === null ? [dim('expired claim')] : [{ s: `${g.glyph} ${g.words}${byName ? ` by ${who}` : ''}`, style: markStyle(mark!) }]
+  if (who !== '' && !byName) {
     out.push(dim(` · ${who}`))
   }
   if (c!.claimedAt !== null) {
@@ -144,12 +156,15 @@ export function heldColor(key: string): string {
   return HELD_COLORS[(h >>> 0) % HELD_COLORS.length]!
 }
 
-/** What the footer label ends with while this session holds tasks: ` ◆ ZCC-7` in the key's colour, then ` +N` dim. */
-export function footerClaimSpans(held: readonly string[]): { s: string; color?: string }[] {
+/**
+ * What the footer label ends with while this session holds tasks: ` ◆ ZCC-7` in the key's colour, then ` +N` dim.
+ * `mark` is the CLI's glyph for this session's claim.
+ */
+export function footerClaimSpans(held: readonly string[], mark: string): { s: string; color?: string }[] {
   if (held.length === 0) {
     return []
   }
-  const out: { s: string; color?: string }[] = [{ s: ` ${HOLDER_MARK.mine} ${held[0]}`, color: heldColor(held[0]!) }]
+  const out: { s: string; color?: string }[] = [{ s: ` ${mark} ${held[0]}`, color: heldColor(held[0]!) }]
   if (held.length > 1) {
     out.push({ s: ` +${held.length - 1}` })
   }

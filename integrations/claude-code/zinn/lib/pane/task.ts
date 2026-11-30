@@ -7,9 +7,8 @@ export type RelationType = 'related' | 'dependency' | 'duplicate' | 'subtask'
 
 export type Relation = {
   type: string
+  /** Relative to the viewed task. A symmetric `related` relation reads as outgoing. */
   direction: 'outgoing' | 'incoming'
-  /** What the relation means for THIS task, in words: "depends on", "blocks", "subtask of", "subtasks". */
-  verb: string
   key: string
   column: string
   /** That column's category, null when the store gives none the mod knows. */
@@ -49,6 +48,7 @@ export type TaskView = {
   /** Newest first. */
   comments: Comment[]
   dueAt: number | null
+  createdAt: number | null
   updatedAt: number | null
   /** Who holds the task (lib/claims.ts). Null when nobody claimed it. */
   claim: Claim | null
@@ -58,15 +58,6 @@ export type TaskView = {
 export const COMMENTS_KEPT = 30
 export const COMMENT_MAX = 4000
 export const DESCRIPTION_MAX = 20000
-
-const VERBS: Record<string, Record<'outgoing' | 'incoming', string>> = {
-  dependency: { outgoing: 'depends on', incoming: 'blocks' },
-  subtask: { outgoing: 'subtask of', incoming: 'subtasks' },
-  duplicate: { outgoing: 'duplicate of', incoming: 'duplicated by' },
-  related: { outgoing: 'related', incoming: 'related' },
-}
-
-export const verbOf = (type: string, direction: 'outgoing' | 'incoming'): string => VERBS[type]?.[direction] ?? `${type} ${direction}`
 
 export const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 export const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -100,7 +91,7 @@ export function parseTask(stdout: string): TaskView {
         continue
       }
       relations.push({
-        type: str(rel['type']), direction, verb: verbOf(str(rel['type']), direction), key: t['key'], column: str(t['column']), category: categoryOf(t['column_category']),
+        type: str(rel['type']), direction, key: t['key'], column: str(t['column']), category: categoryOf(t['column_category']),
         isFirst: t['is_first'] === true, isLast: t['is_last'] === true, title: str(t['title']), isArchived: t['status'] === 'Archived',
       })
     }
@@ -131,6 +122,7 @@ export function parseTask(stdout: string): TaskView {
     // The CLI lists comments oldest first; the pane reads the newest first.
     comments: all.slice(-COMMENTS_KEPT).reverse(),
     dueAt: num(r['due_at']),
+    createdAt: num(r['created_at']),
     updatedAt: num(r['updated_at']),
     claim: claimOf(r['claim']),
   }
@@ -164,18 +156,15 @@ export function failureOf(r: { exitCode: number; stderr: string; isStdoutTruncat
 export const failureReason = (r: { exitCode: number; stderr: string; isStdoutTruncated?: boolean }): string => failureOf(r).reason
 
 /**
- * The first paragraph of a description, as plain text. The `meta.*` footer lines (this repo's extension
- * point for fields Zinn lacks) and a `---` rule end the body; a list's first lines stay one paragraph.
- * Cut at `max` characters with an ellipsis that counts as one.
+ * The description's short form in the CLI's views description (`firstParagraph`): leading blank lines skipped,
+ * then the lines up to the first blank line or the end, joined as plain text. Cut at `max` characters with an
+ * ellipsis that counts as one.
  */
 export function firstParagraph(description: string, max: number): { text: string; isCut: boolean } {
   const lines = description.replace(/\r\n?/g, '\n').split('\n')
   const out: string[] = []
   for (const raw of lines) {
     const line = raw.trim()
-    if (line === '---' || /^meta\.[a-z_.]+:/.test(line)) {
-      break
-    }
     if (line === '') {
       if (out.length > 0) {
         break

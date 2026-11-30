@@ -5,6 +5,7 @@ import { test, expect, mock } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import { claimJson, HOUR, ROWS } from './fixtures'
+import { CAPABILITIES } from './pane-fixtures'
 import type { KeyMapState } from '../lib/state'
 import { classify } from '../lib/watch'
 import { VERSION } from '../hooks/client'
@@ -42,9 +43,13 @@ function world(on: On): Live {
   on('command.register', async (_$, e) => ({ value: { command: e.name } }))
   on('process.run', async (_$, e) => {
     const argv = [...e.argv]
+    const res = (r: Run) => ({ value: { exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } })
+    // The task view description read at session start is not part of the live map: engine.test.ts covers it.
+    if (argv[1] === 'capabilities') {
+      return res({ exitCode: 0, stdout: JSON.stringify(CAPABILITIES) })
+    }
     w.runs.push(argv)
     w.envs.push(e.init?.env)
-    const res = (r: Run) => ({ value: { exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } })
     if (argv[0] === 'claude') {
       return res({ exitCode: 0, stdout: `${RUNNING} (Claude Code)\n` })
     }

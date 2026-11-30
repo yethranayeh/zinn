@@ -115,7 +115,7 @@
 		"footerClaim": {
 			"type": "boolean",
 			"title": "Claimed task in the footer label",
-			"description": "While this session holds a claim, the footer label names the task: zinn ◆ ABC-7, with +N when it holds more. It comes from the key map the plugin already loads and costs no tokens. Needs the footer label.",
+			"description": "While this session holds a claim, the footer label names the task: zinn ◆ ABC-7, with +N when it holds more. It comes from the key map the plugin already loads and costs no tokens. The mark is the CLI's, read with the pane's zinn capabilities call at session start. Needs the footer label.",
 			"default": true
 		},
 		"claimNotices": {
@@ -139,13 +139,13 @@
 		"pane": {
 			"type": "boolean",
 			"title": "Zinn pane",
-			"description": "Off registers no /zinn-show command and opens no pane. A press on a legend key then says so in a toast.",
+			"description": "Off registers no /zinn-show command and opens no pane. A press on a legend key then says so in a toast. A task is drawn in the sections and words of zinn task view, which the plugin reads once at session start with zinn capabilities --json: one CLI call per session, no database read, no tokens. A CLI without that description is named in a toast instead of the task. With this and footerClaim both off, the call is not made.",
 			"default": true
 		},
 		"layout": {
 			"type": "string",
 			"title": "Pane layout",
-			"description": "How a task's overview is laid out in the pane. table: dense aligned columns, nothing wraps (the default). card: a compact card of five or six rows. sectioned: labelled fields, relations with titles, a longer description. from-env reads ZINN_TASK_PANE_LAYOUT, else table. Prefer the variable or the in-pane switch: a /config change writes the user settings.",
+			"description": "How a task's overview is laid out in the pane. table: dense aligned columns, nothing wraps (the default). card: a compact card of the task, the first paragraph of its description and the keys of related tasks. sectioned: each section under its heading, relations with titles, a longer description. from-env reads ZINN_TASK_PANE_LAYOUT, else table. Prefer the variable or the in-pane switch: a /config change writes the user settings.",
 			"options": ["from-env", "card", "sectioned", "table"],
 			"default": "from-env"
 		}

@@ -24,6 +24,7 @@ import { sp, type Span } from '../lib/pane/style'
 import type { Claim, ClaimCtx } from '../lib/claims'
 import { boardIsCut, boardRows, commentRows, descriptionRows, projectRows } from '../lib/pane/views'
 import { zinnEnv } from './client'
+import { unusableText, viewsFor, viewsNow } from './views'
 
 // The state contract (types/index.d.ts) and the shape lib/pane/model.ts builds must be the same type.
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
@@ -34,7 +35,7 @@ type Dollar = EngineInterface
 const PANE = 'zinn-show'
 const COMMAND = 'zinn-show'
 /** Bump when an entry's fields change: a session that reloads the plugin then reads an older value as empty. */
-const VIEW_SHAPE = 'view-4'
+const VIEW_SHAPE = 'view-5'
 const view = atom({ plugin: 'zinn', key: 'view' } as const, EMPTY, { shape: VIEW_SHAPE })
 /** Rows asked of the inline seat per layout (a request. The dock ignores it). */
 const ROWS_WANTED: Record<Layout, number> = { card: 8, sectioned: 23, table: 11 }
@@ -157,6 +158,12 @@ async function showCommand($: Dollar, rawArgs: string): Promise<void> {
   }
   const target = resolveTarget({ args, selection: selected })
   if (target.kind === 'none') { $.ui.toast(target.message); return }
+  // A task and a board are drawn from the CLI's task view description. Without a usable one, the toast says which
+  // side to update.
+  if (target.kind === 'task' || target.kind === 'board') {
+    const views = await viewsFor($)
+    if (views.state !== 'ready') { $.ui.toast(`zinn-show: ${unusableText(views)}`); return }
+  }
   // Something that cannot be loaded is a toast, not a pane with an error in it. So the entry is loaded before
   // the pane opens. A press inside the pane (`open` above) still settles in place, because a relation or a
   // board row names a real task.
@@ -249,11 +256,14 @@ export const registerPane = (on: On, options: PluginOptions): void => {
         return <Box key={`l${i}`}>{line(r.spans, r.wrap === true ? 'wrap' : 'truncate')}</Box>
       }
       if (r.kind === 'rels') {
-        return <Box key={`r${i}`} flexDirection="row" flexWrap="wrap" columnGap={2}>{r.items.map(item)}</Box>
+        return <Box key={`r${i}`} flexDirection="row" flexWrap="wrap" columnGap={2}>{r.lead !== undefined ? <Txt wrap="truncate">{r.lead.map(T)}</Txt> : null}{r.items.map(item)}</Box>
       }
       return <Box key={`e${i}`} flexDirection="row"><Box flexShrink={0}><Txt wrap="truncate">{r.lead.map(T)}</Txt></Box>{item(r.item)}</Box>
     })
     const failedLine = (x: Entry) => [line([sp('✗ ', { color: 'error', bold: true }), sp(entryName(x), { bold: true }), sp(`  ${x.error ?? 'not available'}`, { dimColor: true })])]
+    // The overview and the board are drawn from the CLI's task view description (hooks/views.ts).
+    const views = viewsNow()
+    const viewsLine = () => [line([sp('✗ ', { color: 'error', bold: true }), sp(unusableText(views), { dimColor: true })])]
     let body: RenderElement[]
     if (top === undefined) {
       body = [line([sp('nothing opened: /zinn-show KEY, /zinn-show PROJECT, or /zinn-show for the boards', { dimColor: true })])]
@@ -261,9 +271,14 @@ export const registerPane = (on: On, options: PluginOptions): void => {
       body = [line([sp(`loading ${entryName(top)}…`, { dimColor: true })])]
     } else if (top.kind === 'task') {
       body = top.state === 'failed' || top.task === null ? failedLine(top)
-        : draw(top.tab === 'description' ? descriptionRows(top.task, { width }) : top.tab === 'comments' ? commentRows(top.task, { width }) : layoutRows(layout, top.task, { width, claims: await claimCtx($, [top.task.claim]) }))
+        : top.tab === 'description' ? draw(descriptionRows(top.task, { width }))
+          : top.tab === 'comments' ? draw(commentRows(top.task, { width }))
+            : views.state !== 'ready' ? viewsLine()
+              : draw(layoutRows(layout, top.task, { width, views: views.views, claims: await claimCtx($, [top.task.claim]) }))
     } else if (top.kind === 'board') {
-      body = top.state === 'failed' || top.board === null ? failedLine(top) : draw(boardRows(top.board, { width, showAll: top.showAll, claims: await claimCtx($, top.board.columns.flatMap(c => c.tasks.map(t => t.claim))) }))
+      body = top.state === 'failed' || top.board === null ? failedLine(top)
+        : views.state !== 'ready' ? viewsLine()
+          : draw(boardRows(top.board, { width, showAll: top.showAll, views: views.views, claims: await claimCtx($, top.board.columns.flatMap(c => c.tasks.map(t => t.claim))) }))
     } else {
       body = top.state === 'failed' || top.projects === null ? failedLine(top) : draw(projectRows(top.projects, { width }))
     }

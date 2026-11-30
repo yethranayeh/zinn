@@ -1,11 +1,13 @@
-// The three layouts of a task's overview, as plain rows. Pure: hooks/pane.tsx turns rows into elements. Every layout shows the same fields (title, status, column, priority, labels,
-// relations, the first paragraph of the description, the comment count) and differs in how it spends
-// the room.
-import type { Relation, TaskView } from './task'
+// The three layouts of a task's overview, as plain rows. Pure: hooks/pane.tsx turns rows into elements. Every
+// layout follows the section order and words of the CLI's views description (lib/cli-views.ts) and differs in how
+// it spends the room: `card` drops the higher ranks and uses the short forms, `sectioned` and `table` keep every
+// section the pane draws.
+import type { Comment, Relation, TaskView } from './task'
 import { firstParagraph } from './task'
 import { bold, cut, dim, fmtDate, markOf, sp, type Span } from './style'
 import type { Layout } from './resolve'
 import { claimLine, type ClaimCtx } from '../claims'
+import { itemLabel, priorityWord, relationLabel, rolesFor, sectionsFor, type ViewSection, type Views } from '../cli-views'
 
 /** What a press on an item opens: a task, or a project's board. */
 export type ItemTarget = { kind: 'task' | 'board'; key: string }
@@ -14,134 +16,204 @@ export type Item = { n: number; target: ItemTarget; spans: Span[] }
 export type Row =
   | { kind: 'line'; spans: Span[]; wrap?: boolean }
   | { kind: 'blank' }
-  | { kind: 'rels'; items: Item[] }
+  /** Items in one wrapped row, after an optional lead. */
+  | { kind: 'rels'; items: Item[]; lead?: Span[] }
   | { kind: 'rel'; item: Item; lead: Span[] }
   /** A block of Markdown (a description, a comment), drawn by the engine's own Markdown element. */
   | { kind: 'md'; text: string }
 
 /** `claims`: who holds the task is drawn only with it (this session's id and the time). */
-export type Ctx = { width: number; claims?: ClaimCtx }
+export type Ctx = { width: number; views: Views; claims?: ClaimCtx }
 
-/** The claim line, when the task has a claim. `lead` goes before it. */
-function claimRows(t: TaskView, ctx: Ctx, lead: Span[] = []): Row[] {
-  const spans = ctx.claims === undefined ? null : claimLine(t.claim, ctx.claims.me, ctx.claims.now)
-  return spans === null ? [] : [{ kind: 'line', spans: [...lead, ...spans] }]
-}
-
+/** The sections the pane draws. History is shown only on request, and the pane never requests it. */
+const SECTIONS = ['task', 'description', 'relations', 'comments', 'times'] as const
+/** The highest rank each layout keeps, for sections and for the items inside them. */
+const MAX_RANK: Record<Layout, number> = { card: 1, sectioned: 3, table: 3 }
 
 export const DESC_MAX: Record<Layout, number> = { card: 160, sectioned: 600, table: 240 }
+/** The latest comment's short form is cut to this many characters. */
+const LATEST_MAX = 300
+/** A heading's rule stops at this width. */
+const RULE_MAX = 60
+const BAR = ' │ '
 
 /** The digit key of the i-th pressable row: 1..9, then none. */
 export const digit = (i: number): number => (i < 9 ? i + 1 : 0)
 
 export const commentWord = (n: number): string => (n === 0 ? 'no comments' : n === 1 ? '1 comment' : `${n} comments`)
 const taskMark = (t: TaskView): Span => markOf(t.column, t.status === 'Archived', t)
-const statusLine = (t: TaskView): Span[] => [taskMark(t), sp(' '), sp(t.column || '(no column)'), ...(t.status === 'Archived' ? [dim(' (archived)')] : [])]
+const isArchived = (t: TaskView): boolean => t.status === 'Archived'
 
-function relSpans(r: Relation): Span[] {
-  return [sp(r.key, { bold: true }), sp(' '), markOf(r.column, r.isArchived, r)]
+/** A section heading in its line: `Description ──────`. */
+const heading = (text: string, width: number): Row => ({ kind: 'line', spans: [dim(`${text} ${'─'.repeat(Math.max(0, Math.min(width, RULE_MAX) - text.length - 1))}`)] })
+
+function claimRow(t: TaskView, ctx: Ctx, lead: Span[] = []): Row[] {
+  const spans = ctx.claims === undefined ? null : claimLine(t.claim, ctx.claims.me, ctx.claims.now, ctx.views.claimHolder)
+  return spans === null ? [] : [{ kind: 'line', spans: [...lead, ...spans] }]
 }
 
-function ordered(t: TaskView): Relation[] {
-  const rank = (r: Relation): number => (r.verb === 'depends on' ? 0 : r.verb === 'blocks' ? 1 : r.verb === 'subtask of' ? 2 : r.verb === 'subtasks' ? 3 : 4)
-  return [...t.relations].sort((a, b) => rank(a) - rank(b))
+/**
+ * The Task section's items in the CLI's order, as one span list each. Title and claim are left out: every layout
+ * gives them a row of their own. Archived status, priority, due and labels show only when the task has them.
+ */
+function itemSpans(t: TaskView, ctx: Ctx, maxRank: number, emptyPriority: boolean): { role: string; spans: Span[] }[] {
+  const out: { role: string; spans: Span[] }[] = []
+  for (const role of rolesFor(ctx.views, 'task', maxRank)) {
+    if (role === 'key') {
+      out.push({ role, spans: [taskMark(t), sp(' '), bold(t.key)] })
+    } else if (role === 'status' && isArchived(t)) {
+      out.push({ role, spans: [dim(t.status)] })
+    } else if (role === 'column') {
+      out.push({ role, spans: [sp(t.column || '(no column)')] })
+    } else if (role === 'priority' && (t.priority !== '' || emptyPriority)) {
+      out.push({ role, spans: [sp(priorityWord(ctx.views, t.priority))] })
+    } else if (role === 'due' && t.dueAt !== null) {
+      out.push({ role, spans: [sp(`Due ${fmtDate(t.dueAt)}`)] })
+    } else if (role === 'labels' && t.labels.length > 0) {
+      out.push({ role, spans: [sp(t.labels.join(', '))] })
+    }
+  }
+  return out
+}
+
+const joined = (parts: Span[][], sep: Span): Span[] => parts.flatMap((p, i) => (i === 0 ? p : [sep, ...p]))
+const cells = (items: { spans: Span[] }[], sep: Span): Span[] => joined(items.map(i => i.spans), sep)
+/** Due and labels: the items the sectioned layout puts under the title. */
+const isTail = (role: string): boolean => role === 'due' || role === 'labels'
+
+/** The relation's label as the CLI words it from this task's side: `Depends on`, `Subtask`, `Related to`. */
+const labelOf = (v: Views, r: Relation): string => relationLabel(v, r.type, r.direction)
+const relSpans = (r: Relation): Span[] => [sp(r.key, { bold: true }), sp(' '), markOf(r.column, r.isArchived, r)]
+const relTarget = (r: Relation, i: number): Pick<Item, 'n' | 'target'> => ({ n: digit(i), target: { kind: 'task', key: r.key } })
+
+/** The latest comment, the one the CLI lists last. `comments` holds the newest first. */
+const latest = (t: TaskView): Comment | undefined => t.comments[0]
+
+/** The times as the CLI labels them: `Task created at: 2026-11-30`. A time the task lacks is left out. */
+function timeSpans(t: TaskView, ctx: Ctx, maxRank: number): Span[] {
+  const parts: Span[][] = []
+  for (const role of rolesFor(ctx.views, 'times', maxRank)) {
+    const at = role === 'createdAt' ? t.createdAt : role === 'updatedAt' ? t.updatedAt : null
+    const label = itemLabel(ctx.views, 'times', role)
+    if (at !== null && label !== null) {
+      parts.push([dim(`${label}: ${fmtDate(at)}`)])
+    }
+  }
+  return joined(parts, dim(BAR))
+}
+
+/** Each layout draws a section by id. A section with nothing in it is left out, as the CLI leaves it out. */
+type Drawers = Record<(typeof SECTIONS)[number], (s: ViewSection) => Row[]>
+
+function bySections(layout: Layout, ctx: Ctx, draw: Drawers): Row[] {
+  return sectionsFor(ctx.views, SECTIONS, MAX_RANK[layout]).flatMap(s => draw[s.id as keyof Drawers](s))
 }
 
 export function layoutRows(layout: Layout, t: TaskView, ctx: Ctx): Row[] {
   return layout === 'card' ? card(t, ctx) : layout === 'sectioned' ? sectioned(t, ctx) : table(t, ctx)
 }
 
-/** A. compact card: five or six rows, relations as one wrapped line of keys. */
+/** A. compact card: rank 0 and 1 only, the description's first paragraph, relations as keys. No headings. */
 function card(t: TaskView, ctx: Ctx): Row[] {
-  const rows: Row[] = []
-  const meta: Span[] = [taskMark(t), sp(' '), bold(t.key), dim('  '), sp(t.column || '(no column)')]
-  if (t.priority) {
-    meta.push(dim(' · '), sp(t.priority))
-  }
-  if (t.labels.length > 0) {
-    meta.push(dim(' · '), sp(t.labels.join(', ')))
-  }
-  if (t.dueAt !== null) {
-    meta.push(dim(' · '), sp(`due ${fmtDate(t.dueAt)}`))
-  }
-  if (t.status === 'Archived') {
-    meta.push(dim(' · archived'))
-  }
-  rows.push({ kind: 'line', spans: meta })
-  rows.push(...claimRows(t, ctx))
-  rows.push({ kind: 'line', spans: [bold(t.title)], wrap: true })
-  const rels = ordered(t)
-  if (rels.length > 0) {
-    // One wrapped row of items, each led by its verb: "depends on ABC-6 ◐".
-    rows.push({ kind: 'rels', items: rels.map((r, i) => ({ n: digit(i), target: { kind: 'task', key: r.key }, spans: [dim(r.verb + ' '), ...relSpans(r)] })) })
-  }
-  const d = firstParagraph(t.description, DESC_MAX.card).text
-  if (d !== '') {
-    rows.push({ kind: 'line', spans: [dim(d)], wrap: true })
-  }
-  rows.push({ kind: 'line', spans: [dim(commentWord(t.commentCount))] })
-  return rows
+  const max = MAX_RANK.card
+  return bySections('card', ctx, {
+    task: () => {
+      const meta: Span[] = cells(itemSpans(t, ctx, max, false), dim(' · '))
+      const title: Row[] = rolesFor(ctx.views, 'task', max).includes('title') ? [{ kind: 'line', spans: [bold(t.title)], wrap: true }] : []
+      return [{ kind: 'line', spans: meta }, ...(rolesFor(ctx.views, 'task', max).includes('claim') ? claimRow(t, ctx) : []), ...title]
+    },
+    description: () => {
+      const d = firstParagraph(t.description, DESC_MAX.card).text
+      return d === '' ? [] : [{ kind: 'line', spans: [dim(d)], wrap: true }]
+    },
+    relations: s => (t.relations.length === 0 ? [] : [{ kind: 'rels', lead: [dim(`${s.heading ?? ''} `)], items: t.relations.map((r, i) => ({ ...relTarget(r, i), spans: relSpans(r) })) }]),
+    comments: () => [],
+    times: () => [],
+  })
 }
 
-/** B. sectioned detail: labelled fields, relations grouped by meaning with titles, a longer description. */
+/** B. sectioned detail: each section under its heading, relations with their titles, a longer description. */
 function sectioned(t: TaskView, ctx: Ctx): Row[] {
-  const rows: Row[] = []
-  rows.push({ kind: 'line', spans: [bold(t.key), dim('  '), ...statusLine(t)] })
-  rows.push({ kind: 'line', spans: [bold(t.title)], wrap: true })
-  rows.push({ kind: 'blank' })
-  const field = (k: string, v: string): Row => ({ kind: 'line', spans: [dim(k.padEnd(10)), sp(v)] })
-  rows.push(field('Status', t.status || '—'))
-  rows.push(field('Column', t.column || '—'))
-  rows.push(field('Priority', t.priority || '—'))
-  rows.push(field('Labels', t.labels.length > 0 ? t.labels.join(', ') : '—'))
-  rows.push(field('Due', fmtDate(t.dueAt) || '—'))
-  rows.push(field('Updated', fmtDate(t.updatedAt) || '—'))
-  rows.push(field('Comments', String(t.commentCount)))
-  rows.push(...claimRows(t, ctx, [dim('Claim'.padEnd(10))]))
-  const rels = ordered(t)
-  rows.push({ kind: 'blank' })
-  rows.push({ kind: 'line', spans: [dim('Relations')] })
-  if (rels.length === 0) {
-    rows.push({ kind: 'line', spans: [dim('  none')] })
-  }
-  rels.forEach((r, i) => {
-    rows.push({ kind: 'rel', lead: [dim('  ' + r.verb.padEnd(13))], item: { n: digit(i), target: { kind: 'task', key: r.key }, spans: [...relSpans(r), dim('  '), sp(r.title)] } })
+  const max = MAX_RANK.sectioned
+  const w = Math.max(20, ctx.width)
+  const under = (s: ViewSection): Row[] => [{ kind: 'blank' }, heading(s.heading ?? '', w)]
+  return bySections('sectioned', ctx, {
+    task: () => {
+      const items = itemSpans(t, ctx, max, true)
+      const tail = items.filter(i => isTail(i.role))
+      const rows: Row[] = [{ kind: 'line', spans: cells(items.filter(i => !isTail(i.role)), dim(' · ')) }, { kind: 'line', spans: [bold(t.title)], wrap: true }]
+      if (tail.length > 0) {
+        rows.push({ kind: 'line', spans: cells(tail, dim(' · ')) })
+      }
+      return [...rows, ...claimRow(t, ctx)]
+    },
+    description: s => {
+      const d = firstParagraph(t.description, DESC_MAX.sectioned)
+      return d.text === '' ? [] : [...under(s), { kind: 'line', spans: [sp(d.text)], wrap: true }]
+    },
+    relations: s => {
+      if (t.relations.length === 0) {
+        return []
+      }
+      const lw = Math.max(...t.relations.map(r => labelOf(ctx.views, r).length))
+      return [...under(s), ...t.relations.map((r, i): Row => ({ kind: 'rel', lead: [dim(labelOf(ctx.views, r).padEnd(lw + 2))], item: { ...relTarget(r, i), spans: [...relSpans(r), dim('  '), sp(r.title)] } }))]
+    },
+    comments: s => {
+      const c = latest(t)
+      if (c === undefined) {
+        return []
+      }
+      return [...under(s), { kind: 'line', spans: [dim(`${commentWord(t.commentCount)} · latest `), bold(c.key || '#'), dim(` · ${fmtDate(c.createdAt)}`)] }, { kind: 'line', spans: [sp(firstParagraph(c.text, LATEST_MAX).text)], wrap: true }]
+    },
+    times: () => {
+      const spans = timeSpans(t, ctx, max)
+      return spans.length === 0 ? [] : [{ kind: 'blank' }, { kind: 'line', spans }]
+    },
   })
-  const d = firstParagraph(t.description, DESC_MAX.sectioned)
-  rows.push({ kind: 'blank' })
-  rows.push({ kind: 'line', spans: [dim('Description')] })
-  rows.push({ kind: 'line', spans: [sp(d.text === '' ? '—' : d.text)], wrap: true })
-  return rows
 }
 
-/** C. dense table: one header row, then columns aligned; nothing wraps, everything is cut to the width. */
+/** C. dense table: cells split by a bar, headings in their line, nothing wraps but the description. */
 function table(t: TaskView, ctx: Ctx): Row[] {
+  const max = MAX_RANK.table
   const w = Math.max(20, ctx.width)
-  const rows: Row[] = []
-  const head: Span[] = [taskMark(t), sp(' '), bold(t.key), dim(' │ '), sp(t.column || '—'), dim(' │ '), sp(t.priority || '—'), dim(' │ '), sp(t.labels.length > 0 ? t.labels.join(',') : '—'), dim(' │ '), sp(commentWord(t.commentCount).replace('no comments', '0 comments'))]
-  // A due date takes a cell only when the task has one: the header of an undated task is as it was.
-  if (t.dueAt !== null) {
-    head.push(dim(' │ '), sp(`due ${fmtDate(t.dueAt)}`))
-  }
-  rows.push({ kind: 'line', spans: head })
-  rows.push(...claimRows(t, ctx))
-  rows.push({ kind: 'line', spans: [bold(cut(t.title, w))] })
-  rows.push({ kind: 'line', spans: [dim('─'.repeat(Math.min(w, 60)))] })
-  const rels = ordered(t)
-  const vw = Math.max(0, ...rels.map(r => r.verb.length))
-  const kw = Math.max(0, ...rels.map(r => r.key.length))
-  rels.forEach((r, i) => {
-    const lead = [dim(r.verb.padEnd(vw) + ' │ ')]
-    const used = vw + kw + 13 // lead + "n: " + key + " │ " + mark + " │ "
-    rows.push({ kind: 'rel', lead, item: { n: digit(i), target: { kind: 'task', key: r.key }, spans: [sp(r.key.padEnd(kw), { bold: true }), dim(' │ '), markOf(r.column, r.isArchived, r), dim(' │ '), sp(cut(r.title, w - used))] } })
+  return bySections('table', ctx, {
+    task: () => {
+      const rows: Row[] = [{ kind: 'line', spans: cells(itemSpans(t, ctx, max, true), dim(BAR)) }]
+      rows.push(...claimRow(t, ctx))
+      rows.push({ kind: 'line', spans: [bold(cut(t.title, w))] })
+      return rows
+    },
+    description: s => {
+      const d = firstParagraph(t.description, Math.min(DESC_MAX.table, w * 2 - 2))
+      return d.text === '' ? [] : [heading(s.heading ?? '', w), { kind: 'line', spans: [dim(d.text)], wrap: true }]
+    },
+    relations: s => {
+      if (t.relations.length === 0) {
+        return []
+      }
+      const lw = Math.max(...t.relations.map(r => labelOf(ctx.views, r).length))
+      const kw = Math.max(...t.relations.map(r => r.key.length))
+      const used = lw + kw + 13 // label + bar + "n: " + key + bar + mark + bar
+      return [heading(s.heading ?? '', w), ...t.relations.map((r, i): Row => ({
+        kind: 'rel',
+        lead: [dim(labelOf(ctx.views, r).padEnd(lw) + BAR)],
+        item: { ...relTarget(r, i), spans: [sp(r.key.padEnd(kw), { bold: true }), dim(BAR), markOf(r.column, r.isArchived, r), dim(BAR), sp(cut(r.title, w - used))] },
+      }))]
+    },
+    comments: s => {
+      const c = latest(t)
+      if (c === undefined) {
+        return []
+      }
+      const lead = `${commentWord(t.commentCount)}${BAR}${c.key || '#'}${BAR}${fmtDate(c.createdAt)}${BAR}`
+      return [heading(s.heading ?? '', w), { kind: 'line', spans: [dim(lead), sp(cut(firstParagraph(c.text, LATEST_MAX).text, w - lead.length))] }]
+    },
+    times: () => {
+      const spans = timeSpans(t, ctx, max)
+      return spans.length === 0 ? [] : [{ kind: 'line', spans }]
+    },
   })
-  if (rels.length > 0) {
-    rows.push({ kind: 'line', spans: [dim('─'.repeat(Math.min(w, 60)))] })
-  }
-  const d = firstParagraph(t.description, Math.min(DESC_MAX.table, w * 2 - 2))
-  rows.push({ kind: 'line', spans: [dim(d.text === '' ? '—' : d.text)], wrap: true })
-  return rows
 }
 
 export const rowText = (r: Row): string =>
-  r.kind === 'blank' ? '' : r.kind === 'md' ? r.text : r.kind === 'line' ? r.spans.map(s => s.s).join('') : r.kind === 'rels' ? r.items.map(i => i.spans.map(s => s.s).join('')).join('  ') : r.lead.map(s => s.s).join('') + r.item.spans.map(s => s.s).join('')
+  r.kind === 'blank' ? '' : r.kind === 'md' ? r.text : r.kind === 'line' ? r.spans.map(s => s.s).join('') : r.kind === 'rels' ? [...(r.lead ?? []).map(s => s.s), r.items.map(i => i.spans.map(s => s.s).join('')).join('  ')].join('') : r.lead.map(s => s.s).join('') + r.item.spans.map(s => s.s).join('')

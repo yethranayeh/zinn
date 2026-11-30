@@ -2,11 +2,12 @@
 // description, a task's comments. Pure: hooks/pane.tsx turns rows into elements. They follow the `table`
 // layout, which reads like the CLI's output: cells split by a dim bar, nothing wraps but prose, everything is
 // cut to the width.
-import { boardMark, holderOf, type ClaimCtx } from '../claims'
+import { boardMark, claimMarkOf, type ClaimCtx } from '../claims'
+import { priorityInitial, type Views } from '../cli-views'
 import { categoryWord, isBacklog, isClosed } from '../columns'
 import { closedCount, openCount, type BoardColumn, type BoardTask, type BoardView, type ProjectRow } from './board'
 import { commentWord, type Item, type Row } from './layouts'
-import { bold, cut, dim, fmtDate, markOf, priorityLetter, sp, type Span } from './style'
+import { bold, cut, dim, fmtDate, markOf, sp, type Span } from './style'
 import { DESCRIPTION_MAX, type TaskView } from './task'
 
 export type Ctx = { width: number; claims?: ClaimCtx }
@@ -36,7 +37,7 @@ function shown(col: BoardColumn, showAll: boolean): { tasks: BoardTask[]; hidden
  * The nine digit keys go to the tasks in flight first (neither backlog nor closed), then to the backlog, then to
  * the closed columns: on a board with a long backlog the digits still reach the work under way.
  */
-export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean }): Row[] {
+export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean; views: Views }): Row[] {
   const w = Math.max(20, ctx.width)
   const rows: Row[] = []
   const head: Span[] = [bold(b.key), dim(BAR), sp(cut(b.name, 40)), dim(BAR), sp(`${openCount(b)} open`), dim(BAR), sp(`${closedCount(b)} closed`)]
@@ -55,12 +56,9 @@ export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean }): Row[] 
     }
   }
   const kw = Math.max(0, ...cols.flatMap(c => c.tasks.map(t => t.key.length)))
-  // A mark cell after the key (◆ this session, ◇ another), only on a board where some task is held.
+  // A mark cell after the key (the CLI's claim marks), only on a board where some task holds a live claim.
   const claims = ctx.claims
-  const isHeld = (t: BoardTask): boolean => {
-    const h = claims === undefined ? null : holderOf(t.claim, claims.me, claims.now)
-    return h === 'mine' || h === 'theirs'
-  }
+  const isHeld = (t: BoardTask): boolean => claims !== undefined && claimMarkOf(t.claim, claims.me, claims.now) !== null
   const markCell = cols.some(c => c.tasks.some(isHeld))
   const mw = markCell ? 2 : 0
   for (const { col, tasks, hidden } of cols) {
@@ -74,8 +72,8 @@ export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean }): Row[] 
       const room = w - (5 + kw + mw + 3 + 1 + 3)
       const tail = [t.dueAt !== null ? `due ${fmtDate(t.dueAt)}` : '', t.labels.join(', ')].filter(Boolean).join(' · ')
       const fits = tail !== '' && t.title.length + 3 + tail.length <= room
-      const cell: Span[] = markCell ? [sp(' '), boardMark(t.claim, claims!.me, claims!.now)] : []
-      const spans: Span[] = [sp(t.key.padEnd(kw), { bold: true }), ...cell, dim(BAR), sp(priorityLetter(t.priority)), dim(BAR), sp(cut(t.title, room))]
+      const cell: Span[] = markCell ? [sp(' '), boardMark(t.claim, claims!.me, claims!.now, ctx.views.claimHolder)] : []
+      const spans: Span[] = [sp(t.key.padEnd(kw), { bold: true }), ...cell, dim(BAR), sp(priorityInitial(ctx.views, t.priority)), dim(BAR), sp(cut(t.title, room))]
       if (fits) {
         spans.push(dim(BAR), dim(tail))
       }
