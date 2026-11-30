@@ -4,6 +4,7 @@ import { loadSettings } from "../settings";
 import { rewrite } from "./identity";
 import { lookupEffort } from "./effort";
 import { observe } from "./observe";
+import { remindPickup } from "./pickup";
 import { HOOK_VERIFICATION_BUDGET_MS } from "../shared/cli";
 
 const MAX_INPUT_BYTES = 1024 * 1024;
@@ -42,6 +43,13 @@ try {
   }
 
   if (payload) {
+    try {
+      const reminder = await remindPickup(payload, settings, verificationDeadline, cancellation.signal);
+      output ??= reminder;
+    } catch {
+      // Reminders are advisory when verification is unavailable.
+    }
+
     try {
       await observe(payload, settings, {
         deadline: verificationDeadline,

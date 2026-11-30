@@ -8,7 +8,9 @@ export type HookPayload = {
   model?: string;
   cwd?: string;
   tool_name?: string;
+  tool_use_id?: string;
   tool_input?: Record<string, unknown>;
+  tool_response?: unknown;
   last_assistant_message?: unknown;
   transcript_path?: string;
 };

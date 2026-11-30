@@ -17,12 +17,14 @@ import { infoDatabaseStateSchema } from "../../../packages/core/src/operations/i
 import { fromJSONSchema } from "zod/v4";
 import { EVENTS } from "../src/hooks/observe";
 const context = fixture();
+const pickupContext = fixture();
 const reader = createCliReader(context.settings);
 afterAll(() => reader.close());
 const artifact = await build(join(context.directory, "artifact"));
 const codexHookSchemas = join(import.meta.dir, "fixtures/codex-hooks-0.166.0-alpha.5.1");
 const base = { session_id: "chat-one", cwd: context.directory, model: "fixture-model", agent_id: "child-one", agent_type: "reviewer", turn_id: "turn-one" };
 afterAll(context.cleanup);
+afterAll(pickupContext.cleanup);
 context.cli(["project", "create", "APP"]);
 context.cli(["task", "create", "APP", "--title", "Literal <script>fixture</script>"]);
 let observationIndex = 0;
@@ -115,6 +117,94 @@ test("hook inputs and emitted responses match the pinned Codex schemas", () => {
         }
     }
 });
+
+test.skipIf(process.platform === "win32")("packaged hook reminds once for each unclaimed pickup after a completed CLI change", () => {
+    const context = pickupContext;
+    const fixtureName = "PICKUP";
+    const otherStore = join(context.directory, "other-pickup-store");
+    const config = join(context.directory, "pickup.json");
+    const quote = (word: string) => "'" + word.replace(/'/g, "'\\''") + "'";
+    writeFileSync(config, JSON.stringify({ ...context.settings, observe: false }));
+    mkdirSync(otherStore);
+    for (const store of [context.settings.store, otherStore]) {
+        context.cli(["project", "create", fixtureName], store);
+        for (let number = 1; number <= 7; number++) {
+            context.cli(["task", "create", fixtureName, "--title", `Pickup fixture ${number}`], store);
+        }
+    }
+
+    for (const task of [2, 3, 4, 7]) {
+        context.cli(["task", "move", `${fixtureName}-${task}`, "Doing"]);
+    }
+    context.cli(["task", "claim", `${fixtureName}-7`, "--lease", "30m"]);
+
+    let callNumber = 0;
+    const outputSchema = fromJSONSchema(JSON.parse(readFileSync(
+        join(codexHookSchemas, "post-tool-use.command.output.schema.json"), "utf8",
+    )));
+    function run(args: string[], keys: string[], options: { session?: string; store?: string; exitCode?: number; human?: boolean } = {}) {
+        const session = options.session ?? "pickup-chat";
+        const env = {
+            ...context.env,
+            ZINN_CODEX_CONFIG: config,
+            CODEX_SESSION_ID: options.human ? undefined : session,
+            CODEX_THREAD_ID: options.human ? undefined : session,
+        };
+        const storePrefix = options.store ? `ZINN_DIR=${quote(options.store)} ` : "";
+        const command = storePrefix + [...context.settings.cli, ...args].map(quote).join(" ");
+        const input = { cwd: context.directory, session_id: session, tool_name: "Bash", tool_use_id: `pickup-${callNumber++}` };
+        function hook(payload: HookPayload) {
+            const result = Bun.spawnSync(["node", join(artifact.plugin, "hook.mjs")], {
+                env, stdin: Buffer.from(JSON.stringify({ ...input, ...payload })),
+            });
+            expect(result.exitCode).toBe(0);
+            expect(result.stderr.toString()).toBe("");
+            return result.stdout.length > 0 ? JSON.parse(result.stdout.toString()) : null;
+        }
+        const pre = hook({ hook_event_name: "PreToolUse", tool_input: { command } });
+        const executedCommand = pre?.hookSpecificOutput?.updatedInput.command ?? command;
+        const executed = Bun.spawnSync(["/bin/sh", "-c", executedCommand], { env, cwd: context.directory });
+        expect(executed.exitCode, executed.stderr.toString()).toBe(options.exitCode ?? 0);
+        const payload = {
+            hook_event_name: "PostToolUse", tool_input: { command: executedCommand },
+            tool_response: executed.stdout.toString() + executed.stderr.toString(),
+        };
+        const post = hook(payload);
+        if (keys.length === 0) {
+            expect(post).toBeNull();
+        } else {
+            expect(outputSchema.safeParse(post).success).toBe(true);
+            const message = post.hookSpecificOutput.additionalContext;
+            expect([...new Set(keyCandidates(message))]).toEqual(keys);
+            expect(message).toContain("zinn task claim");
+            expect(hook(payload)).toBeNull();
+        }
+    }
+
+    run(["task", "move", "PICKUP-1", "Doing"], ["PICKUP-1"]);
+    run(["task", "edit", "PICKUP-1", "--title", "Edited after move", "--json"], []);
+    run(["task", "comment", "create", "PICKUP-1", "--text", "Comment after move"], []);
+    run(["task", "edit", "PICKUP-2", "--title", "Pickup fixture 2", "--json"], []);
+    run(["task", "edit", "PICKUP-2", "--title", "Pickup fixture 2"], []);
+    run(["--json", "task", "edit", "PICKUP-2", "--title", "First edit"], ["PICKUP-2"]);
+    run(["task", "comment", "new", "PICKUP-3", "--text", "First comment with a reference to PICKUP-4"], ["PICKUP-3"]);
+    run(["task", "move", "PICKUP-4", "Missing"], [], { exitCode: 1 });
+    run(["task", "move", "PICKUP-4", "PICKUP-5", "PICKUP-6", "Doing", "--json"], ["PICKUP-5", "PICKUP-6"]);
+    run(["task", "view", "PICKUP-4"], []);
+    run(["task", "edit", "PICKUP-4", "--title", "Human edit"], [], { human: true });
+    run(["task", "comment", "create", "PICKUP-7", "--text", "Already held"], []);
+    run(["task", "move", "PICKUP-1", "Review"], []);
+    run(["task", "edit", "PICKUP-1", "--title", "Review feedback"], []);
+    run(["task", "move", "PICKUP-1", "Doing"], ["PICKUP-1"]);
+    run(["task", "comment", "create", "PICKUP-1", "--text", "Different chat"], ["PICKUP-1"], { session: "another-chat" });
+    run(["task", "move", "PICKUP-1", "Doing"], ["PICKUP-1"], { store: otherStore });
+    run(["task", "claim", "PICKUP-1", "--lease", "30m"], []);
+    run(["task", "release", "PICKUP-1"], []);
+    run(["task", "comment", "create", "PICKUP-1", "--text", "After release", "--json"], ["PICKUP-1"]);
+    expect(context.cli(["task", "view", "PICKUP-1"]).claim).toBeNull();
+    expect(context.cli(["task", "view", "PICKUP-1"], otherStore).claim).toBeNull();
+}, 30000);
+
 test.skipIf(process.platform === "win32")("hook supplies scoped identity through the supported Unix shell rewrite", () => {
     const payload = { ...base, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "ZINN_MODEL=explicit zinn task view APP-1", timeout_ms: 1234 } };
     const result = Bun.spawnSync(["node", join(artifact.plugin, "hook.mjs")], { env: context.env, stdin: Buffer.from(JSON.stringify(payload)) });
