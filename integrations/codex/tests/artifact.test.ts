@@ -891,7 +891,7 @@ await import(${JSON.stringify(pathToFileURL(cliPath).href)});`);
         const result = (await client.callTool({ name: "inspect_task", arguments: { key: "APP-1" } })).structuredContent as any;
         expect(result.kind).toBe("error");
         expect(readFileSync(calls, "utf8").trim().split("\n").map(line => JSON.parse(line))).toEqual([
-            ["--version"], ["task", "view", "APP-1", "--json"],
+            ["--version"], ["capabilities", "--json"], ["task", "view", "APP-1", "--json"],
         ]);
         expect(inspectStore(store)).toEqual(before);
         expect(existsSync(join(store, "backups"))).toBe(false);
@@ -1000,6 +1000,58 @@ test("relocated panel reads the last commit while a writer lock is held and sees
     }
 }, 30000);
 
+test("packaged inspector shares CLI views with the editor and caches by release across starts", async () => {
+    const manifest = context.cli(["capabilities"]);
+    const directory = join(context.directory, "views-cache");
+    const log = join(context.directory, "views-calls.jsonl");
+    const config = join(context.directory, "views-cache.json");
+    const executable = join(context.directory, "views-cli.mjs");
+    const source = ["0.47.0", "0.49.0", "0.47.0-dev", "0.48.0-dev", "0.49.0-dev"];
+    for (const [index, version] of source.entries()) {
+        const views = index === 3 ? undefined : {
+            ...manifest.views,
+            version: index === 4 ? "2.0" : "1.7",
+            future: true,
+        };
+        const fixtureManifest = { ...manifest, cli: { ...manifest.cli, version }, views };
+        writeFileSync(executable, `import { appendFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
+if (args[0] === '--version') { console.log(${JSON.stringify(version)}); }
+else if (args[0] === 'capabilities') { console.log(${JSON.stringify(JSON.stringify(fixtureManifest))}); }
+else { await import(${JSON.stringify(pathToFileURL(cliPath).href)}); }`);
+        writeFileSync(config, JSON.stringify({ ...context.settings, cli: ["node", executable], dataDirectory: directory }));
+        writeFileSync(log, "");
+        const incompatible = index >= 3;
+        const starts = incompatible ? 1 : 2;
+        for (let start = 0; start < starts; start++) {
+            const client = await connect(config);
+            try {
+                const read = async (args: Record<string, unknown>) =>
+                    (await client.callTool({ name: "inspect_task", arguments: args })).structuredContent as InspectorRead;
+                const regular = await read({ key: "APP-1" });
+                if (incompatible) {
+                    expect(regular.kind).toBe("error");
+                    expect(regular.task).toBeUndefined();
+                    expect(regular.error).toContain(index === 3 ? "Zinn CLI" : "Codex plugin");
+                } else {
+                    const history = await read({ key: "APP-1", history: true });
+                    const editor = await client.callTool({ name: "task_edit_options", arguments: {} });
+                    expect(regular.views).toMatchObject({ version: "1.7", taskDetail: manifest.views.taskDetail });
+                    expect(regular.task?.activity).toBeUndefined();
+                    expect(history.task?.activity).toEqual(context.cli(["task", "view", "APP-1", "--history"]).activity);
+                    expect(editor.structuredContent).toMatchObject({ kind: "ready" });
+                }
+            } finally {
+                await client.close();
+            }
+        }
+        const calls: string[][] = readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line));
+        expect(calls.filter(([command]) => command === "capabilities")).toHaveLength(index === 2 ? 2 : 1);
+        expect(calls.filter(([command]) => command === "task")).toHaveLength(incompatible ? 0 : 4);
+    }
+}, 30000);
+
 test("structured task and project misses avoid a second CLI read", async () => {
     const cases = [
         { code: "not_found", entity: "task", kind: "missing" },
@@ -1015,7 +1067,8 @@ test("structured task and project misses avoid a second CLI read", async () => {
         const error = JSON.stringify({ error: { code: value.code, details: { entity: value.entity }, message: "Fixture failure" } });
         writeFileSync(script, `import {appendFileSync} from 'node:fs';
 const args = process.argv.slice(2); appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
-if (args[0] === '--version') { console.log(${JSON.stringify(MINIMUM_CLI_VERSION)}); }
+if (args[0] === '--version') { console.log(${JSON.stringify(MINIMUM_CLI_VERSION + "-dev")}); }
+else if (args[0] === 'capabilities') { await import(${JSON.stringify(pathToFileURL(cliPath).href)}); }
 else { process.stderr.write(${JSON.stringify(value.code === "malformed" ? "invalid json" : error)}); process.exitCode = 1; }`);
         const config = join(context.directory, `failure-${index}.json`);
         writeFileSync(config, JSON.stringify({ ...context.settings, cli: ["node", script] }));
@@ -1023,7 +1076,7 @@ else { process.stderr.write(${JSON.stringify(value.code === "malformed" ? "inval
         try {
             expect((await client.callTool({ name: "inspect_task", arguments: { key: "APP-1" } })).structuredContent).toMatchObject({ kind: value.kind });
             expect(readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line))).toEqual([
-                ["--version"], ["task", "view", "APP-1", "--json"],
+                ["--version"], ["capabilities", "--json"], ["task", "view", "APP-1", "--json"],
             ]);
         } finally {
             await client.close();
@@ -1036,7 +1089,9 @@ test("panel cancellation and shutdown stop the owned CLI even when SIGTERM is ig
     const script = join(context.directory, "pending-cli.mjs");
     writeFileSync(script, `import { renameSync, writeFileSync } from 'node:fs';
 if (process.argv[2] === '--version') {
-    console.log(${JSON.stringify(MINIMUM_CLI_VERSION)});
+    console.log(${JSON.stringify(MINIMUM_CLI_VERSION + "-dev")});
+} else if (process.argv[2] === 'capabilities') {
+    await import(${JSON.stringify(pathToFileURL(cliPath).href)});
 } else {
     const marker = ${JSON.stringify(marker)};
     const temporaryMarker = marker + '.tmp';

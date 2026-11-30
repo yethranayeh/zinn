@@ -7,11 +7,14 @@ import type {
   TaskEditOptionsRead,
 } from "./task-actions";
 import type { PresentedTaskDetail } from "../../../../packages/cli/src/result-schemas.js";
+import type { TaskViews, ViewSection } from "./capabilities";
+import type { TaskRead } from "./task-reader";
 
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import { INSPECTOR_VERSION, RECENT_POLL_MS } from "../runtime";
 import { isLiveClaim, type InspectorClaim } from "./claims";
 import { ClaimNotices } from "./claim-notices";
+import { firstParagraph, priorityWord, relationWord, taskDetailLayout } from "./task-detail";
 import {
   EDIT_FIELDS,
   applyConflictChoices,
@@ -56,7 +59,13 @@ let moving = false;
 let polling: ReturnType<typeof setInterval> | undefined;
 let claimExpiry: ReturnType<typeof setTimeout> | undefined;
 let recentValue: RecentRead | undefined;
-let detailClaim: { taskId: string; article: HTMLElement; claim: InspectorClaim | null } | undefined;
+let detailClaim: {
+  taskId: string;
+  article: HTMLElement;
+  claim: InspectorClaim | null;
+  marks: TaskViews["glyphs"]["claimHolder"];
+} | undefined;
+let historyRequested = false;
 let claimClockRunning = false;
 const claimNotices = new ClaimNotices();
 let selectionSave = Promise.resolve();
@@ -125,10 +134,10 @@ function renderRecent(value: RecentRead, requestedDetail?: typeof detailClaim) {
     claimNotices.observe(scope, claims, Date.now());
     claimClockRunning = true;
     if (requestedDetail && requestedDetail === detailClaim) {
-      const { taskId, article, claim } = requestedDetail;
+      const { taskId, article, claim, marks } = requestedDetail;
       const latestClaim = claims.find(({ id }) => id === taskId)?.claim ?? null;
       if (JSON.stringify(claim) !== JSON.stringify(latestClaim)) {
-        renderTaskClaim(article, taskId, latestClaim);
+        renderTaskClaim(article, taskId, latestClaim, marks);
       }
     }
   } else if (value.kind === "absent_metadata" || value.kind === "conflicting_metadata") {
@@ -294,9 +303,18 @@ function updateClaimDisplays() {
   if (recentValue) {
     renderRecentAndHeld(recentValue, now);
   }
-  const expiryLabel = detail.querySelector<HTMLElement>("[data-expiry-label]");
-  if (detailClaim?.claim && expiryLabel) {
-    expiryLabel.textContent = isLiveClaim(detailClaim.claim, now) ? "Expires" : "Expired";
+  if (detailClaim?.claim) {
+    const { claim, article, marks } = detailClaim;
+    const live = isLiveClaim(claim, now);
+    article.querySelector<HTMLElement>("[data-expiry-label]")!.textContent = live ? "Expires" : "Expired";
+    const mark = article.querySelector<HTMLElement>("[data-claim-mark]")!;
+    mark.hidden = !live;
+    const presentation = claim.ownership === "chat" ? marks.thisSession
+      : claim.ownership === "other" ? marks.otherHolder : marks.unknownOwnership;
+    const words = claim.ownership === "unknown" && claim.holderName
+      ? `${presentation.words} by ${claim.holderName}`
+      : presentation.words;
+    mark.textContent = live ? `${presentation.glyph} ${words}` : "";
   }
 
   let nextUpdate = claimClockRunning ? renderClaimNotices(now) : Infinity;
@@ -384,7 +402,7 @@ function startPolling() {
   }, RECENT_POLL_MS);
 }
 
-function text(tag: string, content: string, className?: string) {
+function text<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, content: string, className?: string) {
   const node = document.createElement(tag);
   node.textContent = content;
   if (className) {
@@ -393,9 +411,12 @@ function text(tag: string, content: string, className?: string) {
   return node;
 }
 
-function section(title: string, nodes: HTMLElement[]) {
+function section(title: string | undefined, nodes: HTMLElement[]) {
   const block = text("section", "", "flex min-w-0 flex-col gap-2");
-  block.append(text("h2", title, "text-xs font-semibold"), ...nodes);
+  if (title !== undefined) {
+    block.append(text("h2", title, "text-xs font-semibold"));
+  }
+  block.append(...nodes);
   return block;
 }
 
@@ -518,33 +539,62 @@ function renderMove(task: PresentedTaskDetail, container: HTMLElement) {
 
 function renderTaskContents(
   article: HTMLElement,
-  task: PresentedTaskDetail,
+  task: NonNullable<TaskRead["task"]>,
   fetchedAt: string,
   claim: InspectorClaim | null,
+  views: TaskViews,
 ) {
   article.querySelector<HTMLElement>("[data-task-key]")!.textContent = task.key;
   article.querySelector<HTMLElement>("h1")!.textContent = task.title;
   article.querySelector<HTMLElement>("[data-column]")!.textContent = task.column;
-  article.querySelector<HTMLElement>("[data-status]")!.textContent = task.status;
-  article.querySelector<HTMLElement>("[data-priority]")!.textContent = task.priority ?? "none";
+  const status = article.querySelector<HTMLElement>("[data-status]")!;
+  status.textContent = task.status === "Archived" ? task.status : "";
+  const priority = article.querySelector<HTMLElement>("[data-priority]")!;
+  priority.textContent = priorityWord(task.priority, views);
+  priority.dataset.fullText = priority.textContent;
+  priority.dataset.shortText = priorityWord(task.priority, views, true);
+  const due = article.querySelector<HTMLTimeElement>("[data-due]")!;
+  if (task.due_at !== null) {
+    renderTime(due, task.due_at);
+  }
   const labels = article.querySelector<HTMLElement>("[data-labels]")!;
   labels.textContent = task.labels.length ? `Labels: ${task.labels.join(", ")}` : "";
-  labels.hidden = task.labels.length === 0;
-  article.querySelector<HTMLElement>("[data-description]")!.textContent =
-    task.description ?? "No description.";
   article.querySelector<HTMLElement>("[data-read-time]")!.textContent =
     `Read at ${new Date(fetchedAt).toLocaleTimeString()}`;
-
-  renderTaskClaim(article, task.id, claim);
+  const taskSection = views.taskDetail.sections.find(({ id }) => id === "task");
+  const omittedRoles = {
+    status: task.status !== "Archived",
+    due: task.due_at === null,
+    labels: task.labels.length === 0,
+  };
+  for (const element of article.querySelectorAll<HTMLElement>("[data-role]")) {
+    const role = element.dataset.role!;
+    const item = taskSection?.items?.find((item) => item.role === role);
+    element.dataset.itemRank = String(item?.rank ?? Infinity);
+    element.dataset.omitted = String(item === undefined || omittedRoles[role as keyof typeof omittedRoles] === true);
+  }
+  renderTaskSections(article, task, views);
+  renderTaskClaim(article, task.id, claim, views.glyphs.claimHolder);
+  updateTaskLayout(article);
   updateClaimDisplays();
 }
 
-function renderTaskClaim(article: HTMLElement, taskId: string, claim: InspectorClaim | null) {
-  detailClaim = { taskId, article, claim };
+function renderTime(time: HTMLTimeElement, timestamp: number) {
+  const date = new Date(timestamp);
+  time.dateTime = date.toISOString();
+  time.textContent = date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+}
+
+function renderTaskClaim(
+  article: HTMLElement,
+  taskId: string,
+  claim: InspectorClaim | null,
+  marks: TaskViews["glyphs"]["claimHolder"],
+) {
+  detailClaim = { taskId, article, claim, marks };
   article.querySelector<HTMLElement>("[data-claim]")!.hidden = !claim;
   if (claim) {
-    const chatLabel = claim.ownership === "chat" ? " · This chat" : "";
-    article.querySelector<HTMLElement>("[data-claim-holder]")!.textContent = claim.holder + chatLabel;
+    article.querySelector<HTMLElement>("[data-claim-holder]")!.textContent = claim.holder;
     const identity = article.querySelector<HTMLElement>("[data-claim-identity]")!;
     identity.hidden = claim.sessionId === null && claim.threadId === null;
     identity.textContent = claim.sessionId
@@ -555,9 +605,7 @@ function renderTaskClaim(article: HTMLElement, taskId: string, claim: InspectorC
     const claimTimes = [["start", claim.claimedAt], ["expiry", claim.expiresAt]] as const;
     for (const [dataName, timestamp] of claimTimes) {
       const time = article.querySelector<HTMLTimeElement>(`[data-claim-${dataName}]`)!;
-      const date = new Date(timestamp);
-      time.dateTime = date.toISOString();
-      time.textContent = date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+      renderTime(time, timestamp);
     }
   }
 }
@@ -659,7 +707,7 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
         try {
           const response = await app.callServerTool({
             name: "inspect_task",
-            arguments: { key: task.key },
+            arguments: { key: task.key, history: historyRequested },
           });
           const fresh = response.structuredContent as InspectorRead | undefined;
 
@@ -667,7 +715,7 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
             response.isError ||
             fresh?.kind !== "ready" ||
             fresh.task?.key !== task.key ||
-            !fresh.fetchedAt
+            !fresh.fetchedAt || !fresh.views
           ) {
             throw new Error(fresh?.error ?? "Could not read the current task.");
           }
@@ -677,7 +725,7 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
           }
 
           conflict.saved = editValues(fresh.task);
-          renderTaskContents(article, fresh.task, fresh.fetchedAt, fresh.claim);
+          renderTaskContents(article, fresh.task, fresh.fetchedAt, fresh.claim, fresh.views);
           form.querySelector<HTMLElement>("[data-save-error-message]")!.textContent =
             "Current values read. Your draft is kept. Choose which values to keep, then apply your choices.";
         } catch (error) {
@@ -899,13 +947,16 @@ async function saveEdits(
 
   try {
     if (confirmed || uncertain || conflicted) {
-      const response = await app.callServerTool({ name: "inspect_task", arguments: { key } });
+      const response = await app.callServerTool({
+        name: "inspect_task",
+        arguments: { key, history: historyRequested },
+      });
       const fresh = response.structuredContent as InspectorRead | undefined;
       if (
         response.isError ||
         fresh?.kind !== "ready" ||
         fresh.task?.key !== key ||
-        !fresh.fetchedAt
+        !fresh.fetchedAt || !fresh.views
       ) {
         throw new Error(fresh?.error ?? "Could not read the current task.");
       }
@@ -919,7 +970,7 @@ async function saveEdits(
           }
         } else {
           currentTask = fresh.task;
-          renderTaskContents(form.closest("article")!, fresh.task, fresh.fetchedAt, fresh.claim);
+          renderTaskContents(form.closest("article")!, fresh.task, fresh.fetchedAt, fresh.claim, fresh.views);
           message += conflicted
             ? " Review conflicts to choose which values to keep before saving again."
             : " Current task read. Review it before explicitly retrying Save. Your draft is kept.";
@@ -967,49 +1018,168 @@ async function saveEdits(
   void refreshRecent();
 }
 
-function renderTask(task: PresentedTaskDetail, fetchedAt: string, claim: InspectorClaim | null) {
+function sectionContents(
+  view: ViewSection,
+  task: NonNullable<TaskRead["task"]>,
+  views: TaskViews,
+): HTMLElement[] {
+  switch (view.id) {
+    case "description": {
+      if (task.description === null) {
+        return [];
+      }
+      const description = template<HTMLElement>("task-description-template");
+      description.textContent = task.description;
+      if (view.short === "firstParagraph") {
+        description.dataset.fullText = task.description;
+        description.dataset.shortText = firstParagraph(task.description);
+      }
+      return [description];
+    }
+    case "relations":
+      return task.relations.map((relation) => {
+        const button = template<HTMLButtonElement>("relation-template");
+        button.querySelector<HTMLElement>("[data-key]")!.textContent = relation.task.key;
+        const title = button.querySelector<HTMLElement>("[data-title]")!;
+        const meta = button.querySelector<HTMLElement>("[data-meta]")!;
+        title.textContent = relation.task.title;
+        meta.textContent = `${relationWord(relation, views)} · ${relation.task.status === "Archived" ? "Archived" : relation.task.column}`;
+        if (view.short === "keys") {
+          title.dataset.fullOnly = "";
+          meta.dataset.fullOnly = "";
+        }
+        button.addEventListener(
+          "click",
+          () => void openTask(relation.task.key, { focusHeading: true, remember: true }),
+        );
+        return button;
+      });
+    case "comments": {
+      const count = task.comments.length;
+      if (count === 0) {
+        return [];
+      }
+      const comments = task.comments.map((comment, index) => {
+        const block = text("div", "", "flex min-w-0 flex-col gap-2");
+        block.append(
+          template<HTMLElement>("separator-template"),
+          text("p", comment.key, "text-xs font-medium wrap-anywhere"),
+          text("div", comment.text, "whitespace-pre-wrap wrap-anywhere"),
+        );
+        if (view.short === "countAndLatest" && index < count - 1) {
+          block.dataset.fullOnly = "";
+        }
+        return block;
+      });
+      if (view.short === "countAndLatest") {
+        const summary = text("p", `${count} ${count === 1 ? "comment" : "comments"}`);
+        summary.dataset.shortOnly = "";
+        comments.unshift(summary);
+      }
+      return comments;
+    }
+    case "history":
+      return (task.activity ?? []).map((activity) => {
+        const item = text("p", "", "flex flex-wrap items-baseline gap-x-2 wrap-anywhere");
+        const time = text("time", "", "text-xs text-muted-foreground");
+        renderTime(time, activity.created_at);
+        item.append(time, text("span", `${activity.entity_type} ${activity.action.replaceAll("_", " ")} · ${activity.actor_name ?? activity.actor_kind}`));
+        return item;
+      });
+    case "times": {
+      const times = text("dl", "", "flex flex-wrap gap-x-5 gap-y-2 text-xs");
+      for (const item of view.items ?? []) {
+        const timestamp = item.role === "createdAt" ? task.created_at
+          : item.role === "updatedAt" ? task.updated_at : undefined;
+        if (timestamp === undefined) {
+          continue;
+        }
+        const entry = text("div", "");
+        entry.dataset.itemRank = String(item.rank);
+        const time = text("time", "");
+        const value = text("dd", "");
+        renderTime(time, timestamp);
+        value.append(time);
+        entry.append(text("dt", item.label ?? "", "text-muted-foreground"), value);
+        times.append(entry);
+      }
+      return times.childElementCount ? [times] : [];
+    }
+    default:
+      return [];
+  }
+}
+
+function renderTaskSections(article: HTMLElement, task: NonNullable<TaskRead["task"]>, views: TaskViews) {
+  const sections = article.querySelector<HTMLElement>("[data-sections]")!;
+  const header = article.querySelector<HTMLElement>("[data-task-header]")!;
+  for (const previous of sections.querySelectorAll("[data-view-section]:not([data-task-header])")) {
+    previous.remove();
+  }
+
+  let position = 0;
+  for (const view of views.taskDetail.sections) {
+    const nodes = view.id === "task" ? [] : sectionContents(view, task, views);
+    if (view.id !== "task" && nodes.length === 0) {
+      continue;
+    }
+    const block = view.id === "task" ? header : section(view.heading, nodes);
+    block.dataset.viewSection = view.id;
+    block.dataset.sectionRank = String(view.rank);
+    if (sections.children[position] !== block) {
+      sections.insertBefore(block, sections.children[position] ?? null);
+    }
+    position++;
+  }
+}
+
+function updateTaskLayout(article: HTMLElement) {
+  const expanded = article.dataset.expanded === "true";
+  const width = document.documentElement.clientWidth;
+  const layout = taskDetailLayout(width, expanded);
+  const expand = article.querySelector<HTMLButtonElement>("[data-expand]")!;
+  expand.hidden = !taskDetailLayout(width, false).compact;
+  expand.setAttribute("aria-expanded", String(expanded));
+  expand.textContent = expanded ? "Use compact view" : "Show full details";
+  for (const section of article.querySelectorAll<HTMLElement>("[data-section-rank]")) {
+    section.hidden = Number(section.dataset.sectionRank) > layout.sectionRank;
+  }
+  for (const item of article.querySelectorAll<HTMLElement>("[data-item-rank]")) {
+    item.hidden = item.dataset.omitted === "true" || Number(item.dataset.itemRank) > layout.itemRank;
+  }
+  for (const item of article.querySelectorAll<HTMLElement>("[data-short-text]")) {
+    item.textContent = (layout.compact ? item.dataset.shortText : item.dataset.fullText) ?? "";
+  }
+  for (const item of article.querySelectorAll<HTMLElement>("[data-full-only], [data-short-only]")) {
+    item.hidden = layout.compact ? item.hasAttribute("data-full-only") : item.hasAttribute("data-short-only");
+  }
+}
+
+function renderTask(
+  task: NonNullable<TaskRead["task"]>,
+  fetchedAt: string,
+  claim: InspectorClaim | null,
+  views: TaskViews,
+) {
   const article = template<HTMLElement>("task-template");
   detail.replaceChildren(article);
-  renderTaskContents(article, task, fetchedAt, claim);
-  const sections = article.querySelector<HTMLElement>("[data-sections]")!;
+  if (historyRequested) {
+    article.dataset.expanded = "true";
+  }
+  const history = article.querySelector<HTMLButtonElement>("[data-history]")!;
+  const historyView = views.taskDetail.sections.find(({ id, onRequest }) => id === "history" && onRequest);
+  history.hidden = historyView === undefined;
+  if (historyView?.heading) {
+    history.textContent = `${historyRequested ? "Hide" : "Show"} ${historyView.heading.toLocaleLowerCase()}`;
+  }
+  history.addEventListener("click", () => void openTask(task.key, { history: !historyRequested, focusHeading: true }));
+  article.querySelector("[data-expand]")!.addEventListener("click", () => {
+    article.dataset.expanded = String(article.dataset.expanded !== "true");
+    updateTaskLayout(article);
+  });
+  renderTaskContents(article, task, fetchedAt, claim, views);
   renderMove(task, article.querySelector<HTMLElement>("[data-move]")!);
   renderEdit(task, article);
-  if (task.relations?.length) {
-    const nodes = task.relations.map((relation) => {
-      const direction =
-        relation.direction === "incoming" ? "←" : relation.direction === "outgoing" ? "→" : "↔";
-      const button = template<HTMLButtonElement>("relation-template");
-      button.querySelector<HTMLElement>("[data-key]")!.textContent = relation.task.key;
-      button.querySelector<HTMLElement>("[data-title]")!.textContent = relation.task.title;
-      button.querySelector<HTMLElement>("[data-meta]")!.textContent =
-        `${direction} ${relation.type} · ${relation.task.status === "Archived" ? "Archived" : relation.task.column}`;
-      button.addEventListener(
-        "click",
-        () => void openTask(relation.task.key, { focusHeading: true, remember: true }),
-      );
-      return button;
-    });
-    sections.append(section("Relations", nodes));
-  }
-
-  if (task.comments?.length) {
-    sections.append(
-      section(
-        "Comments",
-        task.comments.map((comment) => {
-          const block = text("div", "", "flex min-w-0 flex-col gap-2");
-          block.append(
-            template<HTMLElement>("separator-template"),
-            text("p", comment.key, "text-xs font-medium wrap-anywhere"),
-            text("div", comment.text, "whitespace-pre-wrap wrap-anywhere"),
-          );
-          return block;
-        }),
-      ),
-    );
-  }
-
-  sections.hidden = sections.childElementCount === 0;
 }
 
 function renderState(heading: string, message: string, action?: "lookup" | "retry") {
@@ -1036,9 +1206,9 @@ function render(value: InspectorRead) {
   status.textContent = "";
   selectionStatus.textContent = value.selection.warning ?? "";
 
-  if (value.kind === "ready" && value.task && value.fetchedAt) {
+  if (value.kind === "ready" && value.task && value.fetchedAt && value.views) {
     selected = value.task.key;
-    renderTask(value.task, value.fetchedAt, value.claim);
+    renderTask(value.task, value.fetchedAt, value.claim, value.views);
     status.textContent = `Opened ${selected}.`;
   } else if (value.kind === "idle") {
     renderState("No task selected", "Enter a task key or choose one from the lists.", "lookup");
@@ -1097,7 +1267,7 @@ function rememberTask(value: InspectorRead) {
 
 async function openTask(
   rawKey?: string,
-  options: { focusHeading?: boolean; automatic?: boolean; remember?: boolean } = {},
+  options: { focusHeading?: boolean; automatic?: boolean; remember?: boolean; history?: boolean } = {},
 ) {
   if (!connected) {
     return;
@@ -1114,6 +1284,7 @@ async function openTask(
   }
 
   const key = rawKey?.trim().toUpperCase();
+  historyRequested = options.history ?? (key === selected && historyRequested);
   selected = key;
   markSelection();
   if (key !== undefined) {
@@ -1130,7 +1301,7 @@ async function openTask(
   try {
     const result = await app.callServerTool({
       name: "inspect_task",
-      arguments: key === undefined ? {} : { key },
+      arguments: key === undefined ? {} : { key, history: historyRequested },
     });
 
     if (disposed || version !== selectionVersion) {
@@ -1216,6 +1387,13 @@ document.addEventListener("visibilitychange", () => {
     stopPolling();
   } else {
     startPolling();
+  }
+});
+
+window.addEventListener("resize", () => {
+  const article = detail.querySelector<HTMLElement>("article");
+  if (article) {
+    updateTaskLayout(article);
   }
 });
 

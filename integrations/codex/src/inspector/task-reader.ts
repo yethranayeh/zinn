@@ -1,5 +1,5 @@
 import type { Settings } from "../settings";
-import type { PresentedTaskDetail } from "../../../../packages/cli/src/result-schemas.js";
+import type { PresentedActivity, PresentedTaskDetail } from "../../../../packages/cli/src/result-schemas.js";
 import type { CliReader } from "../shared/cli";
 
 import { argvKeys } from "../shared/keys";
@@ -8,7 +8,7 @@ export type TaskRead = {
   kind: "idle" | "ready" | "invalid" | "missing" | "error";
   store: string;
   key?: string;
-  task?: PresentedTaskDetail;
+  task?: PresentedTaskDetail & { activity?: PresentedActivity[] };
   error?: string;
   fetchedAt?: string;
 };
@@ -18,6 +18,7 @@ export async function readTask(
   rawKey: string | undefined,
   reader: CliReader,
   signal?: AbortSignal,
+  history = false,
 ): Promise<TaskRead> {
   const { store } = settings;
   if (rawKey === undefined) {
@@ -29,7 +30,11 @@ export async function readTask(
     return { kind: "invalid", store, key, error: "Enter a task key such as APP-1." };
   }
 
-  const result = await reader.run<PresentedTaskDetail>(["task", "view", key], signal);
+  const args = ["task", "view", key];
+  if (history) {
+    args.push("--history");
+  }
+  const result = await reader.run<NonNullable<TaskRead["task"]>>(args, signal);
   if (result.ok) {
     if (result.value?.key !== key || typeof result.value.title !== "string") {
       return { kind: "error", store, key, error: "Unexpected task details from Zinn." };

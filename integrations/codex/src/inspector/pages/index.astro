@@ -93,39 +93,46 @@ const fieldClass =
 		<template id='separator-template'><Separator /></template>
 		<template id='task-template'>
 			<article class='flex min-w-0 flex-col gap-5'>
-				<header class='flex min-w-0 flex-col gap-2'>
-					<p data-task-key class='font-semibold wrap-anywhere'></p>
-					<h1 tabindex='-1' class='text-xl leading-snug font-semibold wrap-anywhere'></h1>
-					<dl class='flex flex-wrap gap-x-5 gap-y-2 text-xs'>
-						<div><dt class='text-muted-foreground'>Column</dt><dd data-column class='wrap-anywhere'></dd></div>
-						<div><dt class='text-muted-foreground'>Status</dt><dd data-status></dd></div>
-						<div><dt class='text-muted-foreground'>Priority</dt><dd data-priority></dd></div>
-					</dl>
-					<p data-labels class='text-xs wrap-anywhere'></p>
-				</header>
-				<section data-claim aria-label='Claim' class='min-w-0' hidden>
-					<h2 class='mb-2 text-xs font-semibold'>Claim</h2>
-					<dl class='flex flex-wrap gap-x-5 gap-y-2 text-xs'>
-						<div class='min-w-0'>
-							<dt class='text-muted-foreground'>Holder</dt>
-							<dd data-claim-holder class='wrap-anywhere'></dd>
-							<dd data-claim-identity class='text-muted-foreground wrap-anywhere'></dd>
+				<div data-sections class='flex min-w-0 flex-col gap-5'>
+					<header data-task-header data-view-section='task' class='flex min-w-0 flex-col gap-2'>
+						<p data-role='key' data-task-key class='font-semibold wrap-anywhere'></p>
+						<h1 data-role='title' tabindex='-1' class='text-xl leading-snug font-semibold wrap-anywhere'></h1>
+						<dl class='flex flex-wrap gap-x-5 gap-y-2 text-xs'>
+							<div data-role='column'><dt class='text-muted-foreground'>Column</dt><dd data-column class='wrap-anywhere'></dd></div>
+							<div data-role='status'><dt class='sr-only'>Status</dt><dd data-status class='font-semibold'></dd></div>
+							<div data-role='priority'><dt class='text-muted-foreground'>Priority</dt><dd data-priority></dd></div>
+							<div data-role='due'><dt class='text-muted-foreground'>Due</dt><dd><time data-due></time></dd></div>
+						</dl>
+						<p data-role='labels' data-labels class='text-xs wrap-anywhere'></p>
+						<div data-role='claim'>
+							<section data-claim aria-label='Claim' class='min-w-0' hidden>
+								<p data-claim-mark class='mb-2 text-xs font-semibold' hidden></p>
+								<dl class='flex flex-wrap gap-x-5 gap-y-2 text-xs'>
+									<div class='min-w-0'>
+										<dt class='text-muted-foreground'>Holder</dt>
+										<dd data-claim-holder class='wrap-anywhere'></dd>
+										<dd data-claim-identity class='text-muted-foreground wrap-anywhere'></dd>
+									</div>
+									<div><dt class='text-muted-foreground'>Started</dt><dd><time data-claim-start></time></dd></div>
+									<div><dt data-expiry-label class='text-muted-foreground'>Expires</dt><dd><time data-claim-expiry></time></dd></div>
+								</dl>
+							</section>
 						</div>
-						<div><dt class='text-muted-foreground'>Started</dt><dd><time data-claim-start></time></dd></div>
-						<div><dt data-expiry-label class='text-muted-foreground'>Expires</dt><dd><time data-claim-expiry></time></dd></div>
-					</dl>
-				</section>
-				<div data-move></div>
-				<div data-edit>
-					<Button data-start-edit variant='outline' animated class={buttonClass}>Edit</Button>
+						<div class='flex min-w-0 flex-wrap gap-2'>
+							<div data-move></div>
+							<div data-edit>
+								<Button data-start-edit variant='outline' animated class={buttonClass}>Edit</Button>
+							</div>
+							<Button data-history variant='outline' class={buttonClass} hidden>Show history</Button>
+							<Button data-expand variant='outline' class={buttonClass} hidden>Show full details</Button>
+						</div>
+					</header>
 				</div>
-				<section class='flex min-w-0 flex-col gap-2'>
-					<h2 class='text-xs font-semibold'>Description</h2>
-					<div data-description dir='auto' class='whitespace-pre-wrap wrap-anywhere'></div>
-				</section>
-				<div data-sections class='flex min-w-0 flex-col gap-5'></div>
 				<p data-read-time class={mutedClass}></p>
 			</article>
+		</template>
+		<template id='task-description-template'>
+			<div data-description dir='auto' class='whitespace-pre-wrap wrap-anywhere'></div>
 		</template>
 		<template id='edit-template'>
 			<form class='flex min-w-0 flex-col gap-3' aria-label='Edit task'>

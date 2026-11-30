@@ -14,7 +14,7 @@ The [task claims section](#task-claims) covers an unpublished release candidate.
 ## Requirements
 
 - Codex desktop with MCP Apps for the inspector, and the Codex CLI (`codex`) for installation. See [Compatibility](#compatibility) for the verified desktop setup.
-- Node.js 24.15.0 or newer and [Zinn CLI](/docs/installation) 0.45.0 or newer on the app's `PATH`.
+- Node.js 24.15.0 or newer and [Zinn CLI](/docs/installation) 0.47.0 or newer on the app's `PATH`.
 
 ## Install from GitHub
 
@@ -34,6 +34,8 @@ The inspector finds your Zinn database automatically, usually in `~/.zinn`. If y
 In a chat, open a new side tab, choose **More tools**, then **Plugins and MCPs**, and open **Zinn task inspector**. Launcher labels can vary by Codex version.
 
 Enter a task key from your database, such as `APP-1`. Task descriptions and comments are displayed as literal text, preserving line breaks. Select a relation to open the related task. **Refresh** reads the selected task and current-chat references again.
+
+On a narrow panel, select **Show full details** to expand task content. Select **Show history** to read the selected task's recorded activity.
 
 Opening a task through lookup, an observed reference or a relation remembers its key for the current chat and selected database directory. Reopening the panel reads that task's current contents. A missing task keeps its selected key so you can retry or open another task. An explicit task key supplied when opening the panel takes precedence over the remembered selection.
 
@@ -117,7 +119,7 @@ The configuration accepts these options:
 | Option          | Default                     | Behavior                                                                                                                                                                                                               |
 | --------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `store`         | CLI selection               | Optional absolute Zinn data directory for inspection and reply verification.                                                                                                                                           |
-| `cli`           | `["zinn"]`                  | Executable and fixed arguments used for reads and requested panel changes.                                                                                                                                             |
+| `cli`           | `["zinn"]`                  | Executable and fixed arguments used for reads and requested panel changes. The inspector adds one capabilities call for an uncached CLI release or per start on a development build. It adds zero discovery calls per idle hour with the panel closed. |
 | `dataDirectory` | `~/.local/share/zinn-codex` | Absolute directory for local integration state, outside the Zinn data directory.                                                                                                                                       |
 | `observe`       | `true`                      | Record task references for the current-chat list.                                                                                                                                                                      |
 | `identity`      | `true`                      | Supply the callback's agent profile and model to supported direct commands.                                                                                                                                            |

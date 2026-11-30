@@ -1,6 +1,7 @@
 import type { Settings } from "../settings";
 import type { CliReader } from "../shared/cli";
 import type { TaskRead } from "./task-reader";
+import type { TaskViews } from "./capabilities";
 
 import { randomUUID } from "node:crypto";
 import {
@@ -21,7 +22,7 @@ import { presentInspectorClaim, type InspectorClaim } from "./claims";
 
 type SelectionSettings = Pick<Settings, "store" | "dataDirectory">;
 export type SelectionContext = { scope: string | null; warning?: string };
-export type InspectorRead = TaskRead & { selection: SelectionContext; claim: InspectorClaim | null };
+export type InspectorRead = TaskRead & { selection: SelectionContext; claim: InspectorClaim | null; views?: TaskViews };
 export type SelectionSave = { saved: boolean; warning?: string };
 
 // A selection record contains only a format version and one task key.
@@ -99,12 +100,13 @@ export async function readInspectorTask(
   reader: CliReader,
   metadata?: Record<string, unknown>,
   signal?: AbortSignal,
+  history = false,
 ): Promise<InspectorRead> {
   const context = selectionContext(settings, metadata);
   const restored: SelectionContext & { key?: string } =
     rawKey === undefined ? readSelection(settings, context) : context;
   const key = rawKey ?? restored.key;
-  const result = await readTask(settings, key, reader, signal);
+  const result = await readTask(settings, key, reader, signal, history);
   return {
     ...result,
     claim: presentInspectorClaim(result.task?.claim, resolveChat(metadata).session),

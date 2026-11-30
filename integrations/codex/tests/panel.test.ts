@@ -26,7 +26,7 @@ test("compiled panel contains its styles, controls and one portable browser modu
     expect(templates.get(name)).toMatch(/<button\b/);
   }
   expect(templates.get("separator-template")).toContain('aria-hidden="true"');
-  expect(templates.get("task-template")).toContain("data-description");
+  expect(templates.get("task-description-template")).toContain("data-description");
   expect(html).toContain("--color-text-primary");
   expect(html).toContain("--font-sans");
 }, 30_000);

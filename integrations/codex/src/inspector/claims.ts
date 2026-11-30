@@ -4,6 +4,7 @@ export type InspectorClaim = {
   state: NonNullable<PresentedTask["claim"]>["state"];
   ownership: "chat" | "other" | "unknown";
   holder: string;
+  holderName?: string;
   sessionId: string | null;
   threadId: string | null;
   claimedAt: number;
@@ -21,10 +22,14 @@ export function presentInspectorClaim(
 
   // Core matches the stored session first, falling back to the thread only if it is absent.
   const holderId = claim.actor_session_id ?? claim.actor_thread_id;
+  const knownPerson = holderId === null && claim.actor_kind === "human";
   return {
     state: claim.state,
-    ownership: chatId === undefined ? "unknown" : holderId === chatId ? "chat" : "other",
+    ownership: knownPerson || chatId !== undefined
+      ? holderId === chatId ? "chat" : "other"
+      : "unknown",
     holder: claim.actor_name ? `${claim.actor_name} (${claim.actor_kind})` : claim.actor_kind,
+    ...(claim.actor_name ? { holderName: claim.actor_name } : {}),
     sessionId: claim.actor_session_id,
     threadId: claim.actor_thread_id,
     claimedAt: claim.claimed_at,

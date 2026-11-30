@@ -11,6 +11,7 @@ import { z } from "zod";
 import { loadSettings, resolveSettings } from "../settings";
 import { INSPECTOR_VERSION } from "../runtime";
 import { readInspectorTask, rememberSelection } from "./selection";
+import { createCapabilitiesReader, readTaskViews } from "./capabilities";
 import {
   createHumanActionReader,
   editTask,
@@ -34,6 +35,8 @@ process.removeListener("SIGTERM", cancelStartup);
 process.removeListener("SIGINT", cancelStartup);
 
 const reader = createCliReader(settings);
+const taskReader = createCliReader(settings, { reuseVersionCheck: true });
+const readCapabilities = createCapabilitiesReader(settings, taskReader);
 const humanActionReader = createHumanActionReader(settings);
 const resourceUri = `ui://zinn/inspector-${INSPECTOR_VERSION}.html`;
 const server = new McpServer({ name: "zinn", version: INSPECTOR_VERSION });
@@ -49,7 +52,7 @@ registerAppTool(
     title: "Zinn task inspector",
     description:
       "Read task details from the selected local Zinn database. Open without a key to restore this chat and store's selection.",
-    inputSchema: { key: z.string().optional() },
+    inputSchema: { key: z.string().optional(), history: z.boolean().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: {
       ui: { resourceUri, visibility: ["app"] },
@@ -57,8 +60,15 @@ registerAppTool(
     },
   },
 
-  async ({ key }, extra) => {
-    const result = await readInspectorTask(settings, key, reader, extra._meta, extra.signal);
+  async ({ key, history }, extra) => {
+    const views = readTaskViews(await readCapabilities());
+    if (!views.ok) {
+      return {
+        content: [{ type: "text", text: views.error }],
+        structuredContent: { kind: "error", store: settings.store, key, selection: { scope: null }, claim: null, error: views.error },
+      };
+    }
+    const result = await readInspectorTask(settings, key, taskReader, extra._meta, extra.signal, history);
     return {
       content: [
         {
@@ -69,7 +79,7 @@ registerAppTool(
               : (result.error ?? "Zinn task inspector ready."),
         },
       ],
-      structuredContent: { ...result },
+      structuredContent: { ...result, views: views.value },
     };
   },
 );
@@ -168,7 +178,7 @@ registerAppTool(
   },
   async (_args, extra) => ({
     content: [],
-    structuredContent: { ...(await readTaskEditOptions(reader, extra.signal)) },
+    structuredContent: { ...readTaskEditOptions(await readCapabilities()) },
   }),
 );
 
@@ -239,6 +249,7 @@ async function shutdown() {
   }
   shuttingDown = true;
   await reader.close();
+  await taskReader.close();
   await humanActionReader.close();
   await server.close();
   process.stdin.pause();

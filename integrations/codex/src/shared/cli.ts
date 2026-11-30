@@ -32,7 +32,7 @@ const VERSION_TIMEOUT_MS = 1500;
 const CLI_OUTPUT_BYTES = 8 * 1024 * 1024;
 const TERMINATION_GRACE_MS = 250;
 
-export const MINIMUM_CLI_VERSION = "0.45.0";
+export const MINIMUM_CLI_VERSION = "0.47.0";
 export const HOOK_VERIFICATION_BUDGET_MS = 1500;
 export const CODEX_CLIENT = `zinn-codex/${INSPECTOR_VERSION}`;
 
@@ -48,7 +48,7 @@ function supportsVersion(text: string) {
       return version[index]! > minimum[index]!;
     }
   }
-  return match[4] === undefined;
+  return true;
 }
 
 /** Owns CLI children until they exit, including cancellation and backend shutdown. */
@@ -60,10 +60,10 @@ export function createCliReader(
     env,
     reuseVersionCheck = false,
   }: { deadline?: number; cwd?: string; env?: NodeJS.ProcessEnv; reuseVersionCheck?: boolean } = {},
-): CliReader {
+) {
   const active = new Set<{ stop(): void; done: Promise<CliResult> }>();
   let closed = false;
-  let versionVerified = false;
+  let verifiedVersion: string | undefined;
 
   async function execute(
     args: Array<string>,
@@ -186,25 +186,39 @@ export function createCliReader(
     }
   }
 
+  async function version(signal?: AbortSignal): Promise<CliResult<string>> {
+    if (verifiedVersion !== undefined) {
+      return { ok: true, value: verifiedVersion };
+    }
+
+    const result = await execute(["--version"], false, signal);
+    if (!result.ok) {
+      return result;
+    }
+    const value = (result.value as string).trim();
+    if (!supportsVersion(value)) {
+      return {
+        ok: false,
+        error: `Update Zinn CLI to ${MINIMUM_CLI_VERSION} or newer.`,
+      };
+    }
+    if (reuseVersionCheck) {
+      verifiedVersion = value;
+    }
+    return { ok: true, value };
+  }
+
   return {
+    version,
     async run<Value = unknown>(
       args: Array<string>,
       signal?: AbortSignal,
       invocation?: CliInvocation,
     ): Promise<CliResult<Value>> {
       try {
-        if (!versionVerified) {
-          const version = await execute(["--version"], false, signal);
-          if (!version.ok) {
-            return version;
-          }
-          if (!supportsVersion(version.value as string)) {
-            return {
-              ok: false,
-              error: `Use Zinn CLI ${MINIMUM_CLI_VERSION} or newer, or a -dev build after that release.`,
-            };
-          }
-          versionVerified = reuseVersionCheck;
+        const checkedVersion = await version(signal);
+        if (!checkedVersion.ok) {
+          return checkedVersion;
         }
         const boundary = args.indexOf("--");
         const jsonArgs =

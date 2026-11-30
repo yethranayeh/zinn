@@ -1,6 +1,6 @@
 import type { Settings } from "../settings";
-import type { CliReader } from "../shared/cli";
-import type { Capabilities } from "../../../../packages/cli/src/capabilities";
+import type { CliReader, CliResult } from "../shared/cli";
+import type { InspectorCapabilities } from "./capabilities";
 import type {
   PresentedColumnTaskCount,
   PresentedTaskChange,
@@ -65,11 +65,7 @@ export type TaskEditOptionsRead = {
   error?: string;
 };
 
-export async function readTaskEditOptions(
-  reader: CliReader,
-  signal?: AbortSignal,
-): Promise<TaskEditOptionsRead> {
-  const result = await reader.run<Capabilities>(["capabilities"], signal);
+export function readTaskEditOptions(result: CliResult<InspectorCapabilities>): TaskEditOptionsRead {
   if (!result.ok) {
     return { kind: "error", error: result.error };
   }
