@@ -325,9 +325,17 @@ test("an options file can omit store and explicit store selection retains preced
 test("closing during store discovery reaps its owned child", async () => {
     const marker = join(context.directory, "discovery-child.json");
     const script = join(context.directory, "pending-discovery.mjs");
-    writeFileSync(script, `import {writeFileSync} from 'node:fs';
-if (process.argv[2] === '--version') { console.log(${JSON.stringify(MINIMUM_CLI_VERSION)}); }
-else { process.on('SIGTERM', () => {}); writeFileSync(${JSON.stringify(marker)}, JSON.stringify({pid:process.pid})); setInterval(() => {}, 1000); }`);
+    writeFileSync(script, `import { renameSync, writeFileSync } from 'node:fs';
+if (process.argv[2] === '--version') {
+    console.log(${JSON.stringify(MINIMUM_CLI_VERSION)});
+} else {
+    const marker = ${JSON.stringify(marker)};
+    const temporaryMarker = marker + '.tmp';
+    process.on('SIGTERM', () => {});
+    writeFileSync(temporaryMarker, JSON.stringify({ pid: process.pid }));
+    renameSync(temporaryMarker, marker);
+    setInterval(() => {}, 1000);
+}`);
     const config = join(context.directory, "pending-discovery.json");
     writeFileSync(config, JSON.stringify({ cli: ["node", script] }));
     const client = new Client({ name: "zinn-startup-check", version: "1.0.0" });
@@ -1026,9 +1034,17 @@ else { process.stderr.write(${JSON.stringify(value.code === "malformed" ? "inval
 test("panel cancellation and shutdown stop the owned CLI even when SIGTERM is ignored", async () => {
     const marker = join(context.directory, "owned-child.json");
     const script = join(context.directory, "pending-cli.mjs");
-    writeFileSync(script, `import {writeFileSync} from 'node:fs';
-if (process.argv[2] === '--version') { console.log(${JSON.stringify(MINIMUM_CLI_VERSION)}); }
-else { process.on('SIGTERM', () => {}); writeFileSync(${JSON.stringify(marker)}, JSON.stringify({pid:process.pid})); setInterval(() => {}, 1000); }`);
+    writeFileSync(script, `import { renameSync, writeFileSync } from 'node:fs';
+if (process.argv[2] === '--version') {
+    console.log(${JSON.stringify(MINIMUM_CLI_VERSION)});
+} else {
+    const marker = ${JSON.stringify(marker)};
+    const temporaryMarker = marker + '.tmp';
+    process.on('SIGTERM', () => {});
+    writeFileSync(temporaryMarker, JSON.stringify({ pid: process.pid }));
+    renameSync(temporaryMarker, marker);
+    setInterval(() => {}, 1000);
+}`);
     const config = join(context.directory, "pending-config.json");
     writeFileSync(config, JSON.stringify({ ...context.settings, cli: ["node", script] }));
     const alive = (pid: number) => {
