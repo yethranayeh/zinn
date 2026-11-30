@@ -26,7 +26,8 @@ export function taskPriorityCell(
   priority: PresentedTask["priority"],
   showsFullPriority: boolean,
 ): RowCell {
-  if (priority == null) {
+  const hasNoPriority = priority == null || priority === "";
+  if (hasNoPriority) {
     return { text: EMPTY_CELL_MARKER, style: "dim" };
   }
 

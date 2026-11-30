@@ -130,6 +130,12 @@ test("text output retains fallbacks for unknown stored priorities and relation t
   expect(formatRelationList([relation])).toStartWith("constructor | APP-2");
 });
 
+test("text output shows an empty stored priority like a missing one", () => {
+  for (const showsFullPriority of [true, false]) {
+    expect(taskPriorityCell("", showsFullPriority)).toEqual(taskPriorityCell(null, showsFullPriority));
+  }
+});
+
 test("task detail headings end with a colon and draw no rule when output is not a terminal", () => {
   for (const terminalWidth of [undefined, 0, 120]) {
     const text = render(fullTask, { isTerminal: false, terminalWidth });
