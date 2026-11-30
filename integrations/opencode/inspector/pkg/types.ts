@@ -1,4 +1,5 @@
 import type { Plugin } from "@opencode/plugin/tui";
+import type { Views } from "./views.ts";
 
 export type Ctx = Plugin.Context;
 export type TaskClaim = {
@@ -21,12 +22,18 @@ export type TaskSummary = {
 };
 export type Relation = {
   type: string;
-  direction: string;
+  /** Null for a symmetric relation. */
+  direction: string | null;
   task: {
     key: string;
     title: string;
     status: string;
   };
+};
+export type TaskComment = {
+  key: string;
+  text: string;
+  createdAt: number | null;
 };
 export type TaskDetail = {
   key: string;
@@ -34,10 +41,16 @@ export type TaskDetail = {
   status: string;
   column: string;
   priority: string | null;
+  dueAt: number | null;
   labels: string[];
+  claim: TaskClaim | null;
+  /** Who holds the claim, as the CLI names them. */
+  claimHolder: { name: string; kind: string | null } | null;
   relations: Relation[];
-  comments: number;
+  comments: TaskComment[];
   description: string;
+  createdAt: number | null;
+  updatedAt: number | null;
 };
 export type Excerpt = {
   before: string;
@@ -75,8 +88,13 @@ export type DetailState =
   | {
       kind: "ready";
       detail: TaskDetail;
+      views: Views;
     }
   | {
       kind: "error";
+      error: string;
+    }
+  | {
+      kind: "incompatible";
       error: string;
     };

@@ -1,0 +1,74 @@
+import { expect, test } from "bun:test";
+
+import { views as cliViews } from "../../../../packages/cli/src/views.ts";
+import { FIRST_VIEWS_CLI_VERSION, parseViews, priorityWord, relationWord } from "./views.ts";
+
+const manifest = (views: unknown, version = "0.47.0") => JSON.stringify({ manifestVersion: 1, cli: { version }, views });
+
+function readyViews() {
+  const state = parseViews(manifest(cliViews));
+  if (state.kind !== "ready") {
+    throw new Error(`expected a readable description, got ${state.kind}`);
+  }
+  return state.views;
+}
+
+test("reads the task detail description the CLI publishes, in its order", () => {
+  const views = readyViews();
+  expect(views.sections.map((section) => section.id)).toEqual(
+    cliViews.taskDetail.sections.map((section) => section.id),
+  );
+  expect(views.sections.find((section) => section.id === "history")?.onRequest).toBe(true);
+  expect(views.claimHolder.thisSession).toEqual(cliViews.glyphs.claimHolder.thisSession);
+});
+
+test("labels every relation type and direction with the CLI's words", () => {
+  const views = readyViews();
+  for (const [type, words] of Object.entries(cliViews.words.relations)) {
+    if (typeof words === "string") {
+      expect(relationWord(views, type, null)).toBe(words);
+      continue;
+    }
+    expect(relationWord(views, type, "outgoing")).toBe(words.outgoing);
+    expect(relationWord(views, type, "incoming")).toBe(words.incoming);
+  }
+  expect(relationWord(views, "blocks", "outgoing")).toBe("blocks");
+});
+
+test("words priorities from the description and keeps unknown ones capitalized", () => {
+  const views = readyViews();
+  for (const [priority, words] of Object.entries(cliViews.words.priorities)) {
+    expect(priorityWord(views, priority)).toBe(words.word);
+  }
+  expect(priorityWord(views, "someday")).toBe("Someday");
+});
+
+test("ignores unknown fields, sections and roles in a known major version", () => {
+  const extended = {
+    ...cliViews,
+    version: "1.4",
+    extra: true,
+    taskDetail: {
+      sections: [
+        ...cliViews.taskDetail.sections,
+        { id: "attachments", rank: 2, heading: "Attachments", items: [{ role: "size", rank: 1 }] },
+      ],
+    },
+  };
+  const state = parseViews(manifest(extended));
+  expect(state.kind).toBe("ready");
+});
+
+test("an older CLI without the description is incompatible and names the CLI release to use", () => {
+  const state = parseViews(manifest(undefined, "0.46.0"));
+  expect(state.kind).toBe("incompatible");
+  expect(state.kind === "incompatible" && state.error).toContain(FIRST_VIEWS_CLI_VERSION);
+});
+
+test("an unknown major version is incompatible", () => {
+  expect(parseViews(manifest({ ...cliViews, version: "2.0" })).kind).toBe("incompatible");
+});
+
+test("output that is not JSON is an error, not an incompatible CLI", () => {
+  expect(parseViews("not json").kind).toBe("error");
+});

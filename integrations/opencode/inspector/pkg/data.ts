@@ -4,6 +4,7 @@ import type {
   Loaded,
   Relation,
   TaskClaim,
+  TaskComment,
   TaskDetail,
   TaskSummary,
 } from "./types.ts";
@@ -313,13 +314,31 @@ export function parseRelations(value: unknown): Relation[] {
     }
     out.push({
       type: asString(item["type"]) ?? "related",
-      direction: asString(item["direction"]) ?? "outgoing",
+      direction: asString(item["direction"]) ?? null,
       task: {
         key,
         title: asString(task["title"]) ?? "",
         status: asString(task["status"]) ?? "",
       },
     });
+  }
+  return out;
+}
+export function parseComments(value: unknown): TaskComment[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const out: TaskComment[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) {
+      continue;
+    }
+    const key = asString(item["key"]);
+    const text = asString(item["text"]);
+    if (key === undefined || text === undefined) {
+      continue;
+    }
+    out.push({ key, text, createdAt: asFiniteNumber(item["created_at"]) });
   }
   return out;
 }
@@ -341,7 +360,8 @@ export function parseTaskDetail(raw: string): Loaded<TaskDetail> {
     return { ok: false, error: "zinn task view had no key/title" };
   }
 
-  const comments = Array.isArray(data["comments"]) ? data["comments"].length : 0;
+  const claim = data["claim"];
+  const holderName = isRecord(claim) ? asString(claim["actor_name"]) : undefined;
   return {
     ok: true,
     value: {
@@ -350,10 +370,18 @@ export function parseTaskDetail(raw: string): Loaded<TaskDetail> {
       status: asString(data["status"]) ?? "",
       column: asString(data["column"]) ?? "",
       priority: asString(data["priority"]) ?? null,
+      dueAt: asFiniteNumber(data["due_at"]),
       labels: asStringArray(data["labels"]),
+      claim: parseClaim(claim),
+      claimHolder:
+        holderName === undefined
+          ? null
+          : { name: holderName, kind: isRecord(claim) ? (asString(claim["actor_kind"]) ?? null) : null },
       relations: parseRelations(data["relations"]),
-      comments,
+      comments: parseComments(data["comments"]),
       description: asString(data["description"]) ?? "",
+      createdAt: asFiniteNumber(data["created_at"]),
+      updatedAt: asFiniteNumber(data["updated_at"]),
     },
   };
 }
@@ -442,15 +470,11 @@ export function flaggedFor(sessionID: string): Set<string> {
   }
   return set;
 }
-export function loadDetail(key: string): Promise<DetailState> {
+export function loadDetail(key: string): Promise<Loaded<TaskDetail>> {
   return runZinn(["task", "view", key, "--json"]).then((result) => {
     if (!result.ok) {
-      return { kind: "error", error: result.error };
+      return result;
     }
-    const parsed = parseTaskDetail(result.value);
-    if (!parsed.ok) {
-      return { kind: "error", error: parsed.error };
-    }
-    return { kind: "ready", detail: parsed.value };
+    return parseTaskDetail(result.value);
   });
 }

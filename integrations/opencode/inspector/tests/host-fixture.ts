@@ -2,7 +2,7 @@ import type { installConsumer } from "./package-fixture.ts";
 
 import { strict as assert } from "node:assert";
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { hostVersion, packInspector, run } from "./package-fixture.ts";
 
@@ -17,16 +17,17 @@ async function until(predicate: () => boolean, failure: () => string) {
 }
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+const currentCLI = resolve(import.meta.dir, "../../../../packages/cli/index.ts");
 
-/** Puts a `zinn` wrapper first on PATH that records each CLI call before running it. */
-function recordCalls(consumer: ReturnType<typeof installConsumer>, directory: string): string {
+/** Puts a `zinn` wrapper first on PATH that records each CLI call before running `cli`. */
+function recordCalls(directory: string, cli: string): string {
   const calls = join(directory, "zinn-calls.log");
   writeFileSync(calls, "");
   const wrapper = join(directory, "bin", "zinn");
   mkdirSync(join(directory, "bin"), { recursive: true });
   writeFileSync(
     wrapper,
-    `#!/bin/sh\nprintf '%s\\n' "$*" >> ${shellQuote(calls)}\nexec ${shellQuote(process.execPath)} ${shellQuote(consumer.releasedCLI)} "$@"\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> ${shellQuote(calls)}\nexec ${shellQuote(process.execPath)} ${shellQuote(cli)} "$@"\n`,
   );
   chmodSync(wrapper, 0o755);
   return calls;
@@ -88,7 +89,9 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
     run([process.execPath, consumer.releasedCLI, "task", "move", "PKG-3", "Done"], app, env);
     run([process.execPath, consumer.releasedCLI, "task", "comment", "create", "PKG-4", "--text", "Archived child activity"], app, { ...env, OPENCODE_SESSION_ID: child.id });
     const log = join(fixture.directory, "inspector.log");
-    const calls = recordCalls(consumer, fixture.directory);
+    // The released CLI predates the task detail description. Later launches use this source's CLI.
+    let cli = consumer.releasedCLI;
+    const calls = join(fixture.directory, "zinn-calls.log");
     const config = join(configDirectory, "cli.json");
     const serverConfig = join(configDirectory, "opencode.json");
     const frames: string[] = [];
@@ -96,7 +99,7 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
       writeFileSync(config, JSON.stringify(mode === "hidden" ? { plugins, session: { sidebar: "hide" } } : { plugins }));
       writeFileSync(serverConfig, JSON.stringify({ enabled_providers: [], share: "disabled", plugins }));
       writeFileSync(log, "");
-      writeFileSync(calls, "");
+      recordCalls(fixture.directory, cli);
       let output = "";
       const tui = Bun.spawn([consumer.host, "--server", base, "--session", root.id, app], {
         cwd: app, env: { ...env, OPENCODE_SERVER_PASSWORD: password, ZINN_INSPECTOR_LOG: log, TERM: "xterm-256color" },
@@ -189,12 +192,18 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
           const boardPicker = readFileSync(log, "utf8").split("\n").find((line) => line.includes("picker opened"))!;
           assert.equal(JSON.parse(boardPicker.slice(boardPicker.indexOf("{"))).options, 3, "Board picker included archived tasks");
           assert.equal(taskListCount(), taskListsBeforePicker, "The board picker re-read the board with the sidebar loaded");
+          const capabilityCalls = () => readFileSync(calls, "utf8").split("\n").filter((line) => line === "capabilities --json").length;
+          assert.equal(capabilityCalls(), 0, "The inspector read the CLI's description before a task was opened");
           tui.terminal!.write("\r");
-          await until(() => readFileSync(log, "utf8").includes('"kind":"ready"'), () => `Task detail did not settle: ${readFileSync(log, "utf8")}`);
-          await until(
-            () => readFileSync(log, "utf8").includes('"excerpt":true'),
-            () => `Task detail did not show the mention excerpt: ${readFileSync(log, "utf8")}`,
-          );
+          const expectedKind = cli === consumer.releasedCLI ? "incompatible" : "ready";
+          await until(() => readFileSync(log, "utf8").includes(`"kind":"${expectedKind}"`), () => `Task detail did not settle as ${expectedKind}: ${readFileSync(log, "utf8")}`);
+          assert.equal(capabilityCalls(), 1, "Opening a task did not read the CLI's description once");
+          if (expectedKind === "ready") {
+            await until(
+              () => readFileSync(log, "utf8").includes('"excerpt":true'),
+              () => `Task detail did not show the mention excerpt: ${readFileSync(log, "utf8")}`,
+            );
+          }
         }
         frames.push(output);
       } finally {
@@ -204,6 +213,7 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
       }
     };
     await launch([{ package: fixture.extracted, options: { rows: 2, current: "glyph" } }], "install");
+    cli = currentCLI;
     const listed = await waitForPlugin("zinn");
     assert.equal(listed.state.status, "active");
     assert.deepEqual(listed.features, { server: true, tui: true, gui: true });
