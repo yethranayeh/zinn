@@ -3,6 +3,7 @@ import type { RowCell } from "./row-layout.js";
 import type { PresentedTask, PresentedTaskDetail } from "../result-schemas.js";
 import type { ColumnBoard } from "./column-presentation.js";
 import type { PresentedActivity } from "./activity-presentation.js";
+import type { TerminalProps } from "./color.js";
 
 import { label, task } from "@zinn-dev/core";
 
@@ -18,8 +19,6 @@ import { formatSection } from "./section.js";
 import { styleOutputText } from "./color.js";
 
 const EMPTY_CELL_MARKER = "-";
-// Fallback width for section rules when there is no terminal width (e.g., when piped).
-const DEFAULT_SECTION_SEPARATOR_WIDTH = 60;
 const LABEL_NAME_SEPARATOR = ", ";
 const priorityWords = views.words.priorities;
 
@@ -222,20 +221,15 @@ function formatTaskTimestamps(
 /**
  * The task row followed by its description, relation, comment
  *  and history sections, each shown when it has content.
- * Section rules span `terminalWidth` when it is positive.
+ * In a terminal, section headings sit in a rule that fills the line.
  */
 export function formatTaskDetail(
   presentedTask: PresentedTaskDetail,
   options: {
     history?: Array<PresentedActivity>;
     labelColorsByName?: ReadonlyMap<string, string>;
-    terminalWidth?: number;
-  } = {},
+  } & TerminalProps = {},
 ) {
-  const hasTerminalWidth = options.terminalWidth !== undefined && options.terminalWidth > 0;
-  const sectionOptions = {
-    separatorWidth: hasTerminalWidth ? options.terminalWidth : DEFAULT_SECTION_SEPARATOR_WIDTH,
-  };
   const sections = views.taskDetail.sections.flatMap((section) => {
     let content: string | null;
 
@@ -265,7 +259,7 @@ export function formatTaskDetail(
         return [formatTaskTimestamps(presentedTask, section.items)];
     }
 
-    return content == null ? [] : [formatSection(section.heading, content, sectionOptions)];
+    return content == null ? [] : [formatSection(section.heading, content, options)];
   });
   return sections.join("\n\n");
 }

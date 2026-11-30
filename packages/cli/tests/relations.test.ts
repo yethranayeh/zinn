@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 
 import { relationTypeSchema } from "@zinn-dev/core";
 import { errorDocumentSchema } from "../src/errors";
-import { DIM_SEPARATOR, runZinn, SECTION_RULE, withIsolatedZinnDir } from "../test-helpers";
+import { DIM_SEPARATOR, runZinn, withIsolatedZinnDir } from "../test-helpers";
 
 test("relation commands show directional and symmetric links, including archived cross-project tasks", async () => {
   await withIsolatedZinnDir(async (dir) => {
@@ -99,7 +99,7 @@ test("relation list aligns and colors connected columns, and marks archived task
     expect(viewedJson.relations).toEqual(json);
 
     const viewed = (await run("task", "view", "APP-1")).stdout;
-    expect(viewed).toContain(`\n\n${SECTION_RULE}\nRelations:\n`);
+    expect(viewed).toContain(`\n\nRelations:\n`);
     expect(viewed).toContain(`${expectedLines.join("\n")}\n`);
   });
 });

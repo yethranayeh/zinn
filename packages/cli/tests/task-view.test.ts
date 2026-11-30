@@ -2,7 +2,7 @@ import type { Capabilities } from "../src/capabilities";
 
 import { expect, test } from "bun:test";
 import { errorDocumentSchema } from "../src/errors";
-import { dim, runZinn, runZinnInTerminal, SECTION_RULE, taskViewContent, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import { bold, dim, runZinn, runZinnInTerminal, taskViewContent, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 test("task view exposes stored timestamps after its content and history, using local UTC offsets", async () => {
   await withIsolatedZinnDir(async (dir) => {
@@ -36,7 +36,8 @@ test("task view exposes stored timestamps after its content and history, using l
       expect(viewed.code).toBe(0);
       expect(viewed.stderr).toBe("");
       const lines = viewed.stdout.trimEnd().split("\n");
-      const headings = lines.flatMap((line, index) => line === SECTION_RULE ? [lines[index + 1]] : []);
+      // Sections are blank-line separated: the task row comes first and the timestamps last.
+      const headings = viewed.stdout.trimEnd().split("\n\n").slice(1, -1).map((section) => section.split("\n")[0]);
       expect(lines[0]).toStartWith("TIME-1 | Backlog | High | Timestamped | Due ");
       expect(lines[0]).toContain(" | Claimed by ");
       expect(lines[0]).toEndWith(" | timing");
@@ -104,16 +105,13 @@ test("task view prints the task row followed by Description, Relations, and Comm
       [
         "MDR-1 | Doing | High | Refine the numbers | bug, cli",
         "",
-        SECTION_RULE,
         "Description:",
         "First line of the description.",
         "Second line.",
         "",
-        SECTION_RULE,
         "Relations:",
         "Depends on | MDR-2 | Backlog | Check the totals",
         "",
-        SECTION_RULE,
         "Comments:",
         "MDR-1#1 | 2026-09-25 19:42 +02:00 | Ready for review",
         "",
@@ -167,12 +165,12 @@ test("task view leaves out the Description section for a task without a descript
 
     await runZinn(["task", "relation", "create", "NONE-1", "NONE-2", "--type", "related"], testDir);
     expect(taskViewContent((await runZinn(["task", "view", "NONE-1"], testDir)).stdout)).toBe(
-      `NONE-1 | Backlog | - | title only\n\n${SECTION_RULE}\nRelations:\nRelated to | NONE-2 | Backlog | other task\n`,
+      `NONE-1 | Backlog | - | title only\n\nRelations:\nRelated to | NONE-2 | Backlog | other task\n`,
     );
   });
 });
 
-test.serial("task view sizes section rules to the terminal even when color is disabled", async () => {
+test.serial("task view draws heading rules to the terminal width even when color is disabled, and leaves them out when piped", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["project", "create", "W"], dir);
     const description = "中文 🧑‍🌾\n  Keep this indentation";
@@ -189,16 +187,20 @@ test.serial("task view sizes section rules to the terminal even when color is di
       for (const env of colorEnvironments) {
         const result = await runZinnInTerminal(["task", "view", "W-1"], dir, env, columns);
         expect(result.code).toBe(0);
-        const rule = "-".repeat(columns);
-        const expectedRule = env.FORCE_COLOR === "1" ? dim(rule) : rule;
-        const rules = result.output.split("\n").filter((line) => line === expectedRule);
-        expect(rules).toHaveLength(3);
+        const headingLines = ["Description", "Relations", "Comments"].map((heading) => {
+          const rule = "-".repeat(columns - heading.length - 1);
+          return env.FORCE_COLOR === "1" ? `${bold(heading)} ${dim(rule)}` : `${heading} ${rule}`;
+        });
+        const lines = result.output.split("\n");
+        expect(lines.filter((line) => headingLines.includes(line))).toEqual(headingLines);
         expect(result.output).toContain(description);
       }
     }
 
     const piped = await runZinn(["task", "view", "W-1"], dir, { COLUMNS: "160", FORCE_COLOR: "0" });
-    expect(piped.stdout.split("\n").filter((line) => line === SECTION_RULE)).toHaveLength(3);
+    const pipedLines = piped.stdout.split("\n");
+    expect(pipedLines.filter((line) => ["Description:", "Relations:", "Comments:"].includes(line))).toHaveLength(3);
+    expect(pipedLines.filter((line) => /^-+$|\s-+$/.test(line))).toEqual([]);
   });
 });
 
@@ -212,11 +214,11 @@ test("task view of an archived task shows Archived after the key and full priori
 
     const archivedRow = "MDR-1 | Archived | Backlog | H | Refine the numbers | bug";
     expect((await run("task", "list", "MDR", "--all")).stdout).toBe(`${archivedRow}\n`);
-    expect(taskViewContent((await run("task", "view", "MDR-1")).stdout)).toBe(`MDR-1 | Archived | Backlog | High | Refine the numbers | bug\n\n${SECTION_RULE}\nDescription:\nShelved\n`);
+    expect(taskViewContent((await run("task", "view", "MDR-1")).stdout)).toBe(`MDR-1 | Archived | Backlog | High | Refine the numbers | bug\n\nDescription:\nShelved\n`);
 
     await run("task", "unarchive", "MDR-1");
     expect(taskViewContent((await run("task", "view", "MDR-1")).stdout)).toBe(
-      `MDR-1 | Backlog | High | Refine the numbers | bug\n\n${SECTION_RULE}\nDescription:\nShelved\n`,
+      `MDR-1 | Backlog | High | Refine the numbers | bug\n\nDescription:\nShelved\n`,
     );
   });
 });

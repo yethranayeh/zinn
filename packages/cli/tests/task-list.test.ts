@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { errorDocumentSchema } from "../src/errors";
-import { createEmptyDatabase, runZinn, SECTION_RULE, taskViewContent, withIsolatedZinnDir } from "../test-helpers";
+import { createEmptyDatabase, runZinn, taskViewContent, withIsolatedZinnDir } from "../test-helpers";
 
 test("task list on an empty database exits cleanly without output", async () => {
   await withIsolatedZinnDir(async (testDir) => {
@@ -138,7 +138,7 @@ test("task list leaves a long multi-line description to task view, which prints 
     expect(listResult.stdout).toBe(`PREVIEW-1 | Backlog | - | long description\n`);
     expect(viewResult.code).toBe(0);
     expect(taskViewContent(viewResult.stdout)).toBe(
-      `PREVIEW-1 | Backlog | - | long description\n\n${SECTION_RULE}\nDescription:\n${description}\n`,
+      `PREVIEW-1 | Backlog | - | long description\n\nDescription:\n${description}\n`,
     );
   });
 });

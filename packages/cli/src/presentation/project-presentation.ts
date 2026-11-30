@@ -3,6 +3,7 @@ import type {
   PresentedProjectListEntry,
   PresentedProjectView,
 } from "../result-schemas.js";
+import type { TerminalProps } from "./color.js";
 
 import { formatColumnList } from "./column-presentation.js";
 import { formatDescriptionPreview } from "./description-presentation.js";
@@ -48,12 +49,15 @@ export function formatProjectList(
 }
 
 /** The project row followed by its description and column task count sections, each shown when it has content */
-export function formatProjectDetail(presentedProject: PresentedProjectView) {
+export function formatProjectDetail(
+  presentedProject: PresentedProjectView,
+  terminal: TerminalProps = {},
+) {
   // The full description follows as its own section, so the row leaves out the preview.
   const sections = [formatProjectList([presentedProject], { showsDescriptionPreview: false })];
 
   if (presentedProject.description != null) {
-    sections.push(formatSection("Description", presentedProject.description));
+    sections.push(formatSection("Description", presentedProject.description, terminal));
   }
 
   if (presentedProject.columns.length > 0) {
@@ -61,7 +65,7 @@ export function formatProjectDetail(presentedProject: PresentedProjectView) {
       showsTaskCounts: true,
       archivedTaskCount: presentedProject.archivedTaskCount,
     });
-    sections.push(formatSection("Columns", columnTaskCounts));
+    sections.push(formatSection("Columns", columnTaskCounts, terminal));
   }
 
   return sections.join("\n\n");

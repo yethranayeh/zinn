@@ -13,8 +13,8 @@ const plainProject: PresentedProjectView = {
   archivedTaskCount: 0,
 };
 
-function render(project: PresentedProjectView) {
-  return withEnvironment({ FORCE_COLOR: "0" }, () => formatProjectDetail(project));
+function render(project: PresentedProjectView, terminal?: Parameters<typeof formatProjectDetail>[1]) {
+  return withEnvironment({ FORCE_COLOR: "0" }, () => formatProjectDetail(project, terminal));
 }
 
 /** The first line of each blank-line separated section after the project row */
@@ -48,4 +48,16 @@ test("project detail leaves out the description section when only columns are pr
     columns: [{ id: "column-1", name: "Backlog", is_first: true, is_last: true, category: "backlog", taskCount: 0 }],
   });
   expect(sectionHeadings(text)).toEqual(["Columns:"]);
+});
+
+test("project detail headings sit in a rule that fills the line in a terminal", () => {
+  const text = render(
+    {
+      ...plainProject,
+      description: "Text",
+      columns: [{ id: "column-1", name: "Backlog", is_first: true, is_last: true, category: "backlog", taskCount: 0 }],
+    },
+    { isTerminal: true, terminalWidth: 30 },
+  );
+  expect(sectionHeadings(text)).toEqual([`Description ${"-".repeat(18)}`, `Columns ${"-".repeat(22)}`]);
 });

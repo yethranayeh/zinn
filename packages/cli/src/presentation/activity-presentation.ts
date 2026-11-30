@@ -1,5 +1,6 @@
 import type { Activity, ActivityAction, ActivityTaskIdentity, Actor } from "@zinn-dev/core";
 import type { PresentedActor } from "../result-schemas.js";
+import type { TerminalProps } from "./color.js";
 
 import {
   activity,
@@ -751,7 +752,7 @@ export function formatActorLabel(actor: Pick<PresentedActor, "actor_name" | "act
 
 export function formatActivityList(
   entries: Array<PresentedActivity>,
-  options: { showsDetails?: boolean } = {},
+  options: { showsDetails?: boolean } & TerminalProps = {},
 ) {
   const rows = entries.map((entry) => {
     const metadata = [
@@ -779,12 +780,18 @@ export function formatActivityList(
     .map((entry, index) =>
       [
         formatRows([rows[index]!]),
-        formatSection("Entity", `${entry.event.entity_type} ${entry.event.entity_id}`),
+        formatSection("Entity", `${entry.event.entity_type} ${entry.event.entity_id}`, options),
         ...(entry.navigation.name === undefined
           ? []
-          : [formatSection("Navigation", formatNavigation(entry, { showsFullNames: true }))]),
-        formatSection("Actor", formatActor(entry.event)),
-        formatSection("Changes", formatRecordedChanges(entry.event)),
+          : [
+              formatSection(
+                "Navigation",
+                formatNavigation(entry, { showsFullNames: true }),
+                options,
+              ),
+            ]),
+        formatSection("Actor", formatActor(entry.event), options),
+        formatSection("Changes", formatRecordedChanges(entry.event), options),
       ].join("\n\n"),
     )
     .join("\n\n");

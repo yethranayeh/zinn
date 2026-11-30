@@ -1,4 +1,5 @@
 import type { PresentedRelation, PresentedTaskBlame } from "../result-schemas.js";
+import type { TerminalProps } from "./color.js";
 
 import { formatActor } from "./activity-presentation.js";
 import { columnNameCell } from "./column-presentation.js";
@@ -19,7 +20,7 @@ export function formatTaskBlame(
     labelColorsByName: ReadonlyMap<string, string>;
     /** Short forms of activity IDs, which `activity view` accepts as well as full IDs. */
     activityIdPrefixes: Map<string, string>;
-  },
+  } & TerminalProps,
 ) {
   const events = new Map<string, NonNullable<Attribution>>();
   function reference(attribution: Attribution) {
@@ -68,6 +69,7 @@ export function formatTaskBlame(
         ),
         field("Parent", fields.parent.value?.key ?? "none", fields.parent.attribution),
       ].join("\n"),
+      options,
     ),
   ];
 
@@ -83,6 +85,7 @@ export function formatTaskBlame(
             text: `[${reference(relationAttributions.get(entry.id) ?? null)}]`,
           }),
         }),
+        options,
       ),
     );
   }
@@ -98,6 +101,7 @@ export function formatTaskBlame(
             { text: line.text },
           ]),
         ),
+        options,
       ),
     );
   }
@@ -112,6 +116,7 @@ export function formatTaskBlame(
               `${event.id}\n${formatLocalTime(event.created_at, { includesSeconds: true })}\n${formatActor(event)}`,
           )
           .join("\n\n"),
+        options,
       ),
     );
   }

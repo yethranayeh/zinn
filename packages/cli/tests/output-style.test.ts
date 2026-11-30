@@ -9,7 +9,6 @@ import {
   GREEN_DONE,
   runZinn,
   runZinnInTerminal,
-  SECTION_RULE,
   taskViewContent,
   withIsolatedZinnDir,
   withTestDb,
@@ -219,16 +218,13 @@ test("task view bolds its section headings and dims the separators and comment t
       [
         `MDR-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}High${DIM_SEPARATOR}Refine the numbers${DIM_SEPARATOR}\x1b[31mbug\x1b[39m, \x1b[34mcli\x1b[39m`,
         "",
-        dim(SECTION_RULE),
         bold("Description:"),
         "First line.",
         "Second line.",
         "",
-        dim(SECTION_RULE),
         bold("Relations:"),
         `Depends on${DIM_SEPARATOR}MDR-2${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}Check the totals`,
         "",
-        dim(SECTION_RULE),
         bold("Comments:"),
         `MDR-1#1${DIM_SEPARATOR}${dim("2026-09-25 19:42 +02:00")}${DIM_SEPARATOR}Ready for review`,
         `MDR-1#2${DIM_SEPARATOR}${dim("2026-09-25 20:07 +02:00")}${DIM_SEPARATOR}Line one`,
@@ -240,16 +236,13 @@ test("task view bolds its section headings and dims the separators and comment t
     const piped = [
       "MDR-1 | Backlog | High | Refine the numbers | bug, cli",
       "",
-      SECTION_RULE,
       "Description:",
       "First line.",
       "Second line.",
       "",
-      SECTION_RULE,
       "Relations:",
       "Depends on | MDR-2 | Backlog | Check the totals",
       "",
-      SECTION_RULE,
       "Comments:",
       "MDR-1#1 | 2026-09-25 19:42 +02:00 | Ready for review",
       "MDR-1#2 | 2026-09-25 20:07 +02:00 | Line one",
@@ -528,5 +521,50 @@ test("project list and write rows show truncated description previews, project v
     expect(taskProject.description).toBe(description);
     expect(JSON.parse((await run("project", "view", "PRE", "--json")).stdout).description).toBe(description);
     expect((await run("project", "edit", "PRE", "--description", " \n ")).stdout).toBe("PRE | PRE\n");
+  });
+});
+
+test.serial("detail views print Heading: when piped, even with forced color, and draw heading rules in a terminal without color", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    await runZinn(["project", "create", "HEAD", "--description", "Project text"], dir);
+    await runZinn(["task", "create", "HEAD", "--title", "Headed", "--description", "Task text"], dir);
+    await runZinn(["task", "create", "HEAD", "--title", "Other"], dir);
+    await runZinn(["task", "relation", "create", "HEAD-1", "HEAD-2", "--type", "related"], dir);
+    await runZinn(["task", "comment", "create", "HEAD-1", "--text", "A comment"], dir);
+    const activityId = JSON.parse((await runZinn(["activity", "list", "--task", "HEAD-1", "--json"], dir)).stdout).at(-1).id;
+
+    const columns = 40;
+    const views = [
+      { args: ["task", "view", "HEAD-1"], headings: ["Description", "Relations", "Comments"] },
+      { args: ["project", "view", "HEAD"], headings: ["Description", "Columns"] },
+      { args: ["task", "blame", "HEAD-1"], headings: ["Fields", "Relations", "Description", "Attribution"] },
+      { args: ["activity", "view", activityId], headings: ["Entity", "Navigation", "Actor", "Changes"], nestedHeadings: ["title:"] },
+    ];
+    for (const { args, headings, nestedHeadings = [] } of views) {
+      const piped = await runZinn(args, dir);
+      expect(piped.code).toBe(0);
+      const pipedLines = piped.stdout.split("\n");
+      expect(pipedLines.filter((line) => headings.some((heading) => line === `${heading}:`))).toHaveLength(headings.length);
+      expect(piped.stdout).not.toContain("\x1b");
+      expect(piped.stdout).not.toMatch(/ -{2,}$/m);
+
+      const forced = await runZinn(args, dir, { FORCE_COLOR: "1" });
+      for (const heading of headings) {
+        expect(forced.stdout).toContain(`\n${bold(`${heading}:`)}\n`);
+      }
+      expect(forced.stdout).not.toMatch(/-{2,}/);
+
+      const terminal = await runZinnInTerminal(args, dir, { NO_COLOR: "1" }, columns);
+      expect(terminal.code).toBe(0);
+      expect(terminal.output).not.toContain("\x1b");
+      const terminalLines = terminal.output.split("\n");
+      for (const heading of headings) {
+        expect(terminalLines).toContain(`${heading} ${"-".repeat(columns - heading.length - 1)}`);
+        expect(terminalLines).not.toContain(`${heading}:`);
+      }
+      for (const nestedHeading of nestedHeadings) {
+        expect(terminalLines).toContain(nestedHeading);
+      }
+    }
   });
 });

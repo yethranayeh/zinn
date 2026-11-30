@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { errorDocumentSchema } from "../src/errors";
-import { runZinn, SECTION_RULE, taskViewContent, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import { runZinn, taskViewContent, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 test("task edit preserves omitted fields and identity, and accepts empty descriptions", async () => {
   await withIsolatedZinnDir(async (dir) => {
@@ -51,7 +51,7 @@ test("task edit rejects invalid requests without partial writes", async () => {
       expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject(expected);
     }
     expect(taskViewContent((await runZinn(["task", "view", "EDIT-1"], dir)).stdout)).toBe(
-      `EDIT-1 | Backlog | - | Original\n\n${SECTION_RULE}\nDescription:\nDescription\n`,
+      `EDIT-1 | Backlog | - | Original\n\nDescription:\nDescription\n`,
     );
   });
 });

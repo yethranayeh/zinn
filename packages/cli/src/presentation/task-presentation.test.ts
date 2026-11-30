@@ -6,7 +6,6 @@ import { withEnvironment } from "../../../core/src/testing";
 import { formatRelationList } from "./relation-presentation";
 import { formatTaskDetail, taskPriorityCell } from "./task-presentation";
 
-const PIPED_SEPARATOR_WIDTH = 60;
 const NO_LABEL_COLORS = new Map<string, string>();
 
 const plainTask: PresentedTaskDetail = {
@@ -71,11 +70,9 @@ const historyEntry: PresentedActivity = {
   navigation: { name: "APP-1", status: "current" },
 };
 
-/** The heading under each section rule, in output order */
-function sectionHeadings(text: string, separatorWidth: number) {
-  const lines = text.split("\n");
-  const rule = "-".repeat(separatorWidth);
-  return lines.flatMap((line, index) => (line === rule ? [lines[index + 1]!] : []));
+/** The first line of each section between the task row and the timestamps, in output order */
+function sectionHeadings(text: string) {
+  return text.split("\n\n").slice(1, -1).map((section) => section.split("\n")[0]!);
 }
 
 function render(task: PresentedTaskDetail, options: Parameters<typeof formatTaskDetail>[1] = {}) {
@@ -86,7 +83,7 @@ function render(task: PresentedTaskDetail, options: Parameters<typeof formatTask
 
 test("task detail shows only the task row and timestamps when the task has no other content", () => {
   const text = render(plainTask);
-  expect(sectionHeadings(text, PIPED_SEPARATOR_WIDTH)).toEqual([]);
+  expect(sectionHeadings(text)).toEqual([]);
   expect(text.split("\n\n")).toHaveLength(2);
   expect(text.startsWith("APP-1 |")).toBe(true);
   expect(text).not.toContain("Active");
@@ -94,7 +91,7 @@ test("task detail shows only the task row and timestamps when the task has no ot
 
 test("task detail shows description, relations and comments sections when present, in that order", () => {
   const text = render(fullTask);
-  expect(sectionHeadings(text, PIPED_SEPARATOR_WIDTH)).toEqual([
+  expect(sectionHeadings(text)).toEqual([
     "Description:",
     "Relations:",
     "Comments:",
@@ -106,17 +103,17 @@ test("task detail shows description, relations and comments sections when presen
 
 test("task detail shows each section on its own when only that content is present", () => {
   const onlyComments = render({ ...plainTask, comments: fullTask.comments });
-  expect(sectionHeadings(onlyComments, PIPED_SEPARATOR_WIDTH)).toEqual(["Comments:"]);
+  expect(sectionHeadings(onlyComments)).toEqual(["Comments:"]);
   const onlyRelations = render({ ...plainTask, relations: fullTask.relations });
-  expect(sectionHeadings(onlyRelations, PIPED_SEPARATOR_WIDTH)).toEqual(["Relations:"]);
+  expect(sectionHeadings(onlyRelations)).toEqual(["Relations:"]);
 });
 
 test("task detail shows a history section only when history entries are given", () => {
-  expect(sectionHeadings(render(fullTask, { history: [] }), PIPED_SEPARATOR_WIDTH)).not.toContain(
+  expect(sectionHeadings(render(fullTask, { history: [] }))).not.toContain(
     "History:",
   );
   const withHistory = render(fullTask, { history: [historyEntry] });
-  expect(sectionHeadings(withHistory, PIPED_SEPARATOR_WIDTH).at(-1)).toBe("History:");
+  expect(sectionHeadings(withHistory).at(-1)).toBe("History:");
   expect(withHistory).toContain(historyEntry.displayId);
 });
 
@@ -133,13 +130,46 @@ test("text output retains fallbacks for unknown stored priorities and relation t
   expect(formatRelationList([relation])).toStartWith("constructor | APP-2");
 });
 
-test("task detail rules span the terminal width when given one and the piped width otherwise", () => {
+test("task detail headings end with a colon and draw no rule when output is not a terminal", () => {
+  for (const terminalWidth of [undefined, 0, 120]) {
+    const text = render(fullTask, { isTerminal: false, terminalWidth });
+    expect(sectionHeadings(text)).toEqual(["Description:", "Relations:", "Comments:"]);
+    expect(text).not.toMatch(/-{2,}/);
+  }
+});
+
+test("task detail headings in a terminal sit in a rule that fills the terminal width", () => {
   for (const terminalWidth of [20, 120]) {
-    const text = render(fullTask, { terminalWidth });
-    expect(sectionHeadings(text, terminalWidth)).toHaveLength(3);
+    const text = render(fullTask, { isTerminal: true, terminalWidth });
+    expect(sectionHeadings(text)).toEqual(
+      ["Description", "Relations", "Comments"].map(
+        (heading) => `${heading} ${"-".repeat(terminalWidth - heading.length - 1)}`,
+      ),
+    );
   }
+});
+
+test("a terminal heading leaves out the rule when a space and one dash do not fit", () => {
+  const descriptionHeading = (terminalWidth: number) =>
+    sectionHeadings(render({ ...plainTask, description: "Text" }, { isTerminal: true, terminalWidth }))[0];
+  expect(descriptionHeading(13)).toBe("Description -");
+  expect(descriptionHeading(12)).toBe("Description");
+  expect(descriptionHeading(5)).toBe("Description");
+});
+
+test("a terminal that reports zero or no width gets 60-column heading lines", () => {
   for (const terminalWidth of [undefined, 0]) {
-    const text = render(fullTask, { terminalWidth });
-    expect(sectionHeadings(text, PIPED_SEPARATOR_WIDTH)).toHaveLength(3);
+    const text = render(fullTask, { isTerminal: true, terminalWidth });
+    for (const heading of sectionHeadings(text)) {
+      expect(heading).toHaveLength(60);
+      expect(heading).toMatch(/^\w+ -+$/);
+    }
   }
+});
+
+test("terminal heading rules are bold and dim only when color is on", () => {
+  const text = withEnvironment({ FORCE_COLOR: "1" }, () =>
+    formatTaskDetail({ ...plainTask, description: "Text" }, { labelColorsByName: NO_LABEL_COLORS, isTerminal: true, terminalWidth: 15 }),
+  );
+  expect(text).toContain("\x1b[1mDescription\x1b[22m \x1b[2m---\x1b[22m\nText");
 });

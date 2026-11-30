@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { errorDocumentSchema } from "../src/errors";
-import { runZinn, SECTION_RULE, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 test("task comments can be created, listed, edited, viewed, and deleted", async () => {
   await withIsolatedZinnDir(async (testDir) => {
@@ -60,7 +60,7 @@ test("task comments can be created, listed, edited, viewed, and deleted", async 
       TZ: "Europe/Berlin",
     });
     expect(viewed.stdout).toContain(
-      `\n\n${SECTION_RULE}\nComments:\n` +
+      `\n\nComments:\n` +
         "NOTE-1#1 | 2026-09-24 11:05 +02:00 | First comment\n" +
         "NOTE-1#2 | 2026-09-25 19:42 +02:00 | Edited second\n",
     );
@@ -300,7 +300,7 @@ test("comment lists pad the key so #1 lines up with #10 and keep continuation li
     );
 
     const viewed = (await runZinn(["task", "view", "PAD-1"], testDir, { TZ: "Europe/Berlin" })).stdout;
-    expect(viewed).toContain(`\n\n${SECTION_RULE}\nComments:\n${listed}`);
+    expect(viewed).toContain(`\n\nComments:\n${listed}`);
   });
 });
 

@@ -83,6 +83,7 @@ import { presentRelations } from "../presentation/relation-presentation.js";
 import { presentComments } from "../presentation/comment-presentation.js";
 import { abbreviateActivityIds, presentActivities } from "../presentation/activity-presentation.js";
 import { formatTaskBlame } from "../presentation/task-blame-presentation.js";
+import { readTerminalProps } from "../presentation/color.js";
 import { createColumnBoard } from "../presentation/column-presentation.js";
 import {
   formatTaskDetail,
@@ -872,7 +873,7 @@ Examples:
         formatTaskDetail(t, {
           history,
           labelColorsByName,
-          terminalWidth: process.stdout.isTTY === true ? process.stdout.columns : undefined,
+          ...readTerminalProps(),
         }),
       );
     },
@@ -924,7 +925,7 @@ Examples:
           },
         };
       });
-      output(blame, (entry) => formatTaskBlame(entry, textOptions!));
+      output(blame, (entry) => formatTaskBlame(entry, { ...textOptions!, ...readTerminalProps() }));
     },
     help: `${generateCommandUsage("task blame", taskInputs.blame)}
 

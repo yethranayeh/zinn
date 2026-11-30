@@ -25,6 +25,7 @@ import { formatListContinuation } from "../list-continuation.js";
 import { diagnostic, getOutputMode, output, outputStream, quit, parseCommandArgs } from "../lib.js";
 import { followUntilStopped } from "../follow.js";
 import { formatActivityList, presentActivities } from "../presentation/activity-presentation.js";
+import { readTerminalProps } from "../presentation/color.js";
 
 const changedFieldList = activityChangedFieldSchema.options.join(", ");
 const changedFieldListFormatter = new Intl.ListFormat("en-GB");
@@ -347,7 +348,9 @@ Examples:
           ? { viewed: activity.attachTaskKeys([event])[0]!, presented: [] }
           : { viewed: event, presented: presentActivities([event], { showsFullIds: true }) };
       });
-      output(viewed, () => formatActivityList(presented, { showsDetails: true }));
+      output(viewed, () =>
+        formatActivityList(presented, { showsDetails: true, ...readTerminalProps() }),
+      );
     },
     help: `${generateCommandUsage("activity view", activityInputs.view)}
 

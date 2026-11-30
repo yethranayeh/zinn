@@ -55,6 +55,7 @@ import {
   formatProjectList,
   presentProject,
 } from "../presentation/project-presentation.js";
+import { readTerminalProps } from "../presentation/color.js";
 import { currentActor } from "../actor.js";
 import {
   checkDefaultProject,
@@ -356,7 +357,7 @@ Example: zinn project list`,
         };
       });
 
-      output(presentedProject, formatProjectDetail);
+      output(presentedProject, (presented) => formatProjectDetail(presented, readTerminalProps()));
     },
     help: `${generateCommandUsage("project view", projectInputs.view)}
 

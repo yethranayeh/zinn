@@ -30,7 +30,6 @@ export const GREEN_DONE = "\x1b[32mDone\x1b[39m";
 export const DIM_SEPARATOR = "\x1b[2m | \x1b[22m";
 export const DIM_EMPTY_PRIORITY = "\x1b[2m-\x1b[22m";
 export const dim = (text: string) => `\x1b[2m${text}\x1b[22m`;
-export const SECTION_RULE = "-".repeat(60);
 export const bold = (text: string) => `\x1b[1m${text}\x1b[22m`;
 
 function removeIsolatedZinnDir(testDir: string) {
