@@ -11,7 +11,7 @@
 				"source": "git-subdir",
 				"url": "https://github.com/yethranayeh/zinn.git",
 				"path": "integrations/claude-code/zinn",
-				"sha": "0efb0ecd0af91966739eb0dadd81bd541fb5149f"
+				"sha": "4aed03a2b9d40e0cf725b6df1591babee7aa8a09"
 			},
 			"description": "Zinn task keys in the transcript and a Zinn pane. Draws only, costs no tokens."
 		},
@@ -24,6 +24,16 @@
 				"sha": "0efb0ecd0af91966739eb0dadd81bd541fb5149f"
 			},
 			"description": "Declares the Claude Code session, subagent, model and effort to Zinn in each shell. Environment only, costs no tokens."
+		},
+		{
+			"name": "zinn-tools",
+			"source": {
+				"source": "git-subdir",
+				"url": "https://github.com/yethranayeh/zinn.git",
+				"path": "integrations/claude-code/zinn-tools",
+				"sha": "4aed03a2b9d40e0cf725b6df1591babee7aa8a09"
+			},
+			"description": "A task lookup tool the model can call. Off by default, about 230 tokens per request when on."
 		}
 	]
 }

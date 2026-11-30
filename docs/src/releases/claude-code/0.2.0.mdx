@@ -1,0 +1,20 @@
+---
+version: 0.2.0
+date: "2026-11-30"
+commit: 4aed03a2b9d40e0cf725b6df1591babee7aa8a09
+plugins:
+  zinn: 0.2.0
+  zinn-identity: 0.1.0
+  zinn-tools: 0.1.0
+---
+
+### Added
+
+- The `zinn` plugin warns before a claim this session holds runs out and when it has run out. After `/clear` it names the claims the cleared conversation still holds. The `claimNotices` option turns this off. See [options](/integrations/claude-code#options).
+- The `zinn` plugin renews this session's claims with `zinn task heartbeat` after a turn that ran a tool, once less than half the lease is left. The `renewClaims` option turns this off.
+- With the `releaseClaims` option on, the `zinn` plugin releases this session's claims when the session ends, `/clear` included. It is off by default.
+- The new `zinn-tools` plugin gives the model a `task` tool that looks up a task by key. It is off until you turn on its `taskLookup` option, and then costs about 230 tokens per request. Install it with `claude plugin install zinn-tools@zinn`. Requires Claude Code 2.1.332 or newer. See [Zinn for Claude Code](/integrations/claude-code).
+
+### Changed
+
+- The `zinn` plugin checks the database less often while a session is idle, down to one check every 10 minutes. The next turn checks at once.
