@@ -108,11 +108,11 @@ export type Config = {
   footerLabel: boolean
   /** The footer label names the task this session holds. */
   footerClaim: boolean
-  /** A toast before this session's claim runs out and when it has, and a notice at session end naming claims still held. */
+  /** A toast before this session's claim runs out and when it has, and one after /clear or at the next start naming claims an ended session still holds. */
   claimNotices: boolean
   /** After a main-loop turn that ran a tool, renew this session's claims that have less than half their lease left. */
   renewClaims: boolean
-  /** When the session ends (not for a /clear or a resume), release the claims this session holds. Off unless asked. */
+  /** When the session ends, /clear and a resume included, release the claims this session holds. Off unless asked. */
   releaseClaims: boolean
 }
 

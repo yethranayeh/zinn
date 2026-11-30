@@ -24,11 +24,11 @@ const MAP_NAME = { plugin: 'zinn', key: 'map' } as const
 type Zinn = { exitCode: number; stdout: string; stderr?: string; isStdoutTruncated?: boolean } | 'throw'
 // 'hang': the release runs until its timeout on the mock clock, then rejects, as the engine's killed child does.
 type Release = Zinn | 'hang'
-type World = { drawn: string[]; summaries: (boolean | null)[]; runs: string[][]; status: string[]; toasts: string[]; registered: string[]; files: Map<string, string>; clock: ReturnType<typeof mock.clock>; zinn: Zinn[]; map: () => KeyMapState | undefined; modes: string[]; envs: { argv: string[]; env: Record<string, string> | undefined; timeoutMs: number | undefined }[]; logs: string[]; notified: string[]; surfaces: string[]; heartbeat: Record<string, Zinn>; release: Record<string, Release>; releaseHoldMs: number }
+type World = { drawn: string[]; summaries: (boolean | null)[]; runs: string[][]; status: string[]; toasts: string[]; registered: string[]; files: Map<string, string>; clock: ReturnType<typeof mock.clock>; zinn: Zinn[]; map: () => KeyMapState | undefined; modes: string[]; envs: { argv: string[]; env: Record<string, string> | undefined; timeoutMs: number | undefined }[]; logs: string[]; notified: string[]; surfaces: string[]; heartbeat: Record<string, Zinn>; release: Record<string, Release>; releaseHoldMs: number; sessionId: string; store: Map<string, unknown> }
 
-function world(on: On, o: { installed?: string; zinn?: Zinn | Zinn[]; env?: Record<string, string> } = {}): World {
+function world(on: On, o: { installed?: string; zinn?: Zinn | Zinn[]; env?: Record<string, string>; store?: Record<string, unknown> } = {}): World {
   const queue = Array.isArray(o.zinn) ? [...o.zinn] : [o.zinn ?? { exitCode: 0, stdout: JSON.stringify(ROWS) }]
-  const w: World = { drawn: [], summaries: [], runs: [], status: [], toasts: [], registered: [], files: new Map(), clock: undefined as never, zinn: queue, map: () => undefined, modes: [], envs: [], logs: [], notified: [], surfaces: ['terminal'], heartbeat: {}, release: {}, releaseHoldMs: 0 }
+  const w: World = { drawn: [], summaries: [], runs: [], status: [], toasts: [], registered: [], files: new Map(), clock: undefined as never, zinn: queue, map: () => undefined, modes: [], envs: [], logs: [], notified: [], surfaces: ['terminal'], heartbeat: {}, release: {}, releaseHoldMs: 0, sessionId: SESSION, store: new Map(Object.entries(o.store ?? {})) }
   w.clock = mock.clock(on, { now: Date.UTC(2026, 9, 12, 9, 0, 0) })
   mock.env(on, o.env ?? {})
   // The kit's Engine `$` has no `state` noun (tsc TS2339, runtime TypeError), but `state.get` and
@@ -41,7 +41,12 @@ function world(on: On, o: { installed?: string; zinn?: Zinn | Zinn[]; env?: Reco
   on('state.set', MAP_NAME, async (_$, e) => { published = e.value as KeyMapState; version += 1; return { value: { isSet: true as const, version } } })
   on('state.get', MAP_NAME, async () => ({ value: { value: published, version } }))
   on('session.version', async () => ({ value: { version: RUNNING, base: RUNNING } }))
-  on('session.id', async () => ({ value: SESSION }))
+  on('session.id', async () => ({ value: w.sessionId }))
+  // The plugin's own store across sessions, kept in memory as JSON data.
+  on('store.get', async (_$, e) => ({ value: w.store.get(e.key) }))
+  on('store.set', async (_$, e) => { w.store.set(e.key, JSON.parse(JSON.stringify(e.value))); return { value: undefined } })
+  on('store.delete', async (_$, e) => { w.store.delete(e.key); return { value: undefined } })
+  on('store.keys', async () => ({ value: [...w.store.keys()] }))
   on('ui.status', async (_$, e) => { w.status.push(e.text === undefined ? '' : String(e.text)); return { value: undefined } }) // '' = the line was cleared
   on('ui.toast', async (_$, e) => { w.toasts.push(String(e.text)); return { value: undefined } })
   on('ui.log', async (_$, e) => { w.logs.push(String(e.text)); return { value: undefined } })
@@ -103,6 +108,7 @@ function world(on: On, o: { installed?: string; zinn?: Zinn | Zinn[]; env?: Reco
   })
   on('session.start', async (_$, e) => ({ cwd: e.cwd }))
   on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
+  on('classic.SessionStart', async () => ({}))
   on('turn.start', async (_$, e) => ({ turnId: e.turnId }))
   on('turn.complete', async (_$, e) => ({ text: e.answer }))
   on('tool.call', async () => ({ result: { stdout: '', stderr: '', interrupted: false } as never, text: '' }))
@@ -842,6 +848,107 @@ test('ZCC-24 claimNotices false: no toast, no notification and no notice at the 
   expect(w.toasts).toEqual([])
   expect(w.notified).toEqual([])
   expect(w.logs).toEqual([])
+})
+
+// ZCC-27: claims an ended session still holds are named after /clear and when a later session starts.
+const ENDED = 'e0d0c0de-0000-4000-8000-000000000027'
+const RECORD = `left-held:${ENDED}`
+const leftRows = (holder: string, expiresAt: number) => claimedRows(claimJson(holder, expiresAt))
+const leftRecord = (database: string | null = null) => ({ sessionId: ENDED, database, keys: { 'ZCC-6': WORLD_NOW + HOUR } })
+
+test('ZCC-27 session end: the claims still held are kept in the plugin store under the session', opts({ look: 'under' }), async ($, on) => {
+  const w = world(on, { zinn: leftRows(SESSION, WORLD_NOW + HOUR) })
+  await $.session.start(START)
+  await $.session.end(endFor('prompt_input_exit'))
+  expect(w.store.get(`left-held:${SESSION}`)).toEqual({ sessionId: SESSION, database: null, keys: { 'ZCC-6': WORLD_NOW + HOUR } })
+})
+
+test('ZCC-27 next session: a toast names the claim an earlier session still holds, once', opts({ look: 'under' }), async ($, on) => {
+  const w = world(on, { zinn: leftRows(ENDED, WORLD_NOW + HOUR), store: { [RECORD]: leftRecord() } })
+  await $.session.start(START)
+  expect(w.toasts).toHaveLength(1)
+  expect(w.toasts[0]).toContain('ZCC-6')
+  expect(w.toasts[0]).toContain(hm(WORLD_NOW + HOUR))
+  expect([...w.store.keys()]).toEqual([])
+  await $.command.run(RUN('refresh'))
+  expect(w.toasts.filter(t => t.includes('ZCC-6'))).toHaveLength(1)
+})
+
+for (const [why, rows] of [
+  ['released', claimedRows(null)],
+  ['run out', leftRows(ENDED, WORLD_NOW - MINUTE)],
+  ['taken by another session', leftRows('another-session', WORLD_NOW + HOUR)],
+] as const) {
+  test(`ZCC-27 next session: a claim ${why} since is not named, and the record goes`, opts({ look: 'under' }), async ($, on) => {
+    const w = world(on, { zinn: rows, store: { [RECORD]: leftRecord() } })
+    await $.session.start(START)
+    expect(w.toasts).toEqual([])
+    expect([...w.store.keys()]).toEqual([])
+  })
+}
+
+test('ZCC-27 next session: a record of another database is kept for a session on that one', opts({ look: 'under' }), async ($, on) => {
+  const w = world(on, { zinn: leftRows(ENDED, WORLD_NOW + HOUR), store: { [RECORD]: leftRecord('/elsewhere') } })
+  await $.session.start(START)
+  expect(w.toasts).toEqual([])
+  expect([...w.store.keys()]).toEqual([RECORD])
+})
+
+test('ZCC-27 next session: a session on the recorded database names it', opts({ look: 'under' }), async ($, on) => {
+  const w = world(on, { zinn: leftRows(ENDED, WORLD_NOW + HOUR), env: { ZINN_DIR: '/elsewhere' }, store: { [RECORD]: leftRecord('/elsewhere') } })
+  await $.session.start(START)
+  expect(w.toasts).toHaveLength(1)
+  expect(w.toasts[0]).toContain('ZCC-6')
+})
+
+test('ZCC-27 next session: a record of another database whose claims have all run out goes', opts({ look: 'under' }), async ($, on) => {
+  const w = world(on, { store: { [RECORD]: { ...leftRecord('/elsewhere'), keys: { 'ZCC-6': WORLD_NOW - MINUTE } } } })
+  await $.session.start(START)
+  expect([...w.store.keys()]).toEqual([])
+})
+
+test('ZCC-27 next session: a stored value of another shape goes without a toast', opts({ look: 'under' }), async ($, on) => {
+  const w = world(on, { zinn: leftRows(ENDED, WORLD_NOW + HOUR), store: { [RECORD]: { sessionId: ENDED, keys: ['ZCC-6'] } } })
+  await $.session.start(START)
+  expect(w.toasts).toEqual([])
+  expect([...w.store.keys()]).toEqual([])
+})
+
+test('ZCC-27 resume: the session that holds the claims again is told nothing', opts({ look: 'under' }), async ($, on) => {
+  const w = world(on, { zinn: leftRows(ENDED, WORLD_NOW + HOUR), store: { [RECORD]: leftRecord() } })
+  w.sessionId = ENDED
+  await $.session.start(START)
+  expect(w.toasts).toEqual([])
+  expect([...w.store.keys()]).toEqual([])
+})
+
+test('ZCC-27 /clear: a toast in the new conversation names what the cleared one still holds', opts({ look: 'under' }), async ($, on) => {
+  const w = world(on, { zinn: leftRows(SESSION, WORLD_NOW + HOUR) })
+  await $.session.start(START)
+  await $.session.end(endFor('clear'))
+  expect(w.toasts).toEqual([]) // the clear wipes what session.end shows
+  w.sessionId = 'after-clear'
+  await $.classic.SessionStart({ source: 'clear' })
+  await w.clock.advance(0)
+  expect(w.toasts).toHaveLength(1)
+  expect(w.toasts[0]).toContain('ZCC-6')
+  expect(w.toasts[0]).toContain('cleared')
+  expect([...w.store.keys()]).toEqual([])
+})
+
+test('ZCC-27 claimNotices false: nothing is kept and nothing is named', opts({ look: 'under', claimNotices: false }), async ($, on) => {
+  const w = world(on, { zinn: leftRows(SESSION, WORLD_NOW + HOUR), store: { [RECORD]: leftRecord() } })
+  await $.session.start(START)
+  await $.session.end(endFor('prompt_input_exit'))
+  expect(w.toasts).toEqual([])
+  expect([...w.store.keys()]).toEqual([RECORD])
+})
+
+test('ZCC-27 releaseClaims: a released claim is not kept', opts({ look: 'under', releaseClaims: true }), async ($, on) => {
+  const w = world(on, { zinn: leftRows(SESSION, WORLD_NOW + HOUR) })
+  await $.session.start(START)
+  await $.session.end(endFor('prompt_input_exit'))
+  expect([...w.store.keys()]).toEqual([])
 })
 
 // ZCC-25: a main-loop turn that ran a tool renews this session's claims with less than half the lease left.

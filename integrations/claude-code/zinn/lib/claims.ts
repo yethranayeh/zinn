@@ -226,19 +226,59 @@ export function alertText(a: ClaimAlert, now: number): string {
   return `zinn: this session's claim on ${a.key} ${a.kind === 'expiring' ? 'expires' : 'expired'} at ${wallTime(a.expiresAt, now)}`
 }
 
-/** What the person reads as the session ends while it still holds tasks, at most `max` of them, then `+N more`. */
+/**
+ * `zinn: this session still holds ABC-7 (until 14:30)`, naming at most `max` held keys, then `+N more`.
+ * `holder` names whose claims they are: this session, the cleared conversation or an earlier session.
+ */
 export function endNoticeText(
   held: readonly string[],
   tasks: ReadonlyMap<string, { claim: Claim | null }>,
   now: number,
   max = 3,
+  holder = 'this session',
 ): string {
   const shown = held.slice(0, max).map((key) => {
     const at = tasks.get(key)?.claim?.expiresAt ?? null
     return at === null ? key : `${key} (until ${wallTime(at, now)})`
   })
   const more = held.length - shown.length
-  return `zinn: this session still holds ${shown.join(', ')}${more > 0 ? ` +${more} more` : ''}`
+  return `zinn: ${holder} still holds ${shown.join(', ')}${more > 0 ? ` +${more} more` : ''}`
+}
+
+/**
+ * What an ended session left held, kept in the plugin's store so the next conversation can name it.
+ * `database` is the session's ZINN_DIR, null for the default. `keys` maps each held key to its claim's expiry.
+ */
+export type LeftHeld = { sessionId: string; database: string | null; keys: Record<string, number> }
+
+/** The store key of one ended session's record. One key per session, so sessions never rewrite each other's. */
+export const LEFT_HELD_PREFIX = 'left-held:'
+
+/** A stored record, or null for a value of another shape. */
+export function leftHeldOf(v: unknown): LeftHeld | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) {
+    return null
+  }
+  const r = v as Record<string, unknown>
+  const keys = r['keys']
+  const isKeyMap = typeof keys === 'object' && keys !== null && !Array.isArray(keys)
+    && Object.values(keys).every((at) => typeof at === 'number' && Number.isFinite(at))
+  const isDatabase = r['database'] === null || typeof r['database'] === 'string'
+  if (typeof r['sessionId'] !== 'string' || !isDatabase || !isKeyMap) {
+    return null
+  }
+  return { sessionId: r['sessionId'], database: r['database'] as string | null, keys: keys as Record<string, number> }
+}
+
+/** The record's keys that its session still holds at `now`, by the claims in `tasks`, the latest claim first. */
+export function stillHeld(record: LeftHeld, tasks: ReadonlyMap<string, { claim: Claim | null }>, now: number): string[] {
+  const recorded = new Map([...tasks].filter(([key]) => key in record.keys))
+  return heldKeys(recorded, record.sessionId, now)
+}
+
+/** True once every claim the record names has run out by its recorded expiry, so it can say nothing any more. */
+export function isLeftHeldOver(record: LeftHeld, now: number): boolean {
+  return Object.values(record.keys).every((at) => at <= now)
 }
 
 /** A claim this session holds is renewed once less than this share of its lease is left. */

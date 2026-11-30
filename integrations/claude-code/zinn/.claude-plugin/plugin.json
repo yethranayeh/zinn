@@ -1,6 +1,6 @@
 {
 	"name": "zinn",
-	"version": "0.2.0",
+	"version": "0.3.0-dev",
 	"description": "Zinn task keys in the Claude Code transcript and a Zinn pane. Under each reply, a status mark and a short title for every task key it mentions, with a key the store lacks flagged. /zinn-show opens a task, a board or the list of boards. Reads the store by argv, renews this session's own claims after turns that ran a tool and, when asked, releases them as the session ends: no tool, no prompt section, no model turn, so it costs no tokens.",
 	"types": "./types/index.d.ts",
 	"author": {
@@ -121,7 +121,7 @@
 		"claimNotices": {
 			"type": "boolean",
 			"title": "Notices about this session's claims",
-			"description": "A toast a few minutes before a claim this session holds runs out (5 minutes, or a tenth of a lease shorter than 50 minutes), a notice when one has run out, and after /clear a notice naming the claims the cleared conversation still holds. In a session with no screen, the same warning is a native notification. It comes from the key map the plugin already loads, makes no write and costs no tokens.",
+			"description": "A toast a few minutes before a claim this session holds runs out (5 minutes, or a tenth of a lease shorter than 50 minutes), and one when it has run out. In a session with no screen, the same warning is a native notification. A session that ends while it holds claims leaves their keys in the plugin's own store. After /clear, a toast names the claims the cleared conversation still holds. When a later session on the same database starts, a toast names those an earlier session still holds. It comes from the key map the plugin already loads, writes nothing to the database and costs no tokens.",
 			"default": true
 		},
 		"renewClaims": {

@@ -43,11 +43,16 @@ import {
   endNoticeText,
   footerClaimSpans,
   heldKeys,
+  isLeftHeldOver,
+  LEFT_HELD_PREFIX,
+  leftHeldOf,
   nextAlertAt,
   nextExpiry,
   releaseTimeoutMs,
   renewalsDue,
   renewFailText,
+  stillHeld,
+  type LeftHeld,
 } from "../lib/claims";
 import { failureReason, toState } from "../lib/state";
 import {
@@ -145,10 +150,16 @@ let startedAt = 0;
 let toolRan = false;
 let renewing = false;
 const renewStopped = new Set<string>();
+// The database this session reads (its ZINN_DIR, null for the default), and the id of the conversation /clear ended.
+let database: string | null = null;
+let clearedId: string | null = null;
 const t0 = typeof performance !== "undefined" ? performance.now() : 0;
 const now = (): number => (typeof performance !== "undefined" ? performance.now() : 0) - t0;
 const errText = (err: unknown): string =>
   (err instanceof Error ? err.message : String(err)).slice(0, 160);
+/** An environment value, trimmed. Null when unset or blank. */
+const clean = (v: string | undefined): string | null =>
+  v !== undefined && v.trim() !== "" ? v.trim() : null;
 
 /** A fault the person should read: the engine is not the installed one, the key map did not load, the log failed. */
 const hasProblem = (): boolean => restartPrefix !== "" || mapFailed || logFailed;
@@ -341,7 +352,10 @@ async function giveAlerts($: Dollar): Promise<void> {
   await armAlerts($);
 }
 
-/** Names the claims this session still holds as it ends, leaving out the `settled` ones. Never throws. */
+/**
+ * Names the claims this session still holds as it ends, leaving out the `settled` ones, and keeps them in the
+ * plugin's store for the next conversation: the screen is cleared or torn down after this hook. Never throws.
+ */
 async function noticeHeldAtEnd($: Dollar, sessionId: string, settled: ReadonlySet<string>): Promise<void> {
   if (map === null || cfg === null || !cfg.claimNotices || !cfg.enabled) {
     return;
@@ -349,11 +363,51 @@ async function noticeHeldAtEnd($: Dollar, sessionId: string, settled: ReadonlySe
   try {
     const at = await $.clock.now();
     const keys = heldKeys(map.keys, sessionId, at).filter((key) => !settled.has(key));
-    if (keys.length > 0) {
-      $.ui.log(endNoticeText(keys, map.keys, at));
+    if (keys.length === 0) {
+      return;
     }
+    $.ui.log(endNoticeText(keys, map.keys, at));
+    const expiries: Record<string, number> = {};
+    for (const key of keys) {
+      expiries[key] = map.keys.get(key)?.claim?.expiresAt ?? at;
+    }
+    const record: LeftHeld = { sessionId, database, keys: expiries };
+    await $.store.set(`${LEFT_HELD_PREFIX}${sessionId}`, record);
   } catch {
     /* the session ends without the notice */
+  }
+}
+
+/**
+ * Names the claims that ended sessions left held and still hold: after /clear the cleared conversation's, at
+ * startup any earlier session's on this database. Each record is read once and deleted. A record of another
+ * database stays until its claims have run out. Never throws.
+ */
+async function reportLeftHeld($: Dollar): Promise<void> {
+  if (map === null || cfg === null || !cfg.claimNotices || !cfg.enabled) {
+    return;
+  }
+  try {
+    const [me, at, names] = await Promise.all([$.session.id().catch(() => null), $.clock.now(), $.store.keys()]);
+    for (const name of names.filter((n) => n.startsWith(LEFT_HELD_PREFIX))) {
+      const record = leftHeldOf(await $.store.get(name));
+      const isOtherDatabase = record !== null && record.database !== database;
+      if (isOtherDatabase && !isLeftHeldOver(record, at)) {
+        continue;
+      }
+      await $.store.delete(name);
+      // A resumed session holds its own claims again: the footer and the notices show them.
+      if (record === null || isOtherDatabase || record.sessionId === me) {
+        continue;
+      }
+      const keys = stillHeld(record, map.keys, at);
+      if (keys.length > 0) {
+        const holder = record.sessionId === clearedId ? "the cleared conversation" : "an earlier session";
+        $.ui.toast(endNoticeText(keys, map.keys, at, undefined, holder));
+      }
+    }
+  } catch {
+    /* no notice */
   }
 }
 
@@ -969,8 +1023,6 @@ function reload($: Dollar): Promise<string> {
  *  plugin folder's sibling. Memoised for the load; `register` resets it. */
 let homeP: Promise<string | null> | null = null;
 async function readHome($: Dollar): Promise<string | null> {
-  const clean = (v: string | undefined): string | null =>
-    v !== undefined && v.trim() !== "" ? v.trim() : null;
   const home = await $.env.get("HOME").catch(() => undefined);
   if (clean(home) !== null) {
     return clean(home);
@@ -989,11 +1041,28 @@ export const registerMentions = (on: On, options: PluginOptions): void => {
     alertTimer?.cancel();
     alertTimer = null;
     const settled = await releaseClaimsAtEnd($, e.sessionId, next.budget);
+    clearedId = e.reason === "clear" ? e.sessionId : null;
     await noticeHeldAtEnd($, e.sessionId, settled);
     await flush($, [JSON.stringify({ ev: "end", own: stats(ownTimes), decorated })]).catch(
       () => undefined,
     );
     return next(e);
+  });
+
+  // A /clear ends the conversation and wipes the screen after session.end, and no session.start follows. This
+  // runs once the new conversation is drawn. The hook adds nothing to what the classic hooks return.
+  on("classic.SessionStart", async ($, e, next) => {
+    const r = await next(e);
+    if (e.source === "clear") {
+      try {
+        $.clock.after(0, () => {
+          void reportLeftHeld($).catch(() => undefined);
+        });
+      } catch {
+        /* no notice */
+      }
+    }
+    return r;
   });
 
   // Signs of use for the poll, and the turns that renew claims. Observe-only: every turn and tool call, the main
@@ -1135,6 +1204,7 @@ export async function startMentions(
 ): Promise<void> {
   cfg = parseConfig(options, await readEnv($));
   homeP = null;
+  database = clean(await $.env.get("ZINN_DIR").catch(() => undefined));
   startedAt = await $.clock.now().catch(() => 0);
   const sessionId = await $.session.id().catch(() => "nosession");
   logPath = cfg.log
@@ -1217,4 +1287,5 @@ export async function startMentions(
   if (map !== null && cfg.look !== "off" && cfg.enabled) {
     $.ui.invalidate("ui.render");
   }
+  await reportLeftHeld($);
 }
