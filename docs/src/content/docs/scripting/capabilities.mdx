@@ -10,7 +10,7 @@ toc: true
 
 `zinn capabilities --json` describes the installed CLI without reading settings, opening a database, prompting, or using the network. It works when the store is missing or settings are invalid. Without `--json`, it prints a short summary and the command to retrieve the full contract.
 
-The JSON object contains `manifestVersion` (currently `1`), `cli` (package name and version), `invocation`, `commands`, `error`, and `schemas`. Commands follow route order and include the `capabilities` command itself. Each command describes its token-array `path`, `aliases`, summary, input, effects, confirmation, and finite set of results. `aliases` lists complete token paths, such as `[["task", "show"]]` for `task view`, and is `[]` for a command without aliases. Aliases share the canonical command's descriptor and do not add commands to the count.
+The JSON object contains `manifestVersion` (currently `1`), `cli` (package name and version), `invocation`, `commands`, `error`, `views`, and `schemas`. Commands follow route order and include the `capabilities` command itself. Each command describes its token-array `path`, `aliases`, summary, input, effects, confirmation, and finite set of results. `aliases` lists complete token paths, such as `[["task", "show"]]` for `task view`, and is `[]` for a command without aliases. Aliases share the canonical command's descriptor and do not add commands to the count.
 
 ## Read command descriptors
 
@@ -39,6 +39,92 @@ A descriptor's `schemaRef`, such as `#/schemas/definitions/TaskList`, resolves a
 ### Effects and confirmations
 
 `effects.domain` describes the operation. `effects.storage: "normal-open"` may create or upgrade storage under the normal open policy, including for reads. `"none"` performs no storage access. Administrative commands declare their own storage operation. `effects.external` lists the kinds of effect a command has outside Zinn's own data: `files` writes or deletes files outside the store, and `network` may go online. `zinn skill install` and `zinn skill uninstall` declare `["files", "network"]`, and every other command declares `[]`. `effects.storage` covers the database and backups, not [telemetry records](/docs/data/telemetry), because a failed `whoami` or `capabilities` run writes a record. `confirmation` describes prompts and project-deletion rules.
+
+## Task detail views
+
+`views` describes the content of a task's detail, so a host such as an agent app's task panel can show a task the way the CLI does without hard-coding it. It is constant data and holds no task values. `views.version` is its own two-part version string, currently `"1.0"`, and does not follow `manifestVersion`.
+
+```json title="views in zinn capabilities --json"
+{
+  "version": "1.0",
+  "taskDetail": {
+    "sections": [
+      {
+        "id": "task",
+        "rank": 0,
+        "items": [
+          { "role": "key", "rank": 0 },
+          { "role": "status", "rank": 0 },
+          { "role": "column", "rank": 0 },
+          { "role": "priority", "rank": 1 },
+          { "role": "title", "rank": 0 },
+          { "role": "due", "rank": 2 },
+          { "role": "claim", "rank": 1 },
+          { "role": "labels", "rank": 1 }
+        ]
+      },
+      { "id": "description", "rank": 1, "heading": "Description", "short": "firstParagraph" },
+      { "id": "relations", "rank": 1, "heading": "Relations", "short": "keys" },
+      { "id": "comments", "rank": 2, "heading": "Comments", "short": "countAndLatest" },
+      { "id": "history", "rank": 3, "heading": "History", "onRequest": true },
+      {
+        "id": "times",
+        "rank": 3,
+        "items": [
+          { "role": "createdAt", "rank": 3, "label": "Task created at" },
+          { "role": "updatedAt", "rank": 3, "label": "Task updated at" }
+        ]
+      }
+    ]
+  },
+  "words": {
+    "relations": {
+      "dependency": { "outgoing": "Depends on", "incoming": "Depended on by" },
+      "subtask": { "outgoing": "Parent", "incoming": "Subtask" },
+      "duplicate": { "outgoing": "Duplicate of", "incoming": "Duplicated by" },
+      "related": "Related to"
+    },
+    "priorities": {
+      "urgent": { "word": "Urgent", "initial": "U" },
+      "high": { "word": "High", "initial": "H" },
+      "medium": { "word": "Medium", "initial": "M" },
+      "low": { "word": "Low", "initial": "L" }
+    }
+  },
+  "glyphs": {
+    "claimHolder": {
+      "thisSession": { "glyph": "◆", "words": "this session" },
+      "otherHolder": { "glyph": "◇", "words": "another holder" },
+      "unknownOwnership": { "glyph": "?", "words": "Claimed" }
+    }
+  }
+}
+```
+
+### Sections and items
+
+`views.taskDetail.sections` lists the sections in display order, and every host follows that order. Each section has an `id` and a `rank`. A host that has less room drops higher ranks first, comparing sections with sections and items with the other items of their section. The other fields are optional:
+
+- `heading` is the section heading. The `task` and `times` sections have none.
+- `short` names the condensed form of the section. `firstParagraph` is the description from its first nonblank line through the line before the next blank line, which a host may shorten further to fit. A `---` or `meta.*:` line inside that paragraph is ordinary content. `keys` is the linked task keys only. `countAndLatest` is the number of comments and, optionally, the last comment of the returned array.
+- `items` lists the fields of a section as objects with a `role`, a `rank` and an optional `label`. Items are in CLI order and a host can arrange them itself.
+- `onRequest: true` marks a section that exists only when asked for. `history` is requested with `--history`, which adds `activity` to the task JSON, and a host shows it when requested and populated.
+
+The `due` role reads `due_at` of the task JSON. The `createdAt` and `updatedAt` roles read `created_at` and `updated_at`, with the published `label` as their text. A task whose `status` is `Archived` shows that word even at the lowest rank. Active tasks do not show their status word.
+
+### Words and glyphs
+
+`views.words.relations` is keyed by the `type` of an entry of `relations` in the task JSON. A directional type has `outgoing` and `incoming` wording, chosen by the entry's `direction` relative to the viewed task. `related` is a single string and its `direction` is `null`. A stored type the manifest does not list keeps its raw label.
+
+`views.words.priorities` is keyed by the `priority` value of the task JSON and gives each a `word` and an `initial`. An unknown priority keeps its own capitalization and initial.
+
+`views.glyphs.claimHolder` marks a live claim. Each entry has a `glyph` and `words`. `thisSession` is for a claim held by the host's own session, and `otherHolder` is for a known different holder, including a person. `unknownOwnership` is for a live claim when the host cannot tell whether it is its own. The claim exists either way. Append the holder's name when it is known, as in `Claimed by Ada`. An expired claim keeps its expiry wording, and an unclaimed task has no mark.
+
+### Compatibility and refetching
+
+A host supports a major version of `views.version`. A missing `views`, which means an older CLI, or an unknown major means the CLI is incompatible, and the host says which side to update. Within a supported major, it ignores unknown fields, sections and item roles.
+
+Retrieve the manifest once per CLI version. When the CLI version ends in `-dev`, retrieve it at every start, because a development build can change the description without changing its version.
 
 ## Version compatibility
 
