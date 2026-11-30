@@ -5,8 +5,11 @@ import type { RowCell } from "./row-layout.js";
 
 import { relation } from "@zinn-dev/core";
 
+import { views } from "../views.js";
 import { columnNameCell, columnPlacement, createColumnBoard } from "./column-presentation.js";
 import { formatCellSeparator, formatRows } from "./row-layout.js";
+
+const relationWords = views.words.relations;
 
 export function presentRelationChange(
   entry: ReturnType<typeof relation.create>,
@@ -64,29 +67,14 @@ export function presentRelations(
 }
 
 function formatRelationLabel(entry: Pick<PresentedRelation, "type" | "direction">) {
-  const isOutgoing = entry.direction === "outgoing";
-
-  let label = entry.type;
-  switch (entry.type) {
-    case "related": {
-      label = "Related to";
-      break;
-    }
-    case "dependency": {
-      label = isOutgoing ? "Depends on" : "Depended on by";
-      break;
-    }
-    case "subtask": {
-      label = isOutgoing ? "Parent" : "Subtask";
-      break;
-    }
-    case "duplicate": {
-      label = isOutgoing ? "Duplicate of" : "Duplicated by";
-      break;
-    }
+  if (!Object.hasOwn(relationWords, entry.type)) {
+    return entry.type;
   }
 
-  return label;
+  const words = relationWords[entry.type as keyof typeof relationWords];
+  return typeof words === "string"
+    ? words
+    : words[entry.direction === "outgoing" ? "outgoing" : "incoming"];
 }
 
 export function formatRelationList(

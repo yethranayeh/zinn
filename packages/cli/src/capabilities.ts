@@ -3,6 +3,7 @@ import type { ParsedRoute } from "./types.js";
 import { invocation } from "./input.js";
 import { generateResultSchemas } from "./result-schemas.js";
 import { parsedRoutes } from "./routes/routes.js";
+import { views } from "./views.js";
 
 import packageJson from "../package.json" with { type: "json" };
 
@@ -16,6 +17,7 @@ export type Capabilities = {
     }
   >;
   error: { schemaRef: "#/schemas/definitions/ErrorEnvelope"; exitCode: 1; stream: "stderr" };
+  views: typeof views;
   schemas: ReturnType<typeof generateResultSchemas>;
 };
 
@@ -46,6 +48,7 @@ export function generateCapabilities(): Capabilities {
       }),
     ),
     error: { schemaRef: "#/schemas/definitions/ErrorEnvelope", exitCode: 1, stream: "stderr" },
+    views,
     schemas: generateResultSchemas(),
   };
 }

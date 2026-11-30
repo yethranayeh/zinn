@@ -25,6 +25,58 @@ test("the emitted contract covers every route and finite result, including itsel
     runtime: process.execPath, entryPoint, packageDirectory,
     directory: join(root, "discovery"), env, expected: manifest,
   });
+  expect(actual.views).toEqual({
+    version: "1.0",
+    taskDetail: {
+      sections: [
+        {
+          id: "task", rank: 0,
+          items: [
+            { role: "key", rank: 0 },
+            { role: "status", rank: 0 },
+            { role: "column", rank: 0 },
+            { role: "priority", rank: 1 },
+            { role: "title", rank: 0 },
+            { role: "due", rank: 2 },
+            { role: "claim", rank: 1 },
+            { role: "labels", rank: 1 },
+          ],
+        },
+        { id: "description", rank: 1, heading: "Description", short: "firstParagraph" },
+        { id: "relations", rank: 1, heading: "Relations", short: "keys" },
+        { id: "comments", rank: 2, heading: "Comments", short: "countAndLatest" },
+        { id: "history", rank: 3, heading: "History", onRequest: true },
+        {
+          id: "times", rank: 3,
+          items: [
+            { role: "createdAt", rank: 3, label: "Task created at" },
+            { role: "updatedAt", rank: 3, label: "Task updated at" },
+          ],
+        },
+      ],
+    },
+    words: {
+      relations: {
+        dependency: { outgoing: "Depends on", incoming: "Depended on by" },
+        subtask: { outgoing: "Parent", incoming: "Subtask" },
+        duplicate: { outgoing: "Duplicate of", incoming: "Duplicated by" },
+        related: "Related to",
+      },
+      priorities: {
+        urgent: { word: "Urgent", initial: "U" },
+        high: { word: "High", initial: "H" },
+        medium: { word: "Medium", initial: "M" },
+        low: { word: "Low", initial: "L" },
+      },
+    },
+    glyphs: {
+      claimHolder: {
+        thisSession: { glyph: "◆", words: "this session" },
+        otherHolder: { glyph: "◇", words: "another holder" },
+        unknownOwnership: { glyph: "?", words: "Claimed" },
+      },
+    },
+  });
   const commands = new Map(actual.commands.map((command) => [command.path.join(" "), command]));
   expect(commands.size).toBe(actual.commands.length);
   expect(commands.size).toBe(parseRoutes(routes).length);
@@ -96,8 +148,13 @@ test("the emitted contract covers every route and finite result, including itsel
   expect(validate({ ...actual, invocation: { ...actual.invocation, canonicalArgv: [...canonicalArgv].reverse() } })).toBe(false);
   expect(validate({ ...actual, invocation: { ...actual.invocation, canonicalArgv: canonicalArgv.map(() => canonicalArgv[0]) } })).toBe(false);
   expect(validate({ ...actual, commands: [{ ...actual.commands[0], run: "implementation" }] })).toBe(false);
-  const { error, ...missing } = actual;
-  expect(validate(missing)).toBe(false);
+  const { error, views, ...remaining } = actual;
+  expect(validate({ ...remaining, views })).toBe(false);
+  expect(validate({ ...remaining, error })).toBe(false);
+  expect(validate({ ...actual, views: { ...views, extra: true } })).toBe(false);
+  expect(validate({
+    ...actual, views: { ...views, taskDetail: { sections: [{ ...views.taskDetail.sections[0], rank: -1 }] } },
+  })).toBe(false);
 }, 15000);
 
 test("discovery is deterministic across settings, stores, cwd, locale and debug environments", async () => {

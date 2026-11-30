@@ -3,7 +3,8 @@ import type { PresentedActivity } from "./activity-presentation";
 
 import { expect, test } from "bun:test";
 import { withEnvironment } from "../../../core/src/testing";
-import { formatTaskDetail } from "./task-presentation";
+import { formatRelationList } from "./relation-presentation";
+import { formatTaskDetail, taskPriorityCell } from "./task-presentation";
 
 const PIPED_SEPARATOR_WIDTH = 60;
 const NO_LABEL_COLORS = new Map<string, string>();
@@ -123,6 +124,13 @@ test("task detail shows the status only for an archived task", () => {
   const archived = render({ ...plainTask, status: "Archived" });
   expect(archived.split("\n")[0]!.split(" | ").slice(0, 2)).toEqual(["APP-1", "Archived"]);
   expect(render(plainTask).split("\n")[0]!.split(" | ")[1]).toBe("Backlog");
+});
+
+test("text output retains fallbacks for unknown stored priorities and relation types", () => {
+  expect(taskPriorityCell("constructor", true).text).toBe("Constructor");
+  expect(taskPriorityCell("constructor", false).text).toBe("C");
+  const relation = { ...fullTask.relations[0]!, type: "constructor", direction: "outgoing" } as const;
+  expect(formatRelationList([relation])).toStartWith("constructor | APP-2");
 });
 
 test("task detail rules span the terminal width when given one and the piped width otherwise", () => {

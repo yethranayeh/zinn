@@ -1,3 +1,5 @@
+import type { Capabilities } from "../src/capabilities";
+
 import { expect, test } from "bun:test";
 
 import { relationTypeSchema } from "@zinn-dev/core";
@@ -15,6 +17,9 @@ test("relation commands show directional and symmetric links, including archived
     expect(errorDocumentSchema.parse(JSON.parse((await run("--json", "task", "relation", "create", "APP-1", "APP-1", "--type", "related")).stderr)).error).toMatchObject({ code: "invalid_input", details: { field: ["targetTaskKey"] } });
     expect((await run("task", "relation", "create", "APP-1", "OTHER-99", "--type", "related")).code).toBe(1);
     expect((await run("task", "relation", "list", "OTHER-99")).code).toBe(1);
+    const discovery = await run("capabilities", "--json");
+    expect(discovery.code, discovery.stderr).toBe(0);
+    const { views }: Capabilities = JSON.parse(discovery.stdout);
     for (const type of relationTypeSchema.options) {
       const created = await run("task", "relation", "create", "app-1", "OTHER-1", "--type", type);
       expect(created.code).toBe(0);
@@ -26,6 +31,16 @@ test("relation commands show directional and symmetric links, including archived
       expect(outgoing[0]).toMatchObject({ type, direction: type === "related" ? null : "outgoing", task: { key: "OTHER-1", title: "Original" } });
       expect(incoming).toHaveLength(1);
       expect(incoming[0]).toMatchObject({ type, direction: type === "related" ? null : "incoming", task: { key: "APP-1", title: "Copy" } });
+      const words = views.words.relations[type];
+      for (const [direction, key, otherKey] of [
+        ["outgoing", "APP-1", "OTHER-1"],
+        ["incoming", "OTHER-1", "APP-1"],
+      ] as const) {
+        const relationLabel = typeof words === "string" ? words : words[direction];
+        const rowPrefix = `${relationLabel} | ${otherKey} |`;
+        expect((await run("task", "relation", "list", key)).stdout).toStartWith(rowPrefix);
+        expect((await run("task", "view", key)).stdout).toContain(`\n${rowPrefix}`);
+      }
       if (type === "related") {
         expect(errorDocumentSchema.parse(JSON.parse((await run("--json", "task", "relation", "create", "OTHER-1", "APP-1", "--type", "related")).stderr)).error).toMatchObject({ code: "conflict", details: { reason: "already_exists", entity: "relation" } });
       }

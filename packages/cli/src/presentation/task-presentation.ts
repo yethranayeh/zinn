@@ -6,6 +6,7 @@ import type { PresentedActivity } from "./activity-presentation.js";
 
 import { label, task } from "@zinn-dev/core";
 
+import { views } from "../views.js";
 import { columnNameCell, columnPlacement, createColumnBoard } from "./column-presentation.js";
 import { labelNameCell } from "./label-presentation.js";
 import { formatCell, formatCellSeparator, formatRows } from "./row-layout.js";
@@ -20,6 +21,7 @@ const EMPTY_CELL_MARKER = "-";
 // Fallback width for section rules when there is no terminal width (e.g., when piped).
 const DEFAULT_SECTION_SEPARATOR_WIDTH = 60;
 const LABEL_NAME_SEPARATOR = ", ";
+const priorityWords = views.words.priorities;
 
 export function taskPriorityCell(
   priority: PresentedTask["priority"],
@@ -27,6 +29,11 @@ export function taskPriorityCell(
 ): RowCell {
   if (priority == null) {
     return { text: EMPTY_CELL_MARKER, style: "dim" };
+  }
+
+  if (Object.hasOwn(priorityWords, priority)) {
+    const { word, initial } = priorityWords[priority as keyof typeof priorityWords];
+    return { text: showsFullPriority ? word : initial };
   }
 
   const priorityInitial = priority[0]!.toUpperCase();
@@ -199,12 +206,16 @@ export function formatTaskList(
   );
 }
 
-export function formatTaskTimestamps(task: Pick<PresentedTaskDetail, "created_at" | "updated_at">) {
+function formatTaskTimestamps(
+  task: Pick<PresentedTaskDetail, "created_at" | "updated_at">,
+  items: ReadonlyArray<{ role: "createdAt" | "updatedAt"; label: string }>,
+) {
+  const timestamps = { createdAt: task.created_at, updatedAt: task.updated_at };
   return formatRows([
-    [
-      { text: `Task created at: ${formatLocalTime(task.created_at)}`, style: "dim" },
-      { text: `Task updated at: ${formatLocalTime(task.updated_at)}`, style: "dim" },
-    ],
+    items.map(({ role, label }) => ({
+      text: `${label}: ${formatLocalTime(timestamps[role])}`,
+      style: "dim",
+    })),
   ]);
 }
 
@@ -225,35 +236,36 @@ export function formatTaskDetail(
   const sectionOptions = {
     separatorWidth: hasTerminalWidth ? options.terminalWidth : DEFAULT_SECTION_SEPARATOR_WIDTH,
   };
-  const relations = formatRelationList(presentedTask.relations);
-  const comments = formatCommentList(presentedTask.comments);
-  const history = formatActivityList(options.history ?? []);
-  const isArchived = presentedTask.status === "Archived";
-  const sections = [
-    formatTaskList([presentedTask], {
-      showsStatus: isArchived,
-      showsFullPriority: true,
-      showsClaimDetail: true,
-      labelColorsByName: options.labelColorsByName,
-    }),
-  ];
+  const sections = views.taskDetail.sections.flatMap((section) => {
+    let content: string | null;
 
-  if (presentedTask.description != null) {
-    sections.push(formatSection("Description", presentedTask.description, sectionOptions));
-  }
+    switch (section.id) {
+      case "task":
+        return [
+          formatTaskList([presentedTask], {
+            showsStatus: presentedTask.status === "Archived",
+            showsFullPriority: true,
+            showsClaimDetail: true,
+            labelColorsByName: options.labelColorsByName,
+          }),
+        ];
+      case "description":
+        content = presentedTask.description;
+        break;
+      case "relations":
+        content = formatRelationList(presentedTask.relations) || null;
+        break;
+      case "comments":
+        content = formatCommentList(presentedTask.comments) || null;
+        break;
+      case "history":
+        content = formatActivityList(options.history ?? []) || null;
+        break;
+      case "times":
+        return [formatTaskTimestamps(presentedTask, section.items)];
+    }
 
-  if (relations.length > 0) {
-    sections.push(formatSection("Relations", relations, sectionOptions));
-  }
-
-  if (comments.length > 0) {
-    sections.push(formatSection("Comments", comments, sectionOptions));
-  }
-
-  if (history.length > 0) {
-    sections.push(formatSection("History", history, sectionOptions));
-  }
-
-  sections.push(formatTaskTimestamps(presentedTask));
+    return content == null ? [] : [formatSection(section.heading, content, sectionOptions)];
+  });
   return sections.join("\n\n");
 }

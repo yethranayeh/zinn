@@ -1,3 +1,5 @@
+import type { Capabilities } from "../src/capabilities";
+
 import { expect, test } from "bun:test";
 import { errorDocumentSchema } from "../src/errors";
 import { dim, runZinn, runZinnInTerminal, SECTION_RULE, taskViewContent, withIsolatedZinnDir, withTestDb } from "../test-helpers";
@@ -6,26 +8,46 @@ test("task view exposes stored timestamps after its content and history, using l
   await withIsolatedZinnDir(async (dir) => {
     const run = (...args: Array<string>) => runZinn(args, dir, { TZ: "Europe/Berlin" });
     expect((await run("project", "create", "TIME")).code).toBe(0);
-    const created = await run("task", "create", "TIME", "--title", "Timestamped", "--description", "Details", "--json");
+    expect((await run("label", "create", "timing")).code).toBe(0);
+    const created = await run(
+      "task", "create", "TIME", "--title", "Timestamped", "--description", "Details",
+      "--priority", "high", "--due", "2026-09-01T10:00:00Z", "--label", "timing", "--json",
+    );
     expect(created.code).toBe(0);
     expect((await run("task", "create", "TIME", "--title", "Other")).code).toBe(0);
     expect((await run("task", "comment", "create", "TIME-1", "--text", "A comment")).code).toBe(0);
     expect((await run("task", "relation", "create", "TIME-1", "TIME-2", "--type", "related")).code).toBe(0);
+    expect((await run("task", "claim", "TIME-1", "--lease", "1h")).code).toBe(0);
     const createdAt = Date.UTC(2026, 0, 15, 10, 7);
     const updatedAt = Date.UTC(2026, 6, 15, 9, 42);
     withTestDb(dir, (db) => {
       db.run("UPDATE task SET created_at = ?, updated_at = ? WHERE number = 1", [createdAt, updatedAt]);
     });
     const activityBefore = (await run("activity", "list", "--project", "TIME", "--json")).stdout;
+    const discovery = await run("capabilities", "--json");
+    expect(discovery.code, discovery.stderr).toBe(0);
+    const { views }: Capabilities = JSON.parse(discovery.stdout);
+    const sections = views.taskDetail.sections;
+    const times = sections.find((section) => section.id === "times")!;
+    const timestampValues = { createdAt: "2026-01-15 11:07 +01:00", updatedAt: "2026-07-15 11:42 +02:00" };
 
     for (const history of [[], ["--history"]]) {
       const viewed = await run("task", "view", "TIME-1", ...history);
       expect(viewed.code).toBe(0);
       expect(viewed.stderr).toBe("");
-      const lastLine = viewed.stdout.trimEnd().split("\n").at(-1)!;
-      expect(lastLine).toContain("Task");
-      expect(lastLine).toContain("2026-01-15 11:07 +01:00");
-      expect(lastLine).toContain("2026-07-15 11:42 +02:00");
+      const lines = viewed.stdout.trimEnd().split("\n");
+      const headings = lines.flatMap((line, index) => line === SECTION_RULE ? [lines[index + 1]] : []);
+      expect(lines[0]).toStartWith("TIME-1 | Backlog | High | Timestamped | Due ");
+      expect(lines[0]).toContain(" | Claimed by ");
+      expect(lines[0]).toEndWith(" | timing");
+      expect(headings).toEqual(sections.flatMap((section) => (
+        "heading" in section && (!("onRequest" in section) || history.length > 0)
+          ? [`${section.heading}:`]
+          : []
+      )));
+      expect(lines.at(-1)?.split(" | ")).toEqual(
+        times.items.map(({ role, label }) => `${label}: ${timestampValues[role]}`),
+      );
       const json = await run("task", "view", "TIME-1", ...history, "--json");
       expect(json.code).toBe(0);
       expect(JSON.parse(json.stdout)).toMatchObject({ created_at: createdAt, updated_at: updatedAt });

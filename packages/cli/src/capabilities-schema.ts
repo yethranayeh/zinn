@@ -2,8 +2,53 @@ import { z } from "zod";
 import { commandInputSchema, inputOptionsSchema, invocation } from "./input.js";
 import { commandResultSchema, resultReferenceSchema } from "./results.js";
 import { commandEffectsSchema, commandConfirmationSchema } from "./types.js";
+import { views } from "./views.js";
 
 export const jsonValueSchema = z.json();
+
+const viewRank = z.number().int().nonnegative();
+const viewItemSchema = z.strictObject({
+  role: z.string(),
+  rank: viewRank,
+  label: z.string().optional(),
+});
+const viewSectionSchema = z.strictObject({
+  id: z.string(),
+  rank: viewRank,
+  heading: z.string().optional(),
+  short: z.enum(["firstParagraph", "keys", "countAndLatest"]).optional(),
+  items: z.array(viewItemSchema).optional(),
+  onRequest: z.boolean().optional(),
+});
+const relationWordsSchema = z.strictObject({ outgoing: z.string(), incoming: z.string() });
+const priorityWordsSchema = z.strictObject({ word: z.string(), initial: z.string() });
+const claimHolderGlyphSchema = z.strictObject({ glyph: z.string(), words: z.string() });
+
+const viewsSchema = z.strictObject({
+  version: z.literal(views.version),
+  taskDetail: z.strictObject({ sections: z.array(viewSectionSchema).min(1) }),
+  words: z.strictObject({
+    relations: z.strictObject({
+      dependency: relationWordsSchema,
+      subtask: relationWordsSchema,
+      duplicate: relationWordsSchema,
+      related: z.string(),
+    }),
+    priorities: z.strictObject({
+      urgent: priorityWordsSchema,
+      high: priorityWordsSchema,
+      medium: priorityWordsSchema,
+      low: priorityWordsSchema,
+    }),
+  }),
+  glyphs: z.strictObject({
+    claimHolder: z.strictObject({
+      thisSession: claimHolderGlyphSchema,
+      otherHolder: claimHolderGlyphSchema,
+      unknownOwnership: claimHolderGlyphSchema,
+    }),
+  }),
+});
 
 export const capabilitiesSchema = z.strictObject({
   manifestVersion: z.literal(1),
@@ -55,6 +100,7 @@ export const capabilitiesSchema = z.strictObject({
     exitCode: z.literal(1),
     stream: z.literal("stderr"),
   }),
+  views: viewsSchema,
   schemas: z.strictObject({
     $schema: z.literal("http://json-schema.org/draft-07/schema#"),
     // Schema documents contain JSON values rather than another manifest instance.
