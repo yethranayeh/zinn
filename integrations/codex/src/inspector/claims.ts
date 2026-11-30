@@ -8,6 +8,7 @@ export type InspectorClaim = {
   threadId: string | null;
   claimedAt: number;
   expiresAt: number;
+  leaseMs: number;
 };
 
 export function presentInspectorClaim(
@@ -28,6 +29,7 @@ export function presentInspectorClaim(
     threadId: claim.actor_thread_id,
     claimedAt: claim.claimed_at,
     expiresAt: claim.expires_at,
+    leaseMs: claim.lease_ms,
   };
 }
 

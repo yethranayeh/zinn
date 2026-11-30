@@ -2,13 +2,15 @@ import type { Settings } from "../settings";
 import type { PresentedTask } from "../../../../packages/cli/src/result-schemas.js";
 import type { CliReader } from "../shared/cli";
 
+import { createHash } from "node:crypto";
 import { readFeed } from "../shared/feed";
 import { readTaskList } from "../shared/cli";
 import { isLiveClaim, presentInspectorClaim, type InspectorClaim } from "./claims";
 
-type TaskSummary = Pick<PresentedTask, "key" | "title" | "column" | "status"> & {
+type TaskSummary = Pick<PresentedTask, "id" | "key" | "title" | "column" | "status"> & {
   claim: InspectorClaim | null;
 };
+export type ClaimedTask = Pick<TaskSummary, "id" | "key"> & { claim: InspectorClaim };
 
 type ReadReference = {
   key: string;
@@ -19,7 +21,8 @@ export type RecentRead = {
   kind: "ready" | "absent_metadata" | "conflicting_metadata" | "no_feed" | "error";
   store: string;
   references: Array<ReadReference>;
-  held: Array<TaskSummary>;
+  held: Array<TaskSummary & ClaimedTask>;
+  claimSnapshot?: { scope: string; watched: ClaimedTask[] };
   incomplete: number;
   atCapacity: boolean;
   replyFailures?: number;
@@ -43,11 +46,16 @@ export function resolveChat(metadata?: Record<string, unknown>) {
   return { kind: session ? ("bound" as const) : ("absent_metadata" as const), session };
 }
 
+export function chatStoreScope(session: string, store: string) {
+  return createHash("sha256").update(JSON.stringify([session, store])).digest("hex");
+}
+
 export async function readRecent(
   settings: Settings,
   reader: CliReader,
   metadata?: Record<string, unknown>,
   signal?: AbortSignal,
+  watchedTaskIds: string[] = [],
 ): Promise<RecentRead> {
   const empty = { store: settings.store, references: [], held: [], incomplete: 0, atCapacity: false };
   const binding = resolveChat(metadata);
@@ -84,14 +92,20 @@ export async function readRecent(
   }
 
   const now = Date.now();
+  const watchedIds = new Set(watchedTaskIds);
+  const watched: ClaimedTask[] = [];
   const byKey = new Map<string, TaskSummary>();
-  for (const { key, title, column, status, claim } of tasks.value) {
-    const summary = { key, title, column, status, claim: presentInspectorClaim(claim, binding.session) };
+  for (const { id, key, title, column, status, claim } of tasks.value) {
+    const inspectorClaim = presentInspectorClaim(claim, binding.session);
+    const summary = { id, key, title, column, status, claim: inspectorClaim };
     byKey.set(key, summary);
-    if (isLiveClaim(summary.claim, now) && summary.claim.ownership === "chat") {
-      result.held.push(summary);
+    if (isLiveClaim(inspectorClaim, now) && inspectorClaim.ownership === "chat") {
+      result.held.push({ ...summary, claim: inspectorClaim });
+    } else if (inspectorClaim && watchedIds.has(id)) {
+      watched.push({ id, key, claim: inspectorClaim });
     }
   }
+  result.claimSnapshot = { scope: chatStoreScope(binding.session, settings.store), watched };
   result.references = result.references.map((reference) => ({
     ...reference,
     task: byKey.get(reference.key),

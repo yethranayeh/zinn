@@ -209,13 +209,15 @@ registerAppTool(
     title: "Observed and held tasks in this chat",
     description:
       "Read this chat's observed task references and live claims in the selected local database.",
-    inputSchema: {},
+    inputSchema: { watchedTaskIds: z.array(z.string()).optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: { ui: { visibility: ["app"] } },
   },
-  async (_args, extra) => ({
+  async ({ watchedTaskIds }, extra) => ({
     content: [],
-    structuredContent: { ...(await readRecent(settings, reader, extra._meta, extra.signal)) },
+    structuredContent: {
+      ...(await readRecent(settings, reader, extra._meta, extra.signal, watchedTaskIds)),
+    },
   }),
 );
 

@@ -11,6 +11,7 @@ import type { PresentedTaskDetail } from "../../../../packages/cli/src/result-sc
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import { INSPECTOR_VERSION, RECENT_POLL_MS } from "../runtime";
 import { isLiveClaim, type InspectorClaim } from "./claims";
+import { ClaimNotices } from "./claim-notices";
 import {
   EDIT_FIELDS,
   applyConflictChoices,
@@ -35,6 +36,7 @@ const recentCount = document.querySelector<HTMLElement>("#recent-count")!;
 const referencesToggle = document.querySelector<HTMLButtonElement>("#references-toggle")!;
 const held = document.querySelector<HTMLElement>("#held")!;
 const heldList = document.querySelector<HTMLElement>("#held-list")!;
+const claimNoticeList = document.querySelector<HTMLElement>("#claim-notices")!;
 const discardPrompt = document.querySelector<HTMLElement>("#discard-prompt")!;
 const keepEditing = document.querySelector<HTMLButtonElement>("#keep-editing")!;
 // Keep the selected task near the lookup even when a chat has many references.
@@ -54,7 +56,9 @@ let moving = false;
 let polling: ReturnType<typeof setInterval> | undefined;
 let claimExpiry: ReturnType<typeof setTimeout> | undefined;
 let recentValue: RecentRead | undefined;
-let detailClaim: InspectorClaim | null = null;
+let detailClaim: { taskId: string; article: HTMLElement; claim: InspectorClaim | null } | undefined;
+let claimClockRunning = false;
+const claimNotices = new ClaimNotices();
 let selectionSave = Promise.resolve();
 let selectionIntentVersion = 0;
 let draft: { form: HTMLFormElement; changes(): TaskEdits } | undefined;
@@ -113,8 +117,24 @@ function showReferences() {
     : `Show all ${buttons.length} references`;
 }
 
-function renderRecent(value: RecentRead) {
+function renderRecent(value: RecentRead, requestedDetail?: typeof detailClaim) {
   recentValue = value;
+  if (value.claimSnapshot) {
+    const { scope, watched } = value.claimSnapshot;
+    const claims = [...value.held, ...watched];
+    claimNotices.observe(scope, claims, Date.now());
+    claimClockRunning = true;
+    if (requestedDetail && requestedDetail === detailClaim) {
+      const { taskId, article, claim } = requestedDetail;
+      const latestClaim = claims.find(({ id }) => id === taskId)?.claim ?? null;
+      if (JSON.stringify(claim) !== JSON.stringify(latestClaim)) {
+        renderTaskClaim(article, taskId, latestClaim);
+      }
+    }
+  } else if (value.kind === "absent_metadata" || value.kind === "conflicting_metadata") {
+    claimNotices.reset();
+    claimClockRunning = true;
+  }
   const messages: Record<RecentRead["kind"], string> = {
     ready: value.references.length
       ? "Observed CLI calls, dispatches and completed replies."
@@ -238,6 +258,32 @@ function renderRecentAndHeld(value: RecentRead, now: number) {
   }
 }
 
+function renderClaimNotices(now: number) {
+  const { notices, nextAt } = claimNotices.update(now);
+  const existing = new Map(
+    [...claimNoticeList.querySelectorAll("li")].map((item) => [item.dataset.taskId, item]),
+  );
+  for (const { id, key, kind, expiresAt } of notices) {
+    const item = existing.get(id);
+    const time = new Date(expiresAt).toLocaleTimeString();
+    const message = kind === "taken_over"
+      ? `Another holder claimed ${key}.`
+      : `This chat’s claim on ${key} ${kind === "expiring" ? "expires" : "expired"} at ${time}.`;
+    if (!item) {
+      const notice = text("li", message);
+      notice.dataset.taskId = id;
+      claimNoticeList.append(notice);
+    } else if (item.textContent !== message) {
+      item.textContent = message;
+    }
+    existing.delete(id);
+  }
+  for (const item of existing.values()) {
+    item.remove();
+  }
+  return nextAt;
+}
+
 function updateClaimDisplays() {
   clearTimeout(claimExpiry);
   if (disposed || document.hidden) {
@@ -249,23 +295,23 @@ function updateClaimDisplays() {
     renderRecentAndHeld(recentValue, now);
   }
   const expiryLabel = detail.querySelector<HTMLElement>("[data-expiry-label]");
-  if (detailClaim && expiryLabel) {
-    expiryLabel.textContent = isLiveClaim(detailClaim, now) ? "Expires" : "Expired";
+  if (detailClaim?.claim && expiryLabel) {
+    expiryLabel.textContent = isLiveClaim(detailClaim.claim, now) ? "Expires" : "Expired";
   }
 
-  let nextExpiry = Infinity;
+  let nextUpdate = claimClockRunning ? renderClaimNotices(now) : Infinity;
   const claims = [
-    detailClaim,
+    detailClaim?.claim,
     ...(recentValue?.references.map(({ task }) => task?.claim) ?? []),
     ...(recentValue?.held.map(({ claim }) => claim) ?? []),
   ];
   for (const claim of claims) {
     if (isLiveClaim(claim, now)) {
-      nextExpiry = Math.min(nextExpiry, claim.expiresAt);
+      nextUpdate = Math.min(nextUpdate, claim.expiresAt);
     }
   }
-  if (Number.isFinite(nextExpiry)) {
-    claimExpiry = setTimeout(updateClaimDisplays, Math.max(0, nextExpiry - Date.now()));
+  if (Number.isFinite(nextUpdate)) {
+    claimExpiry = setTimeout(updateClaimDisplays, Math.max(0, nextUpdate - Date.now()));
   }
 }
 
@@ -281,8 +327,13 @@ async function refreshRecent() {
 
   recentLoading = true;
   const version = recentVersion;
+  const requestedDetail = detailClaim;
+  const watchedTaskIds = claimNotices.taskIds();
+  if (requestedDetail && !watchedTaskIds.includes(requestedDetail.taskId)) {
+    watchedTaskIds.push(requestedDetail.taskId);
+  }
   try {
-    const result = await app.callServerTool({ name: "recent_tasks", arguments: {} });
+    const result = await app.callServerTool({ name: "recent_tasks", arguments: { watchedTaskIds } });
     if (disposed || document.hidden || version !== recentVersion) {
       return;
     }
@@ -291,7 +342,7 @@ async function refreshRecent() {
       throw new Error("The native host could not read recent references.");
     }
 
-    renderRecent(result.structuredContent as RecentRead);
+    renderRecent(result.structuredContent as RecentRead, requestedDetail);
   } catch (error) {
     if (!disposed && !document.hidden && version === recentVersion) {
       renderRecent({
@@ -315,6 +366,7 @@ async function refreshRecent() {
 
 function stopPolling() {
   recentVersion++;
+  claimClockRunning = false;
   clearInterval(polling);
   clearTimeout(claimExpiry);
   polling = undefined;
@@ -483,7 +535,12 @@ function renderTaskContents(
   article.querySelector<HTMLElement>("[data-read-time]")!.textContent =
     `Read at ${new Date(fetchedAt).toLocaleTimeString()}`;
 
-  detailClaim = claim;
+  renderTaskClaim(article, task.id, claim);
+  updateClaimDisplays();
+}
+
+function renderTaskClaim(article: HTMLElement, taskId: string, claim: InspectorClaim | null) {
+  detailClaim = { taskId, article, claim };
   article.querySelector<HTMLElement>("[data-claim]")!.hidden = !claim;
   if (claim) {
     const chatLabel = claim.ownership === "chat" ? " · This chat" : "";
@@ -503,7 +560,6 @@ function renderTaskContents(
       time.textContent = date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
     }
   }
-  updateClaimDisplays();
 }
 
 function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
@@ -971,7 +1027,7 @@ function renderState(heading: string, message: string, action?: "lookup" | "retr
     }
   });
   detail.replaceChildren(block);
-  detailClaim = null;
+  detailClaim = undefined;
   updateClaimDisplays();
 }
 

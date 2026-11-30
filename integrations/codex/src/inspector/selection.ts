@@ -2,7 +2,7 @@ import type { Settings } from "../settings";
 import type { CliReader } from "../shared/cli";
 import type { TaskRead } from "./task-reader";
 
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   closeSync,
   fstatSync,
@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { argvKeys } from "../shared/keys";
-import { resolveChat } from "./references";
+import { chatStoreScope, resolveChat } from "./references";
 import { readTask } from "./task-reader";
 import { presentInspectorClaim, type InspectorClaim } from "./claims";
 
@@ -42,11 +42,7 @@ function selectionContext(
     };
   }
 
-  return {
-    scope: createHash("sha256")
-      .update(JSON.stringify([binding.session, settings.store]))
-      .digest("hex"),
-  };
+  return { scope: chatStoreScope(binding.session, settings.store) };
 }
 
 function selectionPath(settings: SelectionSettings, scope: string) {

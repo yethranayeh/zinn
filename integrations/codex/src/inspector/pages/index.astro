@@ -41,6 +41,12 @@ const fieldClass =
 		</form>
 		<p id='status' role='status' class='mb-3 empty:hidden'>Connecting to native host…</p>
 		<p id='selection-status' role='status' class={`${mutedClass} mb-3 empty:hidden`}></p>
+		<div role='status' aria-atomic='false' class='sticky top-0 z-10'>
+			<ul
+				id='claim-notices'
+				class='mb-4 flex max-h-[30vh] flex-col gap-1 overflow-y-auto border border-pewter bg-limestone px-3 py-2 text-sm wrap-anywhere empty:hidden'
+			></ul>
+		</div>
 		<section id='discard-prompt' aria-label='Unsaved changes' class='mb-4 border border-pewter p-3' hidden>
 			<p class='mb-2'>Discard your unsaved changes?</p>
 			<div class='flex flex-wrap gap-2'>

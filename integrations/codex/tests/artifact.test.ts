@@ -112,10 +112,10 @@ test("packaged inspector scopes claims by the CLI holder and the selected store"
         references: ["OWN-1", "OWN-2", "OWN-3", "OWN-4", "OWN-5"].map((key) => ({ key, source: "argv", store: firstStore })),
     });
 
-    const read = async (client: Client, name: string, args: Record<string, string>, metadata?: Record<string, string>) =>
+    const read = async (client: Client, name: string, args: Record<string, unknown>, metadata?: Record<string, string>) =>
         (await client.callTool({ name, arguments: args, _meta: metadata })).structuredContent;
-    const recent = async (client: Client, metadata?: Record<string, string>) =>
-        await read(client, "recent_tasks", {}, metadata) as RecentRead;
+    const recent = async (client: Client, metadata?: Record<string, string>, watchedTaskIds?: string[]) =>
+        await read(client, "recent_tasks", { watchedTaskIds }, metadata) as RecentRead;
     const inspect = async (client: Client, metadata?: Record<string, string>) =>
         await read(client, "inspect_task", { key: "OWN-1" }, metadata) as InspectorRead;
     const options = join(context.directory, "claim-options.json");
@@ -146,11 +146,27 @@ await import(${JSON.stringify(pathToFileURL(cliPath).href)});`);
             claimedAt: detail.task?.claim?.claimed_at, expiresAt: detail.task?.claim?.expires_at,
         });
         for (const metadata of [undefined, { ...chatOne, ...chatTwo }]) {
-            expect((await recent(first, metadata)).held).toEqual([]);
+            const unbound = await recent(first, metadata, firstRead.held.map(({ id }) => id));
+            expect(unbound.held).toEqual([]);
+            expect(unbound.claimSnapshot).toBeUndefined();
             expect(await inspect(first, metadata)).toMatchObject({
                 kind: "ready", claim: { ownership: "unknown", holder: "codex (agent)" },
             });
         }
+
+        cliAs(firstStore, chatTwoThread, ["task", "claim", "SIDE-1", "--lease", "1h", "--force"]);
+        cliAs(firstStore, delegated, ["task", "release", "OWN-1"]);
+        cliAs(firstStore, { ...chatOneSession, CODEX_SANDBOX: "seatbelt" }, ["task", "move", "OWN-2", "Done"]);
+        writeFileSync(cliLog, "");
+        const changed = await recent(first, chatOne, firstRead.held.map(({ id }) => id));
+        expect(changed.held).toEqual([]);
+        expect(changed.claimSnapshot?.scope).toBe(detail.selection.scope!);
+        expect(changed.claimSnapshot?.watched).toMatchObject([{
+            key: "SIDE-1", claim: { ownership: "other", threadId: chatTwo.threadId },
+        }]);
+        expect(readFileSync(cliLog, "utf8").trim().split("\n").map((line) => JSON.parse(line))).toEqual([
+            ["--version"], ["task", "list", "--all", "--all-projects", "--json"],
+        ]);
     } finally {
         await first.close();
     }
