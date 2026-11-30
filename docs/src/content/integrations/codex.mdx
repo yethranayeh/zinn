@@ -9,6 +9,8 @@ Inspect local Zinn tasks alongside a Codex desktop conversation, move reviewed t
 
 **Zinn for Codex 0.1.0** is Experimental.
 
+The [task claims section](#task-claims) covers an unpublished release candidate. The GitHub marketplace and pinned archive on this page install the earlier 0.1.0 build.
+
 ## Requirements
 
 - Codex desktop with MCP Apps for the inspector, and the Codex CLI (`codex`) for installation. See [Compatibility](#compatibility) for the verified desktop setup.
@@ -61,6 +63,31 @@ Each request uses the host's current chat metadata. Manual lookup remains availa
 
 Panel reads can wait for another process or an automatic upgrade to finish. Cancelling a request or closing the backend stops its CLI child. Periodic refresh waits for the pending reference read to complete.
 
+## Task claims
+
+In the release candidate, current-chat references show ◆ for a live claim held by this chat and ◇ for a live claim held by another holder. When the inspector cannot identify the chat, ◇ indicates a live claim with no chat ownership assigned. Unclaimed tasks and expired claims have no marker.
+
+Open a task to see its holder, when the claim started and when it expires or expired. **Held by this chat** lists live claims across all projects in the selected database, including tasks absent from the recent references. Select a held task to open it. The list and the expiry labels update as leases expire, even without a database change.
+
+### Pick up and release a task
+
+The agent claims its own work through the CLI. Moving a task to an in-progress column and claiming it are separate actions. Run the claim from the working chat against the same database as the task. Choose a lease that fits the work, then release the claim when handing it off.
+
+```sh
+zinn task claim APP-1 --lease 30m
+zinn task release APP-1
+```
+
+The CLI allows you to replace an expired claim. Taking over another holder's live claim requires an explicit `--force` on `task claim`. Closing the chat leaves the lease to expire. Moving the task to a done or cancelled column, or archiving it, releases the claim. See [Claim tasks](/docs/cli/next#claim-tasks).
+
+When the trusted hooks verify a direct CLI command that moves a task into an in-progress column, changes its fields there or adds a comment there, the agent gets a reminder if the task has no live claim. A first comment can qualify on its own. The reminder appears once per pickup for that chat, task and database. It asks the agent to claim only if it is taking on the work. Failed commands, commands that change nothing and actions taken through the inspector do not prompt the agent.
+
+### Notices in the open inspector
+
+The visible inspector shows one notice per event when a claim held by the chat is about to expire, expires or is taken over by another holder. The warning starts in the last 10% of the lease, at most five minutes before expiry. Renewal clears the old warning and uses the new expiry. Releasing the claim, moving the task to Done or archiving it removes the held task without a notice.
+
+The inspector uses its existing refreshes to detect changes and its lease clock to show timed notices. Notices remain visible during editing and preserve the draft and keyboard focus.
+
 ## Optional configuration
 
 The plugin resolves the database using the CLI's settings from your home directory, including any `ZINN_DIR` inherited by Codex. Agent commands use their own working directory and environment, so they can select a different database. Restart Codex after changing its environment or storage settings.
@@ -95,7 +122,7 @@ The configuration accepts these options:
 | `observe`       | `true`                      | Record task references for the current-chat list.                                                                                                                                                                      |
 | `identity`      | `true`                      | Supply the callback's agent profile and model to supported direct commands.                                                                                                                                            |
 | `captureEffort` | `false`                     | Read exact execution metadata from the callback's transcript file to supply effort.                                                                                                                                    |
-| `renewClaims`   | `true`                      | After a turn uses a tool covered by Codex hooks, renew this chat's live claims in the selected database once half their lease has elapsed. Adds zero CLI calls per idle hour. See [Renewal traffic](#renewal-traffic). |
+| `renewClaims`   | `true`                      | Release candidate. After a turn uses a tool covered by Codex hooks, renew this chat's live claims in the selected database once half their lease has elapsed. Adds zero renewal CLI calls per idle hour. See [Renewal traffic](#renewal-traffic). |
 
 Use absolute paths in JSON. The default integration data path is resolved from your home directory.
 
@@ -111,7 +138,9 @@ Optional reply and dispatch verification shares a short deadline across CLI comp
 
 ### Renewal traffic
 
-Renewal checks all projects in the selected database. With the inspector open or closed, a 30-second test with four tool-using turn completions and two due claims added 14 CLI invocations, including six recorded in Zinn telemetry. That sample corresponds to 1,680 invocations and 720 telemetry records per active hour. Set `renewClaims` to `false` to disable renewal.
+Renewal checks all projects in the selected database. Set `renewClaims` to `false` to disable it.
+
+In the release-candidate test, renewal started 14 CLI processes in each 30-second window with four tool-using turn completions and two due claims, both with the inspector closed and with it polling in headless Chromium. Zinn telemetry recorded four task lists and two heartbeats. At that workload, the sample corresponds to 1,680 process starts and 720 telemetry records per active session-hour. Renewal made zero CLI calls in the idle windows. The open inspector's existing polling added six task lists per 30-second window, separate from renewal.
 
 The hook checks expiry just before starting a heartbeat. If the claim expires before the CLI applies the write, the CLI can still renew it. Zinn's 24-hour limit since the last task change by the holder still applies.
 
@@ -174,6 +203,8 @@ If an updated inspector still shows its previous controls, close the inspector t
 Zinn for Codex 0.1.0 was verified in Codex desktop on macOS. Backend tests run on macOS, Linux and Windows. Native panel rendering and hook behavior require separate verification on other desktop setups.
 
 Native field editing and conflict review were verified on macOS `15.7.4` arm64 with desktop app `26.1111.21308` build `27194`, `codex-cli 0.169.0-alpha.11.1`, Node `26.13.0` and published Zinn CLI `0.45.0`. The check covered refusal after an external edit, retaining a draft, explicit per-field review, another refusal after a later edit and a successful human-attributed save. The same plugin build passed isolated backend checks for startup, exact inspector assets, disable, removal, reinstall and rollback to a retained candidate. Identity command rewriting uses Unix shell syntax.
+
+Packaged claim hooks were verified in isolated Codex profiles on macOS `15.7.4` arm64 with `codex-cli 0.171.0-alpha.13.2`, Node `26.13.0` and Zinn CLI `0.47.0-dev`. The notice check used two Codex chats and rendered the packaged inspector through its MCP bridge in Chrome `158.0.8127.88` at 360 px. Verification of claim notices covers that browser setup.
 
 When the host or plugin version changes, recheck native opening, hook trust, references, human Move and Save attribution, selection after reopen, update, disable, removal and rollback before relying on that combination. Zinn maintains the plugin and its compatibility fixes.
 
