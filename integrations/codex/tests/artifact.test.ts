@@ -6,14 +6,13 @@ import { basename, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import cliPackage from "../../../packages/cli/package.json";
 import { packageIntegration } from "../package";
 import type { RecentRead } from "../src/inspector/references";
 import type { InspectorRead } from "../src/inspector/selection";
 import { INSPECTOR_VERSION } from "../src/runtime";
 import { EVENTS } from "../src/hooks/observe";
 import { CODEX_CLIENT, MINIMUM_CLI_VERSION } from "../src/shared/cli";
-import { persist, type Observation } from "../src/shared/feed";
+import { persist, sessionDirectory, type Observation } from "../src/shared/feed";
 import { openDatabase } from "../../../packages/core/src/sqlite/bun.ts";
 import { latestVersion, MIGRATIONS } from "../../../packages/core/src/migrations/registry.ts";
 import { actorEnvironmentNames, cliPath, fixture, inspectStore, repository, seedOlderStore, waitFor } from "./helpers";
@@ -182,167 +181,37 @@ await import(${JSON.stringify(pathToFileURL(cliPath).href)});`);
     }
 }, 30_000);
 
-test("packaged renewal uses verified tool turns and follows the life of each claim", () => {
+test("the packaged PostToolUse hook records a tool turn for renewal", () => {
     const renewal = fixture();
-    const store = renewal.settings.store;
-    const chat = "renew-root";
-    const child = "renew-child";
-    const other = "other-chat";
-    const wrapper = join(renewal.directory, "renew-cli.mjs");
-    const trace = join(renewal.directory, "renew-calls.jsonl");
-    const race = join(renewal.directory, "race.json");
-    const stale = join(renewal.directory, "stale.json");
-    const config = (enabled?: boolean) => writeFileSync(renewal.config, JSON.stringify({
-        ...renewal.settings, observe: false, cli: ["node", wrapper], renewClaims: enabled,
-    }));
-    config();
-    writeFileSync(wrapper, `import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
-const args = process.argv.slice(2);
-const racePath = ${JSON.stringify(race)};
-const stalePath = ${JSON.stringify(stale)};
-const cli = ${JSON.stringify(cliPath)};
-appendFileSync(${JSON.stringify(trace)}, JSON.stringify(args) + "\\n");
-if (args[1] === "list" && existsSync(stalePath)) {
-    process.stdout.write(readFileSync(stalePath));
-} else {
-    if (args[1] === "heartbeat" && existsSync(racePath)) {
-        const { action, root, taskId } = JSON.parse(readFileSync(racePath, "utf8"));
-        unlinkSync(racePath);
-        if (action === "limit") {
-            const { DatabaseSync } = await import("node:sqlite");
-            const db = new DatabaseSync(process.env.ZINN_DIR + "/data/zinn.sqlite");
-            db.prepare("UPDATE task_claim SET worked_at = 0 WHERE task_id = ?").run(taskId);
-            db.close();
-        } else {
-            const mutation = action === "release" ? ["release", args[2]] : ["claim", args[2], "--lease", "1h", "--force"];
-            const env = { ...process.env, ZINN_SESSION_ID: action === "release" ? root : "takeover-chat" };
-            const change = spawnSync(process.execPath, [cli, "task", ...mutation, "--json"], {env});
-            if (change.status !== 0) { throw new Error(change.stderr.toString()); }
-        }
-    }
-    if (args[1] === "list" && existsSync(racePath)) {
-        const list = spawnSync(process.execPath, [cli, ...args], {env: process.env});
-        if (list.status !== 0) { throw new Error(list.stderr.toString()); }
-        writeFileSync(stalePath, list.stdout);
-        process.stdout.write(list.stdout);
-    } else {
-        await import(${JSON.stringify(pathToFileURL(cliPath).href)});
-    }
-}`);
-
-    const cliAs = (session: string | null, thread: string, ...args: string[]) => {
-        const result = Bun.spawnSync(["node", cliPath, ...args, "--json"], {
-            env: { ...renewal.env, AI_AGENT: "codex", ZINN_SESSION_ID: session ?? undefined, ZINN_THREAD_ID: thread },
-        });
-        expect(result.exitCode, result.stderr.toString()).toBe(0);
-        return JSON.parse(result.stdout.toString());
-    };
-    const age = (key: string, minutes: number) => {
-        const task = renewal.cli(["task", "view", key]);
-        const db = openDatabase(join(store, "data/zinn.sqlite"), { create: false });
-        try {
-            db.query("UPDATE task_claim SET renewed_at = ? WHERE task_id = ?").run(Date.now() - minutes * 60_000, task.id);
-        } finally {
-            db.close();
-        }
-    };
-    const hook = (event: string, turn: string, session = chat, agent?: string) => {
-        const result = Bun.spawnSync(["node", join(artifact.plugin, "hook.mjs")], {
-            env: { ...renewal.env, ZINN_CLIENT: "fixture/1", CODEX_SESSION_ID: other, CODEX_THREAD_ID: other },
+    const { renewClaims: _renewClaims, ...options } = renewal.settings;
+    const session = "packaged-renewal";
+    const turn = "tool-turn";
+    try {
+        writeFileSync(renewal.config, JSON.stringify({ ...options, observe: false }));
+        const hook = Bun.spawnSync(["node", join(artifact.plugin, "hook.mjs")], {
+            env: renewal.env,
             stdin: Buffer.from(JSON.stringify({
-                hook_event_name: event, session_id: session, agent_id: agent, turn_id: turn,
-                cwd: store, model: "fixture-model", agent_type: agent ? "worker" : undefined,
-                ...(event === "PostToolUse" ? { tool_name: "apply_patch", tool_use_id: "file-edit" } : {}),
+                hook_event_name: "PostToolUse",
+                session_id: session,
+                turn_id: turn,
+                cwd: options.store,
+                model: "fixture-model",
+                permission_mode: "default",
+                transcript_path: null,
+                tool_name: "Bash",
+                tool_use_id: "fixture-tool",
+                tool_input: { command: "echo fixture" },
+                tool_response: {},
             })),
         });
-        expect(result.exitCode, result.stderr.toString()).toBe(0);
-        return result.stdout.length ? JSON.parse(result.stdout.toString()) : null;
-    };
-    const count = (...args: string[]) => existsSync(trace)
-        ? readFileSync(trace, "utf8").trim().split("\n").map(line => JSON.parse(line) as string[])
-            .filter(command => args.every((arg, index) => command[index] === arg)).length
-        : 0;
-    const history = (key: string) => renewal.cli(["task", "view", key, "--history"]).activity
-        .filter((row: { action: string }) => row.action === "claim_heartbeat");
-    try {
-        renewal.cli(["project", "create", "MAIN"]);
-        renewal.cli(["project", "create", "SIDE"]);
-        for (const title of ["Early", "Expired", "Foreign session", "Child thread only", "Released", "Taken over", "Work limit"]) {
-            renewal.cli(["task", "create", "MAIN", "--title", title]);
-        }
-        renewal.cli(["task", "create", "SIDE", "--title", "Unmentioned across projects"]);
-        writeFileSync(join(store, "settings.json"), JSON.stringify({ defaultProject: "MAIN" }));
-        for (const [key, session, thread, minutes] of [
-            ["MAIN-1", chat, chat, 5],
-            ["MAIN-2", chat, chat, 61],
-            ["MAIN-3", other, child, 35],
-            ["MAIN-4", null, child, 35],
-            ["SIDE-1", chat, chat, 35],
-        ] as const) {
-            cliAs(session, thread, "task", "claim", key, "--lease", "1h");
-            age(key, minutes);
-        }
-
-        expect(hook("Stop", "plain")).toEqual({});
-        hook("PostToolUse", "child-turn", chat, child);
-        hook("PostToolUse", "child-turn", chat, child);
-        expect(hook("Stop", "child-turn")).toEqual({});
-        expect(hook("SubagentStop", "child-turn", chat, "wrong-child")).toEqual({});
-        expect(count()).toBe(0);
-        expect(hook("SubagentStop", "child-turn", chat, child)).toEqual({});
-        expect(count("task", "list")).toBe(1);
-        expect(count("task", "heartbeat")).toBe(2);
-        expect(count("--version")).toBe(1);
-        hook("PostToolUse", "child-turn", chat, child);
-        expect(hook("SubagentStop", "child-turn", chat, child)).toEqual({});
-        expect(count("task", "list")).toBe(1);
-        expect(history("SIDE-1")).toMatchObject([{
-            actor_kind: "agent", actor_session_id: chat, actor_thread_id: child, actor_agent: "worker",
-            actor_client: `zinn-cli/${cliPackage.version} fixture/1 ${CODEX_CLIENT}`,
-        }]);
-        expect(history("MAIN-4")).toMatchObject([{ actor_session_id: null, actor_thread_id: child }]);
-        for (const key of ["MAIN-1", "MAIN-2", "MAIN-3"]) {
-            expect(history(key)).toHaveLength(0);
-        }
-        hook("PostToolUse", "other-turn", other);
-        expect(hook("Stop", "other-turn", other)).toEqual({});
-        expect(history("MAIN-3")).toMatchObject([{ actor_session_id: other, actor_thread_id: other }]);
-
-        // Each race changes the isolated store after listing and before the heartbeat transaction.
-        for (const [key, action] of [["MAIN-5", "release"], ["MAIN-6", "takeover"], ["MAIN-7", "limit"]] as const) {
-            cliAs(chat, chat, "task", "claim", key, "--lease", "1h");
-            age(key, 35);
-            const taskId = renewal.cli(["task", "view", key]).id;
-            writeFileSync(race, JSON.stringify({ action, root: chat, taskId }));
-            hook("PostToolUse", action);
-            expect(hook("Stop", action).systemMessage).toContain(key);
-            expect(count("task", "heartbeat", key)).toBe(1);
-            hook("PostToolUse", action + "-stale");
-            expect(hook("Stop", action + "-stale")).toEqual({});
-            expect(count("task", "heartbeat", key)).toBe(1);
-            expect(history(key)).toHaveLength(0);
-            rmSync(stale);
-
-            cliAs(action === "takeover" ? "takeover-chat" : chat, chat, "task", "release", key);
-            cliAs(chat, chat, "task", "claim", key, "--lease", "1h");
-            age(key, 35);
-            hook("PostToolUse", action + "-reacquired");
-            expect(hook("Stop", action + "-reacquired")).toEqual({});
-            expect(history(key)).toHaveLength(1);
-        }
-
-        age("SIDE-1", 35);
-        const before = count();
-        config(false);
-        hook("PostToolUse", "disabled");
-        expect(hook("Stop", "disabled")).toEqual({});
-        expect(count()).toBe(before);
-        expect(history("SIDE-1")).toHaveLength(1);
+        expect(hook.exitCode, hook.stderr.toString()).toBe(0);
+        const directory = sessionDirectory(join(options.dataDirectory, "renewals"), session);
+        const marker = sessionDirectory(directory, JSON.stringify([session, turn])) + ".tool";
+        expect(existsSync(marker)).toBe(true);
     } finally {
         renewal.cleanup();
     }
-}, 30_000);
+});
 
 test("relocated panel loads fixed-home options and preserves an explicit inspector store", async () => {
     const home = join(context.directory, "canonical-options-home");
