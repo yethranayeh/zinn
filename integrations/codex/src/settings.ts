@@ -13,6 +13,7 @@ export type Settings = {
   observe: boolean;
   identity: boolean;
   captureEffort: boolean;
+  renewClaims: boolean;
 };
 
 export type SettingsOptions = Omit<Settings, "store"> & { store?: string };
@@ -85,7 +86,7 @@ export function loadSettings(env = process.env, home = homedir()): SettingsOptio
     throw new Error("cli must be a nonempty array of executable and argument strings.");
   }
 
-  for (const option of ["observe", "identity", "captureEffort"]) {
+  for (const option of ["observe", "identity", "captureEffort", "renewClaims"]) {
     if (value[option] !== undefined && typeof value[option] !== "boolean") {
       throw new Error(`${option} must be a boolean.`);
     }
@@ -98,6 +99,7 @@ export function loadSettings(env = process.env, home = homedir()): SettingsOptio
     observe: value.observe ?? true,
     identity: value.identity ?? true,
     captureEffort: value.captureEffort ?? false,
+    renewClaims: value.renewClaims ?? true,
   };
   return options.store === undefined ? options : selectStore(options, options.store);
 }

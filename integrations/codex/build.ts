@@ -96,13 +96,13 @@ export async function build(output = join(root, "dist")) {
     },
   });
   json(join(plugin, "hooks/hooks.json"), {
-    description: "Observe task references and supply execution identity for direct Zinn commands.",
+    description: "Observe task references, supply execution identity and renew this chat's due Zinn claims.",
     hooks: Object.fromEntries(
       EVENTS.map((event) => [
         event,
         [
           {
-            ...(event === "PreToolUse" || event === "PostToolUse"
+            ...(event === "PreToolUse"
               ? { matcher: "^(Bash|Agent|collaborationspawn_agent|spawn_agent)$" }
               : {}),
             hooks: [

@@ -15,10 +15,16 @@ export type CliResult<Value = unknown> =
       error: string;
       code?: string;
       entity?: string;
+      reason?: string;
       changedFields?: string[];
     };
+type CliInvocation = { env?: NodeJS.ProcessEnv; expiresAt?: number };
 export type CliReader = {
-  run<Value = unknown>(args: Array<string>, signal?: AbortSignal): Promise<CliResult<Value>>;
+  run<Value = unknown>(
+    args: Array<string>,
+    signal?: AbortSignal,
+    invocation?: CliInvocation,
+  ): Promise<CliResult<Value>>;
   close(): Promise<void>;
 };
 
@@ -52,15 +58,18 @@ export function createCliReader(
     deadline,
     cwd = process.cwd(),
     env,
-  }: { deadline?: number; cwd?: string; env?: NodeJS.ProcessEnv } = {},
+    reuseVersionCheck = false,
+  }: { deadline?: number; cwd?: string; env?: NodeJS.ProcessEnv; reuseVersionCheck?: boolean } = {},
 ): CliReader {
   const active = new Set<{ stop(): void; done: Promise<CliResult> }>();
   let closed = false;
+  let versionVerified = false;
 
   async function execute(
     args: Array<string>,
     json: boolean,
     signal?: AbortSignal,
+    invocation?: CliInvocation,
   ): Promise<CliResult> {
     if (closed || signal?.aborted) {
       return { ok: false, error: "The Zinn read was cancelled." };
@@ -69,8 +78,11 @@ export function createCliReader(
     if (remaining !== undefined && remaining <= 0) {
       return { ok: false, error: "The Zinn verification deadline was reached." };
     }
-    const inherited = { ...process.env, ...env };
+    const inherited = { ...process.env, ...env, ...invocation?.env };
     const declaredClient = inherited.ZINN_CLIENT?.trim() ?? "";
+    if (invocation?.expiresAt !== undefined && Date.now() >= invocation.expiresAt) {
+      return { ok: false, error: "The claim expired before Zinn could be started." };
+    }
     const child = spawn(settings.cli[0]!, [...settings.cli.slice(1), ...args], {
       cwd: json ? (settings.store ?? cwd) : cwd,
       env: {
@@ -139,6 +151,7 @@ export function createCliReader(
                   : "Could not read with the configured Zinn CLI.",
               code: typeof body?.code === "string" ? body.code : undefined,
               entity: typeof body?.details?.entity === "string" ? body.details.entity : undefined,
+              reason: typeof body?.details?.reason === "string" ? body.details.reason : undefined,
               changedFields:
                 Array.isArray(body?.details?.changedFields) &&
                 body.details.changedFields.every((field: unknown) => typeof field === "string")
@@ -177,24 +190,28 @@ export function createCliReader(
     async run<Value = unknown>(
       args: Array<string>,
       signal?: AbortSignal,
+      invocation?: CliInvocation,
     ): Promise<CliResult<Value>> {
       try {
-        const version = await execute(["--version"], false, signal);
-        if (!version.ok) {
-          return version;
-        }
-        if (!supportsVersion(version.value as string)) {
-          return {
-            ok: false,
-            error: `Use Zinn CLI ${MINIMUM_CLI_VERSION} or newer, or a -dev build after that release.`,
-          };
+        if (!versionVerified) {
+          const version = await execute(["--version"], false, signal);
+          if (!version.ok) {
+            return version;
+          }
+          if (!supportsVersion(version.value as string)) {
+            return {
+              ok: false,
+              error: `Use Zinn CLI ${MINIMUM_CLI_VERSION} or newer, or a -dev build after that release.`,
+            };
+          }
+          versionVerified = reuseVersionCheck;
         }
         const boundary = args.indexOf("--");
         const jsonArgs =
           boundary < 0
             ? [...args, "--json"]
             : [...args.slice(0, boundary), "--json", ...args.slice(boundary)];
-        return (await execute(jsonArgs, true, signal)) as CliResult<Value>;
+        return (await execute(jsonArgs, true, signal, invocation)) as CliResult<Value>;
       } catch {
         return { ok: false, error: "The selected store or Zinn CLI is unavailable." };
       }

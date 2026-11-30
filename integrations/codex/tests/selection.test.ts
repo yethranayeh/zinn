@@ -10,7 +10,7 @@ import { readInspectorTask, rememberSelection } from "../src/inspector/selection
 const metadata = { thread_id: "chat-one", threadId: "chat-one" };
 function fixture() {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), "zinn-selection-")));
-  const settings: Settings = { store: join(directory, "store"), dataDirectory: join(directory, "integration"), cli: ["unused"], observe: false, identity: false, captureEffort: false };
+  const settings: Settings = { store: join(directory, "store"), dataDirectory: join(directory, "integration"), cli: ["unused"], observe: false, identity: false, captureEffort: false, renewClaims: true };
   mkdirSync(settings.store);
   let result: CliResult = { ok: true, value: { key: "APP-1", title: "Current title" } };
   const calls: string[][] = [];

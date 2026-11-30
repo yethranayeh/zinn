@@ -87,14 +87,15 @@ The settings file stays in your home directory even when `ZINN_DIR` points elsew
 
 The configuration accepts these options:
 
-| Option          | Default                     | Behavior                                                                            |
-| --------------- | --------------------------- | ----------------------------------------------------------------------------------- |
-| `store`         | CLI selection               | Optional absolute Zinn data directory for inspection and reply verification.        |
-| `cli`           | `["zinn"]`                  | Executable and fixed arguments used for reads and requested panel changes.          |
-| `dataDirectory` | `~/.local/share/zinn-codex` | Absolute directory for local integration state, outside the Zinn data directory.    |
-| `observe`       | `true`                      | Record task references for the current-chat list.                                   |
-| `identity`      | `true`                      | Supply the callback's agent profile and model to supported direct commands.         |
-| `captureEffort` | `false`                     | Read exact execution metadata from the callback's transcript file to supply effort. |
+| Option          | Default                     | Behavior                                                                                                                                                                                                               |
+| --------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `store`         | CLI selection               | Optional absolute Zinn data directory for inspection and reply verification.                                                                                                                                           |
+| `cli`           | `["zinn"]`                  | Executable and fixed arguments used for reads and requested panel changes.                                                                                                                                             |
+| `dataDirectory` | `~/.local/share/zinn-codex` | Absolute directory for local integration state, outside the Zinn data directory.                                                                                                                                       |
+| `observe`       | `true`                      | Record task references for the current-chat list.                                                                                                                                                                      |
+| `identity`      | `true`                      | Supply the callback's agent profile and model to supported direct commands.                                                                                                                                            |
+| `captureEffort` | `false`                     | Read exact execution metadata from the callback's transcript file to supply effort.                                                                                                                                    |
+| `renewClaims`   | `true`                      | After a turn uses a tool covered by Codex hooks, renew this chat's live claims in the selected database once half their lease has elapsed. Adds zero CLI calls per idle hour. See [Renewal traffic](#renewal-traffic). |
 
 Use absolute paths in JSON. The default integration data path is resolved from your home directory.
 
@@ -107,6 +108,12 @@ To stop reference recording and identity capture, set both `observe` and `identi
 These hook settings do not disable the panel's remembered selection.
 
 Optional reply and dispatch verification shares a short deadline across CLI compatibility, `info --json` and task lookup. It proceeds when the schema is current. Unavailable completed-reply verification is recorded separately. Execution identity remains independent. The schema check is best effort because another client can replace or restore the database before the following read.
+
+### Renewal traffic
+
+Renewal checks all projects in the selected database. With the inspector open or closed, a 30-second test with four tool-using turn completions and two due claims added 14 CLI invocations, including six recorded in Zinn telemetry. That sample corresponds to 1,680 invocations and 720 telemetry records per active hour. Set `renewClaims` to `false` to disable renewal.
+
+The hook checks expiry just before starting a heartbeat. If the claim expires before the CLI applies the write, the CLI can still renew it. Zinn's 24-hour limit since the last task change by the holder still applies.
 
 ## Update, disable and remove
 

@@ -79,6 +79,7 @@ export function fixture() {
     observe: true,
     identity: true,
     captureEffort: false,
+    renewClaims: true,
   };
   const config = join(directory, "codex.json");
   const home = join(directory, "home");

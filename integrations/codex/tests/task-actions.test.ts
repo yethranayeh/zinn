@@ -5,7 +5,7 @@ import type { Settings } from "../src/settings";
 
 const settings: Settings = {
   store: "/synthetic/selected-store", dataDirectory: "/synthetic/state", cli: ["zinn"],
-  observe: false, identity: false, captureEffort: false,
+  observe: false, identity: false, captureEffort: false, renewClaims: true,
 };
 
 test("field saves do not preflight or replay a write when completion is uncertain", async () => {

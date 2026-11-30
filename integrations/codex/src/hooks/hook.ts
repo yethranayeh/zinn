@@ -5,6 +5,7 @@ import { rewrite } from "./identity";
 import { lookupEffort } from "./effort";
 import { observe } from "./observe";
 import { remindPickup } from "./pickup";
+import { renewClaims } from "./renew";
 import { HOOK_VERIFICATION_BUDGET_MS } from "../shared/cli";
 
 const MAX_INPUT_BYTES = 1024 * 1024;
@@ -43,6 +44,13 @@ try {
   }
 
   if (payload) {
+    try {
+      const renewal = await renewClaims(payload, settings, verificationDeadline, cancellation.signal);
+      output ??= renewal;
+    } catch {
+      // Renewal failures must leave the turn free to complete.
+    }
+
     try {
       const reminder = await remindPickup(payload, settings, verificationDeadline, cancellation.signal);
       output ??= reminder;
