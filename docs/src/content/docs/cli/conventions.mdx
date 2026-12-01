@@ -18,7 +18,7 @@ Edit, move, order, archive, unarchive and task-label attachment commands include
 
 Names and titles are trimmed and cannot be blank or contain line breaks or control characters, such as tabs.
 
-Project, task, and label descriptions may contain multiple lines. Omitted descriptions on creation, empty strings, and whitespace-only strings are stored as `null`. Note that non-blank descriptions and comment text normalize CRLF line endings to LF, preserving all other whitespace, including lone carriage returns. Use `--description ''` on an edit to clear a description. JSON returns the full text or `null`.
+Project, task, and label descriptions may contain multiple lines. Omitted descriptions on creation, empty strings, and whitespace-only strings are stored as `null`. Note that non-blank descriptions and comment text normalize CRLF line endings to LF, preserving all other whitespace, including lone carriage returns. Use `--description ''` on an edit to clear a description. JSON returns the full text or `null`. Text output shows each control character in descriptions and comments as `?`, keeping tabs and line breaks.
 
 ### Append and replace text
 
