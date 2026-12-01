@@ -45,7 +45,7 @@ zinn task release MDR-1
 `task claim <task-key> --lease <duration>` claims a task. `--lease` is required: a whole number of minutes or hours, such as `30m` or `2h`, from `1m` through `24h`.
 
 - A task without a claim gets a new one.
-- Claiming a task you hold renews your claim with the new lease, also after it expired. The claim keeps the time it was first claimed.
+- Claiming a task you hold renews your live claim or resumes your expired claim with the new lease. The claim keeps the time it was first claimed.
 - Someone else's expired claim is replaced.
 - Someone else's live claim fails with error code `conflict` and reason `claimed`. `--force` takes the claim over.
 - An archived task fails with error code `conflict` and reason `archived`.
@@ -54,7 +54,7 @@ zinn task release MDR-1
 zinn task claim MDR-1 --lease 2h --force
 ```
 
-`task heartbeat <task-key>` renews your claim with the lease it already has. It never creates a claim: a task without one fails with reason `not_claimed`, and someone else's claim fails with reason `claimed`. Your own expired claim renews, unless someone claimed the task since.
+`task heartbeat <task-key>` renews your claim with the lease it already has. It never creates a claim: a task without one fails with reason `not_claimed`, and someone else's claim fails with reason `claimed`. A heartbeat resumes your expired claim unless someone else has claimed the task since.
 
 `task release <task-key>` removes your own live or expired claim. Someone else's claim fails with error code `conflict` and reason `claimed`, even after expiry. A task without a claim is left unchanged and the command exits `0`.
 
@@ -80,7 +80,7 @@ Claims record four task activity actions:
 
 - `claim`: a new claim. `changes` holds `lease_ms` and `replaced`, which is `null` or the expired claim it replaced, with `actor_kind`, `actor_name`, `actor_session_id`, `actor_thread_id`, `claimed_at` and `expires_at`.
 - `claim_take`: a live claim taken over with `--force`, with the same changes. `replaced` is always set.
-- `claim_heartbeat`: `task heartbeat`, or a repeated `task claim` by the holder. `changes` holds `lease_ms` and `previous_expires_at`.
+- `claim_heartbeat`: `task heartbeat`, or a repeated `task claim` by the holder. `changes` holds `lease_ms` and `previous_expires_at`. When the previous expiry is at or before the event’s `created_at`, the holder resumed an expired claim.
 - `claim_release`: a removed claim. `changes` holds the claim's `actor_kind`, `actor_name`, `actor_session_id`, `actor_thread_id`, `claimed_at` and `expires_at`, and `cause`, which is `release`, `archive` or `closed`. Archiving and moving into a done or cancelled column record it beside their own record, under the actor who archived or moved the task.
 
 Other changes by the holder renew the claim without a claim record. Expiry records nothing, and neither does a claim deleted with its task or project. Claim commands leave the task's `updated_at` unchanged.
