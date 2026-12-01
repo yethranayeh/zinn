@@ -11,14 +11,14 @@ import InlineText from "../../../../components/inspector/InlineText.astro";
 import Icon from "../../../../components/ui/icon/Icon.astro";
 import ImageLightbox from "../../../../components/ImageLightbox.astro";
 import InsertTaskFigure from "../../../../components/rex-actions/InsertTaskFigure.astro";
-import InsertTaskVideo from "../../../../components/rex-actions/InsertTaskVideo.astro";
 import MarkdownH1 from "../../../../components/MarkdownH1.astro";
+import VideoPlayer from "../../../../components/ui/video-player/VideoPlayer.astro";
 
 import {
 	actionIntroduction,
 	actionLightboxId,
 	actionSections,
-	actionSummaries,
+	actionSummaries
 } from "../../../../components/rex-actions/content";
 import { projectLinks } from "../../../../config/site";
 import { rexActions } from "../../../../config/rex-actions";
@@ -53,7 +53,7 @@ import { rexActions } from "../../../../config/rex-actions";
 		</div>
 
 		<div>
-			<InsertTaskVideo />
+			<VideoPlayer id='insert-task-video' {...rexActions.insertTaskVideo} />
 		</div>
 	</div>
 

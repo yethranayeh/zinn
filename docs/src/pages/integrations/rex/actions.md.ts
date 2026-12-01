@@ -72,7 +72,7 @@ ${inlineMarkdown(actionIntroduction)}
 
 ${actionSummaries.map(({ action, description }) => `- \`${action}\` ${description}`).join("\n")}
 
-${inlineMarkdown(rexActions.insertTaskVideo.caption)} [Watch the video](${rexActions.insertTaskVideo.src}).
+${rexActions.insertTaskVideo.description} [Watch the video](${rexActions.insertTaskVideo.src}).
 
 ${actionSections.map(sectionMarkdown).join("\n\n")}
 

@@ -1,8 +1,8 @@
 ---
-import ComponentHeading from "../../components/ComponentHeading.astro";
-import Specimen from "../../components/Specimen.astro";
-import FoundryLayout from "../../layouts/FoundryLayout.astro";
-import VideoPlayer from "../../proposed/video-player/VideoPlayer.astro";
+import VideoPlayer from "../../src/components/ui/video-player/VideoPlayer.astro";
+import ComponentHeading from "../components/ComponentHeading.astro";
+import Specimen from "../components/Specimen.astro";
+import FoundryLayout from "../layouts/FoundryLayout.astro";
 
 const video = {
 	id: "rex-insert-task",
@@ -16,7 +16,7 @@ const video = {
 
 <FoundryLayout
 	title='VideoPlayer'
-	description='A video player proposal with Zinn themed playback, seeking, volume and fullscreen controls.'>
+	description='VideoPlayer plays short demos with playback, seeking, volume and fullscreen controls.'>
 	<ComponentHeading folder='video-player'>
 		<p>
 			A video player with playback, seeking, volume and fullscreen controls styled with Zinn's palette. Use it for short
