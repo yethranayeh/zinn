@@ -1,0 +1,13 @@
+---
+version: 0.7.0
+date: "2026-12-01"
+---
+
+### Changed
+
+- Task details show what `zinn task view` shows, in the same order and with the same words, now including the due date, claim, comments and times. When the terminal is short, later sections shorten first, then drop. See [Find and inspect tasks](/integrations/opencode/inspector#find-and-inspect-tasks).
+- **Breaking CLI:** The inspector requires Zinn CLI 0.47.0 or newer. Task details read the views description that 0.47.0 adds to `zinn capabilities --json`, and with an older CLI they name the version to install.
+
+### Fixed
+
+- On Windows, the inspector starts the Zinn CLI without a console window.
