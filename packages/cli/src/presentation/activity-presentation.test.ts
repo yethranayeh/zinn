@@ -73,7 +73,7 @@ test("task rows for a shared key mark only deleted tasks and keep every task ID"
       navigation: { name: "APP-1", status: identity.status, distinguishesTaskId: true },
     };
     const text = formatActivityList([entry]);
-    expect(text.split("\n")[0]!.split(" | ")[4]!.includes("deleted")).toBe(identity.status === "deleted");
+    expect(text.split("\n")[0]!.includes("APP-1 [deleted]")).toBe(identity.status === "deleted");
     expect(text).toContain(identity.id);
   }
 });
@@ -92,7 +92,7 @@ test("project deletion keeps its project and removed-task identities visible", (
     removedTasks: [{ id: "old-task", key: "APP-1", title: "Old task", status: "deleted" }],
   }]);
   const [row, removedTask] = text.split("\n");
-  expect(row!.split(" | ")[4]).toBe("project APP [deleted]");
+  expect(row).toContain(" | project APP [deleted] | ");
   expect(removedTask!.indexOf("removed APP-1 (old-task)")).toBe(row!.indexOf("project APP"));
 });
 

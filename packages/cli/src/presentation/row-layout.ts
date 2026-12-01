@@ -5,7 +5,7 @@ import { displayWidth } from "./text-width.js";
 
 export type RowCell = { text: string; style?: StyleFormat };
 
-export const CELL_SEPARATOR = " | ";
+const CELL_SEPARATOR = " | ";
 const LINE_BREAK_PATTERN = /\r?\n/;
 
 export function formatCell(cell: RowCell, width = displayWidth(cell.text)) {

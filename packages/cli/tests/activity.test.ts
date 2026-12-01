@@ -169,10 +169,14 @@ test("activity JSON preserves full matching records, parsed payloads and determi
     expect(text).toContain("order");
     expect(text).toContain("column");
     expect(text).toContain("Entity ID: 11111111-1234-7000-8000-123456abcdef");
-    const identityOf = (name: string) => text.split("\n").find((line) => line.includes(name))!.split(" | ")[4];
-    expect(identityOf("project OLD")).toContain("deleted");
-    expect(identityOf("label Old label")).toContain("deleted");
-    expect(identityOf("column 1111")).toContain("deleted");
+    // The identity cell starts with the name and ends before the action cell.
+    const identityOf = (name: string) => {
+      const line = text.split("\n").find((candidate) => candidate.includes(name))!;
+      return line.slice(line.indexOf(name)).split(" | ")[0];
+    };
+    expect(identityOf("project OLD")).toContain("[deleted]");
+    expect(identityOf("label Old label")).toContain("[deleted]");
+    expect(identityOf("column 1111")).toContain("[deleted]");
   });
 });
 
@@ -682,11 +686,11 @@ test("activity recovers deleted and reused task lifetimes, retaining the origina
     expect(new Set(events.filter((event) => event.entity_type === "task").map((event) => event.entity_id))).toEqual(new Set([oldTaskId, newTaskId]));
     const text = (await run("activity", "list", "--task", "APP-1", "--show-deleted")).stdout;
     const projectDeletionRow = text.split("\n").find((line) => line.includes("project APP"))!;
-    expect(projectDeletionRow.split(" | ")[4]).toContain("deleted");
+    expect(projectDeletionRow).toContain("project APP [deleted]");
     expect(text).toContain(newTaskId);
     expect(text).toContain(`removed APP-1 (${oldTaskId})`);
     const limited = (await run("activity", "list", "--task", "APP-1", "--show-deleted", "--limit", "1")).stdout;
-    expect(limited.split("\n")[0]!.split(" | ")[4]).not.toContain("deleted");
+    expect(limited.split("\n")[0]).not.toContain("[deleted]");
     expect(limited).toContain(newTaskId);
     expect(limited).not.toContain(oldTaskId);
     expect(JSON.parse((await run("activity", "list", "--task", "APP-99", "--show-deleted", "--json")).stdout)).toEqual([]);
@@ -717,9 +721,8 @@ test("activity marks deleted lifetimes of a reused key and keeps every task ID",
     const lines = (await run("activity", "list", "--task", "APP-1", "--show-deleted")).stdout.split("\n");
     const taskRowIds = (isDeleted: boolean) =>
       new Set(lines.flatMap((line, index) => {
-        const identity = line.split(" | ")[4] ?? "";
-        const isTaskRow = identity.includes("APP-1") && !identity.includes("project APP");
-        return isTaskRow && identity.includes("deleted") === isDeleted
+        const isTaskRow = / \| APP-1( \[\w+\])? \| /.test(line);
+        return isTaskRow && line.includes(" | APP-1 [deleted] | ") === isDeleted
           ? taskIds.filter((id) => lines[index + 1]?.includes(id))
           : [];
       }));
@@ -737,7 +740,7 @@ test("activity finds explicit task deletions and deletion-only historical snapsh
     expect(explicit.code).toBe(0);
     const explicitRows = explicit.stdout.trimEnd().split("\n");
     expect(explicitRows).toHaveLength(2);
-    expect(explicitRows.every((row) => row.split(" | ")[4]!.includes("deleted"))).toBe(true);
+    expect(explicitRows.every((row) => row.includes("APP-1 [deleted]"))).toBe(true);
     expect(explicit.stdout).toContain("Delete me");
     const [snapshot] = await seedRecordedActivity(directory, [{ id: "abcdef12-1234-7000-8000-123456abcdef", entity_type: "project", action: "delete",
       changes: { key: "GONE", tasks: [{ id: "old-task", key: "GONE-2", title: "Snapshot only" }] } }]);

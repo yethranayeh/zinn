@@ -72,6 +72,7 @@ async function withNavigationFixture(
         const [first, ...continuation] = block.split("\n");
         const event = events[index]!;
         expect(event.id.startsWith(first!.split(" ")[0]!)).toBe(true);
+        // The fifth cell is the identity. Fixture names and actors hold no cell separator.
         return { event, identity: first!.split(" | ")[4]!, continuation };
       });
     };

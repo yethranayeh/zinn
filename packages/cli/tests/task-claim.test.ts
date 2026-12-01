@@ -168,6 +168,10 @@ test("ZINN-649: explicit renewals report a lapse in command output and recorded 
     const terminal = await runZinnInTerminal(args, dir, { FORCE_COLOR: "1" }, 160);
     expect(terminal.code).toBe(0);
     expect(terminal.output.split("\n")[0]).toContain(`${DIM_SEPARATOR}${action}${DIM_SEPARATOR}`);
+    const listArgs = ["activity", "list", "--task", "APP-1", "--action", "claim_heartbeat"];
+    const listed = await runZinnInTerminal(listArgs, dir, { FORCE_COLOR: "1" }, 160);
+    expect(listed.code).toBe(0);
+    expect(listed.output).toContain(`APP-1${DIM_SEPARATOR}resumed expired claim${DIM_SEPARATOR}`);
   });
 });
 
