@@ -1,5 +1,4 @@
 ---
-import Button from "./ui/button/Button.astro";
 import Separator from "./ui/separator/Separator.astro";
 import NavLink from "./NavLink.astro";
 
@@ -8,6 +7,9 @@ interface Props {
 }
 
 const { links = true } = Astro.props;
+// A CLI flag with checkbox notation: the chosen theme carries an x between muted brackets
+const themes = ["light", "dark"] as const;
+const bracketClass = "text-[color-mix(in_srgb,currentColor_55%,transparent)]";
 ---
 
 <footer class='border-t border-soot font-mono text-xs'>
@@ -36,13 +38,25 @@ const { links = true } = Astro.props;
 			}
 			<div class='flex items-center gap-5' data-theme-control hidden>
 				<Separator orientation='vertical' class='hidden sm:block' />
-				<Button
-					variant='ghost'
-					class='min-h-0 p-0 hover:bg-transparent hover:underline aria-pressed:underline'
-					aria-pressed='false'
-					data-theme-switch>
-					Dark mode
-				</Button>
+				<div class='flex items-center gap-4' role='group' aria-label='Theme'>
+					<span class='text-muted-foreground' aria-hidden='true'>--theme</span>
+					{
+						themes.map((theme) => (
+							<button
+								type='button'
+								class='group/theme flex cursor-pointer items-center gap-1.5 text-muted-foreground hover:text-soot focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-soot aria-pressed:text-soot'
+								aria-pressed={theme === "light" ? "true" : "false"}
+								data-theme-option={theme}>
+								<span aria-hidden='true'>
+									<span class={bracketClass}>[</span>
+									<span class='invisible group-aria-pressed/theme:visible'>x</span>
+									<span class={bracketClass}>]</span>
+								</span>
+								{theme}
+							</button>
+						))
+					}
+				</div>
 			</div>
 		</div>
 
@@ -54,7 +68,7 @@ const { links = true } = Astro.props;
 	const storageKey = "zinn-theme";
 	const root = document.documentElement;
 	const control = document.querySelector<HTMLElement>("[data-theme-control]")!;
-	const themeSwitch = control.querySelector<HTMLButtonElement>("[data-theme-switch]")!;
+	const options = [...control.querySelectorAll<HTMLButtonElement>("[data-theme-option]")];
 	const themeColor = document.querySelector<HTMLMetaElement>("meta[name='theme-color']")!;
 
 	function applyTheme(isDark: boolean) {
@@ -63,16 +77,20 @@ const { links = true } = Astro.props;
 		} else {
 			delete root.dataset.theme;
 		}
-		themeSwitch.setAttribute("aria-pressed", String(isDark));
+		for (const option of options) {
+			option.setAttribute("aria-pressed", String((option.dataset.themeOption === "dark") === isDark));
+		}
 		themeColor.content = getComputedStyle(root).getPropertyValue("--color-limestone").trim();
 	}
 
 	applyTheme(root.dataset.theme === "dark");
 	control.hidden = false;
 
-	themeSwitch.addEventListener("click", () => {
-		const isDark = root.dataset.theme !== "dark";
-		applyTheme(isDark);
-		localStorage.setItem(storageKey, isDark ? "dark" : "light");
-	});
+	for (const option of options) {
+		option.addEventListener("click", () => {
+			const isDark = option.dataset.themeOption === "dark";
+			applyTheme(isDark);
+			localStorage.setItem(storageKey, isDark ? "dark" : "light");
+		});
+	}
 </script>
