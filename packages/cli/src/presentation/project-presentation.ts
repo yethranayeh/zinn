@@ -6,6 +6,7 @@ import type {
 import type { TerminalProps } from "./color.js";
 
 import { formatColumnList } from "./column-presentation.js";
+import { replaceControlCharacters } from "./control-characters.js";
 import { formatDescriptionPreview } from "./description-presentation.js";
 import { formatCellSeparator, formatRows } from "./row-layout.js";
 import { formatSection } from "./section.js";
@@ -57,7 +58,9 @@ export function formatProjectDetail(
   const sections = [formatProjectList([presentedProject], { showsDescriptionPreview: false })];
 
   if (presentedProject.description != null) {
-    sections.push(formatSection("Description", presentedProject.description, terminal));
+    sections.push(
+      formatSection("Description", replaceControlCharacters(presentedProject.description), terminal),
+    );
   }
 
   if (presentedProject.columns.length > 0) {

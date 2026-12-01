@@ -13,8 +13,9 @@ import {
   task,
   timestampSchema,
 } from "@zinn-dev/core";
+import { replaceControlCharacters } from "./control-characters.js";
 import { formatDescriptionPreview } from "./description-presentation.js";
-import { CELL_SEPARATOR, formatRows } from "./row-layout.js";
+import { formatCellSeparator, formatRows } from "./row-layout.js";
 import { formatSection } from "./section.js";
 import { formatLocalTime } from "./time.js";
 
@@ -669,7 +670,7 @@ function formatActivityContent(entry: PresentedActivity) {
   if (summary.length > 0) {
     cells.push(summary);
   }
-  const lines = [cells.join(CELL_SEPARATOR)];
+  const lines = [cells.join(formatCellSeparator())];
 
   if (shortName !== name) {
     const nameLabel =
@@ -689,7 +690,7 @@ function formatActivityContent(entry: PresentedActivity) {
 
 function formatRecordedValue(value: unknown): string {
   if (typeof value === "string") {
-    return value;
+    return replaceControlCharacters(value);
   }
   if (Array.isArray(value)) {
     if (value.length === 0) {
@@ -705,13 +706,15 @@ function formatRecordedValue(value: unknown): string {
         .map(([field, item]) =>
           formatSection(
             field,
-            RECORDED_FIELDS.has(field) ? formatRecordedValue(item) : JSON.stringify(item, null, 2),
+            RECORDED_FIELDS.has(field)
+              ? formatRecordedValue(item)
+              : replaceControlCharacters(JSON.stringify(item, null, 2)),
           ),
         )
         .join("\n\n") || "{}"
     );
   }
-  return JSON.stringify(value);
+  return replaceControlCharacters(JSON.stringify(value));
 }
 
 function formatRecordedChanges(event: Activity) {
@@ -739,7 +742,9 @@ function formatRecordedChanges(event: Activity) {
     sections.push(formatSection(field, body));
   }
   if (Object.keys(unknownFields).length > 0) {
-    sections.push(formatSection("Raw JSON", JSON.stringify(unknownFields, null, 2)));
+    sections.push(
+      formatSection("Raw JSON", replaceControlCharacters(JSON.stringify(unknownFields, null, 2))),
+    );
   }
   return sections.join("\n\n") || "{}";
 }

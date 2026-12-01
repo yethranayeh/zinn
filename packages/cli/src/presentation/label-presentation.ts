@@ -5,6 +5,7 @@ import type { RowCell } from "./row-layout.js";
 import { labelColorSchema } from "@zinn-dev/core";
 
 import { isColorEnabled } from "./color.js";
+import { replaceControlCharacters } from "./control-characters.js";
 import { formatDescriptionPreview } from "./description-presentation.js";
 import { formatRows } from "./row-layout.js";
 
@@ -31,7 +32,9 @@ export function formatLabelList(
       const description =
         options.showsDescriptionPreview && presented.description != null
           ? formatDescriptionPreview(presented.description, { firstLineOnly: true })
-          : presented.description;
+          : presented.description == null
+            ? null
+            : replaceControlCharacters(presented.description);
       const descriptionCells: Array<RowCell> = description == null ? [] : [{ text: description }];
 
       if (isColorEnabled()) {

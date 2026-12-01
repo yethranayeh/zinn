@@ -4,6 +4,7 @@ import type { RowCell } from "./row-layout.js";
 
 import { comment } from "@zinn-dev/core";
 
+import { replaceControlCharacters } from "./control-characters.js";
 import { formatDescriptionPreview } from "./description-presentation.js";
 import { formatRows } from "./row-layout.js";
 import { formatLocalTime } from "./time.js";
@@ -33,7 +34,7 @@ function commentRow(
 
   const text = options.showsTextPreview
     ? formatDescriptionPreview(commentMatch.text, { firstLineOnly: true })
-    : commentMatch.text;
+    : replaceControlCharacters(commentMatch.text);
 
   return [{ text: commentMatch.key }, ...createdAtCells, { text }];
 }

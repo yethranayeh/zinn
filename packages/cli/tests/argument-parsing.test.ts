@@ -11,6 +11,8 @@ import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir, withoutTelemet
 import { runCliInTerminal } from "../testing";
 
 const routeCommands = parseRoutes(routes).map(({ command }) => command);
+// ? An escape sequence that sets the terminal title, stored in free text such as comments.
+const STORED_ESCAPE = "\x1b]0;title\x07";
 
 test("every command rejects an unknown option before it opens the database", async () => {
   await withIsolatedZinnDir(async (dir) => {
@@ -112,11 +114,12 @@ test("the table of command words has an entry for every route command and no oth
 test("read commands print the same output through a pipe and with --plain in a terminal", async () => {
   await withIsolatedZinnDir(async (dir) => {
     const setup = [
-      ["project", "create", "SHOP"],
-      ["label", "create", "bug"],
+      ["project", "create", "SHOP", "--description", `Shop${STORED_ESCAPE} work`],
+      ["label", "create", "bug", "--description", `Broken${STORED_ESCAPE} things`],
       ["task", "create", "SHOP", "--title", "Refine the numbers", "--label", "bug"],
       ["task", "create", "SHOP", "--title", "Check the totals"],
-      ["task", "comment", "create", "SHOP-1", "--text", "Ready for review"],
+      ["task", "comment", "create", "SHOP-1", "--text", `Ready${STORED_ESCAPE} for\nreview`],
+      ["task", "edit", "SHOP-1", "--description", `Count${STORED_ESCAPE} them\nall`],
       ["task", "relation", "create", "SHOP-1", "SHOP-2", "--type", "related"],
       ["task", "move", "SHOP-1", "Doing"],
     ];
@@ -140,7 +143,8 @@ test("read commands print the same output through a pipe and with --plain in a t
       const piped = await runZinn(args, dir);
       expect(piped.code, `${command}: ${piped.stderr}`).toBe(0);
       expect(piped.stdout.trim(), command).not.toBe("");
-      expect(`${piped.stdout}${piped.stderr}`, command).not.toMatch(/[^\x00-\x7f…]/u);
+      // The fixture holds no claim, so the claim glyphs, which stay, never print here.
+      expect(`${piped.stdout}${piped.stderr}`, command).not.toMatch(/[^\x20-\x7e\n…]/u);
 
       const terminal = await runCliInTerminal([...args, "--plain"], {
         cwd: dir,

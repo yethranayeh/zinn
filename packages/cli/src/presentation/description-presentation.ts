@@ -1,3 +1,4 @@
+import { replaceControlCharacters } from "./control-characters.js";
 import { displayWidth, graphemes } from "./text-width.js";
 
 const DEFAULT_PREVIEW_LENGTH = 80;
@@ -15,7 +16,7 @@ function formatPreview(
   const lineBreakIndex = options.firstLineOnly ? description.search(/\r?\n/) : -1;
   const hasMoreLines = lineBreakIndex !== -1;
   const previewText = hasMoreLines ? description.slice(0, lineBreakIndex) : description;
-  const normalizedDescription = previewText.replace(/\s+/g, " ").trim();
+  const normalizedDescription = replaceControlCharacters(previewText.replace(/\s+/g, " ").trim());
 
   if (measure(normalizedDescription) <= previewLength && !hasMoreLines) {
     return normalizedDescription;

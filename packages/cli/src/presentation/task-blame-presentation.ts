@@ -3,6 +3,7 @@ import type { TerminalProps } from "./color.js";
 
 import { formatActor } from "./activity-presentation.js";
 import { columnNameCell } from "./column-presentation.js";
+import { replaceControlCharacters } from "./control-characters.js";
 import { formatRelationList } from "./relation-presentation.js";
 import { formatCell, formatCellSeparator, formatRows } from "./row-layout.js";
 import { formatSection } from "./section.js";
@@ -98,7 +99,7 @@ export function formatTaskBlame(
           blame.description.map((line) => [
             { text: String(line.line) },
             { text: `[${reference(line.attribution)}]` },
-            { text: line.text },
+            { text: replaceControlCharacters(line.text) },
           ]),
         ),
         options,

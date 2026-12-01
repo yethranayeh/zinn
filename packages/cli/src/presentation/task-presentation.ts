@@ -14,6 +14,7 @@ import { formatCell, formatCellSeparator, formatRows } from "./row-layout.js";
 import { formatLocalTime } from "./time.js";
 import { formatActivityList, formatActorLabel } from "./activity-presentation.js";
 import { formatCommentList } from "./comment-presentation.js";
+import { replaceControlCharacters } from "./control-characters.js";
 import { formatRelationList } from "./relation-presentation.js";
 import { formatSection } from "./section.js";
 import { styleOutputText } from "./color.js";
@@ -156,8 +157,7 @@ const SEARCH_SOURCE_LABELS = { key: "Task key", title: "Title", description: "De
 function formatSearchExcerpt(match: TaskSearchMatch) {
   const source =
     match.field === "comment" ? `Comment ${match.comment_key}` : SEARCH_SOURCE_LABELS[match.field];
-  // Render stored control characters without interpreting them as terminal commands
-  const points = Array.from(match.snippet.replace(/\p{Cc}/gu, "?"));
+  const points = Array.from(replaceControlCharacters(match.snippet, { keepsLineBreaks: false }));
   let snippet = "";
   let offset = 0;
   for (const [start, end] of match.highlights) {
@@ -254,7 +254,8 @@ export function formatTaskDetail(
           }),
         ];
       case "description":
-        content = presentedTask.description;
+        content =
+          presentedTask.description == null ? null : replaceControlCharacters(presentedTask.description);
         break;
       case "relations":
         content = formatRelationList(presentedTask.relations) || null;
