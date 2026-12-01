@@ -57,11 +57,17 @@ const homepageStructuredData = [website, softwareApplication];
 ---
 
 <!doctype html>
-<html lang='en' class='bg-limestone font-sans text-soot scheme-light [font-synthesis:none]'>
+<html lang='en' class='bg-limestone font-sans text-soot scheme-light dark:scheme-dark [font-synthesis:none]'>
 	<head>
 		<meta charset='utf-8' />
 		<meta name='viewport' content='width=device-width, initial-scale=1' />
 		<meta name='theme-color' content='#e8e0cc' />
+		{/* Applies a saved dark mode before the first paint. The footer switch sets it */}
+		<script is:inline>
+			if (localStorage.getItem("zinn-theme") === "dark") {
+				document.documentElement.dataset.theme = "dark";
+			}
+		</script>
 		<meta name='description' content={description} />
 		{(!isProductionSite || noindex) && <meta name='robots' content='noindex' />}
 		<title>{documentTitle}</title>

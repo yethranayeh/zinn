@@ -13,7 +13,7 @@ const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
 ---
 
 <!doctype html>
-<html lang='en' class='bg-limestone font-sans text-soot scheme-light [font-synthesis:none]'>
+<html lang='en' class='bg-limestone font-sans text-soot scheme-light dark:scheme-dark [font-synthesis:none]'>
 	<head>
 		<meta charset='utf-8' />
 		<meta name='viewport' content='width=device-width, initial-scale=1' />
@@ -25,10 +25,9 @@ const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
 		<link rel='preload' href='/fonts/AlanSans.ttf' as='font' type='font/ttf' crossorigin />
 		<link rel='preload' href='/fonts/monoMMM_5.ttf' as='font' type='font/ttf' crossorigin />
 		<script is:inline>
-			const savedTheme = localStorage.getItem("zinn-foundry-theme");
-			const prefersDark = matchMedia("(prefers-color-scheme: dark)").matches;
-			const theme = savedTheme === "dark" || savedTheme === "light" ? savedTheme : prefersDark ? "dark" : "light";
-			document.documentElement.dataset.theme = theme;
+			if (localStorage.getItem("zinn-foundry-theme") === "dark") {
+				document.documentElement.dataset.theme = "dark";
+			}
 		</script>
 	</head>
 	<body class='flex min-h-svh flex-col selection:bg-soot selection:text-limestone'>
@@ -58,18 +57,22 @@ const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
 	const themeSwitch = document.querySelector<HTMLButtonElement>("[data-theme-switch]")!;
 	const themeColor = document.querySelector<HTMLMetaElement>("[data-foundry-theme-color]")!;
 
-	const applyTheme = (theme: "light" | "dark") => {
-		const isDark = theme === "dark";
-		root.dataset.theme = theme;
+	const applyTheme = (isDark: boolean) => {
+		if (isDark) {
+			root.dataset.theme = "dark";
+		} else {
+			delete root.dataset.theme;
+		}
+
 		themeSwitch.setAttribute("aria-pressed", String(isDark));
-		themeColor.content = isDark ? "#1c1815" : "#e8e0cc";
+		themeColor.content = getComputedStyle(root).getPropertyValue("--color-limestone").trim();
 	};
 
-	applyTheme(root.dataset.theme === "dark" ? "dark" : "light");
+	applyTheme(root.dataset.theme === "dark");
 
 	themeSwitch.addEventListener("click", () => {
-		const theme = root.dataset.theme === "dark" ? "light" : "dark";
-		localStorage.setItem("zinn-foundry-theme", theme);
-		applyTheme(theme);
+		const isDark = root.dataset.theme !== "dark";
+		applyTheme(isDark);
+		localStorage.setItem("zinn-foundry-theme", isDark ? "dark" : "light");
 	});
 </script>

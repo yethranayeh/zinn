@@ -8,7 +8,7 @@ const { word = "terminal" } = Astro.props;
 
 <h1 class='max-w-xl text-4xl leading-tighter tracking-tight md:text-5xl'>
 	A kanban workflow <br />in the <span
-		class='relative inline-block align-baseline text-cinnabar font-[family-name:Doto,var(--font-mono)] font-black tracking-normal max-[21rem]:text-[32px]'
+		class='relative inline-block align-baseline text-cinnabar dark:text-bronze font-[family-name:Doto,var(--font-mono)] font-black tracking-normal max-[21rem]:text-[32px]'
 		data-lattice-word
 		>{word}<canvas class='pointer-events-none absolute inset-0 z-2 block h-full w-full' aria-hidden='true'
 		></canvas></span
@@ -365,6 +365,15 @@ const { word = "terminal" } = Astro.props;
 					return;
 				}
 				sizeCanvas(canvasEl, scene);
+
+				// The sheet takes the page color, so a mode change repaints it
+				new MutationObserver(() => {
+					if (!scene) {
+						return;
+					}
+					scene.sheetColor = getComputedStyle(word).getPropertyValue("--color-limestone").trim();
+					paint(finished ? scene.lastFrame : paintedFrame);
+				}).observe(document.documentElement, { attributeFilter: ["data-theme"] });
 
 				const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 				if (reduced) {

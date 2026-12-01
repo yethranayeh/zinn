@@ -98,6 +98,8 @@ const { text, command } = Astro.props;
 			fontReady = true;
 			reveal();
 			new ResizeObserver(drawCutout).observe(text);
+			// The cutout takes the surface color, so a mode change repaints it
+			new MutationObserver(drawCutout).observe(document.documentElement, { attributeFilter: ["data-theme"] });
 		});
 	}
 </script>

@@ -1,5 +1,6 @@
 @import "tailwindcss" source("../");
 @import "./colors.css";
+@import "./dark.css";
 @import "../components/ReadingSection.css";
 @import "../components/CornerSun.css";
 
@@ -16,6 +17,8 @@
 	font-weight: 400;
 	font-display: swap;
 }
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
 	--font-sans: "Alan Sans", sans-serif;

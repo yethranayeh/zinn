@@ -1,0 +1,23 @@
+/* Dark mode applies when the html element carries data-theme="dark" */
+@layer base {
+	[data-theme="dark"] {
+		--color-limestone: #1c1815;
+		--color-bone: #2c2924;
+		--color-clay: #c16d4a;
+		--color-cinnabar: #b04128;
+		--color-bronze: #cca15e;
+		--color-soot: #e8e0cc;
+		--color-pewter: #a8a293;
+		--color-muted-foreground: #a8a293;
+		--color-soot-foreground: #1c1815;
+		--color-soot-muted-foreground: #655e53;
+	}
+
+	/* Dark panels such as terminals and screenshot frames keep their light-mode colors, on a ground below the page */
+	[data-theme="dark"] .scheme-dark {
+		--color-soot: #0e0c0a;
+		--color-limestone: #e8e0cc;
+		--color-soot-foreground: #e8e0cc;
+		--color-soot-muted-foreground: #908876;
+	}
+}

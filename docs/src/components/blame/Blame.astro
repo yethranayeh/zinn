@@ -23,7 +23,7 @@ import { notes } from "./example";
 							data-note-toggle={note.id}
 							aria-pressed='false'
 							aria-label={`Show note ${note.number} in the output`}
-							class='grid size-6 shrink-0 cursor-pointer place-items-center border border-soot bg-transparent p-0 font-mono text-[10px] leading-none text-soot tabular-nums outline-offset-2 focus-visible:outline-2 focus-visible:outline-soot group-data-active/note:aria-pressed:bg-bronze group-data-active/note:aria-[pressed=false]:border-bronze group-data-active/note:aria-[pressed=false]:bg-bronze/15 group-not-data-active/note:aria-pressed:bg-bronze/15 aria-pressed:border-bronze'>
+							class='grid size-6 shrink-0 cursor-pointer place-items-center border border-soot bg-transparent p-0 font-mono text-[10px] leading-none text-soot tabular-nums outline-offset-2 focus-visible:outline-2 focus-visible:outline-soot group-data-active/note:aria-pressed:bg-bronze dark:group-data-active/note:aria-pressed:text-limestone group-data-active/note:aria-[pressed=false]:border-bronze group-data-active/note:aria-[pressed=false]:bg-bronze/15 group-not-data-active/note:aria-pressed:bg-bronze/15 aria-pressed:border-bronze'>
 							{note.number}
 						</button>
 						<span class='h-px flex-1 bg-soot/20' />
