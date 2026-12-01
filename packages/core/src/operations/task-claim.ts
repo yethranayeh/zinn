@@ -1,4 +1,4 @@
-import type { KeyedTask, TaskChange, TaskClaimRecord } from "../types.js";
+import type { KeyedTask, TaskChange, TaskClaimChange, TaskClaimRecord } from "../types.js";
 import type { TaskClaimInput } from "../schemas/task.js";
 import type { Actor } from "../schemas/actor.js";
 
@@ -78,7 +78,7 @@ function requireClaimIdentity(actor: Actor) {
   }
 }
 
-/** Renews a claim the actor holds and records the heartbeat. A lease replaces the stored one. */
+/** Renews a claim the actor holds and returns whether its previous lease had expired */
 function renewClaim(
   taskId: string,
   claim: TaskClaimRecord,
@@ -86,14 +86,17 @@ function renewClaim(
   now: number,
   leaseMs: number,
 ) {
+  const previousExpiry = getClaimExpiry(claim);
   dbClaim.setLease(taskId, leaseMs);
   // ! Recording the activity renews the claim
   recordTaskActivity(actor, {
     taskId,
     action: "claim_heartbeat",
-    changes: { lease_ms: leaseMs, previous_expires_at: getClaimExpiry(claim) },
+    changes: { lease_ms: leaseMs, previous_expires_at: previousExpiry },
     createdAt: now,
   });
+
+  return previousExpiry <= now;
 }
 
 /**
@@ -129,7 +132,7 @@ export const taskClaim = {
    * Claims a task for the actor with a lease. The holder's repeated claim renews it with the new lease.
    * A live claim by another holder is a `claimed` conflict unless `force` takes it over.
    */
-  claim: (input: TaskClaimInput, actor: Actor): TaskChange => {
+  claim: (input: TaskClaimInput, actor: Actor): TaskClaimChange => {
     const props = validateTaskInput(taskClaimSchema, input);
     const validActor = validateTaskInput(actorSchema, actor);
     requireClaimIdentity(validActor);
@@ -150,8 +153,15 @@ export const taskClaim = {
 
       if (existing != null && isClaimHolder(existing, validActor)) {
         requireWithinWorkLimit(taskMatch, existing, now);
-        renewClaim(taskMatch.id, existing, validActor, now, props.leaseMs);
-        return { task: attachClaim(taskMatch), changed: true };
+        const resumedExpiredClaim = renewClaim(
+          taskMatch.id,
+          existing,
+          validActor,
+          now,
+          props.leaseMs,
+        );
+
+        return { task: attachClaim(taskMatch), changed: true, resumedExpiredClaim };
       }
 
       const isTakingLiveClaim = existing != null && now < getClaimExpiry(existing);
@@ -180,11 +190,11 @@ export const taskClaim = {
         createdAt: now,
       });
 
-      return { task: attachClaim(taskMatch), changed: true };
+      return { task: attachClaim(taskMatch), changed: true, resumedExpiredClaim: false };
     });
   },
   /** Renews the actor's claim with its stored lease. It never creates a claim. */
-  heartbeat: (taskKey: string, actor: Actor): TaskChange => {
+  heartbeat: (taskKey: string, actor: Actor): TaskClaimChange => {
     const validActor = validateTaskInput(actorSchema, actor);
 
     return writeTransaction(() => {
@@ -205,9 +215,15 @@ export const taskClaim = {
       }
 
       requireWithinWorkLimit(taskMatch, existing, now);
-      renewClaim(taskMatch.id, existing, validActor, now, existing.lease_ms);
+      const resumedExpiredClaim = renewClaim(
+        taskMatch.id,
+        existing,
+        validActor,
+        now,
+        existing.lease_ms,
+      );
 
-      return { task: attachClaim(taskMatch), changed: true };
+      return { task: attachClaim(taskMatch), changed: true, resumedExpiredClaim };
     });
   },
   /** Removes the actor's claim. A task without a claim is left unchanged. */

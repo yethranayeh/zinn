@@ -1,5 +1,5 @@
 import type { ParseArgsOptionsConfig } from "node:util";
-import type { TaskRelationType } from "@zinn-dev/core";
+import type { TaskChange, TaskRelationType } from "@zinn-dev/core";
 import type {
   PresentedTask,
   PresentedTaskDetail,
@@ -1194,8 +1194,8 @@ Claim a task for a lease, so other agents and people can see who works on it.
 Any change the holder makes to the task, including a comment, renews the claim. So does task heartbeat.
 A claim expires when its lease runs out, or ${formatDurationInput(CLAIM_WORK_LIMIT_MS)} after the holder last changed the task.
 After that limit, only a change to the task renews it.
-Claiming a task you hold renews it with the new lease.
-An expired claim is replaced. A live claim by someone else is a conflict, unless --force takes it over.
+Claiming a task you hold renews your live claim or resumes your expired claim with the new lease.
+Claiming someone else's expired claim replaces it. A live claim by someone else is a conflict, unless --force takes it over.
 Agents are told apart by their session or thread, so an agent needs one its host sets, or ZINN_SESSION_ID.
 Archived tasks cannot be claimed. Archiving a task or moving it to a done or cancelled column releases its claim.
 
@@ -1221,7 +1221,7 @@ Examples:
 Renew your claim on a task with its current lease.
 It fails when the task has no claim or someone else holds it.
 It also fails ${formatDurationInput(CLAIM_WORK_LIMIT_MS)} after you last changed the task. After that, only a change to the task renews the claim.
-Your own expired claim renews, unless someone claimed the task since.
+A heartbeat resumes your expired claim unless someone else has claimed the task since.
 
 Example: zinn task heartbeat MDR-1`,
   },
@@ -1352,14 +1352,18 @@ function parseClaimedTaskKey(args: Array<string>) {
 
 /** Prints a claim command's task with its claim and when the lease ends */
 function outputClaimChange(
-  change: ReturnType<typeof task.claim>,
+  change: TaskChange & { resumedExpiredClaim?: boolean },
   describeUnchanged: (entry: PresentedTask) => string,
 ) {
   const board = createColumnBoard();
   outputChanges(
     [change],
     (claimChange) => presentTask(claimChange.task, board),
-    (entries) => formatTaskList(entries, { showsClaimDetail: true }),
+    (entries) =>
+      formatTaskList(entries, {
+        showsClaimDetail: true,
+        resumedExpiredClaim: change.resumedExpiredClaim,
+      }),
     describeUnchanged,
   );
 }

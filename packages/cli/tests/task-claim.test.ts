@@ -140,6 +140,32 @@ test("ZINN-585: the holder's repeated claim renews with the new lease, live or e
   });
 });
 
+test("ZINN-649: explicit renewals report a lapse in command output and recorded activity", async () => {
+  await withClaimStore(async (dir) => {
+    const claim = ["task", "claim", "APP-1", "--lease", "30m"];
+    await runZinn(claim, dir, SESSION_A);
+    for (const command of [claim, ["task", "heartbeat", "APP-1"]]) {
+      const live = await runZinn(command, dir, SESSION_A);
+      expect(live.stdout).toContain("Claimed by worker");
+      backdateClaim(dir, HOUR_MS);
+      const resumed = await runZinn(command, dir, SESSION_A);
+      const row = claimRows(dir)[0]!;
+      expect(resumed.stdout).toContain("Resumed expired claim");
+      expect(resumed.stdout).toContain("worker");
+      expect(resumed.stdout).toContain(utcTime(row.renewed_at + row.lease_ms));
+    }
+
+    await runZinn(["task", "release", "APP-1"], dir, SESSION_A);
+    const history = await runZinn(["activity", "list", "--task", "APP-1", "--action", "claim_heartbeat"], dir);
+    const rows = history.stdout.trim().split("\n");
+    expect(rows.filter((line) => line.includes("renewed claim"))).toHaveLength(2);
+    const resumed = rows.filter((line) => line.includes("resumed expired claim"));
+    expect(resumed).toHaveLength(2);
+    const detail = await runZinn(["activity", "view", resumed[0]!.trim().split(/\s+/)[0]!], dir);
+    expect(detail.stdout).toContain("resumed expired claim");
+  });
+});
+
 test("ZINN-585: a second session replaces an expired claim and records the claim it replaced", async () => {
   await withClaimStore(async (dir) => {
     await runZinn(["task", "claim", "APP-1", "--lease", "30m"], dir, SESSION_A);

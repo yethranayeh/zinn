@@ -21,6 +21,7 @@ export type {
 export type {
   TaskWithKey,
   TaskChange,
+  TaskClaimChange,
   TaskClaim,
   TaskAttribution,
   TaskBlamedValue,

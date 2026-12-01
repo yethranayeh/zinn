@@ -628,6 +628,18 @@ function formatChangeSummary(
   return [formatDescriptionPreview(summary), removed].filter((part) => part.length > 0).join("; ");
 }
 
+function formatActivityAction(event: Activity) {
+  const previousExpiry = event.changes?.previous_expires_at;
+  const resumedExpiredClaim =
+    event.action === "claim_heartbeat" &&
+    typeof previousExpiry === "number" &&
+    previousExpiry <= event.created_at;
+
+  return resumedExpiredClaim
+    ? "resumed expired claim"
+    : (ACTION_LABELS[event.action] ?? event.action);
+}
+
 function formatActivityContent(entry: PresentedActivity) {
   const { event, navigation } = entry;
   const name = navigation.name ?? event.entity_id;
@@ -643,7 +655,7 @@ function formatActivityContent(entry: PresentedActivity) {
       : isMutableCurrentName
         ? " [current name]"
         : "";
-  const action = ACTION_LABELS[event.action] ?? event.action;
+  const action = formatActivityAction(event);
   const summary = formatChangeSummary(entry, { showsRemovedTasks: false, omitsIdentity: true });
   const lines = [
     `${entityType}${shortName}${marker} · ${action}${summary === "-" ? "" : `: ${summary}`}`,
@@ -769,7 +781,12 @@ export function formatActivityList(
     return [
       ...metadata,
       { text: formatNavigation(entry, { showsFullNames: true }) },
-      { text: entry.event.action },
+      {
+        text:
+          entry.event.action === "claim_heartbeat"
+            ? `${entry.event.action} (${formatActivityAction(entry.event)})`
+            : entry.event.action,
+      },
       { text: formatChangeSummary(entry) },
     ];
   });

@@ -130,6 +130,26 @@ test("ZINN-585: the holder's repeated claim renews with the new lease and keeps 
   });
 });
 
+for (const command of ["claim", "heartbeat"] as const) {
+  test.each([-1, 0, 1])(`ZINN-649: ${command} reports resumption at expiry offset %i ms`, (offset) => {
+    withClaimStore((taskKey) => {
+      const initial = task.claim({ taskKey, leaseMs: LEASE_MS }, agentA);
+      expect(initial.resumedExpiredClaim).toBe(false);
+      const expiry = initial.task.claim!.expires_at;
+      const now = at(expiry + offset);
+      const result = command === "heartbeat"
+        ? task.heartbeat(taskKey, agentA)
+        : task.claim({ taskKey, leaseMs: 2 * LEASE_MS }, agentA);
+
+      expect(result.resumedExpiredClaim).toBe(offset >= 0);
+      expect(result.task.claim).toMatchObject({ claimed_at: START, worked_at: START, renewed_at: now });
+      expect(claimActivity(taskKey).at(-1)).toMatchObject({
+        action: "claim_heartbeat", created_at: now, changes: { previous_expires_at: expiry },
+      });
+    });
+  });
+}
+
 test("ZINN-585: a claim replaces another holder's expired claim and records the replaced claim", () => {
   withClaimStore((taskKey) => {
     task.claim({ taskKey, leaseMs: LEASE_MS }, agentA);

@@ -71,6 +71,7 @@ export type KeyedTask = Task & { key: string };
 export type TaskWithKey = KeyedTask & { claim: TaskClaim | null };
 
 export type TaskChange = { task: TaskWithKey; changed: boolean };
+export type TaskClaimChange = TaskChange & { resumedExpiredClaim: boolean };
 
 export type KeyedTaskChange = { task: KeyedTask; changed: boolean };
 

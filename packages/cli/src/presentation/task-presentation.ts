@@ -130,7 +130,11 @@ function presentClaim(claim: TaskWithKey["claim"]): PresentedTask["claim"] {
 }
 
 /** Who holds the claim, and when its lease ends or ended when `showsExpiry` is set */
-function formatClaim(claim: NonNullable<PresentedTask["claim"]>, showsExpiry: boolean) {
+function formatClaim(
+  claim: NonNullable<PresentedTask["claim"]>,
+  showsExpiry: boolean,
+  resumedExpiredClaim = false,
+) {
   const holder = formatActorLabel(claim);
 
   if (!showsExpiry) {
@@ -138,6 +142,10 @@ function formatClaim(claim: NonNullable<PresentedTask["claim"]>, showsExpiry: bo
   }
 
   const expiresAt = formatLocalTime(claim.expires_at, { includesSeconds: true });
+  if (resumedExpiredClaim) {
+    return `Resumed expired claim by ${holder} until ${expiresAt}`;
+  }
+
   return claim.state === "live"
     ? `Claimed by ${holder} until ${expiresAt}`
     : `Claim by ${holder} expired at ${expiresAt}`;
@@ -170,6 +178,7 @@ export function formatTaskList(
     labelColorsByName?: ReadonlyMap<string, string>;
     /** Shows an expired claim too, and when each claim's lease ends */
     showsClaimDetail?: boolean;
+    resumedExpiredClaim?: boolean;
   } = {},
 ) {
   const labelColorsByName = options.labelColorsByName ?? getLabelColorsByName();
@@ -191,7 +200,7 @@ export function formatTaskList(
       const claim = presentedTask.claim;
       const showsClaim = claim != null && (claim.state === "live" || showsClaimDetail);
       const claimText = showsClaim
-        ? `${formatCellSeparator()}${formatClaim(claim, showsClaimDetail)}`
+        ? `${formatCellSeparator()}${formatClaim(claim, showsClaimDetail, options.resumedExpiredClaim)}`
         : "";
       const excerpts = presentedTask.matches?.map(formatSearchExcerpt).join("") ?? "";
 
