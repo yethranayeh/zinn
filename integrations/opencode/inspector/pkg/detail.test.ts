@@ -42,6 +42,19 @@ test("leaves out sections with nothing to show", () => {
   expect(planSections(sections, empty, 100).map((entry) => entry.section.id)).not.toContain("relations");
 });
 
+test("brings back dropped sections that fit after a lower rank shortens", () => {
+  // A long description: 30 rows in full, 2 in short.
+  const long = (section: ViewSection, form: "full" | "short") =>
+    section.id === "description" ? (form === "short" ? 2 : 30) : measure(section, form);
+  expect(ids(planSections(sections, long, 20))).toEqual([
+    "task:full",
+    "description:short",
+    "relations:full",
+    "comments:full",
+    "times:full",
+  ]);
+});
+
 test("gives way by rank: the highest rank shortens or drops first, and the task stays", () => {
   expect(ids(planSections(sections, measure, 16))).toEqual([
     "task:full",
@@ -85,9 +98,10 @@ test("drops task items by rank, later items first among equals, and keeps rank 0
   expect(roles(5)).toEqual(["key", "status", "column"]);
 });
 
-test("counts wrapped rows per line", () => {
+test("counts wrapped rows per line by terminal width", () => {
   expect(wrappedRows("abcdef", 3)).toBe(2);
   expect(wrappedRows("ab\n\ncd", 3)).toBe(3);
+  expect(wrappedRows("漢字漢", 4)).toBe(2);
 });
 
 test("the short description is the first block of nonblank lines", () => {

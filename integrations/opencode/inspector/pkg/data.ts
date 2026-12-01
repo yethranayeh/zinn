@@ -319,6 +319,7 @@ export function parseRelations(value: unknown): Relation[] {
         key,
         title: asString(task["title"]) ?? "",
         status: asString(task["status"]) ?? "",
+        column: asString(task["column"]) ?? "",
       },
     });
   }
@@ -369,7 +370,8 @@ export function parseTaskDetail(raw: string): Loaded<TaskDetail> {
       title,
       status: asString(data["status"]) ?? "",
       column: asString(data["column"]) ?? "",
-      priority: asString(data["priority"]) ?? null,
+      // The CLI shows an empty stored priority like a missing one.
+      priority: asString(data["priority"]) || null,
       dueAt: asFiniteNumber(data["due_at"]),
       labels: asStringArray(data["labels"]),
       claim: parseClaim(claim),

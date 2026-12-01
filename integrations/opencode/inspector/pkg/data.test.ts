@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import cliPackageJson from "../../../../packages/cli/package.json" with { type: "json" };
 import inspectorPackageJson from "../package.json" with { type: "json" };
-import { activeTaskMap, parseTaskList, runZinn, zinnErrorReason } from "./data.ts";
+import { activeTaskMap, parseTaskDetail, parseTaskList, runZinn, zinnErrorReason } from "./data.ts";
 
 const CLI_CLIENT = `zinn-cli/${cliPackageJson.version}`;
 const INSPECTOR_CLIENT = `zinn-opencode:inspector/${inspectorPackageJson.version}`;
@@ -312,4 +312,23 @@ test("a refused heartbeat carries its reason on the result", async () => {
     expect(result.code).toBe("conflict");
     expect(result.reason).toBe("not_claimed");
   }
+});
+
+test("task detail reads an empty stored priority as none and keeps each relation's column", () => {
+  const parsed = parseTaskDetail(
+    JSON.stringify({
+      key: "APP-1",
+      title: "Detail",
+      priority: "",
+      relations: [{ type: "related", direction: null, task: { key: "APP-2", title: "Other", status: "Archived", column: "Done" } }],
+      comments: [{ key: "APP-1#1", text: "Hello", created_at: 1 }],
+    }),
+  );
+  expect(parsed.ok).toBe(true);
+  if (!parsed.ok) {
+    return;
+  }
+  expect(parsed.value.priority).toBeNull();
+  expect(parsed.value.relations[0]).toMatchObject({ direction: null, task: { column: "Done", status: "Archived" } });
+  expect(parsed.value.comments.map((comment) => comment.key)).toEqual(["APP-1#1"]);
 });

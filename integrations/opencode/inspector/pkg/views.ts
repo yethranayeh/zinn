@@ -175,7 +175,7 @@ export function parseViews(raw: string): ViewsState {
 let viewsCache: Promise<ViewsState> | undefined;
 /**
  * Reads the description on the first task detail the person opens and keeps it for this process.
- * Only a readable description is kept, so a CLI update takes effect at the next opening.
+ * An unreadable or incompatible result is not kept, so the next opening reads again.
  */
 export function loadViews(): Promise<ViewsState> {
   if (viewsCache === undefined) {

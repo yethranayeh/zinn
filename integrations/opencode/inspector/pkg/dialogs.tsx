@@ -18,7 +18,7 @@ import {
 import { useTerminalDimensions } from "@opentui/solid";
 
 import { labelColors, loadDetail, log } from "./data.ts";
-import { claimText, formatLocalTime, planItems, planSections, wrappedRows } from "./detail.ts";
+import { claimText, formatLocalTime, planItems, planSections, textWidth, wrappedRows } from "./detail.ts";
 import { pickerOptions } from "./picker.ts";
 import { taskPriorityCell } from "./presentation.ts";
 import { firstParagraph, truncate } from "./rows.ts";
@@ -57,7 +57,8 @@ export function RelationLine(props: {
   onOpen: (key: string) => void;
 }): JSX.Element {
   const theme = () => inspectorTheme(props.ctx);
-  const navigable = () => props.relation.task.status !== "Archived";
+  const archived = () => props.relation.task.status === "Archived";
+  const navigable = () => !archived();
   const [hovered, setHovered] = createSignal(false);
 
   return (
@@ -77,7 +78,8 @@ export function RelationLine(props: {
         <span style={{ fg: navigable() ? theme().accent : theme().textMuted }}>
           {props.relation.task.key}
         </span>
-        {` ${truncate(props.relation.task.title, 40)}`}
+        {` ${props.relation.task.column} ${truncate(props.relation.task.title, 40)}`}
+        {archived() ? `${META_SEPARATOR}Archived` : ""}
       </text>
     </box>
   );
@@ -142,8 +144,10 @@ function measureSection(
       return form === "short"
         ? block(1)
         : block(detail.comments.reduce((rows, comment) => rows + wrappedRows(commentLine(comment), columns), 0));
-    case "times":
-      return timesText(detail, section) === "" ? 0 : 2;
+    case "times": {
+      const text = timesText(detail, section);
+      return text === "" ? 0 : 1 + wrappedRows(text, columns);
+    }
     default:
       return 0;
   }
@@ -231,6 +235,10 @@ export function Detail(props: {
       return;
     }
     lastIdleID = turn.id;
+    // An incompatible CLI stays so until the person opens a task again, so a turn end does not re-read it.
+    if (untrack(() => state()).kind === "incompatible") {
+      return;
+    }
     setReloadDue((count) => count + 1);
   });
 
@@ -282,7 +290,7 @@ export function Detail(props: {
     };
     const items = planItems(
       section.items.filter((item) => item.role !== "title"),
-      (item: ViewItem) => Array.from(texts[item.role] ?? "").length,
+      (item: ViewItem) => textWidth(texts[item.role] ?? ""),
       columns() * META_ROWS,
       META_SEPARATOR.length,
     );

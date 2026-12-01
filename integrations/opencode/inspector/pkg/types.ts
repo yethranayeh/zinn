@@ -28,6 +28,7 @@ export type Relation = {
     key: string;
     title: string;
     status: string;
+    column: string;
   };
 };
 export type TaskComment = {

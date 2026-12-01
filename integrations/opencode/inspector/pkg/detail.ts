@@ -8,18 +8,23 @@ export type PlannedSection = { section: ViewSection; form: DetailForm };
 /** Rows a section takes in a form, 0 when it has nothing to show. A section without a short form is measured full. */
 export type MeasureSection = (section: ViewSection, form: DetailForm) => number;
 
+/** Terminal columns a line takes, counting wide characters twice. */
+export function textWidth(text: string): number {
+  return Bun.stringWidth(text);
+}
 /** Rows a text takes when each line wraps at `columns`. */
 export function wrappedRows(text: string, columns: number): number {
   const width = Math.max(1, columns);
   return text
     .split("\n")
-    .reduce((rows, line) => rows + Math.max(1, Math.ceil(Array.from(line).length / width)), 0);
+    .reduce((rows, line) => rows + Math.max(1, Math.ceil(textWidth(line) / width)), 0);
 }
 
 /**
  * The sections to draw, in the description's order. While they take more than `rows`, the
  * highest rank gives way first: a section with a short form switches to it, then the section drops.
- * Rank 0 always stays. Sections shown only on request stay out unless their id is requested.
+ * Rank 0 always stays. Rows left over go back lowest rank first, to shortened or dropped sections.
+ * Sections shown only on request stay out unless their id is requested.
  */
 export function planSections(
   sections: readonly ViewSection[],
@@ -36,11 +41,13 @@ export function planSections(
     .filter((rank) => rank > 0)
     .sort((a, b) => b - a);
 
+  const shown = plan.slice();
+  const dropped: PlannedSection[] = [];
   for (const rank of ranks) {
     const atRank = plan.filter((entry) => entry.section.rank === rank).reverse();
     for (const entry of atRank) {
       if (total() <= rows) {
-        return plan;
+        break;
       }
       if (entry.section.short !== undefined && entry.form === "full") {
         entry.form = "short";
@@ -48,9 +55,26 @@ export function planSections(
     }
     for (const entry of atRank) {
       if (total() <= rows) {
-        return plan;
+        break;
       }
       plan = plan.filter((kept) => kept !== entry);
+      dropped.push(entry);
+    }
+  }
+
+  // Spare rows go back to the lowest rank first: a shortened section grows, a dropped one returns.
+  const byRank = (a: PlannedSection, b: PlannedSection) =>
+    a.section.rank - b.section.rank || shown.indexOf(a) - shown.indexOf(b);
+  const candidates = shown.filter((entry) => dropped.includes(entry) || entry.form === "short").sort(byRank);
+  for (const entry of candidates) {
+    const isDropped = !plan.includes(entry);
+    const used = isDropped ? 0 : measure(entry.section, entry.form);
+    const forms: DetailForm[] =
+      isDropped && entry.section.short !== undefined ? ["full", "short"] : ["full"];
+    const fitting = forms.find((form) => total() - used + measure(entry.section, form) <= rows);
+    if (fitting !== undefined) {
+      entry.form = fitting;
+      plan = shown.filter((candidate) => candidate === entry || plan.includes(candidate));
     }
   }
   return plan;
