@@ -26,9 +26,12 @@ test("activity text keeps full task identities when a long reused key needs disa
   };
   const text = formatActivityList([{ event, displayId: "019abcdf", removedTasks: [],
     navigation: { name: `${"A".repeat(100)}-1`, status: "deleted", distinguishesTaskId: true } }]);
-  expect(text).toContain(event.entity_id);
-  expect(text).toContain("deleted");
-  expect(text).toContain("archive");
+  const [row, fullKey, taskId] = text.split("\n");
+  const entityColumn = row!.indexOf("A".repeat(23));
+  expect(entityColumn).toBeGreaterThan(0);
+  expect(fullKey!.indexOf("Full task key:")).toBe(entityColumn);
+  expect(taskId!.indexOf(`Task ID: ${event.entity_id}`)).toBe(entityColumn);
+  expect(row).toEndWith("… [deleted] | archived");
 });
 
 test("activity details keep explicit empty containers distinct from null changes", () => {
@@ -44,8 +47,11 @@ test("activity details keep explicit empty containers distinct from null changes
   const text = formatActivityList([entry], { showsDetails: true });
   expect(text).toContain("labels:\n[]");
   expect(text).toContain("column:\n{}");
-  expect(formatActivityList([{ ...entry, event: { ...event, changes: null } }], { showsDetails: true }))
-    .toContain("Changes:\nnull");
+  const withoutChanges = formatActivityList(
+    [{ ...entry, event: { ...event, changes: null } }], { showsDetails: true },
+  );
+  expect(withoutChanges.split("\n")[0]).toEndWith(" | create | -");
+  expect(withoutChanges).toContain("Changes:\nnull");
 });
 
 test("task rows for a shared key mark only deleted tasks and keep every task ID", () => {
@@ -67,7 +73,7 @@ test("task rows for a shared key mark only deleted tasks and keep every task ID"
       navigation: { name: "APP-1", status: identity.status, distinguishesTaskId: true },
     };
     const text = formatActivityList([entry]);
-    expect(text.split("\n")[0]!.split(" · ")[0]!.includes("deleted")).toBe(identity.status === "deleted");
+    expect(text.split("\n")[0]!.split(" | ")[4]!.includes("deleted")).toBe(identity.status === "deleted");
     expect(text).toContain(identity.id);
   }
 });
@@ -85,9 +91,9 @@ test("project deletion keeps its project and removed-task identities visible", (
     navigation: { name: "APP", status: "deleted" },
     removedTasks: [{ id: "old-task", key: "APP-1", title: "Old task", status: "deleted" }],
   }]);
-  expect(text.split("\n")[0]!.split(" · ")[0]).toContain("deleted");
-  expect(text).toContain("APP-1");
-  expect(text).toContain("old-task");
+  const [row, removedTask] = text.split("\n");
+  expect(row!.split(" | ")[4]).toBe("project APP [deleted]");
+  expect(removedTask!.indexOf("removed APP-1 (old-task)")).toBe(row!.indexOf("project APP"));
 });
 
 test("long entity identities do not pad neighboring activity descriptions", () => {
@@ -107,7 +113,7 @@ test("long entity identities do not pad neighboring activity descriptions", () =
   const alone = formatActivityList([short]);
   const together = formatActivityList([short, outlier]);
   expect(together.split("\n")[0]).toBe(alone);
-  expect(alone).toContain("APP-1 · archived");
+  expect(alone).toEndWith(" | APP-1 | archived");
   expect(alone).not.toContain("[archived]");
   expect(together).toContain(`Full project key: ${longKey}`);
   const contentColumn = alone.indexOf("APP-1");

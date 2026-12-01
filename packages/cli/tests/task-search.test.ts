@@ -10,7 +10,8 @@ test("task search adds text excerpts and keeps the ordinary JSON task list", asy
     await run("project", "create", "FIND");
     await run("task", "create", "FIND", "--title", "Refine the numbers", "--description", "Quarterly quota", "--priority", "high");
     await run("task", "create", "FIND", "--title", "Unrelated");
-    await run("task", "comment", "create", "FIND-2", "--text", "Blocked on refinement tools");
+    const comment = "Blocked on\u007f refinement tools";
+    expect((await run("task", "comment", "create", "FIND-2", "--text", comment)).code).toBe(0);
 
     const result = await run("task", "search", "REFIN");
     expect(result.code).toBe(0);
@@ -18,12 +19,13 @@ test("task search adds text excerpts and keeps the ordinary JSON task list", asy
     expect(result.stdout).toContain("FIND-1 | Backlog | H | Refine the numbers");
     expect(result.stdout).toContain("Title | Refine the numbers");
     expect(result.stdout).toContain("FIND-2 | Backlog | - | Unrelated");
-    expect(result.stdout).toContain("Comment FIND-2#1 | Blocked on refinement tools");
+    expect(result.stdout).toContain("Comment FIND-2#1 | Blocked on? refinement tools");
+    expect(result.stdout).not.toContain("\u007f");
     expect(result.stdout).toBe(stripVTControlCharacters(result.stdout));
 
     const colored = await runZinn(["task", "search", "REFIN"], dir, { FORCE_COLOR: "1" });
     expect(stripVTControlCharacters(colored.stdout)).toBe(result.stdout);
-    expect(colored.stdout).toMatch(/on (?:\x1b\[[\d;]+m)+refinement\x1b\[/);
+    expect(colored.stdout).toMatch(/on\? (?:\x1b\[[\d;]+m)+refinement\x1b\[/);
 
     const noColor = await runZinn(["task", "search", "REFIN"], dir, { NO_COLOR: "1" });
     expect(noColor.stdout).toBe(result.stdout);
@@ -38,6 +40,11 @@ test("task search adds text excerpts and keeps the ordinary JSON task list", asy
       { field: "title", snippet: "Refine the numbers", highlights: [[0, 6]] },
       { field: "description", snippet: "Quarterly quota", highlights: [[10, 15]] },
     ] }]);
+    const withComment = await run("task", "search", "REFIN", "--json", "--with-matches");
+    expect(withComment.code).toBe(0);
+    expect(JSON.parse(withComment.stdout)).toContainEqual({ ...listed[1], matches: [
+      { field: "comment", comment_key: "FIND-2#1", snippet: comment, highlights: [[12, 22]] },
+    ] });
   });
 });
 

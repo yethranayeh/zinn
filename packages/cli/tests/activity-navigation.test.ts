@@ -72,7 +72,7 @@ async function withNavigationFixture(
         const [first, ...continuation] = block.split("\n");
         const event = events[index]!;
         expect(event.id.startsWith(first!.split(" ")[0]!)).toBe(true);
-        return { event, identity: first!.split(" · ")[0]!, continuation };
+        return { event, identity: first!.split(" | ")[4]!, continuation };
       });
     };
     await run({ ids, rows });

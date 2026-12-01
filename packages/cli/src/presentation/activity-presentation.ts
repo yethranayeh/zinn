@@ -14,7 +14,7 @@ import {
   timestampSchema,
 } from "@zinn-dev/core";
 import { formatDescriptionPreview } from "./description-presentation.js";
-import { formatRows } from "./row-layout.js";
+import { CELL_SEPARATOR, formatRows } from "./row-layout.js";
 import { formatSection } from "./section.js";
 import { formatLocalTime } from "./time.js";
 
@@ -553,76 +553,83 @@ function formatChangeSummary(
 ) {
   const { event } = entry;
   const changes = event.changes;
-  let summary = "-";
+  let summary = "";
 
   if (changes !== null) {
-    summary =
-      Object.entries(changes)
-        .map(([field, value]) => {
-          const isSnapshot = event.action === "create" || event.action === "delete";
-          if (isSnapshot && value === null) {
+    summary = Object.entries(changes)
+      .map(([field, value]) => {
+        const isSnapshot = event.action === "create" || event.action === "delete";
+        if (isSnapshot && value === null) {
+          return null;
+        }
+
+        if (CLAIM_ACTIONS.has(event.action)) {
+          const claimSummary = summarizeClaimChange(changes, field, value);
+          if (claimSummary !== undefined) {
+            return claimSummary;
+          }
+        }
+
+        const repeatsIdentity =
+          options.omitsIdentity &&
+          isSnapshot &&
+          (field === "key" || field === "name") &&
+          value === entry.navigation.name;
+        if (repeatsIdentity) {
+          return null;
+        }
+
+        if (!RECORDED_FIELDS.has(field)) {
+          return `${field}: ${JSON.stringify(value)}`;
+        }
+
+        if (field === "description") {
+          return event.action === "edit" ? "description changed" : "description recorded";
+        }
+
+        if (field === "title" && options.omitsIdentity && isSnapshot) {
+          return summarizeValue(value);
+        }
+
+        if (field === "due_at") {
+          return isRecordedChangePair(event, value)
+            ? `${field}: ${formatDeadline(value[0])} -> ${formatDeadline(value[1])}`
+            : `${field}: ${formatDeadline(value)}`;
+        }
+
+        if (isRecordedChangePair(event, value)) {
+          return `${field}: ${summarizeValue(value[0])} -> ${summarizeValue(value[1])}`;
+        }
+
+        if (Array.isArray(value)) {
+          if (field === "labels" && value.length === 0) {
             return null;
           }
+          return `${field}: ${value.length}`;
+        }
 
-          if (CLAIM_ACTIONS.has(event.action)) {
-            const claimSummary = summarizeClaimChange(changes, field, value);
-            if (claimSummary !== undefined) {
-              return claimSummary;
-            }
-          }
+        if (field === "labels" && isRecord(value)) {
+          const additions =
+            Array.isArray(value.added) && value.added.length > 0
+              ? `added labels ${value.added.map(summarizeValue).join(", ")}`
+              : "";
+          const removals =
+            Array.isArray(value.removed) && value.removed.length > 0
+              ? `removed labels ${value.removed.map(summarizeValue).join(", ")}`
+              : "";
+          return (
+            [additions, removals].filter((part) => part.length > 0).join("; ") ||
+            `labels: ${JSON.stringify(value)}`
+          );
+        }
 
-          const repeatsIdentity =
-            options.omitsIdentity &&
-            isSnapshot &&
-            (field === "key" || field === "name") &&
-            value === entry.navigation.name;
-          if (repeatsIdentity) {
-            return null;
-          }
-          if (!RECORDED_FIELDS.has(field)) {
-            return `${field}: ${JSON.stringify(value)}`;
-          }
-          if (field === "description") {
-            return event.action === "edit" ? "description changed" : "description recorded";
-          }
-          if (field === "title" && options.omitsIdentity && isSnapshot) {
-            return summarizeValue(value);
-          }
-          if (field === "due_at") {
-            return isRecordedChangePair(event, value)
-              ? `${field}: ${formatDeadline(value[0])} → ${formatDeadline(value[1])}`
-              : `${field}: ${formatDeadline(value)}`;
-          }
-          if (isRecordedChangePair(event, value)) {
-            return `${field}: ${summarizeValue(value[0])} → ${summarizeValue(value[1])}`;
-          }
-          if (Array.isArray(value)) {
-            if (field === "labels" && value.length === 0) {
-              return null;
-            }
-            return `${field}: ${value.length}`;
-          }
-          if (field === "labels" && isRecord(value)) {
-            const additions =
-              Array.isArray(value.added) && value.added.length > 0
-                ? `added labels ${value.added.map(summarizeValue).join(", ")}`
-                : "";
-            const removals =
-              Array.isArray(value.removed) && value.removed.length > 0
-                ? `removed labels ${value.removed.map(summarizeValue).join(", ")}`
-                : "";
-            return (
-              [additions, removals].filter((part) => part.length > 0).join("; ") ||
-              `labels: ${JSON.stringify(value)}`
-            );
-          }
-          if (field === "comment" && isRecord(value)) {
-            return `comment ${summarizeValue(value)}${typeof value.text === "string" ? `: ${value.text}` : ""}`;
-          }
-          return `${field}: ${summarizeValue(value)}`;
-        })
-        .filter((part) => part !== null)
-        .join("; ") || "-";
+        if (field === "comment" && isRecord(value)) {
+          return `${summarizeValue(value)}${typeof value.text === "string" ? `: ${value.text}` : ""}`;
+        }
+        return `${field}: ${summarizeValue(value)}`;
+      })
+      .filter((part) => part !== null)
+      .join("; ");
   }
   const removed = options.showsRemovedTasks === false ? "" : formatRemovedTasks(entry).join("; ");
   return [formatDescriptionPreview(summary), removed].filter((part) => part.length > 0).join("; ");
@@ -657,9 +664,12 @@ function formatActivityContent(entry: PresentedActivity) {
         : "";
   const action = formatActivityAction(event);
   const summary = formatChangeSummary(entry, { showsRemovedTasks: false, omitsIdentity: true });
-  const lines = [
-    `${entityType}${shortName}${marker} · ${action}${summary === "-" ? "" : `: ${summary}`}`,
-  ];
+  // Keep the content cells together so only metadata aligns across rows.
+  const cells = [`${entityType}${shortName}${marker}`, action];
+  if (summary.length > 0) {
+    cells.push(summary);
+  }
+  const lines = [cells.join(CELL_SEPARATOR)];
 
   if (shortName !== name) {
     const nameLabel =
@@ -787,7 +797,7 @@ export function formatActivityList(
             ? `${entry.event.action} (${formatActivityAction(entry.event)})`
             : entry.event.action,
       },
-      { text: formatChangeSummary(entry) },
+      { text: formatChangeSummary(entry) || "-" },
     ];
   });
   if (!options.showsDetails) {

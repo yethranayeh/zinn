@@ -157,7 +157,7 @@ function formatSearchExcerpt(match: TaskSearchMatch) {
   const source =
     match.field === "comment" ? `Comment ${match.comment_key}` : SEARCH_SOURCE_LABELS[match.field];
   // Render stored control characters without interpreting them as terminal commands
-  const points = Array.from(match.snippet.replace(/\p{Cc}/gu, "�"));
+  const points = Array.from(match.snippet.replace(/\p{Cc}/gu, "?"));
   let snippet = "";
   let offset = 0;
   for (const [start, end] of match.highlights) {

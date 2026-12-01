@@ -124,6 +124,11 @@ test("task view prints the task row followed by Description, Relations, and Comm
       ].join("\n"),
     );
 
+    const history = await run("task", "view", "MDR-1", "--history");
+    expect(history.code, history.stderr).toBe(0);
+    expect(history.stdout).toContain("MDR-1 | moved | column: Backlog -> Doing");
+    expect(history.stdout).toContain("MDR-1 | added comment | MDR-1#1: Ready for review");
+
     expect(JSON.parse((await run("task", "view", "MDR-1", "--json")).stdout)).toEqual({
       id: expect.any(String),
       project_id: expect.any(String),

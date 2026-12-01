@@ -7,7 +7,7 @@ import { errorDocumentSchema } from "../src/errors";
 import { resultSchemas } from "../src/result-schemas";
 import { TASK_CLAIM_VERSION } from "../../core/src/migrations/task-claim";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
-import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import { CLI_PATH, DIM_SEPARATOR, runProcessAsync, runZinn, runZinnInTerminal, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -159,10 +159,15 @@ test("ZINN-649: explicit renewals report a lapse in command output and recorded 
     const history = await runZinn(["activity", "list", "--task", "APP-1", "--action", "claim_heartbeat"], dir);
     const rows = history.stdout.trim().split("\n");
     expect(rows.filter((line) => line.includes("renewed claim"))).toHaveLength(2);
-    const resumed = rows.filter((line) => line.includes("resumed expired claim"));
+    const resumed = rows.filter((line) => line.includes("APP-1 | resumed expired claim | "));
     expect(resumed).toHaveLength(2);
-    const detail = await runZinn(["activity", "view", resumed[0]!.trim().split(/\s+/)[0]!], dir);
-    expect(detail.stdout).toContain("resumed expired claim");
+    const args = ["activity", "view", resumed[0]!.trim().split(/\s+/)[0]!];
+    const action = "claim_heartbeat (resumed expired claim)";
+    const detail = await runZinn(args, dir);
+    expect(detail.stdout.split("\n")[0]).toContain(` | ${action} | `);
+    const terminal = await runZinnInTerminal(args, dir, { FORCE_COLOR: "1" }, 160);
+    expect(terminal.code).toBe(0);
+    expect(terminal.output.split("\n")[0]).toContain(`${DIM_SEPARATOR}${action}${DIM_SEPARATOR}`);
   });
 });
 

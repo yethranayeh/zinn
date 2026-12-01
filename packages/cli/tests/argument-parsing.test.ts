@@ -108,6 +108,40 @@ test("the table of command words has an entry for every route command and no oth
   expect(Object.keys(commandWords).sort()).toEqual([...routeCommands].sort());
 });
 
+test("read commands print only ASCII and ellipses when piped with ASCII data", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    const setup = [
+      ["project", "create", "SHOP"],
+      ["label", "create", "bug"],
+      ["task", "create", "SHOP", "--title", "Refine the numbers", "--label", "bug"],
+      ["task", "create", "SHOP", "--title", "Check the totals"],
+      ["task", "comment", "create", "SHOP-1", "--text", "Ready for review"],
+      ["task", "relation", "create", "SHOP-1", "SHOP-2", "--type", "related"],
+      ["task", "move", "SHOP-1", "Doing"],
+    ];
+    for (const args of setup) {
+      const result = await runZinn(args, dir);
+      expect(result.code, result.stderr).toBe(0);
+    }
+    const moved = await runZinn(["activity", "list", "--action", "move", "--json"], dir);
+    expect(moved.code, moved.stderr).toBe(0);
+    const [{ id: moveId }] = JSON.parse(moved.stdout);
+    const fixtureWords: Record<string, Array<string>> = {
+      "activity view": [moveId],
+      "task view": ["SHOP-1", "--history"],
+    };
+
+    const readCommands = parseRoutes(routes).filter(({ effects }) => effects.domain === "read");
+    for (const { command } of readCommands) {
+      const words = fixtureWords[command] ?? commandWords[command]!.words;
+      const result = await runZinn([...command.split(" "), ...words], dir);
+      expect(result.code, `${command}: ${result.stderr}`).toBe(0);
+      expect(result.stdout.trim(), command).not.toBe("");
+      expect(`${result.stdout}${result.stderr}`, command).not.toMatch(/[^\x00-\x7f…]/u);
+    }
+  });
+});
+
 test("every command rejects an extra word, naming it with the usage line, before it opens the database", async () => {
   await withIsolatedZinnDir(async (dir) => {
     for (const [command, { words, repeats }] of Object.entries(commandWords)) {

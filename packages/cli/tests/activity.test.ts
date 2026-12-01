@@ -169,7 +169,7 @@ test("activity JSON preserves full matching records, parsed payloads and determi
     expect(text).toContain("order");
     expect(text).toContain("column");
     expect(text).toContain("Entity ID: 11111111-1234-7000-8000-123456abcdef");
-    const identityOf = (name: string) => text.split("\n").find((line) => line.includes(name))!.split(" · ")[0];
+    const identityOf = (name: string) => text.split("\n").find((line) => line.includes(name))!.split(" | ")[4];
     expect(identityOf("project OLD")).toContain("deleted");
     expect(identityOf("label Old label")).toContain("deleted");
     expect(identityOf("column 1111")).toContain("deleted");
@@ -509,7 +509,7 @@ test("activity task-filtered prefixes remain globally unique even outside the fi
     const filtered = await runZinn(["activity", "list", "--task", "app-1", "--limit", "1"], directory);
     expect(filtered.code).toBe(0);
     expect(filtered.stdout.split(" | ")[0]).toBe(first);
-    expect(filtered.stdout).toContain("APP-1 · edited");
+    expect(filtered.stdout).toContain("APP-1 | edited");
     expect(filtered.stdout).not.toContain("[current]");
     expect(filtered.stdout).not.toContain(second);
     const ambiguous = await runZinn(["activity", "view", "abcdef12", "--json"], directory);
@@ -682,11 +682,11 @@ test("activity recovers deleted and reused task lifetimes, retaining the origina
     expect(new Set(events.filter((event) => event.entity_type === "task").map((event) => event.entity_id))).toEqual(new Set([oldTaskId, newTaskId]));
     const text = (await run("activity", "list", "--task", "APP-1", "--show-deleted")).stdout;
     const projectDeletionRow = text.split("\n").find((line) => line.includes("project APP"))!;
-    expect(projectDeletionRow.split(" · ")[0]).toContain("deleted");
+    expect(projectDeletionRow.split(" | ")[4]).toContain("deleted");
     expect(text).toContain(newTaskId);
     expect(text).toContain(`removed APP-1 (${oldTaskId})`);
     const limited = (await run("activity", "list", "--task", "APP-1", "--show-deleted", "--limit", "1")).stdout;
-    expect(limited.split("\n")[0]!.split(" · ")[0]).not.toContain("deleted");
+    expect(limited.split("\n")[0]!.split(" | ")[4]).not.toContain("deleted");
     expect(limited).toContain(newTaskId);
     expect(limited).not.toContain(oldTaskId);
     expect(JSON.parse((await run("activity", "list", "--task", "APP-99", "--show-deleted", "--json")).stdout)).toEqual([]);
@@ -717,7 +717,7 @@ test("activity marks deleted lifetimes of a reused key and keeps every task ID",
     const lines = (await run("activity", "list", "--task", "APP-1", "--show-deleted")).stdout.split("\n");
     const taskRowIds = (isDeleted: boolean) =>
       new Set(lines.flatMap((line, index) => {
-        const identity = line.split(" · ")[0]!;
+        const identity = line.split(" | ")[4] ?? "";
         const isTaskRow = identity.includes("APP-1") && !identity.includes("project APP");
         return isTaskRow && identity.includes("deleted") === isDeleted
           ? taskIds.filter((id) => lines[index + 1]?.includes(id))
@@ -737,7 +737,7 @@ test("activity finds explicit task deletions and deletion-only historical snapsh
     expect(explicit.code).toBe(0);
     const explicitRows = explicit.stdout.trimEnd().split("\n");
     expect(explicitRows).toHaveLength(2);
-    expect(explicitRows.every((row) => row.split(" · ")[0]!.includes("deleted"))).toBe(true);
+    expect(explicitRows.every((row) => row.split(" | ")[4]!.includes("deleted"))).toBe(true);
     expect(explicit.stdout).toContain("Delete me");
     const [snapshot] = await seedRecordedActivity(directory, [{ id: "abcdef12-1234-7000-8000-123456abcdef", entity_type: "project", action: "delete",
       changes: { key: "GONE", tasks: [{ id: "old-task", key: "GONE-2", title: "Snapshot only" }] } }]);
@@ -781,6 +781,7 @@ test("activity views preserve recorded text, actor/entity identity, unknown fiel
       changes: { title: ["Old title", "New title"], description: [oldText, newText], future: { text: "Unknown\ntext", values: [null, 2] } } }]);
     const view = await runZinn(["activity", "view", "abcdef12"], directory, { TZ: "Europe/Berlin" });
     expect(view.code).toBe(0);
+    expect(view.stdout.split("\n")[0]).toContain(" | edit | title: Old title -> New title");
     expect(view.stdout).toContain(id);
     expect(view.stdout).toContain(event!.entity_id);
     expect(view.stdout).toContain("Test Agent");
@@ -793,12 +794,15 @@ test("activity views preserve recorded text, actor/entity identity, unknown fiel
     expect(view.stdout).toContain('"future"');
     expect(view.stdout).toContain('"Unknown\\ntext"');
     const listed = (await runZinn(["activity", "list"], directory)).stdout;
+    expect(listed).toContain(" | edited | title: Old title -> New title");
     expect(listed).toContain("description changed");
     expect(listed).not.toContain(oldText);
     expect(JSON.parse((await runZinn(["activity", "view", id, "--json"], directory)).stdout)).toEqual({ ...event, task_key: null });
     const [commentEvent] = await seedRecordedActivity(directory, [{ id: "fedcba98-1234-7000-8000-123456abcdef", action: "comment_create",
       changes: { comment: { id: "old-comment", key: "APP-1#1", text: oldText } } }]);
-    expect((await runZinn(["activity", "view", commentEvent!.id], directory)).stdout).toContain(oldText);
+    const viewedComment = (await runZinn(["activity", "view", commentEvent!.id], directory)).stdout;
+    expect(viewedComment.split("\n")[0]).toEndWith(" | comment_create | APP-1#1: Before Second line");
+    expect(viewedComment).toContain(oldText);
   });
 });
 
