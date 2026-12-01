@@ -52,6 +52,22 @@ test.serial("task delete keeps the task when confirmation is declined", async ()
   });
 });
 
+test.serial("--plain keeps terminal confirmation interactive", async () => {
+  await withIsolatedZinnDir(async (testDir) => {
+    await runZinn(["project", "create", "KEEP"], testDir);
+    await runZinn(["task", "create", "KEEP", "--title", "surviving task"], testDir);
+
+    const declined = await runCliInTerminal(["task", "delete", "KEEP-1", "--plain"], {
+      env: { ...TEST_ENVIRONMENT, ZINN_DIR: testDir, FORCE_COLOR: "1" },
+      cwd: testDir,
+      input: "n\n",
+    });
+    expect(declined.code).toBe(0);
+    expect(declined.output).toContain("[y/N]");
+    expect((await runZinn(["task", "list", "KEEP"], testDir)).stdout).toContain("KEEP-1");
+  });
+});
+
 test("task delete requires a valid existing task key", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     expect((await runZinn(["task", "delete"], testDir)).stderr).toContain("Usage: zinn task delete");

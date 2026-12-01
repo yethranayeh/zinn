@@ -102,21 +102,18 @@ export const archiveConstraint = {
   members: ["option:archived", "option:all"],
 } as const satisfies InputConstraint;
 
-export const routerOptionNames = { json: "json" } as const;
+export const routerOptionNames = { json: "json", plain: "plain" } as const;
 export const routerOptions = {
   [routerOptionNames.json]: { type: "boolean" },
+  [routerOptionNames.plain]: { type: "boolean" },
 } as const;
 export const helpSpellings: readonly string[] = ["-h", "--help"];
 export const versionSpellings: readonly string[] = ["-v", "--version"];
 export const OPTION_SEPARATOR = "--";
 
-export function isJsonFlag(flag: string) {
-  return flag === `--${routerOptionNames.json}`;
-}
-
 /** A flag the router reads wherever it appears before --, for every command. */
 export function isRouterFlag(flag: string) {
-  return isJsonFlag(flag);
+  return flag.startsWith("--") && Object.hasOwn(routerOptions, flag.slice(2));
 }
 
 export function isHelpFlag(flag: string) {

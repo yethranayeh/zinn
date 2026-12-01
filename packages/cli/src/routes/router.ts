@@ -42,7 +42,7 @@ function getIsRunnable(obj: any): obj is Command {
   return Object.hasOwn(obj, "run");
 }
 
-// --json can be given once, like a command's own flags.
+// Each router flag can be given once, like a command's own singular flags.
 function validateRouterFlags(routableArgs: Array<string>) {
   const { tokens } = parseArgs({
     args: routableArgs.filter(isRouterFlag),
@@ -129,6 +129,7 @@ Options:
   ${helpSpellings.join(", ")}  Show help
   ${versionSpellings.join(", ")}  Show version
   --json      Print command output as JSON
+  --plain     Print text as if piped, without color
 
 Commands:
 ${formatCommands(parsedRoutes, "")}
@@ -281,7 +282,7 @@ async function route(
   beforeRun?: (command: ParsedRoute) => void | Promise<void>,
 ) {
   prepareOutput(rawArgs);
-  // Anything after "--" belongs to the command, so "--json" there is search text, not a flag.
+  // Anything after "--" belongs to the command
   const { optionWords: routableArgs, passthroughWords: passthroughArgs } =
     splitAtOptionSeparator(rawArgs);
   const filteredRoutableArgs = routableArgs.filter((arg) => !isRouterFlag(arg));

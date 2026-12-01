@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { relationTypeSchema } from "@zinn-dev/core";
@@ -8,6 +8,7 @@ import { errorDocumentSchema } from "../src/errors";
 import { parseRoutes } from "../src/routes/router";
 import { routes } from "../src/routes/routes";
 import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir, withoutTelemetry, withTestDb } from "../test-helpers";
+import { runCliInTerminal } from "../testing";
 
 const routeCommands = parseRoutes(routes).map(({ command }) => command);
 
@@ -108,7 +109,7 @@ test("the table of command words has an entry for every route command and no oth
   expect(Object.keys(commandWords).sort()).toEqual([...routeCommands].sort());
 });
 
-test("read commands print only ASCII and ellipses when piped with ASCII data", async () => {
+test("read commands print the same output through a pipe and with --plain in a terminal", async () => {
   await withIsolatedZinnDir(async (dir) => {
     const setup = [
       ["project", "create", "SHOP"],
@@ -132,12 +133,25 @@ test("read commands print only ASCII and ellipses when piped with ASCII data", a
     };
 
     const readCommands = parseRoutes(routes).filter(({ effects }) => effects.domain === "read");
+    const stderrPath = join(dir, "terminal-stderr");
     for (const { command } of readCommands) {
       const words = fixtureWords[command] ?? commandWords[command]!.words;
-      const result = await runZinn([...command.split(" "), ...words], dir);
-      expect(result.code, `${command}: ${result.stderr}`).toBe(0);
-      expect(result.stdout.trim(), command).not.toBe("");
-      expect(`${result.stdout}${result.stderr}`, command).not.toMatch(/[^\x00-\x7f…]/u);
+      const args = [...command.split(" "), ...words];
+      const piped = await runZinn(args, dir);
+      expect(piped.code, `${command}: ${piped.stderr}`).toBe(0);
+      expect(piped.stdout.trim(), command).not.toBe("");
+      expect(`${piped.stdout}${piped.stderr}`, command).not.toMatch(/[^\x00-\x7f…]/u);
+
+      const terminal = await runCliInTerminal([...args, "--plain"], {
+        cwd: dir,
+        env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir, FORCE_COLOR: "1" },
+        columns: 20,
+        stderrPath,
+      });
+      const stderr = readFileSync(stderrPath, "utf8");
+      expect(terminal.code, `${command}: ${stderr}`).toBe(0);
+      expect(terminal.output, command).toBe(piped.stdout);
+      expect(stderr, command).toBe(piped.stderr);
     }
   });
 });
@@ -946,18 +960,46 @@ test("delete commands reject invalid keys and repeated --yes without deleting an
   });
 });
 
-test("--json given twice runs nothing, while a second help flag still shows help", async () => {
+test("repeated router options run nothing, while a second help flag still shows help", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const result = await runZinn(["project", "create", "APP", "--json", "--json"], dir);
-    expect(result.code).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("--json");
+    for (const flag of ["--json", "--plain"]) {
+      const result = await runZinn([flag, "project", "create", "APP", flag], dir);
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain(flag);
+    }
     expect(existsSync(join(dir, "data"))).toBe(false);
 
     const help = await runZinn(["task", "view", "A-1", "-h", "--help"], dir);
     expect(help.code).toBe(0);
     expect(help.stderr).toBe("");
     expect(help.stdout).toContain("Usage: zinn task view");
+  });
+});
+
+test("--plain preserves JSON output on success and failure", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    const env = { FORCE_COLOR: "1" };
+    const capabilities = await runZinn(["capabilities", "--json"], dir, env);
+    expect(capabilities.code).toBe(0);
+    expect(JSON.parse(capabilities.stdout).invocation.routerOptions.plain).toEqual({ type: "boolean" });
+    expect(await runZinn(["--plain", "capabilities", "--json"], dir, env)).toEqual(capabilities);
+
+    const invalidArgs = ["task", "view", "APP-1", "APP-2", "--json"];
+    const failure = await runZinn(invalidArgs, dir);
+    expect(failure.code).toBe(1);
+    expect(errorDocumentSchema.parse(JSON.parse(failure.stderr)).error.code).toBe("invalid_input");
+    expect(await runZinn([...invalidArgs, "--plain"], dir)).toEqual(failure);
+  });
+});
+
+test("--plain prints the piped error even when color is forced", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    const args = ["task", "view", "APP-1", "APP-2"];
+    const piped = await runZinn(args, dir);
+    expect(piped.code).toBe(1);
+    expect(piped.stderr).toContain("APP-2");
+    expect(await runZinn([...args, "--plain"], dir, { FORCE_COLOR: "1" })).toEqual(piped);
   });
 });
 

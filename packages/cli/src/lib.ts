@@ -18,14 +18,15 @@ import {
 import { CliError, classifyFailure, recoveryHint } from "./errors.js";
 import { writeFailureLog } from "./failure-log.js";
 import {
-  isJsonFlag,
   isRouterFlag,
   optionAliasEntries,
   OPTION_SEPARATOR,
   parseArgsOptions,
   positionalWords,
+  routerOptionNames,
   splitAtOptionSeparator,
 } from "./input.js";
+import { isPlainOutputEnabled, setPlainOutput } from "./presentation/color.js";
 import { formatParserReasonPreview } from "./presentation/description-presentation.js";
 import { writeRunRecord } from "./telemetry.js";
 
@@ -79,7 +80,18 @@ export function getOutputMode(): OutputMode {
 /** Selects output before routing, without treating words after `--` as flags. */
 export function prepareOutput(args: Array<string>) {
   const { optionWords } = splitAtOptionSeparator(args);
-  setOutputMode(optionWords.some(isJsonFlag) ? "json" : "text");
+  const isJson = optionWords.includes(`--${routerOptionNames.json}`);
+  setOutputMode(isJson ? "json" : "text");
+  setPlainOutput(!isJson && optionWords.includes(`--${routerOptionNames.plain}`));
+}
+
+function printDiagnostic(message: string) {
+  // Bun's console.error can add its own color when FORCE_COLOR is set.
+  if (isPlainOutputEnabled()) {
+    process.stderr.write(`${message}\n`);
+  } else {
+    console.error(message);
+  }
 }
 
 /** Keeps JSON failures parseable while text-mode notices remain immediate. */
@@ -89,13 +101,13 @@ export function diagnostic(message: string) {
   if (outputMode === "json") {
     diagnostics.push(message);
   } else {
-    console.error(message);
+    printDiagnostic(message);
   }
 }
 
 export function flushDiagnostics() {
   for (const message of diagnostics.splice(0)) {
-    console.error(message);
+    printDiagnostic(message);
   }
 }
 
@@ -313,18 +325,18 @@ export function renderFailure(reason: unknown): void {
     console.error(JSON.stringify({ error }, null, 2));
   } else {
     for (const message of pendingDiagnostics) {
-      console.error(message);
+      printDiagnostic(message);
     }
 
     const omitTextHelp = reason instanceof CliError && reason.omitTextHelp;
-    console.error(
+    printDiagnostic(
       failure.help == null || omitTextHelp
         ? failure.message
         : `${failure.message}\n\n${failure.help}`,
     );
 
     if (logPath !== undefined) {
-      console.error(`Full log: ${logPath}`);
+      printDiagnostic(`Full log: ${logPath}`);
     }
   }
 

@@ -5,7 +5,9 @@ import { expect, test, spyOn } from "bun:test";
 import { ReadOnlyDatabaseError, TextEditMatchError } from "@zinn-dev/core";
 import { parseArgs } from "node:util";
 
+import { withEnvironment } from "../../core/src/testing";
 import { boundParserMessage, diagnostic, flushDiagnostics, prepareOutput, setOutputMode, failureMessage, UsageError, validatePositionals, renameFlag, parseArgsFailure } from "./lib";
+import { isColorEnabled } from "./presentation/color";
 
 test("parser repairs stay complete through the message limit and become guidance above it", () => {
   const messageFor = (value: string) => {
@@ -97,6 +99,25 @@ test("JSON notices wait for completion and text notices remain immediate", () =>
   } finally {
     setOutputMode("text");
     stderr.mockRestore();
+  }
+});
+
+test("each invocation chooses plain output from exact options before the separator", () => {
+  try {
+    withEnvironment({ FORCE_COLOR: "1" }, () => {
+      prepareOutput(["task", "--plain", "view", "APP-1"]);
+      expect(isColorEnabled()).toBe(false);
+      for (const args of [
+        ["task", "view", "APP-1"],
+        ["task", "search", "--", "--plain"],
+        ["task", "create", "APP", "--title=--plain"],
+      ]) {
+        prepareOutput(args);
+        expect(isColorEnabled()).toBe(true);
+      }
+    });
+  } finally {
+    prepareOutput([]);
   }
 });
 

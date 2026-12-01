@@ -196,16 +196,16 @@ test("only arguments before the first -- are treated as router flags", async () 
   const run = mock(() => {});
   const router = createRouter({ foo: { ...commandMetadata, run, help: "" } });
 
-  await router.route(["foo", "--", "--json", "--help"]);
-  expect(run).toHaveBeenCalledWith(["--", "--json", "--help"]);
+  await router.route(["foo", "--", "--json", "--plain", "--help"]);
+  expect(run).toHaveBeenCalledWith(["--", "--json", "--plain", "--help"]);
 });
 
 test("router flags before a -- still apply", async () => {
   const run = mock(() => {});
   const router = createRouter({ foo: { ...commandMetadata, run, help: "" } });
 
-  await router.route(["foo", "--json", "--", "literal"]);
-  expect(run).toHaveBeenCalledWith(["--", "literal"]);
+  await router.route(["--plain", "foo", "--json", "--", "literal", "--plain"]);
+  expect(run).toHaveBeenCalledWith(["--", "literal", "--plain"]);
 });
 
 test("a help request never runs a command even when its help is empty", async () => {

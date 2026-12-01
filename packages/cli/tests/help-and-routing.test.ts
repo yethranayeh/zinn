@@ -49,6 +49,7 @@ test("root help supports -h and --help and lists commands", async () => {
     }
     expect(longHelp.stdout).toContain("-v");
     expect(longHelp.stdout).toContain("--version");
+    expect(longHelp.stdout).toContain("--plain");
     expect(shortHelp).toEqual(longHelp);
   });
 });
