@@ -1,0 +1,22 @@
+---
+version: 0.47.0
+date: "2026-12-01"
+cli: 0.47.0
+core: 0.36.0
+---
+
+### Added
+
+- `zinn capabilities --json` includes a `views` block, so integrations can draw the CLI's task detail sections with its vocabulary. See [Task detail views](/docs/scripting/capabilities#task-detail-views).
+
+### Changed
+
+- **Breaking CLI and core API:** `task list`, `task search` and `task next` exit 1 when `--column` names an unknown column, and the error lists the available names. Handle that failure separately from an empty result. Core's `task.getAll`, `task.getPage`, `task.search` and `task.next` raise a missing-column error for the same case. `task create --column` fails with `not_found` for a missing column, also in a project with no columns. See [Create and find tasks](/docs/cli/tasks) and [Next task and claims](/docs/cli/next).
+- **Breaking JSON:** full CLI activity records include a nullable `task_key`. Refresh older strict result schemas with `zinn capabilities --json`. Core's `activity.attachTaskKeys(events)` adds the same `task_key` to activity records. See [Activity](/docs/cli/activity#view-records-and-json) and [Core](/docs/core/activity#activity-records).
+- `task claim`, `task heartbeat` and claim activity show when the holder resumes an expired claim. In core, the results of `task.claim` and `task.heartbeat` include `resumedExpiredClaim`. See [Claim tasks](/docs/cli/next#claim-tasks) and [Task claims](/docs/core/writing#task-claims).
+- In a terminal, the section headings of `task view`, `project view`, `task blame` and `activity view` sit in a line that fills the terminal width, and `task view` no longer prints a line above each heading. Piped output prints each heading as `Heading:` with no line, even when `FORCE_COLOR` turns color on. See [Color and debug output](/docs/scripting/errors#color-and-debug-output).
+- `--body` is an [alias for task descriptions and comment text](/docs/cli/help#option-aliases). Task commands that take `--column` suggest it when you pass `--status`. [Specific corrections for guessed options](/docs/scripting/errors#messages-and-terminal-output) stay visible at either end of a pipe when the diagnostic fits on one line.
+
+### Fixed
+
+- Text output no longer fails on a task whose stored priority is empty. Such a task shows `-` in its priority cell, as a task without a priority does.

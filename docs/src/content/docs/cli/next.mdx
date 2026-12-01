@@ -80,7 +80,7 @@ Claims record four task activity actions:
 
 - `claim`: a new claim. `changes` holds `lease_ms` and `replaced`, which is `null` or the expired claim it replaced, with `actor_kind`, `actor_name`, `actor_session_id`, `actor_thread_id`, `claimed_at` and `expires_at`.
 - `claim_take`: a live claim taken over with `--force`, with the same changes. `replaced` is always set.
-- `claim_heartbeat`: `task heartbeat`, or a repeated `task claim` by the holder. `changes` holds `lease_ms` and `previous_expires_at`. When the previous expiry is at or before the event’s `created_at`, the holder resumed an expired claim.
+- `claim_heartbeat`: `task heartbeat`, or a repeated `task claim` by the holder. `changes` holds `lease_ms` and `previous_expires_at`. When the previous expiry is at or before the event's `created_at`, the holder resumed an expired claim.
 - `claim_release`: a removed claim. `changes` holds the claim's `actor_kind`, `actor_name`, `actor_session_id`, `actor_thread_id`, `claimed_at` and `expires_at`, and `cause`, which is `release`, `archive` or `closed`. Archiving and moving into a done or cancelled column record it beside their own record, under the actor who archived or moved the task.
 
 Other changes by the holder renew the claim without a claim record. Expiry records nothing, and neither does a claim deleted with its task or project. Claim commands leave the task's `updated_at` unchanged.
