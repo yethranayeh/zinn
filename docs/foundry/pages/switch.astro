@@ -1,0 +1,90 @@
+---
+import type { SwitchVariant } from "../../src/components/ui/switch/variants";
+
+import FoundryLayout from "../layouts/FoundryLayout.astro";
+import ComponentHeading from "../components/ComponentHeading.astro";
+import Specimen from "../components/Specimen.astro";
+import Switch from "../../src/components/ui/switch/Switch.astro";
+
+import { switchVariants } from "../../src/components/ui/switch/variants";
+
+const variants = Object.keys(switchVariants.variants.variant) as SwitchVariant[];
+// Variants made for Soot surfaces render on Soot.
+const sootVariants: SwitchVariant[] = ["inverted"];
+const columns = [
+	{ heading: 'before="Debug"', props: { before: "Debug" } },
+	{ heading: 'after="Debug"', props: { after: "Debug" } },
+	{ heading: 'before="Light" after="Dark"', props: { before: "Light", after: "Dark" } },
+	{ heading: 'before="Light" after="Dark" checked', props: { before: "Light", after: "Dark", checked: true } }
+];
+---
+
+<FoundryLayout title='Switch' description='Switch turns a setting on or off, or picks one of two values.'>
+	<ComponentHeading folder='switch'>
+		<p>
+			Switch turns a setting on or off, or picks one of two values. The change applies at once. A square knob slides to
+			the on side and the track fills.
+		</p>
+		<p>
+			It takes two optional labels, <code>before</code> and <code>after</code> the track. With one label, clicking the label
+			flips the switch. With both, the switch is a choice between two values: <code>after</code> is the on value, clicking
+			a label selects its side, and the selected side is in full ink while the other is muted.
+		</p>
+		<p>
+			<code>after</code>, or the only label, names the switch. Without a visible label, <code>label</code> names it. Each
+			change dispatches a bubbling <code>switch-change</code> event whose detail is the new state. A script that sets the
+			state itself sets <code>aria-checked</code> on the switch.
+		</p>
+		<p><code>variant="inverted"</code> is the same switch on Soot.</p>
+	</ComponentHeading>
+
+	<section class='flex flex-col gap-4' aria-labelledby='variants'>
+		<h2 id='variants' class='text-xl font-semibold'>Variants</h2>
+		<div class='overflow-x-auto border border-soot/20'>
+			<table class='w-full border-collapse'>
+				<thead>
+					<tr class='border-b border-soot/20 font-mono text-xs text-muted-foreground'>
+						<th class='p-3 text-left font-normal'>variant</th>
+						{columns.map(({ heading }) => <th class='p-3 text-left font-normal'>{heading}</th>)}
+					</tr>
+				</thead>
+				<tbody>
+					{
+						variants.map((variant) => (
+							<tr
+								class:list={[
+									"border-b border-soot/20 last:border-b-0",
+									sootVariants.includes(variant) && "bg-soot text-soot-foreground"
+								]}>
+								<th
+									class:list={[
+										"p-3 text-left font-mono text-xs font-normal",
+										sootVariants.includes(variant) ? "text-soot-muted-foreground" : "text-muted-foreground"
+									]}>
+									variant="{variant}"
+								</th>
+								{columns.map(({ props }) => (
+									<td class='p-6'>
+										<Switch variant={variant} {...props} />
+									</td>
+								))}
+							</tr>
+						))
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section class='flex flex-col gap-4' aria-labelledby='states'>
+		<h2 id='states' class='text-xl font-semibold'>States</h2>
+		<div class='grid gap-4 md:grid-cols-2'>
+			<Specimen label='<Switch before="Light" after="Dark" checked disabled>'>
+				<Switch before='Light' after='Dark' checked disabled />
+			</Specimen>
+			<Specimen label='<Switch label="Dark mode">'>
+				<Switch label='Dark mode' />
+			</Specimen>
+		</div>
+	</section>
+</FoundryLayout>

@@ -20,7 +20,8 @@ function initFigure(root: HTMLElement): void {
   const enlarge = surface.querySelector<HTMLAnchorElement>("[data-rex-enlarge]")!;
   const tablist = surface.querySelector<HTMLElement>("[data-rex-tablist]")!;
   const tabs = [...surface.querySelectorAll<HTMLButtonElement>("[data-rex-tab]")];
-  const modes = [...root.querySelectorAll<HTMLButtonElement>("[data-rex-mode]")];
+  const appearanceSwitch = root.querySelector<HTMLElement>("[data-rex-appearance]")!;
+  const appearanceTrack = appearanceSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
 
   let sceneId = rexScenes[0]!.id;
   let appearance: Appearance = "dark";
@@ -53,9 +54,7 @@ function initFigure(root: HTMLElement): void {
       tab.setAttribute("aria-selected", String(selected));
       tab.tabIndex = selected ? 0 : -1;
     }
-    for (const mode of modes) {
-      mode.setAttribute("aria-pressed", String(mode.dataset.rexMode === appearance));
-    }
+    appearanceTrack.setAttribute("aria-checked", String(appearance === "dark"));
     setActiveCaptureAnnotation(root, sceneId);
     layoutCaptureAnnotations(root);
   }
@@ -86,16 +85,10 @@ function initFigure(root: HTMLElement): void {
     tabs[(index + step + tabs.length) % tabs.length]!.focus();
   });
 
-  for (const mode of modes) {
-    mode.addEventListener("click", () => {
-      const next = mode.dataset.rexMode as Appearance;
-      if (next === appearance) {
-        return;
-      }
-      appearance = next;
-      render();
-    });
-  }
+  appearanceSwitch.addEventListener("switch-change", (event) => {
+    appearance = (event as CustomEvent<boolean>).detail ? "dark" : "light";
+    render();
+  });
 
   render();
 

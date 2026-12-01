@@ -1,5 +1,5 @@
 ---
-import Button from "../ui/button/Button.astro";
+import Switch from "../ui/switch/Switch.astro";
 import FurtherReadingArrow from "./FurtherReadingArrow.astro";
 import FurtherReadingBracket from "./FurtherReadingBracket.astro";
 
@@ -23,17 +23,7 @@ import { isProductionSite } from "../../config/site";
 			data-further-reading-list>
 		</ul>
 		<FurtherReadingArrow direction='down' />
-		{
-			!isProductionSite && (
-				<Button
-					variant='outline'
-					aria-pressed='false'
-					class='mt-3 min-h-0 px-2 py-1 aria-pressed:bg-soot aria-pressed:text-soot-foreground'
-					data-further-reading-debug>
-					Debug
-				</Button>
-			)
-		}
+		{!isProductionSite && <Switch class='mt-3' after='Debug' data-further-reading-debug />}
 	</div>
 
 	<p class='px-3 font-mono text-xs text-muted-foreground' data-further-reading-unavailable hidden>

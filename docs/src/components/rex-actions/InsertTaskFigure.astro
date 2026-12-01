@@ -1,5 +1,5 @@
 ---
-import Button from "../ui/button/Button.astro";
+import Switch from "../ui/switch/Switch.astro";
 
 import { pastedText, pickedKey, pickerRows } from "./insert-task-rows";
 
@@ -100,35 +100,14 @@ const stepLabel = "mb-3 flex items-baseline gap-3 font-mono text-xs";
 	</div>
 
 	<div class='mt-3 flex justify-end [@media(scripting:none)]:hidden'>
-		<div class='flex items-center gap-1' role='group' aria-label='Appearance of the illustration'>
-			<Button
-				variant='ghost'
-				data-appearance-choice='dark'
-				aria-pressed='true'
-				class='text-pewter aria-pressed:bg-soot/10 aria-pressed:text-soot'>
-				Dark
-			</Button>
-			<Button
-				variant='ghost'
-				data-appearance-choice='light'
-				aria-pressed='false'
-				class='text-pewter aria-pressed:bg-soot/10 aria-pressed:text-soot'>
-				Light
-			</Button>
-		</div>
+		<Switch before='Light' after='Dark' checked data-appearance-switch />
 	</div>
 </figure>
 
 <script>
 	for (const figure of document.querySelectorAll<HTMLElement>("[data-insert-task-figure]")) {
-		const choices = [...figure.querySelectorAll<HTMLElement>("[data-appearance-choice]")];
-		for (const choice of choices) {
-			choice.addEventListener("click", () => {
-				figure.dataset.appearance = choice.dataset.appearanceChoice;
-				for (const other of choices) {
-					other.setAttribute("aria-pressed", String(other === choice));
-				}
-			});
-		}
+		figure.querySelector("[data-appearance-switch]")!.addEventListener("switch-change", (event) => {
+			figure.dataset.appearance = (event as CustomEvent<boolean>).detail ? "dark" : "light";
+		});
 	}
 </script>

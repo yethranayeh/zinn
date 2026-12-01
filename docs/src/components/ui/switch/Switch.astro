@@ -1,0 +1,90 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import type { SwitchVariant } from "./variants";
+
+import { twMerge } from "tailwind-merge";
+import { switchVariants } from "./variants";
+
+interface Props extends HTMLAttributes<"span"> {
+	variant?: SwitchVariant;
+	/** The label before the track: the off value when `after` is set too */
+	before?: string;
+	/** The label after the track: the on value, and the switch's name */
+	after?: string;
+	checked?: boolean;
+	disabled?: boolean;
+	/** An accessible name instead of the visible label */
+	label?: string;
+}
+
+const {
+	variant = switchVariants.defaultVariants.variant,
+	before,
+	after,
+	checked = false,
+	disabled = false,
+	label,
+	class: className,
+	...attributes
+} = Astro.props;
+
+const id = `switch-${crypto.randomUUID()}`;
+const isChoice = before !== undefined && after !== undefined;
+const styles = switchVariants.variants.variant[variant];
+const labelClass = (side: "before" | "after") => twMerge(switchVariants.label, isChoice ? styles[side] : styles.label);
+const namedBy = after !== undefined ? `${id}-after` : `${id}-before`;
+---
+
+<span
+	class={twMerge(switchVariants.base, className)}
+	data-switch
+	data-choice={isChoice ? "" : undefined}
+	{...attributes}>
+	{
+		before !== undefined && (
+			<span class={labelClass("before")} id={`${id}-before`} data-switch-side='off'>
+				{before}
+			</span>
+		)
+	}
+	<button
+		type='button'
+		role='switch'
+		class={twMerge(switchVariants.track, styles.track)}
+		aria-checked={checked ? "true" : "false"}
+		aria-label={label}
+		aria-labelledby={label === undefined && (before ?? after) !== undefined ? namedBy : undefined}
+		disabled={disabled}
+		data-switch-track>
+		<span class={twMerge(switchVariants.knob, styles.knob)} aria-hidden='true'></span>
+	</button>
+	{
+		after !== undefined && (
+			<span class={labelClass("after")} id={`${id}-after`} data-switch-side='on'>
+				{after}
+			</span>
+		)
+	}
+</span>
+
+<script>
+	// Each change sets aria-checked on the track and dispatches a bubbling switch-change event with the new state
+	for (const root of document.querySelectorAll<HTMLElement>("[data-switch]")) {
+		const track = root.querySelector<HTMLButtonElement>("[data-switch-track]")!;
+		const isChoice = root.hasAttribute("data-choice");
+
+		const set = (checked: boolean) => {
+			if (track.disabled || track.getAttribute("aria-checked") === String(checked)) {
+				return;
+			}
+			track.setAttribute("aria-checked", String(checked));
+			root.dispatchEvent(new CustomEvent("switch-change", { detail: checked, bubbles: true }));
+		};
+		const isChecked = () => track.getAttribute("aria-checked") === "true";
+
+		track.addEventListener("click", () => set(!isChecked()));
+		for (const side of root.querySelectorAll<HTMLElement>("[data-switch-side]")) {
+			side.addEventListener("click", () => set(isChoice ? side.dataset.switchSide === "on" : !isChecked()));
+		}
+	}
+</script>

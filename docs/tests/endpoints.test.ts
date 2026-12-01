@@ -985,8 +985,8 @@ test("Rex theme page and its Markdown twin offer both downloadable theme files",
   expect(html).toContain("data-rex-figure");
   expect(html).toContain("data-capture-surface");
   expect(html).toContain("data-capture-annotations");
-  expect(html).toContain('data-rex-mode="dark"');
-  expect(html).toContain('data-rex-mode="light"');
+  expect(html).toContain("data-rex-appearance");
+  expect(html).toContain('role="switch"');
   for (const scene of rexScenes) {
     expect(html).toContain(`data-rex-tab="${scene.id}"`);
     expect(html).toContain(`data-capture-annotation-line="${scene.id}"`);

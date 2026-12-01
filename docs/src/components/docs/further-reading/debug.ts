@@ -47,7 +47,7 @@ function overlay(className: string) {
  * and a readout of the band, those sentences and what the window decided. The toggle in the section shows and hides it.
  */
 export function createDebugView(root: HTMLElement) {
-  const toggle = root.querySelector<HTMLButtonElement>("[data-further-reading-debug]")!;
+  const toggle = root.querySelector<HTMLElement>("[data-further-reading-debug]")!;
   const lineClasses =
     "pointer-events-none fixed inset-x-0 z-40 border-t border-dashed border-cinnabar";
   const topEdge = overlay(lineClasses);
@@ -98,9 +98,8 @@ export function createDebugView(root: HTMLElement) {
   }
 
   document.adoptedStyleSheets.push(highlightStyles);
-  toggle.addEventListener("click", () => {
-    isOn = !isOn;
-    toggle.setAttribute("aria-pressed", String(isOn));
+  toggle.addEventListener("switch-change", (event) => {
+    isOn = (event as CustomEvent<boolean>).detail;
     draw();
   });
 

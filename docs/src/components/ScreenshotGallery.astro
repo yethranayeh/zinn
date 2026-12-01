@@ -3,6 +3,7 @@ import type { ScreenshotScene, ScreenshotAppearance } from "./screenshot-gallery
 
 import Button from "./ui/button/Button.astro";
 import Icon from "./ui/icon/Icon.astro";
+import Switch from "./ui/switch/Switch.astro";
 import ImageLightbox from "./ImageLightbox.astro";
 
 import { cloudinaryImage, cloudinarySources } from "../images/cloudinary";
@@ -38,20 +39,17 @@ const lightboxId = `${id}-lightbox`;
 			</p>
 		</div>
 
-		<div class='flex border border-bone' role='group' aria-label='Screenshot appearance' data-gallery-controls hidden>
-			{
-				(["dark", "light"] as const).map((appearance) => (
-					<Button
-						variant='ghost-inverted'
-						class='min-w-16 disabled:cursor-default aria-pressed:bg-limestone aria-pressed:text-soot'
-						data-gallery-mode={appearance}
-						aria-pressed={appearance === firstAppearance}
-						disabled={!firstScene.images[appearance]}>
-						{appearance === "dark" ? "Dark" : "Light"}
-					</Button>
-				))
-			}
-		</div>
+		<Switch
+			variant='inverted'
+			class='min-h-11'
+			before='Light'
+			after='Dark'
+			checked={firstAppearance === "dark"}
+			disabled={Object.keys(firstScene.images).length < 2}
+			data-gallery-appearance
+			data-gallery-controls
+			hidden
+		/>
 	</div>
 
 	<a
@@ -157,9 +155,9 @@ const lightboxId = `${id}-lightbox`;
 			images: JSON.parse(button.dataset.images!)
 		}));
 		let current = thumbnails.findIndex((button) => button.getAttribute("aria-pressed") === "true");
-		let appearance = gallery.querySelector<HTMLButtonElement>("[data-gallery-mode][aria-pressed=true]")!.dataset
-			.galleryMode as ScreenshotAppearance;
-		const modes = [...gallery.querySelectorAll<HTMLButtonElement>("[data-gallery-mode]")];
+		const appearanceSwitch = gallery.querySelector<HTMLElement>("[data-gallery-appearance]")!;
+		const appearanceTrack = appearanceSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
+		let appearance: ScreenshotAppearance = appearanceTrack.getAttribute("aria-checked") === "true" ? "dark" : "light";
 		const preview = gallery.querySelector<HTMLAnchorElement>("[data-gallery-preview]")!;
 		const image = gallery.querySelector<HTMLImageElement>("[data-gallery-image]")!;
 		const title = gallery.querySelector<HTMLElement>("[data-gallery-title]")!;
@@ -191,12 +189,10 @@ const lightboxId = `${id}-lightbox`;
 			position.textContent = String(current + 1).padStart(2, "0");
 			announcement.textContent = `${scene.label}, ${appearance}. Scene ${current + 1} of ${scenes.length}.`;
 
-			for (const button of modes) {
-				const buttonMode = button.dataset.galleryMode as ScreenshotAppearance;
-				button.disabled = !scene.images[buttonMode];
-				button.setAttribute("aria-pressed", String(buttonMode === appearance));
-				button.title = button.disabled ? `No ${buttonMode} capture for this scene` : "";
-			}
+			const otherAppearance: ScreenshotAppearance = appearance === "dark" ? "light" : "dark";
+			appearanceTrack.disabled = !scene.images[otherAppearance];
+			appearanceTrack.setAttribute("aria-checked", String(appearance === "dark"));
+			appearanceTrack.title = appearanceTrack.disabled ? `No ${otherAppearance} capture for this scene` : "";
 			thumbnails.forEach((button, sceneIndex) => {
 				button.setAttribute("aria-pressed", String(sceneIndex === current));
 				const thumbnail = button.querySelector<HTMLImageElement>("img")!;
@@ -214,8 +210,8 @@ const lightboxId = `${id}-lightbox`;
 		}
 
 		thumbnails.forEach((button, index) => button.addEventListener("click", () => selectScene(index)));
-		modes.forEach((button) =>
-			button.addEventListener("click", () => selectScene(current, button.dataset.galleryMode as ScreenshotAppearance))
+		appearanceSwitch.addEventListener("switch-change", (event) =>
+			selectScene(current, (event as CustomEvent<boolean>).detail ? "dark" : "light")
 		);
 		for (const button of gallery.querySelectorAll<HTMLButtonElement>("[data-gallery-step]")) {
 			button.addEventListener("click", () => selectScene(current + Number(button.dataset.galleryStep)));

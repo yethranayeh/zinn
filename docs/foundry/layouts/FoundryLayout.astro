@@ -1,6 +1,6 @@
 ---
 import "../styles/foundry.css";
-import Button from "../../src/components/ui/button/Button.astro";
+import Switch from "../../src/components/ui/switch/Switch.astro";
 
 interface Props {
 	/** The page name. The document title is `{title} | Zinn Foundry`, or `Zinn Foundry` without one. */
@@ -35,14 +35,7 @@ const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
 			<nav class='site-container flex h-(--site-brand-height) items-center gap-2 sm:gap-5' aria-label='Foundry'>
 				<a href='/' class='font-mono text-xs whitespace-nowrap no-underline hover:underline'>Zinn Foundry</a>
 				<a href='/inspector/' class='font-mono text-xs whitespace-nowrap no-underline hover:underline'>Inspector</a>
-				<Button
-					class='ml-auto whitespace-nowrap border-y-0'
-					variant='outline'
-					size='default'
-					data-theme-switch
-					aria-pressed='false'>
-					Toggle Theme
-				</Button>
+				<Switch class='ml-auto' before='Light' after='Dark' data-theme-switch />
 			</nav>
 		</header>
 
@@ -54,7 +47,8 @@ const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
 
 <script>
 	const root = document.documentElement;
-	const themeSwitch = document.querySelector<HTMLButtonElement>("[data-theme-switch]")!;
+	const themeSwitch = document.querySelector<HTMLElement>("[data-theme-switch]")!;
+	const themeTrack = themeSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
 	const themeColor = document.querySelector<HTMLMetaElement>("[data-foundry-theme-color]")!;
 
 	const applyTheme = (isDark: boolean) => {
@@ -64,14 +58,14 @@ const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
 			delete root.dataset.theme;
 		}
 
-		themeSwitch.setAttribute("aria-pressed", String(isDark));
+		themeTrack.setAttribute("aria-checked", String(isDark));
 		themeColor.content = getComputedStyle(root).getPropertyValue("--color-limestone").trim();
 	};
 
 	applyTheme(root.dataset.theme === "dark");
 
-	themeSwitch.addEventListener("click", () => {
-		const isDark = root.dataset.theme !== "dark";
+	themeSwitch.addEventListener("switch-change", (event) => {
+		const isDark = (event as CustomEvent<boolean>).detail;
 		applyTheme(isDark);
 		localStorage.setItem("zinn-foundry-theme", isDark ? "dark" : "light");
 	});
