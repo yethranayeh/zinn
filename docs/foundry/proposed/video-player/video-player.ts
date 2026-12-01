@@ -26,7 +26,9 @@ export function setupVideoPlayers(root: ParentNode) {
     const source = video.querySelector<HTMLSourceElement>("source")!;
     const controls = player.querySelector<HTMLElement>("[data-video-custom-controls]")!;
     const overlayPlayButton = player.querySelector<HTMLButtonElement>("[data-video-overlay-play]")!;
-    const pauseButton = player.querySelector<HTMLButtonElement>("[data-video-pause]")!;
+    const toggleButton = player.querySelector<HTMLButtonElement>("[data-video-toggle]")!;
+    const togglePlayIcon = player.querySelector<HTMLElement>("[data-video-toggle-play]")!;
+    const togglePauseIcon = player.querySelector<HTMLElement>("[data-video-toggle-pause]")!;
     const seekInput = player.querySelector<HTMLInputElement>('[data-texture="halftone"] input')!;
     const timeOutput = player.querySelector<HTMLOutputElement>("[data-video-time]")!;
     const volumeControl = player.querySelector<HTMLDetailsElement>("[data-video-volume-control]")!;
@@ -64,7 +66,7 @@ export function setupVideoPlayers(root: ParentNode) {
       const currentTimeLabel = formatTime(currentTime);
       const durationLabel = formatTime(duration);
 
-      // Seeking needs the duration, which preload='none' leaves unknown until loading starts
+      // Seeking needs the duration, which is unknown until the metadata loads
       seekInput.disabled = duration <= 0;
       seekInput.setAttribute("aria-valuetext", currentTimeLabel + " of " + durationLabel);
       // Leave the slider where the pointer holds it
@@ -80,7 +82,9 @@ export function setupVideoPlayers(root: ParentNode) {
     function updatePlayback() {
       const isPaused = video.paused;
       overlayPlayButton.hidden = !isPaused;
-      pauseButton.hidden = isPaused;
+      toggleButton.setAttribute("aria-label", isPaused ? "Play video" : "Pause video");
+      togglePlayIcon.hidden = !isPaused;
+      togglePauseIcon.hidden = isPaused;
       status.textContent = video.ended ? "Ended" : isPaused ? "Paused" : "Playing";
     }
 
@@ -96,7 +100,7 @@ export function setupVideoPlayers(root: ParentNode) {
       volumeInput.setAttribute("aria-valuetext", String(volumePercent) + " percent");
       volumeInput.dispatchEvent(new Event("input", { bubbles: true }));
       updatingVolumeFromMedia = false;
-      volumeLevelOutput.textContent = String(volumePercent) + "%";
+      volumeLevelOutput.textContent = isMuted ? "Muted" : String(volumePercent) + "%";
       muteButton.setAttribute("aria-label", isMuted ? "Unmute video" : "Mute video");
       muteButton.setAttribute("aria-pressed", String(isMuted));
       muteLabel.hidden = isMuted;
@@ -138,7 +142,7 @@ export function setupVideoPlayers(root: ParentNode) {
     }
 
     overlayPlayButton.addEventListener("click", togglePlayback);
-    pauseButton.addEventListener("click", togglePlayback);
+    toggleButton.addEventListener("click", togglePlayback);
     video.addEventListener("click", togglePlayback);
 
     seekInput.addEventListener("input", () => {

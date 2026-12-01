@@ -60,6 +60,8 @@ const {
 
 		input.addEventListener("input", draw);
 		onResize(canvas, draw);
+		// The texture takes the theme's ink, so a theme change repaints it
+		new MutationObserver(draw).observe(document.documentElement, { attributeFilter: ["data-theme"] });
 	}
 
 	for (const slider of document.querySelectorAll<HTMLElement>("[data-texture-slider]")) {

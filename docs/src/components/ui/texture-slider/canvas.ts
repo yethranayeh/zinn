@@ -8,11 +8,16 @@ export function framesDrawn() {
   return frames;
 }
 
-const styles = getComputedStyle(document.documentElement);
-const token = (name: string) => styles.getPropertyValue(name).trim();
+// Read on each access, so a drawing made after a theme change takes the new colors
+const token = (name: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export const ink = {
-  soot: token("--color-soot"),
-  bone: token("--color-bone"),
+  get soot() {
+    return token("--color-soot");
+  },
+  get bone() {
+    return token("--color-bone");
+  },
 };
 
 /** A stable pseudo-random value for a grid cell, so textures do not shimmer between redraws */
