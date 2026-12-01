@@ -1,3 +1,7 @@
 @import "../../src/styles/global.css";
 @import "./dark-theme.css";
 @source "../";
+
+@theme {
+	--color-verdigris: #2c6356;
+}
