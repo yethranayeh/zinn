@@ -1,10 +1,12 @@
 import { cloudinaryImage } from "../images/cloudinary";
+import { claudeCode, claudeCodeScenes } from "./claude-code";
 import { firefoxTheme } from "./firefox-theme";
 import { inspectorCollage, opencodeInspector } from "./opencode-inspector";
 import { opencodeScenes, opencodeTheme } from "./opencode-theme";
 import { rexActions } from "./rex-actions";
 import { rexScenes, rexTheme } from "./rex-theme";
 
+const claudeCodePreview = claudeCodeScenes.find((scene) => scene.id === "board")!;
 const opencodePreview = opencodeScenes.find((scene) => scene.id === "code")!;
 const rexPreview = rexScenes.find((scene) => scene.id === "shell")!;
 const [halftone, lattice] = firefoxTheme.themes;
@@ -45,12 +47,18 @@ export const integrationGroups: { kind: IntegrationKind; id: string; title: stri
 export const integrations: IntegrationEntry[] = [
   {
     kind: "workflow",
-    path: "/integrations/claude-code",
+    path: claudeCode.path,
     title: "Zinn for Claude Code",
     host: "Claude Code",
     description:
       "Task keys with their status in Claude's replies, a task and board pane, and session identity for Zinn's activity log.",
     action: "View setup",
+    image: {
+      src: cloudinaryImage(claudeCodePreview.images.dark!, 1280),
+      alt: "Claude Code with a Zinn board open in the pane",
+      width: claudeCode.capture.width,
+      height: claudeCode.capture.height,
+    },
     markdown: {
       links: (url) =>
         `[View Claude Code setup](${url}) for installation, the pane, options, identity variables, updates and removal.`,

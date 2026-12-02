@@ -14,9 +14,12 @@ interface Props {
 	initialScene?: string;
 	label: string;
 	caption: string;
+	/** Pixel size every capture shares. The frame and thumbnails take its shape. */
+	width?: number;
+	height?: number;
 }
 
-const { id, scenes, initialScene, label, caption } = Astro.props;
+const { id, scenes, initialScene, label, caption, width = 2840, height = 1640 } = Astro.props;
 const firstScene = scenes.find((scene) => scene.id === initialScene) ?? scenes[0]!;
 const firstAppearance = Object.keys(firstScene.images)[0] as ScreenshotAppearance;
 const firstImage = firstScene.images[firstAppearance]!;
@@ -28,6 +31,7 @@ const lightboxId = `${id}-lightbox`;
 	class='border border-pewter bg-soot p-3 text-soot-foreground scheme-dark md:p-7'
 	aria-label={`${label} screenshots`}
 	data-image-description={label}
+	style={`--capture-aspect: ${width} / ${height}`}
 	data-screenshot-gallery>
 	<div class='mb-4 flex flex-wrap items-start justify-between gap-3'>
 		<div>
@@ -53,7 +57,7 @@ const lightboxId = `${id}-lightbox`;
 	</div>
 
 	<a
-		class='group/image relative block aspect-2840/1640 cursor-zoom-in border border-pewter no-underline focus-visible:outline-offset-4'
+		class='group/image relative block aspect-(--capture-aspect) cursor-zoom-in border border-pewter no-underline focus-visible:outline-offset-4'
 		href={firstImage}
 		target='_blank'
 		rel='noopener'
@@ -67,8 +71,8 @@ const lightboxId = `${id}-lightbox`;
 			srcset={cloudinarySources(firstImage)}
 			sizes='(min-width:90rem) 72rem, (min-width:64rem) calc(100vw - 16rem), (min-width:48rem) calc(100vw - 10rem), calc(100vw - 5rem)'
 			alt={`${label}, ${firstScene.label}, ${firstAppearance} mode`}
-			width='2840'
-			height='1640'
+			width={width}
+			height={height}
 			fetchpriority='high'
 			decoding='async'
 			data-gallery-image
@@ -97,11 +101,11 @@ const lightboxId = `${id}-lightbox`;
 						data-images={JSON.stringify(scene.images)}
 						aria-pressed={scene.id === firstScene.id}>
 						<img
-							class='block aspect-2840/1640 h-auto w-full border border-pewter group-aria-pressed:outline-2 group-aria-pressed:outline-offset-2 group-aria-pressed:outline-solid group-aria-pressed:outline-bronze'
+							class='block aspect-(--capture-aspect) h-auto w-full border border-pewter group-aria-pressed:outline-2 group-aria-pressed:outline-offset-2 group-aria-pressed:outline-solid group-aria-pressed:outline-bronze'
 							src={cloudinaryImage(source, 280)}
 							alt=''
-							width='2840'
-							height='1640'
+							width={width}
+							height={height}
 							loading='lazy'
 							decoding='async'
 						/>

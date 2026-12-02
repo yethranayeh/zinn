@@ -17,6 +17,7 @@ import {
   inspectorPluginConfig,
   opencodeInspector,
 } from "../src/config/opencode-inspector";
+import { claudeCode, claudeCodeScenes } from "../src/config/claude-code";
 import { opencodeScenes, opencodeTheme } from "../src/config/opencode-theme";
 import { rexActions } from "../src/config/rex-actions";
 import { rexScenes, rexTheme } from "../src/config/rex-theme";
@@ -578,6 +579,7 @@ test("every generated public endpoint is served with its expected type", async (
       "performance",
       "pricing",
       "integrations",
+      claudeCode.path.slice(1),
       opencodeTheme.path.slice(1),
       opencodeInspector.path.slice(1),
       rexTheme.path.slice(1),
@@ -831,6 +833,7 @@ test.each([
   ...docsPages,
   "changelog",
   "integrations",
+  claudeCode.path.slice(1),
   opencodeTheme.path.slice(1),
   opencodeInspector.path.slice(1),
   rexTheme.path.slice(1),
@@ -971,6 +974,30 @@ test("integration routes expose the gallery, Markdown and canonical theme downlo
   expect(await download.text()).toBe(
     await Bun.file(join(docsDirectory, "../integrations/opencode/theme/zinn.json")).text(),
   );
+});
+
+test("Claude Code page and its Markdown twin carry the screenshots and the setup text", async () => {
+  const html = await (await server.fetch(claudeCode.path)).text();
+  const markdown = await (await server.fetch(`${claudeCode.path}.md`)).text();
+  const { width, height } = claudeCode.capture;
+  expect(html).toContain(`--capture-aspect: ${width} / ${height}`);
+  for (const scene of claudeCodeScenes) {
+    expect(html).toContain(`data-gallery-scene="${scene.id}"`);
+    for (const url of Object.values(scene.images)) {
+      expect(html).toContain(url!);
+      expect(markdown).toContain(url!);
+    }
+  }
+  for (const [id, heading] of [
+    ["install", "Install"],
+    ["the-pane", "The pane"],
+    ["options", "Options"],
+    ["identity-in-shells", "Identity in shells"],
+  ]) {
+    expect(html).toContain(`id="${id}"`);
+    expect(markdown).toContain(`## ${heading}\n`);
+  }
+  expect(markdown).not.toContain("import Aside");
 });
 
 test("Rex theme page and its Markdown twin offer both downloadable theme files", async () => {

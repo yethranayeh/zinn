@@ -1,0 +1,53 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import Body from "../../../components/claude-code/body.mdx";
+import Breadcrumbs from "../../../components/Breadcrumbs.astro";
+import Button from "../../../components/ui/button/Button.astro";
+import Icon from "../../../components/ui/icon/Icon.astro";
+import MarkdownH1 from "../../../components/MarkdownH1.astro";
+import Prose from "../../../components/Prose.astro";
+import ScreenshotGallery from "../../../components/ScreenshotGallery.astro";
+
+import { claudeCode, claudeCodeScenes } from "../../../config/claude-code";
+import { projectLinks } from "../../../config/site";
+import { components } from "../../../markdown/components";
+---
+
+<BaseLayout title={claudeCode.title} description={claudeCode.description}>
+	<div class='site-container py-8 md:py-12'>
+		<Breadcrumbs />
+
+		<section class='pb-9 md:pb-12' aria-labelledby='claude-code-heading'>
+			<MarkdownH1 id='claude-code-heading'>{claudeCode.title}</MarkdownH1>
+			<div class='grid gap-7 md:grid-cols-[1.1fr_1fr] md:items-end md:gap-12'>
+				<p class='max-w-md text-lg leading-relaxed'>{claudeCode.introduction}</p>
+				<div class='flex flex-wrap gap-3 md:justify-end'>
+					<Button href='#install' variant='solid' size='large'>Install</Button>
+					<Button href='#options' variant='outline' size='large'>Options</Button>
+				</div>
+			</div>
+		</section>
+
+		<ScreenshotGallery
+			id='claude-code'
+			scenes={claudeCodeScenes}
+			label='Zinn in Claude Code'
+			caption={`Claude Code ${claudeCode.screenshotVersion}`}
+			width={claudeCode.capture.width}
+			height={claudeCode.capture.height}
+		/>
+
+		<article class='mt-12 max-w-3xl md:mt-16'>
+			<Prose class='[&>div:first-child]:gap-y-4'><Body components={components} /></Prose>
+		</article>
+
+		<div class='mt-12 flex flex-wrap items-center justify-between gap-5 border-t border-pewter pt-6'>
+			<a class='inline-flex min-h-11 items-center gap-2 font-mono text-xs' href='/integrations'>All integrations</a>
+			<a
+				class='inline-flex min-h-11 items-center gap-2 font-mono text-xs'
+				href={`${projectLinks.github}/tree/main/integrations/claude-code`}
+				>Plugin source <Icon name='external-link' /></a
+			>
+		</div>
+	</div>
+</BaseLayout>
