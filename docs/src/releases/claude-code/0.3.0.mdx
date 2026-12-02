@@ -1,0 +1,18 @@
+---
+version: 0.3.0
+date: "2026-12-02"
+commit: 1f9be0c59ec0ae5f9218846c235b419bedd3b6c5
+plugins:
+  zinn: 0.3.0
+  zinn-identity: 0.1.0
+  zinn-tools: 0.1.0
+---
+
+### Added
+
+- The `zinn` plugin names the claims an ended session still holds, in a toast after `/clear` and when the next session on the same database starts. Part of the `claimNotices` option. See [options](/integrations/claude-code#options).
+
+### Changed
+
+- The pane draws a task in the section order and words of `zinn task view`, read from the CLI's `zinn capabilities --json` once per session. Relations, priorities and the claim marks in the pane and the footer use the CLI's words, and a claim this session cannot place is marked `?`. See [the pane](/integrations/claude-code#the-pane).
+- **Breaking CLI:** The pane and the footer's claim mark require Zinn CLI 0.47.0 or newer. With an older CLI, `/zinn-show` names the side to update instead of drawing a task or board.
