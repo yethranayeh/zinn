@@ -69,7 +69,7 @@ export function migrateDatabase(
       );
     case "unmarked":
       throw new MigrationRefusedError(
-        `The database at ${databasePath} has no schema version, so it cannot be upgraded until its schema is verified and adopted as version 1`,
+        `The database at ${databasePath} has no schema version. Zinn cannot upgrade it. Restore a backup with \`zinn restore <backup-file>\``,
         "conflict",
         {
           entity: "database",

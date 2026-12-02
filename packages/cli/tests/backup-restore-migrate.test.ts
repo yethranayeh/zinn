@@ -1227,10 +1227,29 @@ test("migrate refuses an unmarked database and changes nothing", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await createDatabase(dir, 0);
     const before = databaseSnapshot(dir);
+    const databasePath = join(dir, "data", "zinn.sqlite");
+    const restoreCommand = "zinn restore <backup-file>";
+
+    const text = await runZinn(["migrate"], dir);
+    expect(text.code).toBe(1);
+    expect(text.stdout).toBe("");
+    expect(text.stderr).toContain(databasePath);
+    expect(text.stderr).toContain(restoreCommand);
+
     const result = await runZinn(["migrate", "--json"], dir);
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "unmarked_database", schemaVersion: 0 } });
+    expect(result.stdout).toBe("");
+    const { error } = errorDocumentSchema.parse(JSON.parse(result.stderr));
+    expect(error.code).toBe("conflict");
+    expect(error.message).toContain(restoreCommand);
+    expect(error.details).toEqual({
+      entity: "database",
+      databasePath,
+      reason: "unmarked_database",
+      schemaVersion: 0,
+      supportedSchemaVersion: CURRENT_SCHEMA_VERSION,
+    });
 
     expect(databaseSnapshot(dir)).toEqual(before);
     expect(existsSync(join(dir, "backups"))).toBe(false);
