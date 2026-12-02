@@ -11,7 +11,7 @@
 				"source": "git-subdir",
 				"url": "https://github.com/yethranayeh/zinn.git",
 				"path": "integrations/claude-code/zinn",
-				"sha": "4aed03a2b9d40e0cf725b6df1591babee7aa8a09"
+				"sha": "1f9be0c59ec0ae5f9218846c235b419bedd3b6c5"
 			},
 			"description": "Zinn task keys in the transcript and a Zinn pane. Draws only, costs no tokens."
 		},
