@@ -1,6 +1,6 @@
 {
 	"name": "zinn",
-	"version": "0.3.0-dev",
+	"version": "0.3.0",
 	"description": "Zinn task keys in the Claude Code transcript and a Zinn pane. Under each reply, a status mark and a short title for every task key it mentions, with a key the store lacks flagged. /zinn-show opens a task, a board or the list of boards. Reads the store by argv, renews this session's own claims after turns that ran a tool and, when asked, releases them as the session ends: no tool, no prompt section, no model turn, so it costs no tokens.",
 	"types": "./types/index.d.ts",
 	"author": {
