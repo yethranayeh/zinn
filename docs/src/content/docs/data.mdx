@@ -65,9 +65,13 @@ Deleting a task does not make its number available again within that project. De
 
 ## Upgrade a database
 
-A newer Zinn upgrades an older database completely or not at all, saving a backup first. A published release upgrades an older database on first use. A source build upgrades only a separate database selected with `ZINN_DIR`. Other older databases open read-only until explicitly migrated.
+A newer Zinn upgrades an older database completely or not at all, saving a backup first. With a published release, the upgrade starts the first time any process runs a command that opens the database for normal use. This includes reads such as `zinn task list`, whether you run them yourself or a hook or integration runs them in the background. The upgrade can finish even if the command later fails. `zinn info` and `zinn doctor` only inspect the database.
 
-If an automatic upgrade saves a backup and then fails or is interrupted before committing, Zinn pauses automatic retries for that database, including after installing a newer release. The pause identifies where the original backup was saved when Zinn can confirm it. After you fix the cause, run `zinn migrate` to retry with a fresh backup. A successful restore also clears the pause and returns the database to the normal upgrade policy. So does replacing the database file with another database, such as a copy of a backup.
+Before installing the new release, finish any work that requires the older release and [back up the database](#back-up-the-database).
+
+A source build upgrades only a separate database selected with `ZINN_DIR`. Other older databases open read-only until explicitly migrated.
+
+If an automatic upgrade saves a backup and then fails or is interrupted before committing, Zinn pauses automatic retries for that database, including after installing a newer release. The pause identifies where the original backup was saved when Zinn can confirm it. After you fix the cause, run `zinn migrate` to retry with a fresh backup. The database stays paused until `zinn migrate` succeeds. A successful restore also clears the pause and returns the database to the normal upgrade policy. So does replacing the database file with another database, such as a copy of a backup.
 
 When an upgrade fails after saving a backup, the error names the snapshot from that attempt. With `--json`, the full path is in `error.details.backupPath`.
 

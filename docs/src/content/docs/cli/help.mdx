@@ -21,7 +21,7 @@ The checks, in order:
 
 - `settings`: every settings file Zinn reads is usable.
 - `store_folder`: the selected store folder exists. A default folder that does not exist yet is fine, because Zinn creates it on the first change.
-- `database`: the database can be read and its schema version is one this Zinn supports. A missing database is fine, and an older one is upgraded by the next change or by `zinn migrate`.
+- `database`: the database can be read and its schema version is one this Zinn supports. A missing database is fine. In a published release, the next Zinn command that opens an older database to read or change it upgrades it. Use `zinn migrate` to upgrade it explicitly.
 - `integrity`: SQLite's integrity check passes.
 - `foreign_keys`: every row link points to an existing row.
 - `search_index`: the [search index](/docs/cli/tasks#search-tasks) matches the tasks and comments it was built from.
