@@ -1,15 +1,23 @@
 import type { SettingsInputs } from "../settings.js";
 import type { Database } from "../sqlite/database.js";
-import type { DatabaseState } from "../migrations/classify.js";
+import type { DatabaseClassification, DatabaseState } from "../migrations/classify.js";
+import type { Storage } from "../storage.js";
 import type { StoreInfo } from "./info.js";
 
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { z } from "zod";
 
-import { errorMessage } from "../errors.js";
+import { decideDatabaseOpen } from "../db.js";
+import { CoreError, errorMessage } from "../errors.js";
 import { checkIntegrity, inspectClassifiedDatabase } from "../migrations/classify.js";
-import { findForeignKeyViolations, findMissingParentTables } from "../migrations/runner.js";
+import { assertAutomaticUpgradeAllowed } from "../migrations/pause.js";
+import { MIGRATIONS } from "../migrations/registry.js";
+import {
+  assertUpgradable,
+  findForeignKeyViolations,
+  findMissingParentTables,
+} from "../migrations/runner.js";
 import { readSearchEntries } from "../migrations/search.js";
 import { createFolderCommand } from "../storage.js";
 import { inspectStoreDatabase, inspectStoreFiles } from "./info.js";
@@ -81,27 +89,56 @@ function storeFolderCheck(storage: StoreInfo["storage"], directory: string): Doc
   };
 }
 
-function databaseCheck(database: StoreInfo["database"]): DoctorCheck {
-  if (database.error !== null) {
+function olderDatabaseCheck(
+  { version, latestVersion }: DatabaseClassification,
+  db: Database,
+  storage: Storage,
+): DoctorCheck {
+  if (decideDatabaseOpen("older", storage).action === "read-only") {
+    return ok(
+      "database",
+      "The database has an older schema version. This build opens it read-only. Run `zinn migrate` to upgrade it explicitly",
+    );
+  }
+
+  try {
+    assertUpgradable(version, MIGRATIONS);
+    assertAutomaticUpgradeAllowed(db, storage.databasePath, version, latestVersion);
+  } catch (error) {
+    if (!(error instanceof CoreError)) {
+      throw error;
+    }
+
     return {
       id: "database",
       status: "problem",
-      message: `The database cannot be read: ${database.error}`,
-      remedy: RESTORE_REMEDY,
+      message: error.message,
+      remedy:
+        error.facts.reason === "migration_paused"
+          ? "Fix the cause, then run `zinn migrate` to retry the upgrade"
+          : RESTORE_REMEDY,
     };
   }
 
-  switch (database.state) {
+  return ok(
+    "database",
+    "The database has an older schema version. The next ordinary database open can upgrade it, including a read. `zinn info` and `zinn doctor` only inspect it. Run `zinn migrate` to upgrade it explicitly",
+  );
+}
+
+function databaseCheck(
+  classification: DatabaseClassification,
+  db: Database | null,
+  storage: Storage,
+): DoctorCheck {
+  switch (classification.state) {
     case "absent":
     case "empty":
       return ok("database", "There is no database yet. Zinn creates it on the first change");
     case "current":
       return ok("database", "The database has the latest schema version");
     case "older":
-      return ok(
-        "database",
-        "The database has an older schema version. The next change upgrades it, and `zinn migrate` upgrades it now",
-      );
+      return olderDatabaseCheck(classification, db!, storage);
     case "newer":
       return {
         id: "database",
@@ -115,13 +152,6 @@ function databaseCheck(database: StoreInfo["database"]): DoctorCheck {
         status: "problem",
         message:
           "The database has no schema version, and Zinn opens only databases that record one",
-        remedy: RESTORE_REMEDY,
-      };
-    case "unavailable":
-      return {
-        id: "database",
-        status: "problem",
-        message: "The database cannot be read",
         remedy: RESTORE_REMEDY,
       };
   }
@@ -287,38 +317,47 @@ export const doctor = {
   check(
     inputs: SettingsInputs = { cwd: process.cwd(), env: process.env, home: homedir() },
   ): Array<DoctorCheck> {
-    const report = inspectStoreFiles(inputs);
+    const { report, storage } = inspectStoreFiles(inputs);
     const settings = settingsCheck(report);
     const checks = [settings];
 
     // Every connection takes its waiting time from the settings, so no later check can run without them.
-    if (settings.status !== "ok" || report.storage.directory === null) {
+    if (settings.status !== "ok" || storage === null) {
       return checks;
     }
 
-    const storeFolder = storeFolderCheck(
-      report.storage,
-      resolve(inputs.cwd, report.storage.directory),
-    );
+    const directory = resolve(inputs.cwd, storage.directory);
+    const storeFolder = storeFolderCheck(report.storage, directory);
     checks.push(storeFolder);
 
     if (storeFolder.status !== "ok") {
       return checks;
     }
 
-    let databaseTableChecks: Array<DoctorCheck> = [];
+    const databaseChecks: Array<DoctorCheck> = [];
     inspectStoreDatabase(report, inputs.cwd, (databasePath) =>
       inspectClassifiedDatabase(databasePath, (classification, db) => {
+        databaseChecks.push(
+          runDatabaseCheck("database", () =>
+            databaseCheck(classification, db, { ...storage, directory, databasePath }),
+          ),
+        );
         if (db !== null && STATES_WITH_TABLES.has(classification.state)) {
-          databaseTableChecks = tableChecks(db, classification.state);
+          databaseChecks.push(...tableChecks(db, classification.state));
         }
         return classification;
       }),
     );
 
-    checks.push(databaseCheck(report.database));
-    if (report.database.error === null) {
-      checks.push(...databaseTableChecks);
+    if (report.database.error !== null) {
+      checks.push({
+        id: "database",
+        status: "problem",
+        message: `The database cannot be read: ${report.database.error}`,
+        remedy: RESTORE_REMEDY,
+      });
+    } else {
+      checks.push(...databaseChecks);
     }
 
     return checks;

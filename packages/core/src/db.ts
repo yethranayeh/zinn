@@ -1,4 +1,4 @@
-import type { Storage } from "./storage.js";
+import type { ConfiguredStorage, Storage } from "./storage.js";
 import type { Database } from "./sqlite/database.js";
 import type { DatabaseClassification } from "./migrations/classify.js";
 import type {
@@ -69,6 +69,19 @@ export function configureDatabase(openPolicy: OpenPolicy) {
   policy = openPolicy;
 }
 
+/** How an ordinary open by the configured client would handle this database */
+export function decideDatabaseOpen(
+  state: DatabaseClassification["state"],
+  storage: ConfiguredStorage,
+) {
+  return decideOpen({
+    state,
+    isProtectedDatabase: () => isProtectedStorage(storage),
+    coreRelease: readCoreReleaseMode(),
+    clientRelease: policy.release,
+  });
+}
+
 type Prepared = DatabaseClassification & { decision: OpenDecision };
 
 function isWritable(decision: OpenDecision) {
@@ -90,12 +103,7 @@ function prepare(
   connection.exec("PRAGMA query_only = ON");
 
   const classification = classifyConnection(connection, MIGRATIONS);
-  const decision = decideOpen({
-    state: classification.state,
-    isProtectedDatabase: () => isProtectedStorage(storage),
-    coreRelease: readCoreReleaseMode(),
-    clientRelease: policy.release,
-  });
+  const decision = decideDatabaseOpen(classification.state, storage);
 
   if (decision.action === "create" && !createsDatabase) {
     throw new MissingDatabaseError(storage.databasePath);

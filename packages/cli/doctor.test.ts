@@ -6,6 +6,11 @@ import { tmpdir } from "node:os";
 
 import { runCli } from "./testing.ts";
 import type { PresentedDoctor } from "./src/result-schemas.ts";
+import { readFileIdentity } from "../core/src/database-path.ts";
+import { latestVersion, MIGRATIONS } from "../core/src/migrations/registry.ts";
+import { readSchemaVersion } from "../core/src/migrations/runner.ts";
+import { seedBaseline } from "../core/src/migrations/testing.ts";
+import { openDatabase } from "../core/src/sqlite/bun.ts";
 
 // ZINN-134: zinn doctor.
 
@@ -35,17 +40,17 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function run(args: Array<string>, directory: string | undefined = store, workingFolder = cwd) {
+function run(args: Array<string>, directory: string | null = store, workingFolder = cwd) {
   return runCli(args, {
     runtime,
     cliPath,
     cwd: workingFolder,
-    env: { ...TEST_ENVIRONMENT, HOME: home, NODE_ENV: "test", ZINN_DIR: directory, AI_AGENT: "doctor-test", ZINN_DEBUG: undefined, DEBUG: undefined, DO_NOT_TRACK: undefined, FORCE_COLOR: "0" },
+    env: { ...TEST_ENVIRONMENT, HOME: home, NODE_ENV: "test", ZINN_DIR: directory ?? undefined, AI_AGENT: "doctor-test", ZINN_DEBUG: undefined, DEBUG: undefined, DO_NOT_TRACK: undefined, FORCE_COLOR: "0" },
   });
 }
 
-async function report(expectedCode: number): Promise<PresentedDoctor> {
-  const result = await run(["doctor", "--json"]);
+async function report(expectedCode: number, directory?: string | null): Promise<PresentedDoctor> {
+  const result = await run(["doctor", "--json"], directory);
   expect(result.code).toBe(expectedCode);
   expect(result.stderr).toBe("");
   return JSON.parse(result.stdout);
@@ -76,6 +81,53 @@ async function seedStore() {
     const result = await run(args);
     expect(result.code, result.stderr).toBe(0);
   }
+}
+
+function seedOlderStore(directory = store) {
+  const databasePath = join(directory, "data", "zinn.sqlite");
+  mkdirSync(dirname(databasePath), { recursive: true });
+  const db = openDatabase(databasePath);
+
+  try {
+    seedBaseline(db);
+
+    return {
+      databasePath,
+      recordPath: `${databasePath}.migration.json`,
+      record: {
+        databaseFile: readFileIdentity(databasePath)!,
+        schemaCookie: db.query<{ schema_version: number }>("PRAGMA schema_version").get()!.schema_version,
+        startingVersion: readSchemaVersion(db),
+        targetVersion: latestVersion(MIGRATIONS) - 1,
+        backupPath: join(directory, "original-backup.sqlite"),
+        published: true,
+      },
+    };
+  } finally {
+    db.close();
+  }
+}
+
+async function inspectOlderStore(
+  { databasePath, record }: ReturnType<typeof seedOlderStore>,
+  exitCode: number,
+  directory?: string | null,
+) {
+  const found = await report(exitCode, directory);
+  expect(found.ok).toBe(exitCode === 0);
+  expect(found.checks.filter(({ id }) => id === "database")).toHaveLength(1);
+  expect(find(found, "integrity")).toMatchObject({ status: "ok", remedy: null });
+  expect(find(found, "foreign_keys")).toMatchObject({ status: "ok", remedy: null });
+  expect(find(found, "search_index")).toBeUndefined();
+
+  const db = openDatabase(databasePath, { readonly: true });
+  try {
+    expect(readSchemaVersion(db)).toBe(record.startingVersion);
+  } finally {
+    db.close();
+  }
+
+  return find(found, "database")!;
 }
 
 test("a healthy store exits 0 with every check ok, in text and JSON, and creates nothing", async () => {
@@ -123,6 +175,123 @@ test("a database file that is not SQLite is a problem, exits 1 and still prints 
   expect(found.ok).toBe(false);
   expect(find(found, "database")).toMatchObject({ status: "problem", remedy: expect.stringContaining("zinn restore") });
   expect(find(found, "integrity")).toBeUndefined();
+});
+
+// ZINN-659: doctor describes how an ordinary open handles an older database.
+test("a protected older store opens read-only in a source build, even with a matching pause", async () => {
+  const older = seedOlderStore(join(home, ".zinn"));
+  const noRecord = await inspectOlderStore(older, 0, null);
+  expect(noRecord).toMatchObject({ status: "ok", remedy: null });
+  expect(noRecord.message).toContain("read-only");
+  expect(noRecord.message).toContain("zinn migrate");
+  expect(existsSync(older.recordPath)).toBe(false);
+
+  const record = JSON.stringify(older.record);
+  writeFileSync(older.recordPath, record);
+  expect(await inspectOlderStore(older, 0, null)).toEqual(noRecord);
+  expect(readFileSync(older.recordPath, "utf8")).toBe(record);
+});
+
+test.each(["no record", "file identity", "schema cookie", "starting version"] as const)(
+  "an ordinary open can upgrade with no matching pause record (%s)",
+  async (kind) => {
+    const older = seedOlderStore();
+    const { record, recordPath } = older;
+    const changes = {
+      "no record": null,
+      "file identity": { databaseFile: "another-file" },
+      "schema cookie": { schemaCookie: record.schemaCookie + 1 },
+      "starting version": { startingVersion: record.startingVersion + 1 },
+    }[kind];
+    const contents = changes === null ? null : JSON.stringify({ ...record, ...changes });
+    if (contents !== null) {
+      writeFileSync(recordPath, contents);
+    }
+
+    const check = await inspectOlderStore(older, 0);
+    expect(check).toMatchObject({ status: "ok", remedy: null });
+    expect(check.message).toContain("database open");
+    expect(check.message).toContain("read");
+    expect(check.message).toContain("zinn info");
+    expect(check.message).toContain("zinn doctor");
+    expect(check.message).toContain("zinn migrate");
+    expect(existsSync(recordPath) ? readFileSync(recordPath, "utf8") : null).toBe(contents);
+  },
+);
+
+test("info and doctor leave the automatic upgrade to an ordinary read", async () => {
+  const older = seedOlderStore();
+  const info = await run(["info", "--json"]);
+  expect(info.code).toBe(0);
+  expect(JSON.parse(info.stdout).database.version).toBe(older.record.startingVersion);
+  await inspectOlderStore(older, 0);
+
+  const read = await run(["project", "list", "--json"]);
+  expect(read.code, read.stderr).toBe(0);
+  const upgraded = await run(["info", "--json"]);
+  expect(upgraded.code).toBe(0);
+  expect(JSON.parse(upgraded.stdout).database.version).toBe(latestVersion(MIGRATIONS));
+});
+
+test.each([
+  { publication: "confirmed", paused: true, reportsBackup: true },
+  { publication: "regular file", paused: true, reportsBackup: true },
+  { publication: "absent", paused: false, reportsBackup: false },
+  { publication: "directory", paused: true, reportsBackup: false },
+  { publication: "uncheckable", paused: true, reportsBackup: false },
+])("an older store with matching pause and $publication backup publication", async ({
+  publication, paused, reportsBackup,
+}) => {
+  const older = seedOlderStore();
+  const record = { ...older.record, published: publication === "confirmed" };
+  if (publication === "regular file") {
+    writeFileSync(record.backupPath, "saved backup");
+  }
+  if (publication === "directory") {
+    mkdirSync(record.backupPath);
+  }
+  if (publication === "uncheckable") {
+    symlinkSync(record.backupPath, record.backupPath, "file");
+  }
+  const contents = JSON.stringify(record);
+  writeFileSync(older.recordPath, contents);
+
+  const check = await inspectOlderStore(older, paused ? 1 : 0);
+  expect(check.status).toBe(paused ? "problem" : "ok");
+  if (paused) {
+    expect(check.message).toContain("paused");
+    expect(check.message).toMatch(new RegExp(`\\b${record.startingVersion}\\b.*\\b${record.targetVersion}\\b`));
+    expect(check.remedy).toMatch(/fix.*zinn migrate/i);
+  } else {
+    expect(check.message).toContain("database open");
+    expect(check.remedy).toBeNull();
+  }
+  expect(check.message.includes(record.backupPath)).toBe(reportsBackup);
+  expect(readFileSync(older.recordPath, "utf8")).toBe(contents);
+});
+
+test.each(["malformed", "unreadable"])("an %s pause record makes doctor exit 1 and survives inspection", async (kind) => {
+  const older = seedOlderStore();
+  const unreadable = kind === "unreadable";
+  if (unreadable) {
+    mkdirSync(older.recordPath);
+  }
+  const file = unreadable ? join(older.recordPath, "marker") : older.recordPath;
+  const contents = "not an upgrade record";
+  writeFileSync(file, contents);
+
+  const check = await inspectOlderStore(older, 1);
+  expect(check.status).toBe("problem");
+  expect(check.message).toContain("paused");
+  expect(check.message).toContain(older.recordPath);
+  expect(check.message).not.toContain("schema");
+  expect(check.message).not.toContain("backup");
+  expect(check.remedy).toMatch(/fix.*zinn migrate/i);
+  expect(readFileSync(file, "utf8")).toBe(contents);
+
+  const read = await run(["project", "list", "--json"]);
+  expect(read.code).toBe(1);
+  expect(JSON.parse(read.stderr).error.details.reason).toBe("migration_paused");
 });
 
 test("an installed skill matching the bundled skill is ok", async () => {

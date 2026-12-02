@@ -1,6 +1,6 @@
 import type { TelemetryMode } from "../schemas/settings.js";
 import type { SettingsFileInspection, SettingsInputs, TelemetrySource } from "../settings.js";
-import type { StorageSource } from "../storage.js";
+import type { ConfiguredStorage, StorageSource } from "../storage.js";
 
 import { readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -93,7 +93,7 @@ function inspectTelemetryDirectory(telemetry: StoreInfo["telemetry"], directory:
 }
 
 /** Reads settings and paths independently of any SQLite inspection */
-export function inspectStoreFiles(inputs: SettingsInputs): StoreInfo {
+export function inspectStoreFiles(inputs: SettingsInputs) {
   const settings = inspectSettings(inputs);
   const selectedFiles = settings.files.filter((file) => file.state !== "not-read");
   const localError = selectedFiles.find(
@@ -158,11 +158,12 @@ export function inspectStoreFiles(inputs: SettingsInputs): StoreInfo {
   };
 
   if (!storageIsKnown) {
-    return report;
+    return { report, storage: null };
   }
 
+  let storage: ConfiguredStorage | null = null;
   try {
-    const storage = resolveStorage(inputs, settings);
+    storage = resolveStorage(inputs, settings);
     report.storage = {
       directory: storage.directory,
       source: storage.source,
@@ -197,7 +198,7 @@ export function inspectStoreFiles(inputs: SettingsInputs): StoreInfo {
     report.telemetry.error ??= errorMessage(error);
   }
 
-  return report;
+  return { report, storage };
 }
 
 export function inspectStoreDatabase(
@@ -223,7 +224,7 @@ export const info = {
   get(
     inputs: SettingsInputs = { cwd: process.cwd(), env: process.env, home: homedir() },
   ): StoreInfo {
-    const report = inspectStoreFiles(inputs);
+    const { report } = inspectStoreFiles(inputs);
     inspectStoreDatabase(report, inputs.cwd);
     return report;
   },

@@ -148,11 +148,11 @@ function pausedError(
 }
 
 /**
- * Called inside the write transaction, before any automatic backup work.
  * A record pauses only the same database file with the same schema at the same version,
  *  so a restore or a replaced file permits a fresh attempt.
+ * The automatic upgrader calls this under the write lock. Doctor calls it in a read snapshot.
  */
-export function checkAutomaticUpgrade(
+export function assertAutomaticUpgradeAllowed(
   db: Database,
   databasePath: ResolvedPath,
   startingVersion: number,
@@ -201,7 +201,18 @@ export function checkAutomaticUpgrade(
     }
   }
 
-  const attempt = { databaseFile, schemaCookie, startingVersion, targetVersion };
+  return { databaseFile, schemaCookie, startingVersion, targetVersion };
+}
+
+/** Prepares an attempt inside the write transaction, before any automatic backup work */
+export function checkAutomaticUpgrade(
+  db: Database,
+  databasePath: ResolvedPath,
+  startingVersion: number,
+  targetVersion: number,
+) {
+  const attempt = assertAutomaticUpgradeAllowed(db, databasePath, startingVersion, targetVersion);
+
   return {
     beforePublish: (backupPath: string) =>
       writePause(databasePath, { ...attempt, backupPath, published: false }),
