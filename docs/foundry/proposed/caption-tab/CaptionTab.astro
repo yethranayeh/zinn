@@ -1,0 +1,41 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+import { twMerge } from "tailwind-merge";
+
+type Props = HTMLAttributes<"div"> & {
+	/** The short text the tab carries: a file name, a version, a step. */
+	title: string;
+	/** The tab's element. A tab that labels a section is its heading. */
+	as?: "p" | "h2" | "h3";
+};
+
+const { title, as: Title = "p", class: className, ...attributes } = Astro.props;
+---
+
+<div class={twMerge("flex flex-col", className)} {...attributes}>
+	<Title class='caption-tab self-start bg-soot py-1.5 pr-8 pl-3.5 text-base font-semibold text-limestone'>{title}</Title>
+	{
+		Astro.slots.has("default") && (
+			<div class='border border-soot/40'>
+				<slot />
+			</div>
+		)
+	}
+</div>
+
+<style>
+	/* The right edge steps down in two 8px cells. */
+	.caption-tab {
+		clip-path: polygon(
+			0 0,
+			calc(100% - 16px) 0,
+			calc(100% - 16px) 8px,
+			calc(100% - 8px) 8px,
+			calc(100% - 8px) 16px,
+			100% 16px,
+			100% 100%,
+			0 100%
+		);
+	}
+</style>

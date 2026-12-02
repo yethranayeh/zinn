@@ -1,0 +1,69 @@
+---
+import ComponentHeading from "../../components/ComponentHeading.astro";
+import Specimen from "../../components/Specimen.astro";
+import FoundryLayout from "../../layouts/FoundryLayout.astro";
+import CaptionTab from "../../proposed/caption-tab/CaptionTab.astro";
+---
+
+<FoundryLayout
+	title='CaptionTab'
+	description='CaptionTab names a block of content with a solid tab whose edge steps down in two cells.'>
+	<ComponentHeading folder='caption-tab'>
+		<p>
+			A solid tab that names the block under it. The tab carries a short title, and its right edge steps down in two
+			cells onto the block's border.
+		</p>
+		<p>
+			Use it over content that is long and has an edge of its own, such as code, a release or a terminal capture. Without
+			content it labels a section. Set <code>as</code> to a heading element when it does.
+		</p>
+	</ComponentHeading>
+
+	<section class='flex flex-col gap-4' aria-labelledby='scenarios'>
+		<h2 id='scenarios' class='text-xl font-semibold'>Scenarios</h2>
+		<div class='grid gap-4 md:grid-cols-2'>
+			<Specimen label='A file name over a code block' block>
+				<CaptionTab title='~/.zinn/settings.json'>
+					<pre class='overflow-x-auto p-3.5 font-mono text-sm'>{`{
+  "defaultProject": "WEB"
+}`}</pre>
+				</CaptionTab>
+			</Specimen>
+
+			<Specimen label='A version over release notes' block>
+				<CaptionTab title='0.48.0'>
+					<ul class='flex list-disc flex-col gap-1.5 py-3 pr-3.5 pl-8'>
+						<li>Text output shows stored control characters as ?.</li>
+						<li><code class='font-mono text-sm'>--plain</code> prints text as if piped, without color.</li>
+					</ul>
+				</CaptionTab>
+			</Specimen>
+
+			<Specimen label='A command over a terminal capture' block>
+				<CaptionTab title='zinn task list WEB'>
+					<pre class='scheme-dark overflow-x-auto bg-soot p-3.5 font-mono text-sm text-soot-foreground'>{`WEB-12 | Done        | M | Write the installation guide
+WEB-14 | Review      | L | Add screenshots to the changelog
+WEB-15 | In Progress | L | Link the guides from the home page`}</pre>
+				</CaptionTab>
+			</Specimen>
+
+			<Specimen label='Steps in a how-to' block>
+				<div class='flex flex-col gap-4'>
+					<CaptionTab title='Step 1'>
+						<p class='p-3.5'>Install Zinn with <code class='font-mono text-sm'>npm i -g @zinn-dev/cli</code>.</p>
+					</CaptionTab>
+					<CaptionTab title='Step 2'>
+						<p class='p-3.5'>Create a project with <code class='font-mono text-sm'>zinn project create</code>.</p>
+					</CaptionTab>
+				</div>
+			</Specimen>
+		</div>
+
+		<Specimen label='as="h3", alone, labelling a section' block>
+			<CaptionTab title='Integrations' as='h3' />
+			<p class='mt-4 max-w-176'>
+				Zinn works with Codex, OpenCode and Claude Code. Each one has its own page with what it adds and how to set it up.
+			</p>
+		</Specimen>
+	</section>
+</FoundryLayout>
