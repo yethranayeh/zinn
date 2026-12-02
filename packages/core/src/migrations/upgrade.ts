@@ -310,7 +310,12 @@ export function upgradeDatabase(
         }),
       (error, result) =>
         result.changed
-          ? new DatabaseChangeAppliedError("upgrade", result, result.finalVersion, error)
+          ? new DatabaseChangeAppliedError(
+              automatic ? "automatic upgrade" : "upgrade",
+              result,
+              result.finalVersion,
+              error,
+            )
           : error,
     );
 

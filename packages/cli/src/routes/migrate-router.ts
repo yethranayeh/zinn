@@ -5,7 +5,7 @@ import { jsonResult } from "../results.js";
 import { migrate, DatabaseChangeAppliedError, MigrationRefusedError } from "@zinn-dev/core";
 
 import { generateCommandUsage, noInput } from "../input.js";
-import { reportLockWait } from "../database.js";
+import { formatDatabaseUpgrade, reportLockWait } from "../database.js";
 import { diagnostic, output, parseCommandArgs } from "../lib.js";
 import packageJson from "../../package.json" with { type: "json" };
 
@@ -27,7 +27,7 @@ export const migrateCommand = {
 
       output(result, (r) =>
         r.changed
-          ? `Upgraded the database from schema version ${r.previousVersion} to ${r.finalVersion}. A backup was saved to ${r.backupPath}`
+          ? formatDatabaseUpgrade(r)
           : `The database is already at schema version ${r.finalVersion}`,
       );
     } catch (error) {

@@ -197,7 +197,7 @@ function settle(connection: Database, prepared: Prepared, storage: Storage): typ
         return settle(connection, reclassified, storage);
       }
     case "upgrade": {
-      const { status, previousVersion } = upgradeDatabase(connection, {
+      const result = upgradeDatabase(connection, {
         backup: {
           directory: () => getBackupStorage(storage).backupDirectory,
           client: policy.client,
@@ -209,9 +209,13 @@ function settle(connection: Database, prepared: Prepared, storage: Storage): typ
       });
 
       // Another process may have upgraded it beyond this build while this one waited.
-      if (status === "newer") {
+      if (result.status === "newer") {
         connection.exec("PRAGMA query_only = ON");
-        return { reason: "newer", facts: { ...facts, version: previousVersion } };
+        return { reason: "newer", facts: { ...facts, version: result.previousVersion } };
+      }
+
+      if (result.status === "upgraded") {
+        policy.onUpgrade?.(result);
       }
 
       return null;

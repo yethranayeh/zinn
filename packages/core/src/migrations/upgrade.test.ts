@@ -20,6 +20,7 @@ import { basename, dirname, join } from "node:path";
 import { openDatabase } from "#sqlite";
 
 import * as dbBackup from "../db/backup";
+import { DatabaseChangeAppliedError } from "../errors";
 import { driver as bunDriver } from "../sqlite/bun.ts";
 import { openWith, SqliteError } from "../sqlite/database";
 import { createBaseline } from "./baseline";
@@ -204,6 +205,28 @@ function catchError(action: () => unknown) {
 
   throw new Error("Expected an error");
 }
+
+test("an automatic upgrade retains its committed result when resetting foreign keys fails", () => {
+  withControlledExec((db, control) => {
+    seedBaseline(db);
+    const cleanupError = new Error("Could not reset foreign keys");
+    control.failures.set(`PRAGMA foreign_keys = ${foreignKeys(db)}`, cleanupError);
+
+    const error = catchError(() => upgradeDatabase(db, options(db, { automatic: true })));
+    const snapshots = backups(db);
+    expect(snapshots).toHaveLength(1);
+    expect(error).toBeInstanceOf(DatabaseChangeAppliedError);
+    expect(error).toMatchObject({
+      cause: cleanupError,
+      result: {
+        previousVersion: 1,
+        finalVersion: 2,
+        backupPath: join(backupDirectory(db), snapshots[0]!),
+      },
+    });
+    expect(readSchemaVersion(db)).toBe(2);
+  });
+});
 
 test("a current database is released untouched, with no backup and no wait", () => {
   withDatabase((db) => {

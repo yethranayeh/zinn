@@ -93,22 +93,35 @@ export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
+type AppliedDatabaseChange = {
+  databasePath: string;
+  backupPath: string | null;
+  previousVersion?: number;
+  finalVersion?: number;
+};
+
 /** A database change committed before connection cleanup failed */
 export class DatabaseChangeAppliedError extends CoreError {
   override name = "DatabaseChangeAppliedError";
+  readonly result: AppliedDatabaseChange;
 
   constructor(
-    operation: "upgrade" | "restore",
-    { databasePath, backupPath }: { databasePath: string; backupPath: string | null },
+    operation: "upgrade" | "automatic upgrade" | "restore",
+    result: AppliedDatabaseChange,
     schemaVersion: number,
     cause: unknown,
   ) {
-    const outcome = operation === "upgrade" ? "upgraded to" : "restored at";
+    const { databasePath, backupPath, previousVersion } = result;
+    const action = operation === "restore" ? "restored at" : "upgraded to";
+    let outcome = `${action} schema version ${schemaVersion}`;
+    if (operation === "automatic upgrade" && previousVersion !== undefined) {
+      outcome = `upgraded from schema version ${previousVersion} to ${schemaVersion}`;
+    }
     const snapshot =
       backupPath === null ? "" : `. The previous database was saved to ${backupPath}`;
 
     super(
-      `The database at ${databasePath} was ${outcome} schema version ${schemaVersion}. Connection cleanup failed (${errorMessage(cause)})${snapshot}`,
+      `The database at ${databasePath} was ${outcome}. Connection cleanup failed (${errorMessage(cause)})${snapshot}`,
       "storage",
       {
         entity: "database",
@@ -119,6 +132,7 @@ export class DatabaseChangeAppliedError extends CoreError {
       },
       { cause },
     );
+    this.result = result;
   }
 }
 

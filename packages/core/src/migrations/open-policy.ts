@@ -5,7 +5,7 @@
 import type { ConfiguredStorage } from "../storage.js";
 import type { ReleaseMode } from "../release.js";
 import type { DatabaseState } from "./classify.js";
-import type { LockWait } from "./upgrade.js";
+import type { LockWait, UpgradeResult } from "./upgrade.js";
 
 import { realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -27,6 +27,8 @@ export type OpenPolicy = {
   release: ReleaseMode;
   /** Called once when an automatic upgrade starts waiting for another writer. */
   onWait?: (wait: LockWait) => void;
+  /** Called after this open commits an automatic upgrade and finishes connection cleanup. */
+  onUpgrade?: (result: UpgradeResult) => void;
 };
 
 /** Used until a client calls configureDatabase, as in tests and scripts. */
@@ -107,7 +109,12 @@ export function isDefaultDatabase(mainDir: string, defaultMainDir: string) {
  * Every store is protected, whether the default folder or chosen by a settings file, except a `ZINN_DIR` store
  *  that does not reach the default folder.
  */
-export function isProtectedStorage({ source, directory, databasePath, defaultDirectory }: ConfiguredStorage) {
+export function isProtectedStorage({
+  source,
+  directory,
+  databasePath,
+  defaultDirectory,
+}: ConfiguredStorage) {
   if (source !== "env") {
     return true;
   }

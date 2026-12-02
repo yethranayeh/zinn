@@ -67,7 +67,7 @@ export type { BackupCreateInput, BackupRestoreInput } from "./src/operations/bac
 export type { MigrateResult } from "./src/migrations/migrate.js";
 export type { RestoreResult } from "./src/migrations/restore.js";
 export type { ReindexResult } from "./src/migrations/reindex.js";
-export type { LockWait } from "./src/migrations/upgrade.js";
+export type { LockWait, UpgradeResult } from "./src/migrations/upgrade.js";
 export type { OpenPolicy, ReadOnlyReason } from "./src/migrations/open-policy.js";
 export type { ReleaseMode } from "./src/release.js";
 export type { Settings, TelemetryMode } from "./src/schemas/settings.js";

@@ -1,4 +1,4 @@
-import type { LockWait, OpenPolicy } from "@zinn-dev/core";
+import type { LockWait, MigrateResult, OpenPolicy } from "@zinn-dev/core";
 
 import packageJson from "../package.json" with { type: "json" };
 import { diagnostic } from "./lib.js";
@@ -13,6 +13,14 @@ export function reportLockWait({ budgetMs }: LockWait) {
   );
 }
 
+export function formatDatabaseUpgrade({
+  previousVersion,
+  finalVersion,
+  backupPath,
+}: MigrateResult) {
+  return `Upgraded the database from schema version ${previousVersion} to ${finalVersion}. A backup was saved to ${backupPath}`;
+}
+
 /** How the CLI asks core to open the database. */
 export function getCliOpenPolicy(): OpenPolicy {
   return {
@@ -22,5 +30,6 @@ export function getCliOpenPolicy(): OpenPolicy {
     executable: process.argv[1] ?? process.execPath,
     release: RELEASE_MODE,
     onWait: reportLockWait,
+    onUpgrade: (result) => diagnostic(formatDatabaseUpgrade(result)),
   };
 }

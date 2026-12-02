@@ -288,6 +288,112 @@ test("restore returns the committed result when closing takes care of a failed d
   });
 });
 
+test.each(["text", "json"])("task list reports its automatic upgrade once in %s mode", async (mode) => {
+  await withIsolatedZinnDir(async (store) => {
+    createBeforeTaskKeyIndex(store);
+    const args = ["task", "list", "APP", ...(mode === "json" ? ["--json"] : [])];
+
+    const upgraded = await runZinn(args, store);
+    const current = await runZinn(args, store);
+    expect(upgraded.code, upgraded.stderr).toBe(0);
+    expect(current.code, current.stderr).toBe(0);
+    expect(upgraded.stdout).toBe(current.stdout);
+    expect(current.stderr).toBe("");
+    const backups = backupFiles(store);
+    expect(backups).toHaveLength(1);
+    expect(upgraded.stderr.trimEnd().split("\n")).toHaveLength(1);
+    expect(upgraded.stderr).toContain(`${BEFORE_TASK_KEY_INDEX} to ${CURRENT_SCHEMA_VERSION}`);
+    expect(upgraded.stderr).toContain(join(realpathSync(store), "backups", backups[0]!));
+    expect(databaseSnapshot(store).version).toEqual({ user_version: CURRENT_SCHEMA_VERSION });
+  });
+});
+
+test.each(["text", "json"])("a task list error retains its automatic upgrade notice in %s mode", async (mode) => {
+  await withIsolatedZinnDir(async (store) => {
+    createBeforeTaskKeyIndex(store);
+    const args = ["task", "list", "NOPE", ...(mode === "json" ? ["--json"] : [])];
+
+    const upgraded = await runZinn(args, store);
+    const current = await runZinn(args, store);
+    expect(upgraded.code).toBe(1);
+    expect(current.code).toBe(1);
+    expect(upgraded.stdout).toBe("");
+    const backups = backupFiles(store);
+    expect(backups).toHaveLength(1);
+
+    let notice: string;
+    if (mode === "json") {
+      const { diagnostics, ...failure } = errorDocumentSchema.parse(JSON.parse(upgraded.stderr)).error;
+      expect(failure).toEqual(errorDocumentSchema.parse(JSON.parse(current.stderr)).error);
+      expect(failure.code).toBe("not_found");
+      expect(diagnostics).toHaveLength(1);
+      notice = diagnostics![0]!;
+    } else {
+      expect(current.stderr).toContain("NOPE");
+      expect(upgraded.stderr.endsWith(current.stderr)).toBe(true);
+      notice = upgraded.stderr.slice(0, -current.stderr.length).trimEnd();
+      expect(notice.split("\n")).toHaveLength(1);
+    }
+
+    expect(notice).toContain(`${BEFORE_TASK_KEY_INDEX} to ${CURRENT_SCHEMA_VERSION}`);
+    expect(notice).toContain(join(realpathSync(store), "backups", backups[0]!));
+  });
+});
+
+test("an ordinary open leaves a newer database alone without an upgrade notice", async () => {
+  await withIsolatedZinnDir(async (store) => {
+    const newerVersion = CURRENT_SCHEMA_VERSION + 1;
+    await createDatabase(store, newerVersion);
+    const result = await runZinn(["task", "list", "MIG", "--json"], store);
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(backupFiles(store)).toEqual([]);
+    expect(databaseSnapshot(store).version).toEqual({ user_version: newerVersion });
+  });
+});
+
+test("an ordinary open skips the upgrade notice when another connection upgrades first", async () => {
+  await withIsolatedZinnDir(async (store) => {
+    createBeforeTaskKeyIndex(store);
+    const core = new URL("../../core/index.ts", import.meta.url).href;
+    const sqlite = new URL("../../core/src/sqlite/database.ts", import.meta.url).href;
+    const result = await runZinnWithPreload(["task", "list", "APP", "--json"], store, `
+      import { migrate } from ${JSON.stringify(core)};
+      import { Database } from ${JSON.stringify(sqlite)};
+      const exec = Database.prototype.exec;
+
+      Database.prototype.exec = function (sql) {
+        if (sql === "BEGIN IMMEDIATE") {
+          Database.prototype.exec = exec;
+          migrate.run({ client: "other-writer", version: "1" });
+        }
+        return exec.call(this, sql);
+      };
+    `);
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(backupFiles(store)).toEqual([expect.stringContaining("other-writer")]);
+    expect(databaseSnapshot(store).version).toEqual({ user_version: CURRENT_SCHEMA_VERSION });
+  });
+});
+
+test("an automatic upgrade that rolls back emits no upgrade notice", async () => {
+  await withIsolatedZinnDir(async (store) => {
+    createBeforeTaskKeyIndex(store);
+    const before = databaseSnapshot(store);
+    const result = await runWithMigrationFailure(["task", "list", "APP", "--json"], store, "commit");
+
+    expect(result.code, result.stderr).toBe(1);
+    expect(result.stdout).toBe("");
+    const { error } = errorDocumentSchema.parse(JSON.parse(result.stderr));
+    expect(error.details?.applied).toBeUndefined();
+    expect(error.diagnostics).toBeUndefined();
+    expect(databaseSnapshot(store)).toEqual(before);
+  });
+});
+
 test("a committed automatic upgrade reports an applied change when resetting foreign keys fails", async () => {
   await withIsolatedZinnDir(async (store) => {
     const databasePath = createBeforeTaskKeyIndex(store);
@@ -305,7 +411,9 @@ test("a committed automatic upgrade reports an applied change when resetting for
       details: { applied: true, databasePath: realpathSync(databasePath), schemaVersion: CURRENT_SCHEMA_VERSION, cause: { code: "EIO" } },
     });
     expect(error.details?.backupPath).toBe(join(realpathSync(store), "backups", snapshots[0]!));
+    expect(error.message).toContain(`${BEFORE_TASK_KEY_INDEX} to ${CURRENT_SCHEMA_VERSION}`);
     expect(error.message).not.toContain("zinn migrate");
+    expect(error.diagnostics).toBeUndefined();
     const afterUpgrade = databaseSnapshot(store);
     expect(afterUpgrade.version).toEqual({ user_version: CURRENT_SCHEMA_VERSION });
     expect(afterUpgrade.tasks).not.toContainEqual(expect.objectContaining({ title }));
@@ -525,10 +633,12 @@ test.each(["restore", "replace", "copy"] as const)("ZINN-508: a database %s rese
       }
       const restored = await runZinn(["restore", replacement, "--yes", "--json"], store);
       expect(restored.code).toBe(0);
+      expect(restored.stderr).toBe("");
       expect(JSON.parse(restored.stdout)).toMatchObject({
         previousVersion: taskKeyIndexMigration.version - 1,
         restoredVersion: taskKeyIndexMigration.version - 1,
       });
+      expect(databaseSnapshot(store).version).toEqual({ user_version: BEFORE_TASK_KEY_INDEX });
       expect(existsSync(`${databasePath}.migration.json`)).toBe(false);
     } else if (operation === "replace") {
       renameSync(replacement, databasePath);
@@ -550,9 +660,14 @@ test.each(["restore", "replace", "copy"] as const)("ZINN-508: a database %s rese
     }
 
     const kept = backupFiles(store);
-    expect((await runZinn(["project", "list", "--json"], store)).code).toBe(0);
-    expect(backupFiles(store)).toHaveLength(kept.length + 1);
-    expect(backupFiles(store)).toEqual(expect.arrayContaining(kept));
+    const upgraded = await runZinn(["project", "list", "--json"], store);
+    expect(upgraded.code, upgraded.stderr).toBe(0);
+    const backups = backupFiles(store);
+    expect(backups).toHaveLength(kept.length + 1);
+    expect(backups).toEqual(expect.arrayContaining(kept));
+    const upgradeBackup = backups.find((backup) => !kept.includes(backup));
+    expect(upgraded.stderr.trimEnd().split("\n")).toHaveLength(1);
+    expect(upgraded.stderr).toContain(join(realpathSync(store), "backups", upgradeBackup!));
   });
 });
 
@@ -1158,6 +1273,20 @@ test("migrate on a current database is a no-op with no backup", async () => {
   });
 });
 
+test("explicit migrate reports the upgrade only in its result", async () => {
+  await withIsolatedZinnDir(async (store) => {
+    createBeforeTaskKeyIndex(store);
+    const result = await runZinn(["migrate"], store);
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    const backups = backupFiles(store);
+    expect(backups).toHaveLength(1);
+    expect(result.stdout).toContain(`${BEFORE_TASK_KEY_INDEX} to ${CURRENT_SCHEMA_VERSION}`);
+    expect(result.stdout).toContain(join(realpathSync(store), "backups", backups[0]!));
+  });
+});
+
 test("migrate reports the same resolved database path when it upgrades and when it then finds the database current (ZINN-513)", async () => {
   await withIsolatedZinnDir(async (root) => {
     const store = join(root, "store");
@@ -1176,6 +1305,7 @@ test("migrate reports the same resolved database path when it upgrades and when 
     const unchanged = await runZinn(["migrate", "--json"], link);
 
     expect(upgraded.code).toBe(0);
+    expect(upgraded.stderr).toBe("");
     expect(unchanged.code).toBe(0);
     const upgradedResult = JSON.parse(upgraded.stdout);
     const unchangedResult = JSON.parse(unchanged.stdout);
