@@ -1,7 +1,7 @@
 import { rexScenes } from "../../config/rex-theme";
 import { cloudinaryImage, cloudinarySources } from "../../images/cloudinary";
 import { trackEvent } from "../../scripts/analytics";
-import { onSiteThemeChange, siteAppearance } from "../../scripts/site-theme";
+import { contrastingAppearance, onSiteThemeChange } from "../../scripts/site-theme";
 import { layoutCaptureAnnotations, setActiveCaptureAnnotation } from "./capture-annotations";
 
 type Appearance = "dark" | "light";
@@ -26,7 +26,7 @@ function initFigure(root: HTMLElement): void {
   const appearanceTrack = appearanceSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
 
   let sceneId = rexScenes[0]!.id;
-  let appearance: Appearance = siteAppearance();
+  let appearance: Appearance = contrastingAppearance();
   // The capture follows the site theme until the visitor uses its own switch.
   let followTheme = true;
   let sceneEventTimer: ReturnType<typeof setTimeout> | undefined;
@@ -96,9 +96,9 @@ function initFigure(root: HTMLElement): void {
     appearance = (event as CustomEvent<boolean>).detail ? "dark" : "light";
     render();
   });
-  onSiteThemeChange((theme) => {
+  onSiteThemeChange(() => {
     if (followTheme) {
-      appearance = theme;
+      appearance = contrastingAppearance();
       render();
     }
   });

@@ -22,8 +22,8 @@ interface Props {
 
 const { id, scenes, initialScene, label, caption, width = 2840, height = 1640 } = Astro.props;
 const firstScene = scenes.find((scene) => scene.id === initialScene) ?? scenes[0]!;
-// Light matches the site's default theme. The script switches to the visitor's theme.
-const firstAppearance = firstScene.images.light ? "light" : (Object.keys(firstScene.images)[0] as ScreenshotAppearance);
+// Dark contrasts with the site's default light theme. The script follows the visitor's theme.
+const firstAppearance = firstScene.images.dark ? "dark" : (Object.keys(firstScene.images)[0] as ScreenshotAppearance);
 const firstImage = firstScene.images[firstAppearance]!;
 const captureCount = scenes.reduce((total, scene) => total + Object.keys(scene.images).length, 0);
 const lightboxId = `${id}-lightbox`;
@@ -153,7 +153,7 @@ const lightboxId = `${id}-lightbox`;
 	import type { ScreenshotAppearance, ScreenshotScene } from "./screenshot-gallery";
 	import { cloudinaryImage, cloudinarySources } from "../images/cloudinary";
 	import { trackEvent } from "../scripts/analytics";
-	import { onSiteThemeChange, siteAppearance } from "../scripts/site-theme";
+	import { contrastingAppearance, onSiteThemeChange } from "../scripts/site-theme";
 
 	for (const gallery of document.querySelectorAll<HTMLElement>("[data-screenshot-gallery]")) {
 		const thumbnails = [...gallery.querySelectorAll<HTMLButtonElement>("[data-gallery-scene]")];
@@ -229,9 +229,9 @@ const lightboxId = `${id}-lightbox`;
 			followTheme = false;
 			selectScene(current, (event as CustomEvent<boolean>).detail ? "dark" : "light");
 		});
-		onSiteThemeChange((theme) => {
+		onSiteThemeChange(() => {
 			if (followTheme) {
-				selectScene(current, theme, false);
+				selectScene(current, contrastingAppearance(), false);
 			}
 		});
 		for (const button of gallery.querySelectorAll<HTMLButtonElement>("[data-gallery-step]")) {
@@ -240,7 +240,7 @@ const lightboxId = `${id}-lightbox`;
 		for (const controls of gallery.querySelectorAll<HTMLElement>("[data-gallery-controls]")) {
 			controls.hidden = false;
 		}
-		selectScene(current, siteAppearance(), false);
+		selectScene(current, contrastingAppearance(), false);
 		new ResizeObserver(revealThumbnail).observe(strip);
 
 		// Warm every capture once the first image is in, so switching scenes or modes paints without waiting.

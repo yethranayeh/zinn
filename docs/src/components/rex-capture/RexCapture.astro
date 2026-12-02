@@ -12,8 +12,8 @@ interface Props {
 
 const { id } = Astro.props;
 const firstScene = rexScenes[0]!;
-// Light matches the site's default theme. The script switches to the visitor's theme.
-const firstImage = firstScene.images.light!;
+// Dark contrasts with the site's default light theme. The script follows the visitor's theme.
+const firstImage = firstScene.images.dark!;
 const annotations = rexScenes.map((scene, index) => ({
 	id: scene.id,
 	label: scene.label,
@@ -39,7 +39,7 @@ const previewSizes =
 				class='block cursor-zoom-in no-underline focus-visible:outline-offset-4'
 				href={firstImage}
 				data-lightbox={id}
-				data-lightbox-title={`Zinn theme in Rex · ${firstScene.label} · light`}
+				data-lightbox-title={`Zinn theme in Rex · ${firstScene.label} · dark`}
 				data-rex-enlarge>
 				<ThemedImage
 					class='block h-auto w-full'
@@ -76,7 +76,7 @@ const previewSizes =
 	</div>
 
 	<div class='mt-3 flex justify-end'>
-		<Switch before='Light' after='Dark' data-rex-appearance />
+		<Switch before='Light' after='Dark' checked data-rex-appearance />
 	</div>
 </div>
 <ImageLightbox id={id} />

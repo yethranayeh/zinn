@@ -17,6 +17,7 @@
 	[data-theme="dark"] .scheme-dark {
 		--color-soot: #0e0c0a;
 		--color-limestone: #e8e0cc;
+		--color-bone: #d6cbb0;
 		--color-soot-foreground: #e8e0cc;
 		--color-soot-muted-foreground: #908876;
 	}
