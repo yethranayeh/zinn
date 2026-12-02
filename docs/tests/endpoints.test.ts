@@ -18,6 +18,7 @@ import {
   opencodeInspector,
 } from "../src/config/opencode-inspector";
 import { claudeCode, claudeCodeScenes } from "../src/config/claude-code";
+import { cloudinaryImage } from "../src/images/cloudinary";
 import { opencodeScenes, opencodeTheme } from "../src/config/opencode-theme";
 import { rexActions } from "../src/config/rex-actions";
 import { rexScenes, rexTheme } from "../src/config/rex-theme";
@@ -976,6 +977,23 @@ test("integration routes expose the gallery, Markdown and canonical theme downlo
   );
 });
 
+test("hub cards and the first gallery scene render both appearances for the site theme", async () => {
+  const hub = await (await server.fetch("/integrations")).text();
+  const themedEntries = integrations.filter((entry) => entry.image && typeof entry.image.src !== "string");
+  expect(themedEntries.length).toBeGreaterThan(0);
+  for (const entry of themedEntries) {
+    for (const url of Object.values(entry.image!.src as Record<string, string>)) {
+      expect(hub).toContain(cloudinaryImage(url, 1280));
+    }
+  }
+
+  const page = await (await server.fetch(claudeCode.path)).text();
+  for (const url of Object.values(claudeCodeScenes[0]!.images)) {
+    expect(page).toContain(cloudinaryImage(url!, 1280));
+  }
+  expect(page).toContain("dark:block!");
+});
+
 test("Claude Code page and its Markdown twin carry the screenshots and the setup text", async () => {
   const html = await (await server.fetch(claudeCode.path)).text();
   const markdown = await (await server.fetch(`${claudeCode.path}.md`)).text();
@@ -1019,7 +1037,9 @@ test("Rex theme page and its Markdown twin offer both downloadable theme files",
     expect(html).toContain(`data-capture-annotation-line="${scene.id}"`);
     expect(html).toContain(`data-capture-annotation-label="${scene.id}"`);
   }
-  expect(html).toContain(rexScenes[0]!.images.dark!);
+  for (const url of Object.values(rexScenes[0]!.images)) {
+    expect(html).toContain(cloudinaryImage(url!, 1280));
+  }
 
   const markdownResponse = await server.fetch(`${rexTheme.path}.md`);
   expect(markdownResponse.status).toBe(200);

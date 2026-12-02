@@ -11,6 +11,7 @@ import Chip from "../../components/ui/chip/Chip.astro";
 import Icon from "../../components/ui/icon/Icon.astro";
 import MarkdownH1 from "../../components/MarkdownH1.astro";
 import InlineText from "../../components/inspector/InlineText.astro";
+import ThemedImage from "../../components/ThemedImage.astro";
 
 import { integrationsHub } from "../../config/integrations-hub";
 import { hostLogos, integrationGroups, integrations } from "../../config/integrations";
@@ -25,28 +26,33 @@ import { hostLogos, integrationGroups, integrations } from "../../config/integra
 		{
 			integrationGroups.map((group) => (
 				<section aria-labelledby={`${group.id}-heading`}>
-					<h2
-						id={`${group.id}-heading`}
-						class='mb-5 text-2xl leading-tight tracking-tight md:text-3xl'>
+					<h2 id={`${group.id}-heading`} class='mb-5 text-2xl leading-tight tracking-tight md:text-3xl'>
 						{group.title}
 					</h2>
 					<div class='md:columns-2 md:gap-5'>
 						{integrations
 							.filter((entry) => entry.kind === group.kind)
 							.map((entry) => (
-								<a
-									class='group mb-5 block break-inside-avoid no-underline hover:no-underline'
-									href={entry.path}>
+								<a class='group mb-5 block break-inside-avoid no-underline hover:no-underline' href={entry.path}>
 									<Card>
 										{entry.image && (
 											// The Firefox preview is a 680x92 strip, so it keeps its own ratio instead of the 16:10 crop.
 											<CardMedia class={entry.image.banner ? "aspect-[680/92]" : undefined}>
-												<img
-													src={entry.image.src}
-													alt={entry.image.alt}
-													width={entry.image.width}
-													height={entry.image.height}
-												/>
+												{typeof entry.image.src === "string" ? (
+													<img
+														src={entry.image.src}
+														alt={entry.image.alt}
+														width={entry.image.width}
+														height={entry.image.height}
+													/>
+												) : (
+													<ThemedImage
+														images={entry.image.src}
+														alt={entry.image.alt}
+														width={entry.image.width}
+														height={entry.image.height}
+													/>
+												)}
 											</CardMedia>
 										)}
 										<CardContent>

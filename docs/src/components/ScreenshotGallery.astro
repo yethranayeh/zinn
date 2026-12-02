@@ -5,8 +5,9 @@ import Button from "./ui/button/Button.astro";
 import Icon from "./ui/icon/Icon.astro";
 import Switch from "./ui/switch/Switch.astro";
 import ImageLightbox from "./ImageLightbox.astro";
+import ThemedImage from "./ThemedImage.astro";
 
-import { cloudinaryImage, cloudinarySources } from "../images/cloudinary";
+import { cloudinaryImage } from "../images/cloudinary";
 
 interface Props {
 	id: string;
@@ -21,7 +22,8 @@ interface Props {
 
 const { id, scenes, initialScene, label, caption, width = 2840, height = 1640 } = Astro.props;
 const firstScene = scenes.find((scene) => scene.id === initialScene) ?? scenes[0]!;
-const firstAppearance = Object.keys(firstScene.images)[0] as ScreenshotAppearance;
+// Light matches the site's default theme. The script switches to the visitor's theme.
+const firstAppearance = firstScene.images.light ? "light" : (Object.keys(firstScene.images)[0] as ScreenshotAppearance);
 const firstImage = firstScene.images[firstAppearance]!;
 const captureCount = scenes.reduce((total, scene) => total + Object.keys(scene.images).length, 0);
 const lightboxId = `${id}-lightbox`;
@@ -65,12 +67,13 @@ const lightboxId = `${id}-lightbox`;
 		data-lightbox-title={`${firstScene.label} · ${firstAppearance}`}
 		data-gallery-preview
 		aria-label={`Enlarge ${firstScene.label}, ${firstAppearance}`}>
-		<img
+		<ThemedImage
 			class='block h-auto w-full'
-			src={cloudinaryImage(firstImage, 1280)}
-			srcset={cloudinarySources(firstImage)}
+			images={firstScene.images}
+			responsive
 			sizes='(min-width:90rem) 72rem, (min-width:64rem) calc(100vw - 16rem), (min-width:48rem) calc(100vw - 10rem), calc(100vw - 5rem)'
-			alt={`${label}, ${firstScene.label}, ${firstAppearance} mode`}
+			alt={`${label}, ${firstScene.label}`}
+			altMode
 			width={width}
 			height={height}
 			fetchpriority='high'
@@ -150,6 +153,7 @@ const lightboxId = `${id}-lightbox`;
 	import type { ScreenshotAppearance, ScreenshotScene } from "./screenshot-gallery";
 	import { cloudinaryImage, cloudinarySources } from "../images/cloudinary";
 	import { trackEvent } from "../scripts/analytics";
+	import { onSiteThemeChange, siteAppearance } from "../scripts/site-theme";
 
 	for (const gallery of document.querySelectorAll<HTMLElement>("[data-screenshot-gallery]")) {
 		const thumbnails = [...gallery.querySelectorAll<HTMLButtonElement>("[data-gallery-scene]")];
@@ -163,7 +167,10 @@ const lightboxId = `${id}-lightbox`;
 		const appearanceTrack = appearanceSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
 		let appearance: ScreenshotAppearance = appearanceTrack.getAttribute("aria-checked") === "true" ? "dark" : "light";
 		const preview = gallery.querySelector<HTMLAnchorElement>("[data-gallery-preview]")!;
-		const image = gallery.querySelector<HTMLImageElement>("[data-gallery-image]")!;
+		// One image per appearance when the first scene has both. The script gives them the same source.
+		const images = [...gallery.querySelectorAll<HTMLImageElement>("[data-gallery-image]")];
+		// The gallery follows the site theme until the visitor uses its own switch.
+		let followTheme = true;
 		const title = gallery.querySelector<HTMLElement>("[data-gallery-title]")!;
 		const position = gallery.querySelector<HTMLElement>("[data-gallery-current]")!;
 		const announcement = gallery.querySelector<HTMLElement>("[data-gallery-announcement]")!;
@@ -177,21 +184,25 @@ const lightboxId = `${id}-lightbox`;
 			}
 		}
 
-		function selectScene(index: number, mode = appearance) {
+		function selectScene(index: number, mode = appearance, announce = true) {
 			const previous = current;
 			current = (index + scenes.length) % scenes.length;
 			const scene = scenes[current]!;
 			appearance = scene.images[mode] ? mode : (Object.keys(scene.images)[0] as ScreenshotAppearance);
 			const source = scene.images[appearance]!;
-			image.srcset = cloudinarySources(source);
-			image.src = cloudinaryImage(source, 1280);
-			image.alt = `${gallery.dataset.imageDescription}, ${scene.label}, ${appearance} mode`;
+			for (const image of images) {
+				image.srcset = cloudinarySources(source);
+				image.src = cloudinaryImage(source, 1280);
+				image.alt = `${gallery.dataset.imageDescription}, ${scene.label}, ${appearance} mode`;
+			}
 			preview.href = source;
 			preview.dataset.lightboxTitle = `${scene.label} · ${appearance}`;
 			preview.setAttribute("aria-label", `Enlarge ${scene.label}, ${appearance}`);
 			title.textContent = scene.label;
 			position.textContent = String(current + 1).padStart(2, "0");
-			announcement.textContent = `${scene.label}, ${appearance}. Scene ${current + 1} of ${scenes.length}.`;
+			if (announce) {
+				announcement.textContent = `${scene.label}, ${appearance}. Scene ${current + 1} of ${scenes.length}.`;
+			}
 
 			const otherAppearance: ScreenshotAppearance = appearance === "dark" ? "light" : "dark";
 			appearanceTrack.disabled = !scene.images[otherAppearance];
@@ -214,21 +225,27 @@ const lightboxId = `${id}-lightbox`;
 		}
 
 		thumbnails.forEach((button, index) => button.addEventListener("click", () => selectScene(index)));
-		appearanceSwitch.addEventListener("switch-change", (event) =>
-			selectScene(current, (event as CustomEvent<boolean>).detail ? "dark" : "light")
-		);
+		appearanceSwitch.addEventListener("switch-change", (event) => {
+			followTheme = false;
+			selectScene(current, (event as CustomEvent<boolean>).detail ? "dark" : "light");
+		});
+		onSiteThemeChange((theme) => {
+			if (followTheme) {
+				selectScene(current, theme, false);
+			}
+		});
 		for (const button of gallery.querySelectorAll<HTMLButtonElement>("[data-gallery-step]")) {
 			button.addEventListener("click", () => selectScene(current + Number(button.dataset.galleryStep)));
 		}
 		for (const controls of gallery.querySelectorAll<HTMLElement>("[data-gallery-controls]")) {
 			controls.hidden = false;
 		}
-		revealThumbnail();
+		selectScene(current, siteAppearance(), false);
 		new ResizeObserver(revealThumbnail).observe(strip);
 
 		// Warm every capture once the first image is in, so switching scenes or modes paints without waiting.
 		const warmCaptures = () => {
-			const sizes = image.sizes;
+			const sizes = images[0]!.sizes;
 			for (const scene of Object.values(scenes)) {
 				for (const source of Object.values(scene.images)) {
 					const preview = new Image();
@@ -243,6 +260,7 @@ const lightboxId = `${id}-lightbox`;
 				}
 			}
 		};
+		const image = images.find((candidate) => candidate.checkVisibility()) ?? images[0]!;
 		if (image.complete && image.naturalWidth > 0) {
 			warmCaptures();
 		} else {

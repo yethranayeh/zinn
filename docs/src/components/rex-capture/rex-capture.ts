@@ -1,6 +1,7 @@
 import { rexScenes } from "../../config/rex-theme";
 import { cloudinaryImage, cloudinarySources } from "../../images/cloudinary";
 import { trackEvent } from "../../scripts/analytics";
+import { onSiteThemeChange, siteAppearance } from "../../scripts/site-theme";
 import { layoutCaptureAnnotations, setActiveCaptureAnnotation } from "./capture-annotations";
 
 type Appearance = "dark" | "light";
@@ -16,7 +17,8 @@ function initFigure(root: HTMLElement): void {
     return;
   }
 
-  const image = surface.querySelector<HTMLImageElement>("[data-rex-image]")!;
+  // One image per appearance, switched by the site theme before this script runs. Both get the same source.
+  const images = [...surface.querySelectorAll<HTMLImageElement>("[data-rex-image]")];
   const enlarge = surface.querySelector<HTMLAnchorElement>("[data-rex-enlarge]")!;
   const tablist = surface.querySelector<HTMLElement>("[data-rex-tablist]")!;
   const tabs = [...surface.querySelectorAll<HTMLButtonElement>("[data-rex-tab]")];
@@ -24,7 +26,9 @@ function initFigure(root: HTMLElement): void {
   const appearanceTrack = appearanceSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
 
   let sceneId = rexScenes[0]!.id;
-  let appearance: Appearance = "dark";
+  let appearance: Appearance = siteAppearance();
+  // The capture follows the site theme until the visitor uses its own switch.
+  let followTheme = true;
   let sceneEventTimer: ReturnType<typeof setTimeout> | undefined;
 
   const currentScene = () => rexScenes.find((scene) => scene.id === sceneId) ?? rexScenes[0]!;
@@ -43,9 +47,11 @@ function initFigure(root: HTMLElement): void {
   function render(): void {
     const scene = currentScene();
     const source = scene.images[appearance]!;
-    image.srcset = cloudinarySources(source);
-    image.src = cloudinaryImage(source, 1280);
-    image.alt = `The Zinn theme in Rex, ${scene.label} scene, ${appearance} mode`;
+    for (const image of images) {
+      image.srcset = cloudinarySources(source);
+      image.src = cloudinaryImage(source, 1280);
+      image.alt = `The Zinn theme in Rex, ${scene.label} scene, ${appearance} mode`;
+    }
     enlarge.href = source;
     enlarge.dataset.lightboxTitle = `Zinn theme in Rex · ${scene.label} · ${appearance}`;
 
@@ -86,8 +92,15 @@ function initFigure(root: HTMLElement): void {
   });
 
   appearanceSwitch.addEventListener("switch-change", (event) => {
+    followTheme = false;
     appearance = (event as CustomEvent<boolean>).detail ? "dark" : "light";
     render();
+  });
+  onSiteThemeChange((theme) => {
+    if (followTheme) {
+      appearance = theme;
+      render();
+    }
   });
 
   render();
@@ -116,7 +129,9 @@ export function initRexCaptures(): void {
   }
 
   // Warm every capture once the first image is in, so a hover swap paints from cache.
-  const firstImage = document.querySelector<HTMLImageElement>("[data-rex-image]");
+  const firstImage = [...document.querySelectorAll<HTMLImageElement>("[data-rex-image]")].find((image) =>
+    image.checkVisibility(),
+  );
   if (firstImage?.complete && firstImage.naturalWidth > 0) {
     warmCaptures();
   } else {

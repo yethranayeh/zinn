@@ -1,0 +1,42 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import type { ScreenshotAppearance } from "./screenshot-gallery";
+
+import { twMerge } from "tailwind-merge";
+import { cloudinaryImage, cloudinarySources } from "../images/cloudinary";
+
+interface Props extends Omit<HTMLAttributes<"img">, "src" | "srcset" | "alt"> {
+	/** Cloudinary originals. With both, the site theme picks the one shown, before any script runs */
+	images: Partial<Record<ScreenshotAppearance, string>>;
+	alt: string;
+	/** Appends ", dark mode" or ", light mode" to the alt text */
+	altMode?: boolean;
+	/** Adds responsive Cloudinary sources for the sizes attribute */
+	responsive?: boolean;
+}
+
+const { images, alt, altMode = false, responsive = false, class: className, ...attributes } = Astro.props;
+const pair = images.light !== undefined && images.dark !== undefined;
+const captures = pair
+	? ([
+			["light", images.light],
+			["dark", images.dark]
+		] as const)
+	: (Object.entries(images).slice(0, 1) as [ScreenshotAppearance, string][]);
+// Important, so the theme wins over a parent's display rule. Hidden lazy images are not fetched.
+const themeClass: Record<ScreenshotAppearance, string> = { light: "dark:hidden!", dark: "hidden! dark:block!" };
+---
+
+{
+	captures.map(([appearance, source]) => (
+		<img
+			{...attributes}
+			class={twMerge(className, pair && themeClass[appearance])}
+			src={cloudinaryImage(source!, 1280)}
+			srcset={responsive ? cloudinarySources(source!) : undefined}
+			alt={altMode ? `${alt}, ${appearance} mode` : alt}
+			loading={pair ? "lazy" : attributes.loading}
+			data-appearance={appearance}
+		/>
+	))
+}

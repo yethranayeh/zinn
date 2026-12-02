@@ -1,3 +1,5 @@
+import type { ScreenshotAppearance } from "../components/screenshot-gallery";
+
 import { cloudinaryImage } from "../images/cloudinary";
 import { claudeCode, claudeCodeScenes } from "./claude-code";
 import { firefoxTheme } from "./firefox-theme";
@@ -21,7 +23,14 @@ type IntegrationEntry = {
   label?: string;
   description: string;
   action: string;
-  image?: { src: string; alt: string; width: number; height: number; banner?: boolean };
+  /** A ready image URL, or light and dark Cloudinary originals that follow the site theme */
+  image?: {
+    src: string | Partial<Record<ScreenshotAppearance, string>>;
+    alt: string;
+    width: number;
+    height: number;
+    banner?: boolean;
+  };
   markdown: {
     introduction?: string;
     verification?: string;
@@ -54,7 +63,7 @@ export const integrations: IntegrationEntry[] = [
       "Task keys with their status in Claude's replies, a task and board pane, and session identity for Zinn's activity log.",
     action: "View setup",
     image: {
-      src: cloudinaryImage(claudeCodePreview.images.dark!, 1280),
+      src: claudeCodePreview.images,
       alt: "Claude Code with a Zinn board open in the pane",
       width: claudeCode.capture.width,
       height: claudeCode.capture.height,
@@ -143,7 +152,7 @@ export const integrations: IntegrationEntry[] = [
     description: opencodeTheme.introduction,
     action: "View theme",
     image: {
-      src: cloudinaryImage(opencodePreview.images.dark!, 1280),
+      src: opencodePreview.images,
       alt: "The Zinn theme displaying code and tables in OpenCode",
       width: 2840,
       height: 1640,
@@ -166,7 +175,7 @@ export const integrations: IntegrationEntry[] = [
     description: rexTheme.introduction,
     action: "View theme",
     image: {
-      src: cloudinaryImage(rexPreview.images.dark!, 1280),
+      src: rexPreview.images,
       alt: "The Zinn theme showing a shell session in Rex",
       width: 3248,
       height: 1900,
