@@ -1,0 +1,31 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import type { TerminalRelayVariant } from "./variants";
+
+import { twMerge } from "tailwind-merge";
+import { terminalRelayStreams, terminalRelayVariants } from "./variants";
+
+type Props = HTMLAttributes<"div"> & {
+	/** The line as the CLI or TUI prints it. */
+	title: string;
+	variant?: TerminalRelayVariant;
+};
+
+const { title, variant = terminalRelayVariants.defaultVariants.variant, class: className, ...attributes } = Astro.props;
+---
+
+<div
+	class={twMerge(terminalRelayVariants.base, terminalRelayVariants.variants.variant[variant], className)}
+	{...attributes}>
+	<span class='self-baseline bg-(--ink) px-1.5 font-mono text-xs leading-5 text-limestone'
+		>{terminalRelayStreams[variant]}</span
+	>
+	<p class='self-baseline font-mono text-sm font-semibold'>{title}</p>
+	{
+		Astro.slots.has("default") && (
+			<div class='col-start-2 flex flex-col gap-2'>
+				<slot />
+			</div>
+		)
+	}
+</div>
