@@ -3,10 +3,10 @@ import type { HTMLAttributes } from "astro/types";
 import type { AlertVariant } from "./variants";
 
 import { twMerge } from "tailwind-merge";
-import { alertVariants } from "./variants";
+import { alertIcons, alertVariants } from "./variants";
 
 type Props = HTMLAttributes<"div"> & {
-	/** Says what happened. The variant's color only repeats it. */
+	/** Says what happened. The variant's icon and color only repeat it. */
 	title: string;
 	variant?: AlertVariant;
 };
@@ -15,6 +15,21 @@ const { title, variant = alertVariants.defaultVariants.variant, class: className
 ---
 
 <div class={twMerge(alertVariants.base, alertVariants.variants.variant[variant], className)} {...attributes}>
-	<p class='font-semibold'>{title}</p>
-	<slot />
+	<span aria-hidden='true' class='grid place-items-center bg-(--ink) text-limestone'>
+		<svg class='size-4.5 fill-current' viewBox='0 0 24 24'><path d={alertIcons[variant]}></path></svg>
+	</span>
+	<p class='flex items-center px-3.5 py-1 font-mono text-sm font-semibold'>{title}</p>
+	<span aria-hidden='true' class='alert-scatter bg-(--ink)'></span>
+	<div class='flex flex-col gap-2 px-3.5 pt-1 pb-3'>
+		<slot />
+	</div>
 </div>
+
+<style>
+	/* 6px cells below the head: a dense band, then a sparse repeat */
+	.alert-scatter {
+		mask:
+			url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'30'%20height%3D'24'%3E%3Cpath%20d%3D'M0%2C0h6v6h-6zM6%2C0h6v6h-6zM12%2C0h6v6h-6zM24%2C0h6v6h-6zM0%2C6h6v6h-6zM6%2C6h6v6h-6zM24%2C6h6v6h-6zM6%2C12h6v6h-6zM12%2C12h6v6h-6zM18%2C12h6v6h-6zM24%2C12h6v6h-6zM0%2C18h6v6h-6zM6%2C18h6v6h-6zM18%2C18h6v6h-6z'%2F%3E%3C%2Fsvg%3E") 0 0 / 30px 24px repeat-x,
+			url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'30'%20height%3D'48'%3E%3Cpath%20d%3D'M0%2C0h6v6h-6zM12%2C0h6v6h-6zM0%2C6h6v6h-6zM18%2C6h6v6h-6zM0%2C12h6v6h-6zM6%2C12h6v6h-6zM12%2C12h6v6h-6zM6%2C18h6v6h-6zM12%2C18h6v6h-6zM24%2C18h6v6h-6zM24%2C24h6v6h-6zM18%2C30h6v6h-6zM12%2C36h6v6h-6zM0%2C42h6v6h-6zM24%2C42h6v6h-6z'%2F%3E%3C%2Fsvg%3E") 0 24px / 30px 48px repeat;
+	}
+</style>

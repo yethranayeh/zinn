@@ -1,13 +1,20 @@
 export const alertVariants = {
-  base: "flex flex-col gap-2 border border-l-6 px-3.5 py-2.5",
+  base: "grid grid-cols-[30px_1fr] grid-rows-[minmax(30px,auto)_1fr] border border-l-0 border-(--ink)/30 bg-(--ink)/5",
   variants: {
     variant: {
-      neutral: "border-soot/30 border-l-soot bg-soot/4",
-      info: "border-verdigris/40 border-l-verdigris bg-verdigris/6",
-      error: "border-cinnabar/40 border-l-cinnabar bg-cinnabar/6",
+      neutral: "[--ink:var(--color-soot)]",
+      info: "[--ink:var(--color-verdigris)]",
+      error: "[--ink:var(--color-cinnabar)]",
     },
   },
   defaultVariants: { variant: "neutral" },
+} as const;
+
+/** Pixel icon in the rail's head, drawn on a 24px grid: a prompt, an i, an exclamation mark */
+export const alertIcons = {
+  neutral: "M6,5h4v2h-4zM8,7h4v2h-4zM10,9h4v2h-4zM12,11h4v2h-4zM10,13h4v2h-4zM8,15h4v2h-4zM6,17h4v2h-4z",
+  info: "M10,4h4v4h-4zM8,10h6v2h-6zM10,12h4v6h-4zM8,18h8v2h-8z",
+  error: "M10,4h4v10h-4zM10,16h4v4h-4z",
 } as const;
 
 export type AlertVariant = keyof typeof alertVariants.variants.variant;
