@@ -37,6 +37,7 @@ const themeClass: Record<ScreenshotAppearance, string> = { light: "hidden! dark:
 			alt={altMode ? `${alt}, ${appearance} mode` : alt}
 			loading={pair ? "lazy" : attributes.loading}
 			data-appearance={appearance}
+			data-original={source}
 		/>
 	))
 }

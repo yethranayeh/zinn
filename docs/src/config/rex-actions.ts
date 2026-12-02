@@ -50,27 +50,36 @@ export const rexActions = {
     width: 1376,
     height: 860,
   },
-  // Captured at 3118x1850, so each one opens enlarged at its full size.
+  // Captured at 3098x1850 in Rex's dark and light Zinn themes, so each one opens enlarged at its full size.
   screenshots: {
     newTask: {
-      src: "https://res.cloudinary.com/drwbqceye/image/upload/v1795975544/rex-actions-new-task_g9zz02.png",
+      images: {
+        dark: "https://res.cloudinary.com/drwbqceye/image/upload/v1796245790/rex-actions-new-task-dark_bhembv.png",
+        light: "https://res.cloudinary.com/drwbqceye/image/upload/v1796245791/rex-actions-new-task-light_vyzrdp.png",
+      },
       alt: "Zinn: New task in the Rex palette, asking for a task title over a shell pane",
       title: "Zinn: New task",
-      width: 3118,
+      width: 3098,
       height: 1850,
     },
     insertTask: {
-      src: "https://res.cloudinary.com/drwbqceye/image/upload/v1795975548/rex-actions-insert-task_qsv5ed.png",
+      images: {
+        dark: "https://res.cloudinary.com/drwbqceye/image/upload/v1796245789/rex-actions-insert-task-dark_r30pfh.png",
+        light: "https://res.cloudinary.com/drwbqceye/image/upload/v1796245789/rex-actions-insert-task-light_haqyxa.png",
+      },
       alt: "Zinn: Insert task in the Rex palette, listing open tasks over a vim pane",
       title: "Zinn: Insert task",
-      width: 3118,
+      width: 3098,
       height: 1850,
     },
     resumeSession: {
-      src: "https://res.cloudinary.com/drwbqceye/image/upload/v1795975546/rex-actions-resume-session_x2hyyr.png",
+      images: {
+        dark: "https://res.cloudinary.com/drwbqceye/image/upload/v1796245788/rex-actions-resume-session-dark_zxxs3f.png",
+        light: "https://res.cloudinary.com/drwbqceye/image/upload/v1796245789/rex-actions-resume-session-light_fqdq8j.png",
+      },
       alt: "Zinn: Resume session in the Rex palette, listing open tasks over a shell pane",
       title: "Zinn: Resume session",
-      width: 3118,
+      width: 3098,
       height: 1850,
     },
   },

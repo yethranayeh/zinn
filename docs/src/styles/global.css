@@ -19,6 +19,8 @@
 }
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* A drawn capture in its light colours: picked with its own switch, or contrasting with the dark site theme */
+@custom-variant capture-light (&:is([data-appearance="light"], [data-theme="dark"] [data-appearance="auto"]));
 
 @theme {
 	--font-sans: "Alan Sans", sans-serif;

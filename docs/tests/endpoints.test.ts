@@ -1080,8 +1080,9 @@ test("Rex actions page, its Markdown twin and each action file download", async 
   expect(html).toContain('href="#installation"');
   // Every action screenshot opens the page's one enlarged view.
   const screenshots = Object.values(rexActions.screenshots);
-  for (const { src } of screenshots) {
-    expect(html).toContain(`href="${src}"`);
+  for (const { images } of screenshots) {
+    expect(html).toContain(`href="${images.dark}"`);
+    expect(html).toContain(cloudinaryImage(images.light, 1280));
   }
   expect(html.match(/data-lightbox="rex-actions-lightbox"/g)).toHaveLength(screenshots.length);
 

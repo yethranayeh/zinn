@@ -36,14 +36,17 @@ const { id } = Astro.props;
 				}
 
 				event.preventDefault();
-				const preview = trigger.querySelector("img")!;
+				// A themed pair holds one image per appearance. The visible one is enlarged.
+				const previews = [...trigger.querySelectorAll("img")];
+				const preview = previews.find((candidate) => candidate.checkVisibility()) ?? previews[0]!;
+				const source = preview.dataset.original ?? trigger.href;
 				// The preview's dimensions reserve the image's space before it loads.
 				image.setAttribute("width", preview.getAttribute("width")!);
 				image.setAttribute("height", preview.getAttribute("height")!);
-				image.src = trigger.href;
+				image.src = source;
 				image.alt = preview.alt;
 				title.textContent = trigger.dataset.lightboxTitle ?? preview.alt;
-				original.href = trigger.href;
+				original.href = source;
 				dialog.showModal();
 			});
 		}

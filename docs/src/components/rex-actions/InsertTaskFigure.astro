@@ -1,19 +1,15 @@
 ---
 import Switch from "../ui/switch/Switch.astro";
+import RexSurface from "./RexSurface.astro";
 
 import { pastedText, pickedKey, pickerRows } from "./insert-task-rows";
 
-// Pane and palette colors in each appearance: Rex with the Zinn theme and Tint with theme on.
-const appearanceColors = [
-	"[--rex-pane:#1c1815] [--rex-ink:#e8e0cc] [--rex-muted:#8f8a83] [--rex-palette:#2c2926] [--rex-field:#423f3c] [--rex-chip:#5c5a57] [--rex-line:#49463f] [--rex-accent:#96773b] [--rex-accent-ink:#f4efe4] [--rex-cursor:#c8963c]",
-	"data-[appearance=light]:[--rex-pane:#e8e0cc] data-[appearance=light]:[--rex-ink:#1c1815] data-[appearance=light]:[--rex-muted:#6e675c] data-[appearance=light]:[--rex-palette:#f2ecdc] data-[appearance=light]:[--rex-field:#e4decf] data-[appearance=light]:[--rex-chip:#cfcabc] data-[appearance=light]:[--rex-line:#a89e86] data-[appearance=light]:[--rex-accent:#71261b] data-[appearance=light]:[--rex-accent-ink:#f2ecdc] data-[appearance=light]:[--rex-cursor:#7b1e15]"
-];
 const pane =
 	"flex min-w-0 flex-1 flex-col rounded-xl border border-(--rex-line) bg-(--rex-pane) p-3 text-(--rex-ink) sm:p-5";
 const stepLabel = "mb-3 flex items-baseline gap-3 font-mono text-xs";
 ---
 
-<figure class:list={["m-0", appearanceColors]} data-appearance='dark' data-insert-task-figure>
+<RexSurface class='m-0' data-insert-task-figure>
 	<p class='sr-only'>
 		An illustration of Zinn: Insert task. The palette lists open Zinn tasks with their key, title, first description
 		line and column. After a pick, the task's key, title and description wait in the program's input, not yet sent.
@@ -102,11 +98,23 @@ const stepLabel = "mb-3 flex items-baseline gap-3 font-mono text-xs";
 	<div class='mt-3 flex justify-end [@media(scripting:none)]:hidden'>
 		<Switch before='Light' after='Dark' checked data-appearance-switch />
 	</div>
-</figure>
+</RexSurface>
 
 <script>
+	import { contrastingAppearance, onSiteThemeChange } from "../../scripts/site-theme";
+
 	for (const figure of document.querySelectorAll<HTMLElement>("[data-insert-task-figure]")) {
-		figure.querySelector("[data-appearance-switch]")!.addEventListener("switch-change", (event) => {
+		const appearanceSwitch = figure.querySelector<HTMLElement>("[data-appearance-switch]")!;
+		const track = appearanceSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
+		// The figure follows the site theme until the visitor uses its switch.
+		const showSiteTheme = () => track.setAttribute("aria-checked", String(contrastingAppearance() === "dark"));
+		showSiteTheme();
+		onSiteThemeChange(() => {
+			if (figure.dataset.appearance === "auto") {
+				showSiteTheme();
+			}
+		});
+		appearanceSwitch.addEventListener("switch-change", (event) => {
 			figure.dataset.appearance = (event as CustomEvent<boolean>).detail ? "dark" : "light";
 		});
 	}

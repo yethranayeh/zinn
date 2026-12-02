@@ -50,6 +50,7 @@ function initFigure(root: HTMLElement): void {
     for (const image of images) {
       image.srcset = cloudinarySources(source);
       image.src = cloudinaryImage(source, 1280);
+      image.dataset.original = source;
       image.alt = `The Zinn theme in Rex, ${scene.label} scene, ${appearance} mode`;
     }
     enlarge.href = source;

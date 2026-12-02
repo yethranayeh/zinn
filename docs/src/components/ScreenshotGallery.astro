@@ -193,6 +193,7 @@ const lightboxId = `${id}-lightbox`;
 			for (const image of images) {
 				image.srcset = cloudinarySources(source);
 				image.src = cloudinaryImage(source, 1280);
+				image.dataset.original = source;
 				image.alt = `${gallery.dataset.imageDescription}, ${scene.label}, ${appearance} mode`;
 			}
 			preview.href = source;

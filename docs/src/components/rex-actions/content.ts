@@ -1,3 +1,5 @@
+import type { ScreenshotAppearance } from "../screenshot-gallery";
+
 import { pastedText } from "./insert-task-rows";
 import { rexActions } from "../../config/rex-actions";
 
@@ -18,7 +20,7 @@ export interface RexCodeBlock {
 export type RexActionBlock = { kind: "prose"; blocks: RexProseElement[] } | RexCodeBlock;
 
 export interface RexActionScreenshot {
-  src: string;
+  images: Record<ScreenshotAppearance, string>;
   alt: string;
   title: string;
   width: number;

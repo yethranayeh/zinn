@@ -1,0 +1,19 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+type Props = HTMLAttributes<"figure">;
+
+const { class: className, ...attributes } = Astro.props;
+---
+
+{/* Rex with the Zinn theme. Light colours contrast with the dark site theme until data-appearance names one */}
+<figure
+	class:list={[
+		"[--rex-pane:#1c1815] [--rex-ink:#e8e0cc] [--rex-muted:#8f8a83] [--rex-palette:#2c2926] [--rex-field:#423f3c] [--rex-chip:#5c5a57] [--rex-line:#49463f] [--rex-accent:#96773b] [--rex-accent-ink:#f4efe4] [--rex-cursor:#c8963c]",
+		"capture-light:[--rex-pane:#e8e0cc] capture-light:[--rex-ink:#1c1815] capture-light:[--rex-muted:#6e675c] capture-light:[--rex-palette:#f2ecdc] capture-light:[--rex-field:#e4decf] capture-light:[--rex-chip:#cfcabc] capture-light:[--rex-line:#a89e86] capture-light:[--rex-accent:#71261b] capture-light:[--rex-accent-ink:#f2ecdc] capture-light:[--rex-cursor:#7b1e15]",
+		className
+	]}
+	data-appearance='auto'
+	{...attributes}>
+	<slot />
+</figure>

@@ -1,33 +1,35 @@
 ---
-import Icon from "../ui/icon/Icon.astro";
+import type { ScreenshotAppearance } from "../screenshot-gallery";
 
-import { cloudinaryImage, cloudinarySources } from "../../images/cloudinary";
+import Icon from "../ui/icon/Icon.astro";
+import ThemedImage from "../ThemedImage.astro";
 
 interface Props {
 	lightbox: string;
-	src: string;
+	images: Record<ScreenshotAppearance, string>;
 	alt: string;
 	title: string;
 	width: number;
 	height: number;
 }
 
-const { lightbox, src, alt, title, width, height } = Astro.props;
+const { lightbox, images, alt, title, width, height } = Astro.props;
 const sizes = "(min-width: 80rem) calc(50vw - 4.5rem), calc(100vw - 5rem)";
 ---
 
+{/* Without script the link opens the dark capture, the one the default light theme shows */}
 <a
 	class='relative mb-5 block cursor-zoom-in border border-pewter no-underline focus-visible:outline-offset-4'
-	href={src}
+	href={images.dark}
 	target='_blank'
 	rel='noopener'
 	data-lightbox={lightbox}
 	data-lightbox-title={title}
 	aria-label={`Enlarge ${title}`}>
-	<img
+	<ThemedImage
 		class='block h-auto w-full'
-		src={cloudinaryImage(src, 1280)}
-		srcset={cloudinarySources(src)}
+		images={images}
+		responsive
 		sizes={sizes}
 		alt={alt}
 		width={width}
