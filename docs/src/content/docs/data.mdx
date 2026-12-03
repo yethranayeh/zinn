@@ -67,6 +67,8 @@ Deleting a task does not make its number available again within that project. De
 
 A newer Zinn upgrades an older database completely or not at all, saving a backup first. With a published release, the upgrade starts the first time any process runs a command that opens the database for normal use. This includes reads such as `zinn task list`, whether you run them yourself or a hook or integration runs them in the background. The upgrade can finish even if the command later fails. `zinn info` and `zinn doctor` only inspect the database.
 
+After an automatic upgrade commits and the connection opens, Zinn reports the previous and final schema versions and the backup path on stderr. If the command later fails with `--json`, the notice appears in `error.diagnostics` in the error document on stderr. See [Help and prior notices](/docs/scripting/errors#help-and-prior-notices).
+
 Before installing the new release, finish any work that requires the older release and [back up the database](#back-up-the-database).
 
 A source build upgrades only a separate database selected with `ZINN_DIR`. Other older databases open read-only until explicitly migrated.
@@ -83,7 +85,7 @@ To upgrade explicitly, run:
 zinn migrate
 ```
 
-An up to date database is unchanged when a migration is attempted, which means no backup is saved for it either. With `--json`, the result includes `databasePath`, `previousVersion`, `finalVersion`, `changed`, and `backupPath`. When nothing is supposed to happen on a `migrate` call (like the aforementioned case), `backupPath` is `null`. An upgrade failure leaves the database unchanged and keeps backups from each attempt. `zinn migrate` fails without attempting an upgrade when no database with data exists, when the database has no schema version, or when it is newer than this Zinn.
+An up to date database is unchanged when a migration is attempted, which means no backup is saved for it either. With `--json`, the result includes `databasePath`, `previousVersion`, `finalVersion`, `changed`, and `backupPath`. When nothing is supposed to happen on a `migrate` call (like the aforementioned case), `backupPath` is `null`. A failure before commit leaves the database unchanged and keeps backups from each attempt. `zinn migrate` fails without attempting an upgrade when no database with data exists, when the database has no schema version, or when it is newer than this Zinn.
 
 A database with a newer schema can be read, but Zinn refuses changes to it. Use a newer Zinn to change it.
 

@@ -36,11 +36,11 @@ The error codes are:
 
 Optional `error.details` carries known facts: `argument`, `field` (an array of string or number path segments), `entity`, `key`, `source` (`explicit` or `defaultProject`), `settingsPath`, `reason`, `matchCount`, `candidateIds`, `path`, `databasePath`, `backupDirectory`, `backupPath`, `applied`, `schemaVersion`, `supportedSchemaVersion`, `expectedColumn`, `actualColumn`, `changedFields`, `claimExpiresAt` (when a task's claim expires, in epoch milliseconds), `logPath`, `exitCode` (the exit code of a program Zinn ran), and `cause` (`message` and optional native `code` or `errcode`). Unknown facts are omitted.
 
-If connection cleanup fails after a database upgrade or restore commits, the command exits with a `storage` error and `error.details.applied` is `true`. If the upgrade was automatic, the command stops during initialization and `applied` refers to the upgrade. The details identify the database and its committed schema version. `backupPath` names the snapshot of the previous database when one was saved.
+If connection cleanup fails after a database upgrade or restore commits, the command exits with a `storage` error and `error.details.applied` is `true`. If the upgrade was automatic, the command stops during initialization and the error message gives the previous and final schema versions. The details identify the database and its committed schema version. `backupPath` names the snapshot of the previous database when one was saved.
 
 ### Help and prior notices
 
-Optional `error.help` retains usage guidance. Prior notices are collected in optional `error.diagnostics`, an array of strings. In text mode, notices are written to stderr as they occur. A successful JSON command writes notices as text to stderr after completion. On failure, prior notices are collected in `error.diagnostics`. This includes database lock waits. [Hooks](/docs/hooks) write their output and warnings to stderr while the command runs, in both modes.
+Optional `error.help` retains usage guidance. In text mode, notices are written to stderr as they occur. A successful JSON command writes notices as text to stderr after completion. If a JSON command fails, prior notices are collected in optional `error.diagnostics`, an array of strings. Notices include database lock waits and [automatic schema upgrades](/docs/data#upgrade-a-database). [Hooks](/docs/hooks) write their output and warnings to stderr while the command runs, in both modes.
 
 ### Failure logs
 

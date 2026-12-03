@@ -21,13 +21,15 @@ The checks, in order:
 
 - `settings`: every settings file Zinn reads is usable.
 - `store_folder`: the selected store folder exists. A default folder that does not exist yet is fine, because Zinn creates it on the first change.
-- `database`: the database can be read and its schema version is one this Zinn supports. A missing database is fine. In a published release, the next Zinn command that opens an older database to read or change it upgrades it. Use `zinn migrate` to upgrade it explicitly.
+- `database`: the database can be read and its schema version is one this Zinn supports. A missing database is fine. For an older database, the check explains whether this build opens it read-only or can upgrade it on an ordinary open, including a read. Use `zinn migrate` to upgrade it explicitly.
 - `integrity`: SQLite's integrity check passes.
 - `foreign_keys`: every row link points to an existing row.
 - `search_index`: the [search index](/docs/cli/tasks#search-tasks) matches the tasks and comments it was built from.
 - `agent_skill`: every skill copy agents may load was reviewed for the same CLI version as the skill bundled with this CLI. It reads `~/.agents/skills/zinn/SKILL.md` and `~/.claude/skills/zinn/SKILL.md`, and `.agents/skills/zinn/SKILL.md` and `.claude/skills/zinn/SKILL.md` in the working folder. Paths that reach one file through links count once, and a link that reaches no file counts as no copy. The warning names each copy that differs. No installed skill is fine. [`zinn skill status`](#list-installed-copies) lists the copies it finds.
 
-The `search_index` and `agent_skill` findings are warnings. Their remedies are `zinn reindex`, and `zinn skill install` for a copy in the home folder or `zinn skill install --project` run in the working folder for a copy there. Every other finding is a problem. Database findings suggest [restoring a backup](/docs/data#restore-a-database), or upgrading Zinn when the database has a newer schema version (see [Upgrade a database](/docs/data#upgrade-a-database)).
+The `search_index` and `agent_skill` findings are warnings. Their remedies are `zinn reindex`, and `zinn skill install` for a copy in the home folder or `zinn skill install --project` run in the working folder for a copy there. Every other finding is a problem.
+
+If an automatic upgrade is paused, `doctor` reports a `database` problem. The finding gives the attempted schema versions and the original backup path when known. If Zinn cannot read the pause record, the finding names its path. Fix the cause, then run `zinn migrate` to retry the upgrade. Other database findings can suggest [restoring a backup](/docs/data#restore-a-database) or [upgrading Zinn](/docs/data#upgrade-a-database) when the database has a newer schema version.
 
 A check that cannot run because an earlier one failed is left out. After a `settings` problem only `settings` and `agent_skill` are listed. `integrity` and `foreign_keys` run when the database has tables, and `search_index` runs only when the database has the current schema version.
 

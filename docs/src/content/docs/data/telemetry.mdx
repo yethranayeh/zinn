@@ -28,6 +28,7 @@ A record is one line. Its keys are camelCase, and a fact Zinn does not know is l
 - `v` is the record format, currently `1`.
 - `startedAt` is the start of the run as a UTC time with milliseconds, and `durationMs` is how long it ran in whole milliseconds.
 - `exitCode` is `0` or `1`.
+- `upgrade` holds the numeric `previousVersion` and `finalVersion` when the run commits a [schema upgrade](/docs/data#upgrade-a-database). It appears even if the run later fails, including during connection cleanup. After restoring an older backup, the field appears on the run that upgrades it.
 
 ### Actor and client
 
