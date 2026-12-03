@@ -503,7 +503,7 @@ Example: zinn project delete MDR`,
   },
   column: {
     create: {
-      summary: "Add a column at the end of a project's board.",
+      summary: "Create a column at the end of a project's board.",
       effects: { domain: "create", storage: "normal-open", external: [] },
       confirmation: { kind: "none" },
       input: projectInputs.column_create,
@@ -531,7 +531,7 @@ Example: zinn project delete MDR`,
       },
       help: `${generateCommandUsage("project column create", projectInputs.column_create)}
 
-Add a column at the end of a project's board.
+Create a column at the end of a project's board.
 Names are trimmed, cannot be blank or contain line breaks or control characters, and must be unique within the project regardless of casing.
 
 --category is required and says what the column's tasks are to Zinn, whatever the column is called.

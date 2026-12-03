@@ -154,7 +154,7 @@ const commentInputs = {
 
 export const commentRouter = {
   create: {
-    summary: "Add a comment to a task. Comment text cannot be blank.",
+    summary: "Create a comment on a task. Comment text cannot be blank.",
     effects: { domain: "create", storage: "normal-open", external: [] },
     confirmation: { kind: "none" },
     input: commentInputs.create,
@@ -168,7 +168,7 @@ export const commentRouter = {
     },
     help: `${generateCommandUsage("task comment create", commentInputs.create)}
 
-Add a comment to a task. Comment text cannot be blank.
+Create a comment on a task. Comment text cannot be blank.
 ${textFileHelp("--text")}
 Archived tasks can be commented on.
 The printed result is a preview. 'task comment view' shows the full text. --json keeps the full text.
