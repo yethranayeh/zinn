@@ -136,6 +136,7 @@ async function expectMarkdownTwin(page: string, source: string) {
     .replace('import AgentSetup from "../../components/AgentSetup.astro";\n', "")
     .replace('import Aside from "../../components/ui/aside/Aside.astro";\n', "")
     .replace(/^import Kbd from "[^"]+";\n/m, "")
+    .replace(/^import TerminalRelay from "[^"]+";\n/m, "")
     .replace(/^import TopicIndex from "[^"]+";\n/m, "")
     .replace(/^import TypeShape from "[^"]+";\n/m, "")
     .replace(/^import \{ minimumNodeVersion \} from "[^"]+";\n/m, "")
@@ -143,6 +144,13 @@ async function expectMarkdownTwin(page: string, source: string) {
     .replace(/^\n/, "")
     .replace(/<Kbd\b[^>]*>([\s\S]*?)<\/Kbd>/g, (_match, label) => `\`${label.trim()}\``)
     .replace("<AgentSetup />\n\n", "")
+    .replace(/^<TerminalRelay\b(.*?)\/>$/gm, (_match, attributes) => {
+      const stream = /variant='(?:info|error)'/.test(attributes) ? "stderr" : "stdout";
+      const line = attributes.match(/title=\{`([^`]*)`\}|title='([^']*)'/);
+      const text = line[1] ?? line[2];
+      const code = text.includes("`") ? "`` " + text + " ``" : "`" + text + "`";
+      return `> **${stream}:** ${code}`;
+    })
     .replace(
       /<Aside\b[^>]*label='([^']+)'[^>]*>\n\n([\s\S]*?)\n\n<\/Aside>\n\n/g,
       (_match, label, content) => {
@@ -1016,6 +1024,16 @@ test("Claude Code page and its Markdown twin carry the screenshots and the setup
     expect(markdown).toContain(`## ${heading}\n`);
   }
   expect(markdown).not.toContain("import Aside");
+});
+
+test("Shared input rules relays the leading-dash error, and its Markdown twin keeps the line", async () => {
+  const html = await (await server.fetch("/docs/cli/conventions")).text();
+  const markdown = await (await server.fetch("/docs/cli/conventions.md")).text();
+  const line = 'Option "--description" is followed by "- Bring waffles.", which begins with a dash.';
+  expect(html).toContain(">stderr<");
+  expect(html).toContain(line.replaceAll('"', "&quot;"));
+  expect(markdown).toContain(`> **stderr:** \`${line}`);
+  expect(markdown).not.toContain("<TerminalRelay");
 });
 
 test("Rex theme page and its Markdown twin offer both downloadable theme files", async () => {

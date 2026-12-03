@@ -1,7 +1,20 @@
+import type { TerminalRelayVariant } from "../components/ui/terminal-relay/variants";
+
 import { getTopicIndex } from "../components/docs/topic-index";
 import { typeShape, typeShapeProps } from "../components/docs/type-shape";
+import { terminalRelayStreams } from "../components/ui/terminal-relay/variants";
 import { minimumNodeVersion } from "../config/site";
 import { markdownTwinPath } from "./twin-path";
+
+// Renders a self-closing TerminalRelay as a blockquote with its stream and the printed line as code
+function terminalRelayText(attributes: string) {
+  const variant = (attributes.match(/variant=(['"])(\w+)\1/)?.[2] ??
+    "neutral") as TerminalRelayVariant;
+  const title = attributes.match(/title=(?:'([^']*)'|"([^"]*)"|\{`([^`]*)`\})/);
+  const line = title?.[1] ?? title?.[2] ?? title?.[3] ?? "";
+  const code = line.includes("`") ? `\`\` ${line} \`\`` : `\`${line}\``;
+  return `> **${terminalRelayStreams[variant]}:** ${code}`;
+}
 
 // HTML controls are omitted. Content indexes, notes and key labels keep their text.
 export async function markdownBody(body: string, pageId: string) {
@@ -27,6 +40,7 @@ export async function markdownBody(body: string, pageId: string) {
     .replace(/^import AgentSetup from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import Aside from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import Kbd from ["'][^"']+["'];\r?\n/m, "")
+    .replace(/^import TerminalRelay from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import TopicIndex from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import TypeShape from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import \{ minimumNodeVersion \} from ["'][^"']+["'];\r?\n/m, "")
@@ -34,6 +48,9 @@ export async function markdownBody(body: string, pageId: string) {
     .replace(/^\r?\n/, "")
     .replace(/<Kbd\b[^>]*>([\s\S]*?)<\/Kbd>/g, (_match, label: string) => `\`${label.trim()}\``)
     .replace(/^<AgentSetup \/>\r?\n\r?\n/m, "")
+    .replace(/^<TerminalRelay\b(.*?)\/>[ \t]*$/gm, (_match, attributes: string) =>
+      terminalRelayText(attributes),
+    )
     .replace(
       /^<Aside\b[^>]*label=(['"])(.+?)\1[^>]*>[ \t]*\r?\n\r?\n([\s\S]*?)\r?\n\r?\n<\/Aside>[ \t]*\r?\n[ \t]*\r?\n/gm,
       (_match, _quote, label: string, content: string) => {

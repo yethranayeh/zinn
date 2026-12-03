@@ -4,6 +4,8 @@ toc: true
 description: Text values, edit behavior, repeated flags and bulk changes shared by CLI commands.
 ---
 
+import TerminalRelay from "../../../components/ui/terminal-relay/TerminalRelay.astro";
+
 # Shared input rules
 
 ## Editing conventions
@@ -45,7 +47,14 @@ Descriptions and comment text have a limit of 1 MiB (1,048,576 UTF-8 bytes). Ful
 
 ## Text values
 
-A value that begins with a dash, such as a Markdown bullet, must be joined to its flag with `=`. Otherwise the command fails without changing anything:
+A value that begins with a dash, such as a Markdown bullet, must be joined to its flag with `=`. Otherwise the command fails without changing anything, and the error names the joined form:
+
+<TerminalRelay
+	variant='error'
+	title={`Option "--description" is followed by "- Bring waffles.", which begins with a dash. If it is the value, join it to the flag with =: zinn task edit MDR-1 --description='- Bring waffles.' --append`}
+/>
+
+Join the value to its flag:
 
 ```sh title="Edit a description with a leading dash"
 zinn task edit MDR-1 --description='- Bring waffles.' --append

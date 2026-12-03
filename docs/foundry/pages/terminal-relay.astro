@@ -1,0 +1,64 @@
+---
+import TerminalRelay from "../../src/components/ui/terminal-relay/TerminalRelay.astro";
+import ComponentHeading from "../components/ComponentHeading.astro";
+import Specimen from "../components/Specimen.astro";
+import FoundryLayout from "../layouts/FoundryLayout.astro";
+
+import {
+	terminalRelayStreams,
+	terminalRelayVariants,
+	type TerminalRelayVariant
+} from "../../src/components/ui/terminal-relay/variants";
+
+const variants = Object.keys(terminalRelayVariants.variants.variant) as TerminalRelayVariant[];
+const lines: Record<TerminalRelayVariant, string> = {
+	neutral: "WEB-14 | Review | L | Add screenshots to the changelog",
+	info: "Warning: --yes is ignored because no project key was typed",
+	error: 'Unrecognized command "creat" for "zinn task". Run `zinn task --help` for a list of available commands'
+};
+---
+
+<FoundryLayout
+	title='TerminalRelay'
+	description='TerminalRelay shows a line that the Zinn CLI or TUI prints, in the terminal treatment.'>
+	<ComponentHeading folder='terminal-relay'>
+		<p>
+			A notice that shows a line the CLI or TUI prints. The title is the line as the tool prints it. The label names the
+			stream it goes to. The body can explain it.
+		</p>
+		<p>
+			TerminalRelay speaks for the tool. Use it only for what Zinn itself prints. A state of the page or the browser is
+			an Alert, and a caveat the author adds is an Aside, even when it is about the CLI.
+		</p>
+		<p>
+			<code>neutral</code> is output on stdout. <code>info</code> is a notice on stderr. <code>error</code> is an error on
+			stderr. The line carries the meaning, and the color repeats it.
+		</p>
+	</ComponentHeading>
+
+	<section class='flex flex-col gap-4' aria-labelledby='variants'>
+		<h2 id='variants' class='text-xl font-semibold'>Variants</h2>
+		<div class='grid gap-4 md:grid-cols-2'>
+			{
+				variants.map((variant) => (
+					<Specimen
+						label={`<TerminalRelay variant="${variant}" title="..." />  (${terminalRelayStreams[variant]})`}
+						block>
+						<TerminalRelay variant={variant} title={lines[variant]} />
+					</Specimen>
+				))
+			}
+		</div>
+	</section>
+
+	<section class='flex flex-col gap-4' aria-labelledby='in-context'>
+		<h2 id='in-context' class='text-xl font-semibold'>In context</h2>
+		<Specimen label='With an explanation in the body' block>
+			<TerminalRelay
+				variant='error'
+				title='There is no Zinn database at ~/.zinn/data/zinn.sqlite. Create one with `zinn project create`.'>
+				<p>A command that reads tasks prints this until the first project exists.</p>
+			</TerminalRelay>
+		</Specimen>
+	</section>
+</FoundryLayout>
