@@ -7,6 +7,7 @@ import { migrate, DatabaseChangeAppliedError, MigrationRefusedError } from "@zin
 import { generateCommandUsage, noInput } from "../input.js";
 import { formatDatabaseUpgrade, reportLockWait } from "../database.js";
 import { diagnostic, output, parseCommandArgs } from "../lib.js";
+import { noteCommittedUpgrade } from "../telemetry.js";
 import packageJson from "../../package.json" with { type: "json" };
 
 export const migrateCommand = {
@@ -24,6 +25,9 @@ export const migrateCommand = {
         version: packageJson.version,
         onWait: reportLockWait,
       });
+      if (result.changed) {
+        noteCommittedUpgrade(result);
+      }
 
       output(result, (r) =>
         r.changed

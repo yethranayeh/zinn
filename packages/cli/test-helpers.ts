@@ -8,6 +8,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -22,6 +23,7 @@ import { runCliInTerminal, runProcessAsync } from "./testing";
 export { runProcessAsync };
 
 const PREFIX = join(tmpdir(), "zinntest-");
+const TELEMETRY_RECORD_FILE_NAME = /^\d{4}-\d{2}-\d{2}-\d{4}\.jsonl$/;
 export const CLI_PATH = join(import.meta.dir, "index.ts");
 
 export const GRAY_BACKLOG = "\x1b[90mBacklog\x1b[39m";
@@ -53,6 +55,25 @@ export async function withIsolatedZinnDir(run: (testDir: string) => Promise<void
 /** Drops the telemetry folder, and everything under it, from a store folder listing read top-level or recursively */
 export function withoutTelemetry(entries: Array<string>) {
   return entries.filter((entry) => entry.split(sep)[0] !== TELEMETRY_FOLDER_NAME);
+}
+
+export function telemetryFolder(store: string) {
+  return join(store, TELEMETRY_FOLDER_NAME);
+}
+
+/** All records in the store in write order. Throws if a line is truncated. */
+export function readTelemetryRecords(store: string): Array<any> {
+  const folder = telemetryFolder(store);
+  if (!existsSync(folder)) {
+    return [];
+  }
+
+  return readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && TELEMETRY_RECORD_FILE_NAME.test(entry.name))
+    .map((entry) => entry.name)
+    .sort()
+    .flatMap((name) => readFileSync(join(folder, name), "utf8").split("\n").filter(Boolean))
+    .map((line) => JSON.parse(line));
 }
 
 export function runZinn(

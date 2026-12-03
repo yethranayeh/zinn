@@ -6,7 +6,7 @@ import { basename, dirname, join } from "node:path";
 
 import packageJson from "../package.json";
 import { runCliInTerminal } from "../testing";
-import { backupFiles, CLI_PATH, createDatabase, databaseSnapshot, runProcessAsync, runZinn, withIsolatedZinnDir, withoutTelemetry, withTestDb } from "../test-helpers";
+import { backupFiles, CLI_PATH, createDatabase, createEmptyDatabase, databaseSnapshot, readTelemetryRecords, runProcessAsync, runZinn, withIsolatedZinnDir, withoutTelemetry, withTestDb } from "../test-helpers";
 import { errorDocumentSchema } from "../src/errors";
 import { latestVersion, MIGRATIONS } from "../../core/src/migrations/registry";
 import { createBaseline } from "../../core/src/migrations/baseline";
@@ -20,6 +20,10 @@ import { openDatabase } from "../../core/src/sqlite/bun";
 
 const CURRENT_SCHEMA_VERSION = latestVersion(MIGRATIONS);
 const BEFORE_TASK_KEY_INDEX = taskKeyIndexMigration.version - 1;
+const EXPECTED_UPGRADE = {
+  previousVersion: BEFORE_TASK_KEY_INDEX,
+  finalVersion: CURRENT_SCHEMA_VERSION,
+};
 
 /** The task-key migration rejects this schema when the optional duplicate is present. */
 function createBeforeTaskKeyIndex(store: string, duplicate = false) {
@@ -199,6 +203,9 @@ test.each([
         expect.objectContaining({ id: "t1", title: operation === "restore" ? "Restored title" : "First" }),
       ]),
     });
+    expect(readTelemetryRecords(store).map(({ upgrade }) => upgrade)).toEqual([
+      operation === "migrate" ? EXPECTED_UPGRADE : undefined,
+    ]);
   });
 });
 
@@ -272,6 +279,7 @@ test("migrate reports no applied upgrade when another connection upgraded before
     expect(error.details?.cause?.code).toBe("EIO");
     expect(databaseSnapshot(store).version).toEqual({ user_version: CURRENT_SCHEMA_VERSION });
     expect(backupFiles(store)).toHaveLength(1);
+    expect(readTelemetryRecords(store).map(({ upgrade }) => upgrade)).toEqual([undefined]);
   });
 });
 
@@ -305,6 +313,10 @@ test.each(["text", "json"])("task list reports its automatic upgrade once in %s 
     expect(upgraded.stderr).toContain(`${BEFORE_TASK_KEY_INDEX} to ${CURRENT_SCHEMA_VERSION}`);
     expect(upgraded.stderr).toContain(join(realpathSync(store), "backups", backups[0]!));
     expect(databaseSnapshot(store).version).toEqual({ user_version: CURRENT_SCHEMA_VERSION });
+    expect(readTelemetryRecords(store).map(({ v, upgrade }) => ({ v, upgrade }))).toEqual([
+      { v: 1, upgrade: EXPECTED_UPGRADE },
+      { v: 1, upgrade: undefined },
+    ]);
   });
 });
 
@@ -337,6 +349,7 @@ test.each(["text", "json"])("a task list error retains its automatic upgrade not
 
     expect(notice).toContain(`${BEFORE_TASK_KEY_INDEX} to ${CURRENT_SCHEMA_VERSION}`);
     expect(notice).toContain(join(realpathSync(store), "backups", backups[0]!));
+    expect(readTelemetryRecords(store).map(({ upgrade }) => upgrade)).toEqual([EXPECTED_UPGRADE, undefined]);
   });
 });
 
@@ -376,6 +389,7 @@ test("an ordinary open skips the upgrade notice when another connection upgrades
     expect(result.stderr).toBe("");
     expect(backupFiles(store)).toEqual([expect.stringContaining("other-writer")]);
     expect(databaseSnapshot(store).version).toEqual({ user_version: CURRENT_SCHEMA_VERSION });
+    expect(readTelemetryRecords(store).map(({ upgrade }) => upgrade)).toEqual([undefined]);
   });
 });
 
@@ -391,6 +405,7 @@ test("an automatic upgrade that rolls back emits no upgrade notice", async () =>
     expect(error.details?.applied).toBeUndefined();
     expect(error.diagnostics).toBeUndefined();
     expect(databaseSnapshot(store)).toEqual(before);
+    expect(readTelemetryRecords(store).map(({ upgrade }) => upgrade)).toEqual([undefined]);
   });
 });
 
@@ -422,6 +437,24 @@ test("a committed automatic upgrade reports an applied change when resetting for
     expect(next.code, next.stderr).toBe(0);
     expect(databaseSnapshot(store).tasks).toContainEqual(expect.objectContaining({ title }));
     expect(backupFiles(store)).toEqual(snapshots);
+    expect(readTelemetryRecords(store).map(({ upgrade }) => upgrade)).toEqual([EXPECTED_UPGRADE, undefined]);
+  });
+});
+
+test("the first open after restoring an older backup records the upgrade", async () => {
+  await withIsolatedZinnDir(async (root) => {
+    const store = join(root, "store");
+    createEmptyDatabase(store);
+    const source = createRestoreSource(join(root, "source"));
+
+    const restored = await runZinn(["restore", source, "--yes", "--json"], store);
+    expect(restored.code, restored.stderr).toBe(0);
+    expect(databaseSnapshot(store).version).toEqual({ user_version: BEFORE_TASK_KEY_INDEX });
+
+    const upgraded = await runZinn(["task", "list", "APP", "--json"], store);
+    expect(upgraded.code, upgraded.stderr).toBe(0);
+    expect(databaseSnapshot(store).version).toEqual({ user_version: CURRENT_SCHEMA_VERSION });
+    expect(readTelemetryRecords(store).map(({ upgrade }) => upgrade)).toEqual([undefined, EXPECTED_UPGRADE]);
   });
 });
 
@@ -1275,6 +1308,7 @@ test("migrate on a current database is a no-op with no backup", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await createDatabase(dir, CURRENT_SCHEMA_VERSION);
     const before = databaseSnapshot(dir);
+    const recordsBefore = readTelemetryRecords(dir).length;
 
     const result = await runZinn(["migrate", "--json"], dir);
     expect(result.code).toBe(0);
@@ -1289,10 +1323,12 @@ test("migrate on a current database is a no-op with no backup", async () => {
     expect((await runZinn(["migrate"], dir)).stdout).toContain(String(CURRENT_SCHEMA_VERSION));
     expect(databaseSnapshot(dir)).toEqual(before);
     expect(existsSync(join(dir, "backups"))).toBe(false);
+    const migrateRecords = readTelemetryRecords(dir).slice(recordsBefore);
+    expect(migrateRecords.map(({ upgrade }) => upgrade)).toEqual([undefined, undefined]);
   });
 });
 
-test("explicit migrate reports the upgrade only in its result", async () => {
+test("explicit migrate reports and records the upgrade", async () => {
   await withIsolatedZinnDir(async (store) => {
     createBeforeTaskKeyIndex(store);
     const result = await runZinn(["migrate"], store);
@@ -1303,6 +1339,7 @@ test("explicit migrate reports the upgrade only in its result", async () => {
     expect(backups).toHaveLength(1);
     expect(result.stdout).toContain(`${BEFORE_TASK_KEY_INDEX} to ${CURRENT_SCHEMA_VERSION}`);
     expect(result.stdout).toContain(join(realpathSync(store), "backups", backups[0]!));
+    expect(readTelemetryRecords(store).map(({ upgrade }) => upgrade)).toEqual([EXPECTED_UPGRADE]);
   });
 });
 

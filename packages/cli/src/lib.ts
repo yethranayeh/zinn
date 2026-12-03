@@ -10,6 +10,7 @@ import { createInterface } from "node:readline/promises";
 import { z } from "zod";
 import {
   assertWritable,
+  DatabaseChangeAppliedError,
   getFailedUpgradeBackupPath,
   parseTaskKey,
   InputValidationError,
@@ -28,7 +29,7 @@ import {
 } from "./input.js";
 import { isPlainOutputEnabled, setPlainOutput } from "./presentation/color.js";
 import { formatParserReasonPreview } from "./presentation/description-presentation.js";
-import { writeRunRecord } from "./telemetry.js";
+import { noteCommittedUpgrade, writeRunRecord } from "./telemetry.js";
 
 type ParsedTokens = NonNullable<ReturnType<typeof parseArgs>["tokens"]>;
 /** What strict parseArgs with tokens returns for these options */
@@ -284,6 +285,14 @@ export function quit(reason: string | Error, help?: string, details?: ErrorDetai
 
 /** Emits one handled failure, including any notices collected before it. */
 export function renderFailure(reason: unknown): void {
+  if (reason instanceof DatabaseChangeAppliedError) {
+    // Restore results carry restoredVersion instead of finalVersion.
+    const { previousVersion, finalVersion } = reason.result;
+    if (previousVersion !== undefined && finalVersion !== undefined) {
+      noteCommittedUpgrade({ previousVersion, finalVersion });
+    }
+  }
+
   const classified = classifyFailure(reason);
   const failure = {
     code: classified.code,

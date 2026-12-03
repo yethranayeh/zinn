@@ -1,3 +1,4 @@
+import type { MigrateResult } from "@zinn-dev/core";
 import type { ParseArgsOptionsConfig } from "node:util";
 import type { ClassifiedFailure } from "./errors.js";
 import type { ParsedRoute } from "./types.js";
@@ -28,6 +29,7 @@ import { currentRuntime, readRunClock } from "./run-facts.js";
 import { ensureFolderInStore } from "./store-folder.js";
 
 type RunOutcome = { failure?: ClassifiedFailure; logFileName?: string };
+type RecordedUpgrade = Pick<MigrateResult, "previousVersion" | "finalVersion">;
 type ValueForm = "next" | "joined" | "none";
 type DescribedOption = { name: string; valueForm?: ValueForm };
 type RecordLimits = { capBytes: number; maxAgeDays: number };
@@ -61,6 +63,7 @@ const UNRECORDED_STORAGE_EFFECTS: ReadonlyArray<ParsedRoute["effects"]["storage"
 let matchedRun: MatchedRun | null = null;
 let unmatchedRun: UnmatchedRun | null = null;
 let didParseArgsThrow = false;
+let committedUpgrade: RecordedUpgrade | undefined;
 
 export function noteMatchedRun(run: MatchedRun) {
   matchedRun = run;
@@ -81,6 +84,10 @@ export function noteUnmatchedRun({ namespace, unmatchedWord, help }: UnmatchedRu
 
 export function noteParseArgsThrew() {
   didParseArgsThrow = true;
+}
+
+export function noteCommittedUpgrade({ previousVersion, finalVersion }: RecordedUpgrade) {
+  committedUpgrade = { previousVersion, finalVersion };
 }
 
 function readTokens(words: Array<string>, options: ParseArgsOptionsConfig) {
@@ -246,6 +253,7 @@ function createRecord(outcome: RunOutcome, startedAt: Date, elapsedMs: number) {
     options: describeOptions(words, known),
     positionals: countPositionals(),
     error: describeFailure(outcome),
+    upgrade: committedUpgrade,
     version: packageJson.version,
     runtime: currentRuntime(),
     platform: process.platform,

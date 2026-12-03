@@ -17,13 +17,12 @@ import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import packageJson from "./package.json" with { type: "json" };
 import { parsedRoutes } from "./src/routes/routes";
 import { isUnrecordedOnSuccess } from "./src/telemetry";
-import { CLI_PATH, runProcessAsync, runZinn, stubNpx, withIsolatedZinnDir } from "./test-helpers";
+import { CLI_PATH, readTelemetryRecords as readRecords, runProcessAsync, runZinn, stubNpx, telemetryFolder, withIsolatedZinnDir } from "./test-helpers";
 
 type Run = { code: number | null; stdout: string; stderr: string };
 
 const SECRET_TITLE = "secret-title-value";
 const SECRET_KEY = "SECRETKEY-1";
-const RECORD_FILE_NAME = /^\d{4}-\d{2}-\d{2}-\d{4}\.jsonl$/;
 const MILLISECONDS_PER_DAY = 86_400_000;
 /** Commands whose successful run leaves no record, as words to run */
 const UNRECORDED_ROUTES = parsedRoutes
@@ -31,25 +30,6 @@ const UNRECORDED_ROUTES = parsedRoutes
   .map(({ command }) => command.split(" "));
 /** Folder modes do not bind for root or on Windows */
 const doFolderModesBind = process.platform !== "win32" && process.getuid?.() !== 0;
-
-function telemetryFolder(store: string) {
-  return join(store, "telemetry");
-}
-
-/** Every record in the store, in the order written. Parsing throws on a torn line. */
-function readRecords(store: string): Array<any> {
-  const folder = telemetryFolder(store);
-  if (!existsSync(folder)) {
-    return [];
-  }
-
-  return readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && RECORD_FILE_NAME.test(entry.name))
-    .map((entry) => entry.name)
-    .sort()
-    .flatMap((name) => readFileSync(join(folder, name), "utf8").split("\n").filter(Boolean))
-    .map((line) => JSON.parse(line));
-}
 
 function lastRecord(store: string) {
   return readRecords(store).at(-1);
@@ -118,6 +98,7 @@ describe("telemetry record", () => {
       expect(Number.isInteger(created.durationMs)).toBe(true);
       expect(Number.isInteger(created.parentPid)).toBe(true);
       expect(created.error).toBeUndefined();
+      expect(created).not.toHaveProperty("upgrade");
 
       await runZinn(["task", "create", "APP", "--title", "Kept", "--priority=high", "--json"], store);
       expect(lastRecord(store)).toMatchObject({

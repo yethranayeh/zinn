@@ -3,6 +3,7 @@ import type { LockWait, MigrateResult, OpenPolicy } from "@zinn-dev/core";
 import packageJson from "../package.json" with { type: "json" };
 import { diagnostic } from "./lib.js";
 import { RELEASE_MODE } from "./release-identity.js";
+import { noteCommittedUpgrade } from "./telemetry.js";
 
 const MS_PER_SECOND = 1000;
 
@@ -30,6 +31,9 @@ export function getCliOpenPolicy(): OpenPolicy {
     executable: process.argv[1] ?? process.execPath,
     release: RELEASE_MODE,
     onWait: reportLockWait,
-    onUpgrade: (result) => diagnostic(formatDatabaseUpgrade(result)),
+    onUpgrade: (result) => {
+      noteCommittedUpgrade(result);
+      diagnostic(formatDatabaseUpgrade(result));
+    },
   };
 }
