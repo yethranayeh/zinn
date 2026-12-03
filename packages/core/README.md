@@ -15,20 +15,22 @@ Requires [Node.js](https://nodejs.org/) 24.16.0 or newer. Core also runs on [Bun
 
 ## Use
 
-Configure the database before the first operation. Mutations require an explicit actor:
+Configure the database before the first operation. The configuration and every mutation take an explicit actor:
 
 ```ts
 import { fileURLToPath } from "node:url";
 import { configureDatabase, project, task, type Actor } from "@zinn-dev/core";
 
+const actor: Actor = { name: "Example user", email: null, kind: "human" };
+
 configureDatabase({
 	client: "example",
 	version: "0.1.0",
 	executable: fileURLToPath(import.meta.url),
-	release: "source"
+	release: "source",
+	actor
 });
 
-const actor: Actor = { name: "Example user", email: null, kind: "human" };
 const app = project.create({ key: "APP", name: "My project" }, actor);
 const createdTask = task.create({ project_id: app.id, title: "Ship the first feature" }, actor);
 

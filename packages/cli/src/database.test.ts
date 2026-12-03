@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 
 import packageJson from "../package.json";
+import { currentActor } from "./actor";
 import { getCliOpenPolicy, reportLockWait } from "./database";
 import { RELEASE_MODE } from "./release-identity";
 
@@ -16,6 +17,7 @@ test("the CLI opens the database as the cli client of its own release mode", () 
       version: packageJson.version,
       executable: process.argv[1] ?? process.execPath,
       release: "source",
+      actor: currentActor(),
       onUpgrade: expect.any(Function),
     });
     expect(onWait).toBe(reportLockWait);

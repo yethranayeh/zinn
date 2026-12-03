@@ -8,6 +8,7 @@ import { generateCommandUsage, noInput } from "../input.js";
 import { formatDatabaseUpgrade, reportLockWait } from "../database.js";
 import { diagnostic, output, parseCommandArgs } from "../lib.js";
 import { noteCommittedUpgrade } from "../telemetry.js";
+import { currentActor } from "../actor.js";
 import packageJson from "../../package.json" with { type: "json" };
 
 export const migrateCommand = {
@@ -20,11 +21,10 @@ export const migrateCommand = {
     parseCommandArgs(args, noInput);
 
     try {
-      const result: PresentedMigrate = migrate.run({
-        client: "cli",
-        version: packageJson.version,
-        onWait: reportLockWait,
-      });
+      const result: PresentedMigrate = migrate.run(
+        { client: "cli", version: packageJson.version, onWait: reportLockWait },
+        currentActor(),
+      );
       if (result.changed) {
         noteCommittedUpgrade(result);
       }

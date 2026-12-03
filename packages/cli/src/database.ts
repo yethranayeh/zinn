@@ -4,6 +4,7 @@ import packageJson from "../package.json" with { type: "json" };
 import { diagnostic } from "./lib.js";
 import { RELEASE_MODE } from "./release-identity.js";
 import { noteCommittedUpgrade } from "./telemetry.js";
+import { currentActor } from "./actor.js";
 
 const MS_PER_SECOND = 1000;
 
@@ -30,6 +31,7 @@ export function getCliOpenPolicy(): OpenPolicy {
     // The script the CLI runs from; the runtime itself when there is none.
     executable: process.argv[1] ?? process.execPath,
     release: RELEASE_MODE,
+    actor: currentActor(),
     onWait: reportLockWait,
     onUpgrade: (result) => {
       noteCommittedUpgrade(result);

@@ -27,6 +27,7 @@ configureDatabase({
   version: "1.0.0",
   executable: "consumer.mts",
   release: "source",
+  actor,
 });
 const createdProject = project.create({ key: "TYPES" }, actor);
 const createdTask: TaskWithKey = task.create(

@@ -130,7 +130,7 @@ function runWithMigrationFailure(
       const isDestination = this.databasePath === databasePath;
       if (isDestination && failure === "close-after-no-op" && sql === "BEGIN IMMEDIATE" && !waitingConnection) {
         waitingConnection = this;
-        migrate.run({ client: "test", version: "1" });
+        migrate.run({ client: "test", version: "1" }, { name: "test", email: null, kind: "human" });
       }
       if (!injected && isDestination && failure === "commit" && sql === "COMMIT") {
         fail("write");
@@ -379,7 +379,7 @@ test("an ordinary open skips the upgrade notice when another connection upgrades
       Database.prototype.exec = function (sql) {
         if (sql === "BEGIN IMMEDIATE") {
           Database.prototype.exec = exec;
-          migrate.run({ client: "other-writer", version: "1" });
+          migrate.run({ client: "other-writer", version: "1" }, { name: "other writer", email: null, kind: "human" });
         }
         return exec.call(this, sql);
       };

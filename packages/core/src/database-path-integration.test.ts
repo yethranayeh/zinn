@@ -55,7 +55,7 @@ test("opening carries one captured target through preparation", () => {
     symlinkSync(first, link, "dir");
 
     withStore(link, () => {
-      configureDatabase({ ...build, executable: "path-test", release: "source" });
+      configureDatabase({ ...build, executable: "path-test", release: "source", actor: { name: "Test Human", email: null, kind: "human" as const } });
       const connect = driver.connect;
       const open = spyOn(driver, "connect").mockImplementation((destination, options) => {
         const connection = connect(destination, options);
@@ -144,7 +144,9 @@ test("migration reports one destination for a relative alias on upgrade and repe
     db.close();
     const options = {
       backup: { ...build, directory: join(root, "backups") },
-      migrations: [{ version: 2, name: "path check", rebuilds: [], apply(connection: typeof db) {
+      actor: { name: "Test Human", email: null, kind: "human" as const },
+      // The upgrade's activity event needs the shipped schema, so the check step follows it.
+      migrations: [...MIGRATIONS, { version: latestVersion(MIGRATIONS) + 1, name: "path check", rebuilds: [], apply(connection: typeof db) {
         connection.exec("CREATE TABLE path_check (value TEXT)");
       } }],
       readFreeSpace: () => PLENTY_OF_SPACE,

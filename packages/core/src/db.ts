@@ -3,6 +3,7 @@ import type { Database } from "./sqlite/database.js";
 import type { DatabaseClassification } from "./migrations/classify.js";
 import type {
   DatabaseFacts,
+  EffectiveOpenPolicy,
   OpenDecision,
   OpenPolicy,
   ReadOnlyReason,
@@ -30,11 +31,13 @@ import { readCoreReleaseMode } from "./release.js";
 import { attachSuppressed, isSqliteErrorCode } from "./sqlite/database.js";
 import { rethrowSearchError } from "./search-error.js";
 import { withChangeHooks } from "./hooks.js";
+import { actorSchema } from "./schemas/actor.js";
+import { validateTaskInput } from "./schemas/task.js";
 import { CoreError, DatabaseChangeAppliedError } from "./errors.js";
 import { AutomaticUpgradePausedError } from "./migrations/pause.js";
 
 let db: Database | null = null;
-let policy: OpenPolicy = DEFAULT_OPEN_POLICY;
+let policy: EffectiveOpenPolicy = DEFAULT_OPEN_POLICY;
 /** Why the open database refuses changes, null while it accepts them. */
 let readOnly: { reason: ReadOnlyReason; facts: DatabaseFacts } | null = null;
 /** The schema version the open database had once it settled, `null` while none is open. */
@@ -66,7 +69,7 @@ export function configureDatabase(openPolicy: OpenPolicy) {
     );
   }
 
-  policy = openPolicy;
+  policy = { ...openPolicy, actor: validateTaskInput(actorSchema, openPolicy.actor) };
 }
 
 /** How an ordinary open by the configured client would handle this database */
@@ -214,6 +217,7 @@ function settle(connection: Database, prepared: Prepared, storage: Storage): typ
         migrations: MIGRATIONS,
         onWait: policy.onWait,
         automatic: true,
+        actor: policy.actor,
       });
 
       // Another process may have upgraded it beyond this build while this one waited.

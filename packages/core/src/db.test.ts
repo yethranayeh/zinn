@@ -189,7 +189,7 @@ test("reset clears the opening policy and read-only state", () => {
     } finally {
       fixture.close();
     }
-    configureDatabase({ client: "test", version: "1", executable: "/test/zinn", release: "source" });
+    configureDatabase({ client: "test", version: "1", executable: "/test/zinn", release: "source", actor: { name: "Test Human", email: null, kind: "human" as const } });
     getDb();
     expect(() => assertWritable()).toThrow("/test/zinn");
     resetDatabaseForTests();
@@ -218,7 +218,7 @@ test("a failed close leaves the connection and selected store available for clea
       expect(() => resetDatabaseForTests()).toThrow(failure);
       expect(getDb()).toBe(connection);
       expect(getStorage()).toEqual(storage);
-      expect(() => configureDatabase({ client: "test", version: "1", executable: "/test/zinn", release: "source" })).toThrow();
+      expect(() => configureDatabase({ client: "test", version: "1", executable: "/test/zinn", release: "source", actor: { name: "Test Human", email: null, kind: "human" as const } })).toThrow();
       expect(connection.query("SELECT 1 AS value").get()).toEqual({ value: 1 });
     } finally {
       close.mockRestore();

@@ -4,16 +4,19 @@
  * Before A writes anything, a second connection, B, snapshots the file into the backup directory.
  */
 import type { BackupCreateInput } from "../db/backup.js";
+import type { Actor } from "../schemas/actor.js";
 import type { ResolvedPath } from "../database-path.js";
 import type { Database } from "../sqlite/database.js";
 import type { Migration } from "./registry.js";
 import type { FreeSpace } from "./space.js";
 
 import { mkdirSync } from "node:fs";
+import { basename } from "node:path";
 
 import * as dbBackup from "../db/backup.js";
 import { CoreError, DatabaseChangeAppliedError } from "../errors.js";
 import { isSqliteErrorFamily } from "../sqlite/database.js";
+import { activityRow, insertActivity } from "../db/activity-insert.js";
 import {
   checkAutomaticUpgrade,
   readOwnPause,
@@ -51,6 +54,8 @@ const LOCK_RETRY_PAUSE_MS = 20;
 /** The first attempt does not wait, so a wait is reported only when another writer has the lock. */
 const NO_WAIT_MS = 0;
 const MS_PER_SECOND = 1000;
+/** The entity ID of events about the database itself, which has no stored ID. */
+const DATABASE_ENTITY_ID = "database";
 
 export type LockWait = { databasePath: string; budgetMs: number };
 
@@ -163,8 +168,10 @@ export function withMigrationLock<T>(
 }
 
 export type UpgradeOptions = LockOptions & {
-  /** Where the snapshot goes, and the client named in its file name. */
+  /** Where the snapshot goes, and the client named in its file name. Its version is recorded on the activity event. */
   backup: BackupCreateInput & { directory: string | (() => string) };
+  /** Who upgrades, recorded on the activity event. Without an actor, the upgrade records no event. */
+  actor?: Actor;
   /** Only an ordinary database open honors and records an automatic upgrade pause. */
   automatic?: boolean;
   migrations?: ReadonlyArray<Migration>;
@@ -234,6 +241,7 @@ export function upgradeDatabase(
   {
     backup,
     automatic = false,
+    actor,
     migrations = MIGRATIONS,
     readFreeSpace: readFree = readFreeSpace,
     ...lock
@@ -298,6 +306,25 @@ export function upgradeDatabase(
           assertFreeSpace(spacePaths, after, readFree);
 
           const changed = applyPendingMigrations(db, migrations, version);
+
+          // One event per run, in the same transaction, so a failed insert rolls the upgrade back.
+          if (actor !== undefined) {
+            insertActivity(
+              db,
+              activityRow(actor, {
+                entityType: "database",
+                entityId: DATABASE_ENTITY_ID,
+                action: "upgrade",
+                changes: {
+                  previous_version: version,
+                  version: targetVersion,
+                  zinn_version: backup.version,
+                  backup: basename(snapshot.path),
+                },
+                createdAt: Date.now(),
+              }),
+            );
+          }
           completedPause = readOwnPause(databasePath);
           return {
             status: "upgraded",

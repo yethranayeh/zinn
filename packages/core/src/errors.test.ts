@@ -150,7 +150,7 @@ test("administrative refusals distinguish absence, backup policy, corruption and
     const missing = caught(() => checkBackup(path, [], build));
     expect(missing).toBeInstanceOf(RestoreRefusedError);
     expect(missing).toMatchObject({ kind: "missing", facts: { entity: "backup", backupPath: path } });
-    const migrationOptions = { backup: { ...build, directory } };
+    const migrationOptions = { backup: { ...build, directory }, actor: { name: "Test Human", email: null, kind: "human" as const } };
     const absent = caught(() => migrateDatabase(resolvedPath, migrationOptions));
     expect(absent).toBeInstanceOf(MigrationRefusedError);
     expect(absent).toMatchObject({ kind: "missing", facts: { databasePath: path } });

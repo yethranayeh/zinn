@@ -3,13 +3,16 @@ import type { Migration } from "./registry";
 
 import { expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { openDatabase } from "#sqlite";
 
 import { resolveDatabasePath } from "../database-path";
 import { classifyDatabase } from "./classify";
 import { migrateDatabase, MigrationRefusedError } from "./migrate";
+import { createLatestSchema, upgradeSchema } from "./runner";
+import { latestVersion, MIGRATIONS } from "./registry";
+import { upgradeDatabase } from "./upgrade";
 import { rebuildTask, seedBaseline, snapshot, withDirectory } from "./testing";
 
 const PLENTY_OF_SPACE = { availableBytes: 2 ** 40, blockBytes: 4096, device: 1 };
@@ -21,6 +24,7 @@ const upgradeTask: Migration = { version: 2, name: "rebuild task", rebuilds: ["t
 const options = (directory: string, migrations: ReadonlyArray<Migration>) => ({
   backup: { directory: join(directory, "backups"), client: "test", version: "1.2.3" },
   migrations,
+  actor: ACTOR,
   readFreeSpace: () => PLENTY_OF_SPACE,
 });
 
@@ -43,6 +47,32 @@ function snapshotOf(path: string) {
 
   try {
     return snapshot(db);
+  } finally {
+    db.close();
+  }
+}
+
+const LATEST = latestVersion(MIGRATIONS);
+/** A version bump after the shipped migrations that changes nothing else. */
+const NEXT_STEP: Migration = { version: LATEST + 1, name: "next step", rebuilds: [], apply() {} };
+const ACTOR = { name: "Test Human", email: null, kind: "human" as const, sessionId: "session-1" };
+
+/** The seeded baseline brought to a shipped schema version. */
+function atVersion(version: number) {
+  return (db: Database) => {
+    seedBaseline(db);
+    upgradeSchema(db, MIGRATIONS.filter((migration) => migration.version <= version));
+  };
+}
+
+function readUpgradeEvents(path: string) {
+  const db = openDatabase(path);
+
+  try {
+    return db
+      .query<Record<string, unknown>, []>("SELECT * FROM activity WHERE entity_type = 'database' ORDER BY rowid")
+      .all()
+      .map((row) => ({ ...row, changes: JSON.parse(String(row.changes)) }));
   } finally {
     db.close();
   }
@@ -182,21 +212,29 @@ test("a current database is a no-op with no backup", () => {
 
 test("an older database is upgraded after a backup that is kept and still opens", () => {
   withDirectory((directory) => {
-    const path = withDatabase(directory, seedBaseline);
+    const path = withDatabase(directory, atVersion(LATEST));
     const before = snapshotOf(path);
 
-    const result = migrateDatabase(path, options(directory, [upgradeTask]));
+    const result = migrateDatabase(path, options(directory, [...MIGRATIONS, NEXT_STEP]));
 
     // An upgraded database reports the path SQLite resolved, which differs where the folder is a symlink.
     expect(result).toMatchObject({
       databasePath: realpathSync(path),
-      previousVersion: 1,
-      finalVersion: 2,
+      previousVersion: LATEST,
+      finalVersion: LATEST + 1,
       changed: true,
     });
     expect(result.backupPath).not.toBeNull();
-    expect(snapshotOf(path).version).toBe(2);
-    expect(snapshotOf(path).rows).toEqual(before.rows);
+    const after = snapshotOf(path);
+    expect(after.version).toBe(LATEST + 1);
+    // The upgrade adds its own activity event and leaves every other row as it was.
+    const { activity: activityBefore, ...rowsBefore } = before.rows;
+    const { activity: activityAfter, ...rowsAfter } = after.rows;
+    expect(rowsAfter).toEqual(rowsBefore);
+    expect(activityAfter).toEqual([
+      ...activityBefore!,
+      expect.objectContaining({ entity_type: "database", action: "upgrade" }),
+    ]);
 
     const backup = openDatabase(result.backupPath!);
     try {
@@ -224,5 +262,78 @@ test("a failed upgrade leaves the database as it was and keeps the backup", () =
     expect(() => migrateDatabase(path, options(directory, [failing]))).toThrow("migration broke");
     expect(snapshotOf(path)).toEqual(before);
     expect(readdirSync(join(directory, "backups"))).toHaveLength(1);
+  });
+});
+
+test("ZINN-662: an upgrade over several versions records one event with its versions, release, backup name and actor", () => {
+  withDirectory((directory) => {
+    const startVersion = LATEST - 2;
+    const path = withDatabase(directory, atVersion(startVersion));
+
+    const result = migrateDatabase(path, options(directory, MIGRATIONS));
+
+    expect(result.changed).toBe(true);
+    expect(readUpgradeEvents(path)).toEqual([
+      expect.objectContaining({
+        entity_type: "database",
+        entity_id: "database",
+        action: "upgrade",
+        actor_name: "Test Human",
+        actor_kind: "human",
+        actor_session_id: "session-1",
+        changes: {
+          previous_version: startVersion,
+          version: LATEST,
+          zinn_version: "1.2.3",
+          backup: basename(result.backupPath!),
+        },
+      }),
+    ]);
+  });
+});
+
+test("ZINN-662: a current database records no event", () => {
+  withDirectory((directory) => {
+    const path = withDatabase(directory, atVersion(LATEST));
+
+    expect(migrateDatabase(path, options(directory, MIGRATIONS)).changed).toBe(false);
+    expect(readUpgradeEvents(path)).toEqual([]);
+  });
+});
+
+test("ZINN-662: a failing event insert rolls the upgrade back", () => {
+  withDirectory((directory) => {
+    const path = withDatabase(directory, atVersion(LATEST));
+    const before = snapshotOf(path);
+    const refusesActivity: Migration = {
+      version: LATEST + 1,
+      name: "refuse activity",
+      rebuilds: [],
+      apply(db) {
+        db.exec("CREATE TRIGGER refuse_activity BEFORE INSERT ON activity BEGIN SELECT RAISE(ABORT, 'activity refused'); END");
+      },
+    };
+
+    expect(() => migrateDatabase(path, options(directory, [...MIGRATIONS, refusesActivity]))).toThrow("activity refused");
+    expect(snapshotOf(path)).toEqual(before);
+  });
+});
+
+test("ZINN-662: an upgrade without an actor and fresh creation record no event", () => {
+  withDirectory((directory) => {
+    const path = withDatabase(directory, atVersion(LATEST - 1));
+    const db = openDatabase(path);
+    try {
+      const { actor: _actor, ...withoutActor } = options(directory, MIGRATIONS);
+      expect(upgradeDatabase(db, withoutActor).status).toBe("upgraded");
+    } finally {
+      db.close();
+    }
+    expect(readUpgradeEvents(path)).toEqual([]);
+
+    const freshDirectory = join(directory, "fresh");
+    mkdirSync(freshDirectory);
+    const fresh = withDatabase(freshDirectory, (connection) => createLatestSchema(connection));
+    expect(readUpgradeEvents(fresh)).toEqual([]);
   });
 });

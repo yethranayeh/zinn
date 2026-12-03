@@ -61,6 +61,10 @@ const RECORDED_FIELDS = new Set([
   "claimed_at",
   "expires_at",
   "cause",
+  "previous_version",
+  "version",
+  "zinn_version",
+  "backup",
 ]);
 const CLAIM_ACTIONS = new Set<string>(["claim", "claim_take", "claim_heartbeat", "claim_release"]);
 // A released claim records its holder as actor fields, which summaries show as one holder.
@@ -105,6 +109,7 @@ const ACTION_LABELS: Record<ActivityAction, string> = {
   claim_take: "took over claim",
   claim_heartbeat: "renewed claim",
   claim_release: "released claim",
+  upgrade: "upgraded",
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -437,6 +442,9 @@ export function presentActivities(
           }
           break;
         }
+        case "database":
+          navigation = { status: "current" };
+          break;
       }
       navigationByEntity.set(entityKey, navigation);
     }
@@ -555,8 +563,15 @@ function formatChangeSummary(
   const { event } = entry;
   const changes = event.changes;
   let summary = "";
+  const isDatabaseUpgrade =
+    event.entity_type === "database" &&
+    event.action === "upgrade" &&
+    typeof changes?.previous_version === "number" &&
+    typeof changes.version === "number";
 
-  if (changes !== null) {
+  if (isDatabaseUpgrade) {
+    summary = `schema ${changes.previous_version} to ${changes.version}`;
+  } else if (changes !== null) {
     summary = Object.entries(changes)
       .map(([field, value]) => {
         const isSnapshot = event.action === "create" || event.action === "delete";
@@ -666,7 +681,10 @@ function formatActivityContent(entry: PresentedActivity) {
   const action = formatActivityAction(event);
   const summary = formatChangeSummary(entry, { showsRemovedTasks: false, omitsIdentity: true });
   // Keep the content cells together so only metadata aligns across rows.
-  const cells = [`${entityType}${shortName}${marker}`, action];
+  // The database has no name of its own, so its type alone names it.
+  const entity =
+    event.entity_type === "database" ? event.entity_type : `${entityType}${shortName}${marker}`;
+  const cells = [entity, action];
   if (summary.length > 0) {
     cells.push(summary);
   }

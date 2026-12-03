@@ -2,6 +2,7 @@
  * Decides how core opens a database, from its state, the build and the client's policy.
  * A database core cannot change safely opens read-only, or not at all, before anything writes to it.
  */
+import type { Actor } from "../schemas/actor.js";
 import type { ConfiguredStorage } from "../storage.js";
 import type { ReleaseMode } from "../release.js";
 import type { DatabaseState } from "./classify.js";
@@ -25,14 +26,22 @@ export type OpenPolicy = {
   executable: string;
   /** The client's own release mode, independent of core's identity. */
   release: ReleaseMode;
+  /** Who runs the client, recorded on the activity event of an automatic upgrade. */
+  actor: Actor;
   /** Called once when an automatic upgrade starts waiting for another writer. */
   onWait?: (wait: LockWait) => void;
   /** Called after this open commits an automatic upgrade and finishes connection cleanup. */
   onUpgrade?: (result: UpgradeResult) => void;
 };
 
-/** Used until a client calls configureDatabase, as in tests and scripts. */
-export const DEFAULT_OPEN_POLICY: OpenPolicy = {
+/** The policy core opens with. Only a configured one knows an actor. */
+export type EffectiveOpenPolicy = Omit<OpenPolicy, "actor"> & { actor?: Actor };
+
+/**
+ * Used until a client calls configureDatabase, as in tests and scripts.
+ * Without an actor, an automatic upgrade records no activity event.
+ */
+export const DEFAULT_OPEN_POLICY: EffectiveOpenPolicy = {
   client: "unknown",
   version: "unknown",
   executable: "unknown",
@@ -131,12 +140,14 @@ export type DatabaseFacts = {
   latestVersion: number;
 };
 
+type ClientIdentity = Pick<OpenPolicy, "client" | "version" | "executable">;
+
 /** Thrown before any SQL runs when a change is asked of a database that opened read-only. */
 export class ReadOnlyDatabaseError extends CoreError {
   override name = "ReadOnlyDatabaseError";
   readonly reason: ReadOnlyReason;
 
-  constructor(reason: ReadOnlyReason, facts: DatabaseFacts, policy: OpenPolicy) {
+  constructor(reason: ReadOnlyReason, facts: DatabaseFacts, policy: ClientIdentity) {
     super(describeReadOnly(reason, facts, policy), "conflict", {
       entity: "database",
       databasePath: facts.databasePath,
@@ -182,7 +193,7 @@ export class MissingDatabaseError extends CoreError {
 function describeReadOnly(
   reason: ReadOnlyReason,
   { databasePath, version, latestVersion }: DatabaseFacts,
-  { client, version: clientVersion, executable }: OpenPolicy,
+  { client, version: clientVersion, executable }: ClientIdentity,
 ) {
   const build = `${client} ${clientVersion}, run from ${executable}`;
   const opening = `The database at ${databasePath} is read-only, and this change was not made`;

@@ -8,14 +8,15 @@ const coreUrl = import.meta.resolve("@zinn-dev/core");
 const { getDb } = await import(new URL("src/db.js", coreUrl).href);
 const { driver } = await import(new URL(`src/sqlite/${adapter}.js`, coreUrl).href);
 
+const actor = { name: "installed check", email: "check@example.test", kind: "agent" };
 core.configureDatabase({
 	client: "installed check",
 	version: "1.0.0",
 	executable: "runtime.mjs",
-	release: "published"
+	release: "published",
+	actor
 });
 
-const actor = { name: "installed check", email: "check@example.test", kind: "agent" };
 const project = core.project.create({ key: "CORE" }, actor);
 core.label.create({ name: "runtime" }, actor);
 const task = core.task.create(

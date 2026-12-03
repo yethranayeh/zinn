@@ -82,13 +82,14 @@ export { text };
 
 const core = await import(pathToFileURL(coreIndexArg).href);
 const { configureDatabase, project, task, comment } = core;
+const actor = { name: "Alper Halil", email: "contact@aktasalper.com", kind: "human", source: "git-config" };
 configureDatabase({
   client: "bench",
   version: "0.0.0",
   executable: fileURLToPath(import.meta.url),
   release: "source",
+  actor,
 });
-const actor = { name: "Alper Halil", email: "contact@aktasalper.com", kind: "human", source: "git-config" };
 const database = `${directory}/data/zinn.sqlite`;
 const createdProject = project.create({ key: "BNCH", name: "BNCH" }, actor);
 for (let index = 1; index <= taskCount; index++) {

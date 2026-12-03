@@ -35,7 +35,7 @@ function withLocation<T>(location: Location, check: () => T): T {
   }, location.cwd ?? location.home);
 }
 function configureCore(openCase: OpenCase) {
-  core.configureDatabase({ ...TEST_CLIENT, release: openCase.clientRelease ?? "source" });
+  core.configureDatabase({ ...TEST_CLIENT, release: openCase.clientRelease ?? "source", actor });
 }
 function runOpen(location: Location, openCase: OpenCase) {
   const mutableMigrations = MIGRATIONS as Migration[];
@@ -177,8 +177,8 @@ function coreSetup({
     ${coreRelease == null ? "" : `mock.module(${releaseModule}, () => ({ ...release, readCoreReleaseMode: () => ${JSON.stringify(coreRelease)} }));`}
     ${migration == null ? "" : `mock.module(${registryModule}, () => ({ ...registry, MIGRATIONS: [...registry.MIGRATIONS, ${migrations[migration]}] }));`}
     const core = await import(${modulePath("../index.ts")});
-    core.configureDatabase({ ...${JSON.stringify(TEST_CLIENT)}, release: ${JSON.stringify(clientRelease)} });
     const actor = { name: "Test Human", email: null, kind: "human" as const };
+    core.configureDatabase({ ...${JSON.stringify(TEST_CLIENT)}, release: ${JSON.stringify(clientRelease)}, actor });
     const describeError = (error) => ({ name: error.name, reason: error.reason, facts: error.facts, message: error.message });
   `;
 }
@@ -473,7 +473,7 @@ function databaseEntryAttempts() {
     write: () => core.project.create({ key: "NEW" }, actor),
     backup: () => core.backup.create(build),
     restore: () => core.backup.restore({ ...build, path: "backup.sqlite" }),
-    migrate: () => core.migrate.run(build),
+    migrate: () => core.migrate.run(build, actor),
     reindex: () => core.reindex.run(),
   };
   const errors: Record<string, ReturnType<typeof describeError> | null> = {};

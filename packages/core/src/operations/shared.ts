@@ -1,7 +1,6 @@
 import type {
   Activity,
   ActivityAction,
-  ActivityEntityType,
   Column,
   Comment,
   CommentWithKey,
@@ -17,8 +16,10 @@ import type {
 import type { Actor } from "../schemas/actor.js";
 import type { TextEdit } from "../schemas/text-edit.js";
 import type { FailureFacts } from "../errors.js";
+import type { ActivityRecord } from "../db/activity-insert.js";
 
 import { readSnapshot } from "../db.js";
+import { activityRow } from "../db/activity-insert.js";
 import { CoreError } from "../errors.js";
 import { columnNameSchema } from "../schemas/column.js";
 import { descriptionSchema } from "../schemas/description.js";
@@ -384,34 +385,9 @@ export function getInsertionIndex(
   }
 }
 
-export function recordActivity(
-  actor: Actor,
-  props: {
-    entityType: ActivityEntityType;
-    entityId: string;
-    action: ActivityAction;
-    changes: Activity["changes"];
-    createdAt: number;
-  },
-) {
-  const created = dbActivity.create({
-    created_at: props.createdAt,
-    actor_name: actor.name,
-    actor_email: actor.email,
-    actor_kind: actor.kind,
-    actor_source: actor.source ?? null,
-    actor_session_id: actor.sessionId ?? null,
-    actor_thread_id: actor.threadId ?? null,
-    actor_agent: actor.agent ?? null,
-    actor_model: actor.model ?? null,
-    actor_effort: actor.effort ?? null,
-    actor_client: actor.client ?? null,
-    actor_directory: actor.directory ?? null,
-    entity_type: props.entityType,
-    entity_id: props.entityId,
-    action: props.action,
-    changes: props.changes,
-  });
+/** Stores an event and passes it to the configured hooks. */
+export function recordActivity(actor: Actor, props: ActivityRecord) {
+  const created = dbActivity.create(activityRow(actor, props));
 
   if (isRecordingChange()) {
     recordChange(attachActivityTaskKeys([created])[0]!);

@@ -35,8 +35,9 @@ export const activityActionSchema = z.enum([
   "claim_take",
   "claim_heartbeat",
   "claim_release",
+  "upgrade",
 ]);
-export const activityEntityTypeSchema = z.enum(["task", "project", "column", "label"]);
+export const activityEntityTypeSchema = z.enum(["task", "project", "column", "label", "database"]);
 export const activityChangedFieldsWithOptionalValue = ["column", "priority", "labels"] as const;
 export const activityChangedFieldsWithoutValue = ["title", "description", "due_at"] as const;
 const changedFieldNames = [

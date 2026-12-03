@@ -1,4 +1,5 @@
 import type { BackupCreateInput } from "../db/backup.js";
+import type { Actor } from "../schemas/actor.js";
 import type { UpgradeOptions } from "./upgrade.js";
 
 import { openResolvedDatabase } from "#sqlite";
@@ -24,9 +25,11 @@ export type MigrateResult = {
   backupPath: string | null;
 };
 
-export type MigrateOptions = Omit<UpgradeOptions, "backup" | "automatic"> & {
+export type MigrateOptions = Omit<UpgradeOptions, "backup" | "automatic" | "actor"> & {
   /** Where snapshots go, and the client and version that name the running code. */
   backup: BackupCreateInput & { directory: string };
+  /** Who upgrades, recorded on the activity event. */
+  actor: Actor;
 };
 
 function generateNewerDatabaseError(

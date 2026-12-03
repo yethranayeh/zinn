@@ -127,6 +127,7 @@ const POLICY: OpenPolicy = {
   version: "1.0.0",
   executable: "/test/zinn",
   release: "source",
+  actor: { name: "Test Human", email: null, kind: "human" },
 };
 
 function readOnlyError(reason: "older" | "newer") {

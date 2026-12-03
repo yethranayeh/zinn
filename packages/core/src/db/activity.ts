@@ -1,13 +1,11 @@
 import type { Activity, ActivityEntityType, Bind } from "../types.js";
 import type { ActivityListInput } from "../schemas/activity.js";
-
-import { v7 as uuidv7 } from "uuid";
+import type { StoredActivity } from "./activity-insert.js";
 
 import { DB_TABLE } from "../constant.js";
 import { getDb } from "../db.js";
+import { insertActivity } from "./activity-insert.js";
 import { readSchemaVersion } from "../migrations/runner.js";
-
-type StoredActivity = Omit<Activity, "changes"> & { changes: string | null };
 
 function parseActivity(row: StoredActivity): Activity {
   return {
@@ -32,41 +30,7 @@ function parseActivity(row: StoredActivity): Activity {
 }
 
 export function create(props: Omit<Activity, "id">): Activity {
-  const db = getDb();
-  const id = uuidv7();
-
-  db.query<never, Bind<StoredActivity>>(
-    `INSERT INTO
-    ${DB_TABLE.activity} (
-      id, created_at, actor_name, actor_email, actor_kind,
-      actor_source, actor_session_id, actor_thread_id, actor_agent, actor_model, actor_effort, actor_client, actor_directory,
-      entity_type, entity_id, action, changes
-    ) VALUES (
-      $id, $created_at, $actor_name, $actor_email, $actor_kind,
-      $actor_source, $actor_session_id, $actor_thread_id, $actor_agent, $actor_model, $actor_effort, $actor_client, $actor_directory,
-      $entity_type, $entity_id, $action, $changes
-    );`,
-  ).run({
-    $id: id,
-    $created_at: props.created_at,
-    $actor_name: props.actor_name,
-    $actor_email: props.actor_email,
-    $actor_kind: props.actor_kind,
-    $actor_source: props.actor_source,
-    $actor_session_id: props.actor_session_id,
-    $actor_thread_id: props.actor_thread_id,
-    $actor_agent: props.actor_agent,
-    $actor_model: props.actor_model,
-    $actor_effort: props.actor_effort,
-    $actor_client: props.actor_client,
-    $actor_directory: props.actor_directory,
-    $entity_type: props.entity_type,
-    $entity_id: props.entity_id,
-    $action: props.action,
-    $changes: props.changes == null ? null : JSON.stringify(props.changes),
-  });
-
-  return { id, ...props };
+  return insertActivity(getDb(), props);
 }
 
 export function getAllByEntity(
