@@ -162,7 +162,6 @@ export type ActivityListInput = z.input<typeof activityListSchema>;
 
 export const activityFollowSchema = activityListSchema.safeExtend({
   limit: z.never({ error: "Activity followers do not accept limit" }).optional(),
-  startingAfter: z.never({ error: "Activity followers do not accept startingAfter" }).optional(),
 });
 
 export const activityTaskIdentitiesSchema = z.strictObject({

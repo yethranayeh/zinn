@@ -84,6 +84,7 @@ const commandWords: Record<string, CommandWords> = {
   "label edit": { words: ["bug"], required: 1 },
   "label delete": { words: ["bug"], required: 1 },
   "activity list": { words: [], required: 0, repeatableFlags: ["action", "changed", "changed-text"] },
+  "activity wait": { words: [], required: 0, repeatableFlags: ["action", "changed", "changed-text"] },
   "activity view": { words: ["019abcdf"], required: 1 },
   info: { words: [], required: 0 },
   doctor: { words: [], required: 0 },
@@ -131,8 +132,12 @@ test("read commands print the same output through a pipe and with --plain in a t
     const moved = await runZinn(["activity", "list", "--action", "move", "--json"], dir);
     expect(moved.code, moved.stderr).toBe(0);
     const [{ id: moveId }] = JSON.parse(moved.stdout);
+    const oldest = await runZinn(["activity", "list", "--json"], dir);
+    // A wait after the oldest event prints the events after it at once.
+    const oldestId = JSON.parse(oldest.stdout).at(-1).id;
     const fixtureWords: Record<string, Array<string>> = {
       "activity view": [moveId],
+      "activity wait": ["--starting-after", oldestId],
       "task view": ["SHOP-1", "--history"],
     };
 

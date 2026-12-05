@@ -50,8 +50,11 @@ export type ActivityTaskIdentity = {
   status: "active" | "archived" | "deleted";
 };
 
-/** A follower takes a listing's filters without pagination. */
-export type ActivityFollowInput = Omit<ActivityListInput, "limit" | "startingAfter">;
+/**
+ * A follower takes a listing's filters without a limit.
+ * `startingAfter` starts it right after that event in commit order instead of at the newest event.
+ */
+export type ActivityFollowInput = Omit<ActivityListInput, "limit">;
 
 /**
  * Why a follower can read no further:
@@ -69,6 +72,8 @@ export type ActivityFollower = {
   poll: () =>
     | ({ events: Array<Activity> } & ActivityTextMatches)
     | { stopped: ActivityFollowStop; databasePath: string };
+  /** The ID of the newest event the polls have read up to, matching or not, if there is one */
+  readLastId: () => string | undefined;
 };
 
 type ActivityListProps = z.output<typeof activityListSchema>;
@@ -445,21 +450,26 @@ export const activity = {
     });
   },
   /**
-   * Follows the activity that other connections commit from this point onward. Only reads.
+   * Follows the activity that other connections commit from this point onward, or after the
+   *  `startingAfter` event, in commit order. Only reads.
    * Each poll reads inside one short transaction, so no read transaction stays open between polls
    *  and SQLite can keep resetting the WAL file.
    * @link https://www.sqlite.org/wal.html#avoiding_excessively_large_wal_files
    */
   follow: (input: ActivityFollowInput = {}): ActivityFollower => {
-    const props = validateTaskInput(activityFollowSchema, input);
+    const { startingAfter, ...props } = validateTaskInput(activityFollowSchema, input);
     const { databasePath } = getStorage();
     const databaseFile = readFileIdentity(databasePath);
     const { schemaMarker, ...initial } = readSnapshot(() => {
       prepareSelection(props);
 
       return {
-        dataVersion: dbActivity.readDataVersion(),
-        position: dbActivity.readLastPosition(),
+        // Unknown when starting after an event, so the first poll reads what followed it.
+        dataVersion: startingAfter === undefined ? dbActivity.readDataVersion() : undefined,
+        position:
+          startingAfter === undefined
+            ? dbActivity.readLastPosition()
+            : dbActivity.readPosition(activity.getById(startingAfter).id),
         schemaMarker: dbActivity.readSchemaMarker(),
       };
     });
@@ -491,6 +501,7 @@ export const activity = {
           return { events, ...attachTextMatches(events, textMatches) };
         });
       },
+      readLastId: () => readSnapshot(() => dbActivity.getIdAtPosition(position)),
     };
   },
   getById: (id: string) => {

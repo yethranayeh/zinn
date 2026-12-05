@@ -1,4 +1,9 @@
-import type { Activity, ActivityFollowInput, ActivityTextMatch } from "@zinn-dev/core";
+import type {
+  Activity,
+  ActivityFollower,
+  ActivityFollowInput,
+  ActivityTextMatch,
+} from "@zinn-dev/core";
 import type { RouteDef } from "../types.js";
 import type { CommandInput, InputConstraint } from "../input.js";
 
@@ -23,7 +28,8 @@ import { CliError } from "../errors.js";
 import { parseTimestampInput } from "../timestamp-input.js";
 import { formatListContinuation } from "../list-continuation.js";
 import { diagnostic, getOutputMode, output, outputStream, quit, parseCommandArgs } from "../lib.js";
-import { followUntilStopped } from "../follow.js";
+import { FOLLOW_POLL_INTERVAL_MS, followUntilStopped, POLLING_FINISHED } from "../follow.js";
+import { durationPattern, formatDurationInput, parseDurationInput } from "../duration-input.js";
 import { formatActivityList, presentActivities } from "../presentation/activity-presentation.js";
 import { readTerminalProps } from "../presentation/color.js";
 
@@ -50,105 +56,155 @@ const changedTextQueryConstraint = {
   requires: "option:changed-text",
 } as const satisfies InputConstraint;
 
+/** Filter options shared by `activity list` and `activity wait` */
+const activityFilterOptions = {
+  project: { type: "string", value: { kind: "project-key", name: "project-key" } },
+  "project-id": {
+    type: "string",
+    value: {
+      kind: "project-id",
+      name: "project-id",
+      description: "Full project UUID; canonical or compact, case-insensitive",
+    },
+  },
+  task: { type: "string", value: { kind: "task-key", name: "task-key" } },
+  "task-id": {
+    type: "string",
+    value: {
+      kind: "task-id",
+      name: "task-id",
+      description: "Full task UUID; canonical or compact, case-insensitive",
+    },
+  },
+  "show-deleted": { type: "boolean" },
+  session: { type: "string", value: { kind: "text", name: "id" } },
+  thread: { type: "string", value: { kind: "text", name: "id" } },
+  client: {
+    type: "string",
+    value: {
+      kind: "text",
+      name: "name",
+      description: "Match a client name or its colon-separated parts, including case.",
+    },
+  },
+  since: {
+    type: "string",
+    value: {
+      kind: "timestamp",
+      name: "time",
+      description:
+        "Inclusive lower bound. Integer epoch milliseconds or YYYY-MM-DDTHH:mm:ss with Z or a numeric offset. Optional fractional seconds have 1 to 3 digits.",
+    },
+  },
+  until: {
+    type: "string",
+    value: {
+      kind: "timestamp",
+      name: "time",
+      description:
+        "Inclusive upper bound in the same formats as --since. Must be at or after --since.",
+    },
+  },
+  action: {
+    type: "string",
+    multiple: true,
+    value: { kind: "activity-action", name: "action", choices: activityActionSchema.options },
+  },
+  changed: {
+    type: "string",
+    multiple: true,
+    value: {
+      kind: "activity-change",
+      name: "field[=value]",
+      pattern: String.raw`^(?:(?:${activityChangedFieldsWithOptionalValue.join("|")})(?:=[\s\S]+)?|${activityChangedFieldsWithoutValue.join("|")})$`,
+      description: `Fields: ${changedFieldList}. Omit the value to match any change. ${changedValueHelp} priority=none matches an unassigned priority.`,
+    },
+  },
+  "changed-text": {
+    type: "string",
+    multiple: true,
+    value: {
+      kind: "text",
+      name: "query",
+      description:
+        "Words that match the start of words in order, ignoring case, accents and punctuation between them.",
+    },
+  },
+  "with-matches": { type: "boolean", description: "Include match excerpts in JSON results" },
+} as const;
+
+const selectorConstraint = {
+  kind: "exclusive",
+  members: ["option:project", "option:project-id", "option:task", "option:task-id"],
+} as const satisfies InputConstraint;
+const deletedHistoryConstraint = {
+  kind: "requiresAny",
+  input: "option:show-deleted",
+  members: ["option:project", "option:task"],
+} as const satisfies InputConstraint;
+const followLimitConstraint = {
+  kind: "exclusive",
+  members: ["option:follow", "option:limit"],
+} as const satisfies InputConstraint;
+const followCursorConstraint = {
+  kind: "exclusive",
+  members: ["option:follow", "option:starting-after"],
+} as const satisfies InputConstraint;
+const filterNote =
+  "Repeated --action flags match any listed action. Repeated --changed filters for one field match any of them. Repeated --changed-text queries match an event where any of them changed. Different fields must match the same event. All other filters must also match";
+
+/** The shortest and longest wait that --for accepts */
+const MIN_WAIT_MS = 60_000;
+const MAX_WAIT_MS = 86_400_000;
+/** Ends a default wait within the 10-minute limit of a Claude Code shell call */
+const DEFAULT_WAIT_MS = 540_000;
+
 const activityInputs = {
   list: {
     options: {
-      project: { type: "string", value: { kind: "project-key", name: "project-key" } },
-      "project-id": {
-        type: "string",
-        value: {
-          kind: "project-id",
-          name: "project-id",
-          description: "Full project UUID; canonical or compact, case-insensitive",
-        },
-      },
-      task: { type: "string", value: { kind: "task-key", name: "task-key" } },
-      "task-id": {
-        type: "string",
-        value: {
-          kind: "task-id",
-          name: "task-id",
-          description: "Full task UUID; canonical or compact, case-insensitive",
-        },
-      },
-      "show-deleted": { type: "boolean" },
-      session: { type: "string", value: { kind: "text", name: "id" } },
-      thread: { type: "string", value: { kind: "text", name: "id" } },
-      client: {
-        type: "string",
-        value: {
-          kind: "text",
-          name: "name",
-          description: "Match a client name or its colon-separated parts, including case.",
-        },
-      },
-      since: {
-        type: "string",
-        value: {
-          kind: "timestamp",
-          name: "time",
-          description:
-            "Inclusive lower bound. Integer epoch milliseconds or YYYY-MM-DDTHH:mm:ss with Z or a numeric offset. Optional fractional seconds have 1 to 3 digits.",
-        },
-      },
-      until: {
-        type: "string",
-        value: {
-          kind: "timestamp",
-          name: "time",
-          description:
-            "Inclusive upper bound in the same formats as --since. Must be at or after --since.",
-        },
-      },
-      action: {
-        type: "string",
-        multiple: true,
-        value: { kind: "activity-action", name: "action", choices: activityActionSchema.options },
-      },
-      changed: {
-        type: "string",
-        multiple: true,
-        value: {
-          kind: "activity-change",
-          name: "field[=value]",
-          pattern: String.raw`^(?:(?:${activityChangedFieldsWithOptionalValue.join("|")})(?:=[\s\S]+)?|${activityChangedFieldsWithoutValue.join("|")})$`,
-          description: `Fields: ${changedFieldList}. Omit the value to match any change. ${changedValueHelp} priority=none matches an unassigned priority.`,
-        },
-      },
-      "changed-text": {
-        type: "string",
-        multiple: true,
-        value: {
-          kind: "text",
-          name: "query",
-          description:
-            "Words that match the start of words in order, ignoring case, accents and punctuation between them.",
-        },
-      },
-      "with-matches": { type: "boolean", description: "Include match excerpts in JSON results" },
+      ...activityFilterOptions,
       follow: { type: "boolean" },
       limit: listLimitOption,
       "starting-after": { type: "string", value: { kind: "activity-id", name: "id" } },
     },
     forms: [{ id: "default", positionals: [] }],
     constraints: [
-      {
-        kind: "exclusive",
-        members: ["option:project", "option:project-id", "option:task", "option:task-id"],
-      },
-      {
-        kind: "requiresAny",
-        input: "option:show-deleted",
-        members: ["option:project", "option:task"],
-      },
-      { kind: "exclusive", members: ["option:follow", "option:limit"] },
-      { kind: "exclusive", members: ["option:follow", "option:starting-after"] },
+      selectorConstraint,
+      deletedHistoryConstraint,
+      followLimitConstraint,
+      followCursorConstraint,
       changedTextMatchesConstraint,
       changedTextQueryConstraint,
     ],
     notes: [
       "With --follow, the command prints activity committed after it starts, oldest first, and runs until stopped.",
-      "Repeated --action flags match any listed action. Repeated --changed filters for one field match any of them. Repeated --changed-text queries match an event where any of them changed. Different fields must match the same event. All other filters must also match, before --limit applies.",
+      `${filterNote}, before --limit applies.`,
+    ],
+  },
+  wait: {
+    options: {
+      ...activityFilterOptions,
+      "starting-after": { type: "string", value: { kind: "activity-id", name: "id" } },
+      for: {
+        type: "string",
+        value: {
+          kind: "duration",
+          name: "duration",
+          pattern: durationPattern,
+          description: `Whole minutes or hours, such as 30m or 2h, from ${formatDurationInput(MIN_WAIT_MS)} through ${formatDurationInput(MAX_WAIT_MS)}. Default ${formatDurationInput(DEFAULT_WAIT_MS)}.`,
+        },
+      },
+    },
+    forms: [{ id: "default", positionals: [] }],
+    constraints: [
+      selectorConstraint,
+      deletedHistoryConstraint,
+      changedTextMatchesConstraint,
+      changedTextQueryConstraint,
+    ],
+    notes: [
+      "The command waits until matching activity is committed after it starts, or after the --starting-after event in commit order, prints every match available then, oldest first, and exits. After --for without a match, it fails with the error code timed_out.",
+      `${filterNote}.`,
     ],
   },
   view: {
@@ -191,31 +247,7 @@ export const activityRouter = {
     ],
     run: (args) => {
       const { values, tokens } = parseCommandArgs(args, activityInputs.list);
-
-      const [
-        selectorConstraint,
-        deletedHistoryConstraint,
-        followLimitConstraint,
-        followCursorConstraint,
-      ] = activityInputs.list.constraints;
       const optionInputs = getOptionInputs(values);
-      const isText = getOutputMode() === "text";
-
-      if (violatesConstraint(selectorConstraint, optionInputs)) {
-        const conflictingSelector = selectorConstraint.members.filter(
-          (member) => optionInputs[member] !== undefined,
-        )[1]!;
-
-        quit("Use one of --project, --project-id, --task or --task-id", undefined, {
-          argument: conflictingSelector.replace("option:", "--"),
-        });
-      }
-
-      if (violatesConstraint(deletedHistoryConstraint, optionInputs)) {
-        quit("--show-deleted requires --project or --task", undefined, {
-          argument: "--show-deleted",
-        });
-      }
 
       for (const constraint of [followLimitConstraint, followCursorConstraint]) {
         if (violatesConstraint(constraint, optionInputs)) {
@@ -224,101 +256,14 @@ export const activityRouter = {
         }
       }
 
-      if (
-        violatesConstraint(changedTextMatchesConstraint, {
-          ...optionInputs,
-          "option:json": !isText,
-        })
-      ) {
-        quit("Add --json to use --with-matches.", undefined, { argument: "--with-matches" });
-      }
-
-      if (violatesConstraint(changedTextQueryConstraint, optionInputs)) {
-        quit("Add --changed-text to use --with-matches.", undefined, {
-          argument: "--with-matches",
-        });
-      }
-
+      const { selection, filters, isText } = parseActivityFilters(values);
       const limit = parseListLimit(values.limit);
-      const selection = {
-        projectKey: values.project,
-        projectId: values["project-id"],
-        taskKey: values.task,
-        taskId: values["task-id"],
-        showDeleted: values["show-deleted"],
-      };
-      const filters: ActivityFollowInput = {
-        ...selection,
-        sessionId: values.session,
-        threadId: values.thread,
-        client: values.client,
-        actions: values.action?.map((action) => {
-          const parsed = activityActionSchema.safeParse(action);
-          if (!parsed.success) {
-            quit(
-              `Unknown action "${action}". Use ${activityActionSchema.options.join(", ")}`,
-              undefined,
-              {
-                argument: "--action",
-              },
-            );
-          }
-
-          return parsed.data;
-        }),
-        changed: values.changed?.map(parseChangedFilter),
-        changedText: values["changed-text"],
-        includeMatches: isText || values["with-matches"] === true,
-        since: parseTimestampInput(values.since, "--since"),
-        until: parseTimestampInput(values.until, "--until"),
-      };
-      const presentEvents = (
-        events: Array<Activity>,
-        matchesByEventId?: ReadonlyMap<string, Array<ActivityTextMatch>>,
-      ) => {
-        if (isText) {
-          return {
-            events,
-            presented: presentActivities(events, { ...selection, matchesByEventId }),
-          };
-        }
-
-        const keyed = activity.attachTaskKeys(events);
-        return {
-          events:
-            matchesByEventId === undefined
-              ? keyed
-              : keyed.map((event) => ({ ...event, matches: matchesByEventId.get(event.id)! })),
-          presented: [],
-        };
-      };
 
       if (values.follow === true) {
         const follower = readSelectedActivity(values, () => activity.follow(filters));
 
         return followUntilStopped(async (signal) => {
-          const polled = readSelectedActivity(values, () =>
-            readSnapshot(() => {
-              const polled = follower.poll();
-              return "stopped" in polled
-                ? polled
-                : presentEvents(polled.events, polled.matchesByEventId);
-            }),
-          );
-
-          if ("stopped" in polled) {
-            const reason =
-              polled.stopped === "file_replaced"
-                ? `The database file at ${polled.databasePath} was replaced or removed`
-                : `The database schema at ${polled.databasePath} changed`;
-
-            throw new CliError(
-              `${reason}, so following stopped. Run the command again to follow new activity.`,
-              "conflict",
-              { entity: "database", databasePath: polled.databasePath },
-            );
-          }
-
+          const polled = pollFollower(values, follower, selection, isText);
           await outputStream(polled.events, () => formatActivityList(polled.presented), signal);
         });
       }
@@ -327,7 +272,10 @@ export const activityRouter = {
       const page = readSelectedActivity(values, () =>
         readWithActivityPresentation(activityListSchema, input, () => {
           const page = activity.getAll(input);
-          return { ...page, ...presentEvents(page.events, page.matchesByEventId) };
+          return {
+            ...page,
+            ...presentEvents(page.events, page.matchesByEventId, selection, isText),
+          };
         }),
       );
 
@@ -429,6 +377,104 @@ Examples:
   zinn activity list --task APP-2 --show-deleted
   zinn activity list --follow --changed column=Review`,
   },
+  wait: {
+    summary: "Wait until matching activity is committed, print it and exit.",
+    effects: { domain: "read", storage: "normal-open", external: [] },
+    confirmation: { kind: "none" },
+    input: activityInputs.wait,
+    results: [
+      jsonResult(
+        "Activity",
+        { kind: "booleanOption", name: "with-matches", value: false },
+        "json-lines",
+      ),
+      jsonResult(
+        "ActivityWithMatches",
+        { kind: "booleanOption", name: "with-matches", value: true },
+        "json-lines",
+      ),
+    ],
+    run: (args) => {
+      const { values, tokens } = parseCommandArgs(args, activityInputs.wait);
+      const { selection, filters, isText } = parseActivityFilters(values);
+      const waitMs = parseDurationInput(values.for, "--for") ?? DEFAULT_WAIT_MS;
+      const isWaitInRange = waitMs >= MIN_WAIT_MS && waitMs <= MAX_WAIT_MS;
+      if (!isWaitInRange) {
+        quit(
+          `Use a wait from ${formatDurationInput(MIN_WAIT_MS)} through ${formatDurationInput(MAX_WAIT_MS)}`,
+          undefined,
+          { argument: "--for" },
+        );
+      }
+
+      const deadline = Date.now() + waitMs;
+      const follower = readSelectedActivity(values, () =>
+        activity.follow({ ...filters, startingAfter: values["starting-after"] }),
+      );
+      const formatContinuation = (cursorId: string) =>
+        formatListContinuation(["activity", "wait"], [], tokens, "starting-after", cursorId);
+
+      return followUntilStopped(
+        async (signal) => {
+          const polled = pollFollower(values, follower, selection, isText);
+          if (polled.events.length > 0) {
+            await outputStream(polled.events, () => formatActivityList(polled.presented), signal);
+            diagnostic(
+              `Wait for the next match with: ${formatContinuation(polled.events.at(-1)!.id)}`,
+            );
+            return POLLING_FINISHED;
+          }
+
+          if (Date.now() >= deadline) {
+            const lastId = follower.readLastId();
+            throw new CliError(
+              `No matching activity was committed within ${formatDurationInput(waitMs)}`,
+              "timed_out",
+              undefined,
+              lastId === undefined
+                ? undefined
+                : `Continue waiting with: ${formatContinuation(lastId)}`,
+            );
+          }
+        },
+        FOLLOW_POLL_INTERVAL_MS,
+        0,
+      );
+    },
+    help: `${generateCommandUsage("activity wait", activityInputs.wait)}
+
+Wait until activity that matches the filters is committed, print it and exit.
+Prints every match available at that moment, oldest first.
+
+The filters are those of activity list, with the same meaning. See
+zinn activity list --help. --until filters events by time. --for sets how long
+to wait.
+--starting-after <id> Wait for activity committed after this event, in commit
+                   order. Matches committed after it print at once. Accepts the
+                   same IDs as activity view. The event need not match the
+                   filters. Without it, the wait starts when the command starts.
+--for <duration>   Give up after this long. Whole minutes or hours, such as 30m or
+                   2h, from ${formatDurationInput(MIN_WAIT_MS)} through ${formatDurationInput(MAX_WAIT_MS)}. Default ${formatDurationInput(DEFAULT_WAIT_MS)}.
+
+After a match, stderr gives the command that waits for the next one, with
+--starting-after set to the last event printed.
+When --for runs out, the command fails with the error code timed_out, and the
+error's help gives the command that continues, with --starting-after set to the
+newest event at that moment. Either command continues without missing activity.
+The wait also ends on Ctrl-C, and with an error when the database schema
+changes, including a restore, migration or reindex, or when its file is
+replaced or removed.
+
+With --json, print each full activity record as one JSON object per line.
+
+A wait loop runs a wait like the first example, acts on what it prints, then
+runs the command stderr gives, like the second example.
+
+Examples:
+  zinn activity wait --task APP-2 --action comment_create
+  zinn activity wait --task APP-2 --action comment_create --starting-after 019abcdf-1234-7abc-8def-0123456789ab
+  zinn activity wait --changed column=Review --for 30m --json`,
+  },
   view: {
     summary: "Show one recorded event with full activity/entity IDs, actor and complete changes.",
     effects: { domain: "read", storage: "normal-open", external: [] },
@@ -518,6 +564,156 @@ function readSelectedActivity<Result>(
 
     throw error;
   }
+}
+
+/** The values of the filters activity list and activity wait share */
+type ActivityFilterValues = {
+  project?: string;
+  "project-id"?: string;
+  task?: string;
+  "task-id"?: string;
+  "show-deleted"?: boolean;
+  session?: string;
+  thread?: string;
+  client?: string;
+  since?: string;
+  until?: string;
+  action?: Array<string>;
+  changed?: Array<string>;
+  "changed-text"?: Array<string>;
+  "with-matches"?: boolean;
+};
+type ActivitySelection = Pick<
+  ActivityFollowInput,
+  "projectKey" | "projectId" | "taskKey" | "taskId" | "showDeleted"
+>;
+
+/** Checks the shared filters and turns them into core input */
+function parseActivityFilters(values: ActivityFilterValues) {
+  const optionInputs = getOptionInputs(values);
+  const isText = getOutputMode() === "text";
+
+  if (violatesConstraint(selectorConstraint, optionInputs)) {
+    const conflictingSelector = selectorConstraint.members.filter(
+      (member) => optionInputs[member] !== undefined,
+    )[1]!;
+
+    quit("Use one of --project, --project-id, --task or --task-id", undefined, {
+      argument: conflictingSelector.replace("option:", "--"),
+    });
+  }
+
+  if (violatesConstraint(deletedHistoryConstraint, optionInputs)) {
+    quit("--show-deleted requires --project or --task", undefined, {
+      argument: "--show-deleted",
+    });
+  }
+
+  if (
+    violatesConstraint(changedTextMatchesConstraint, {
+      ...optionInputs,
+      "option:json": !isText,
+    })
+  ) {
+    quit("Add --json to use --with-matches.", undefined, { argument: "--with-matches" });
+  }
+
+  if (violatesConstraint(changedTextQueryConstraint, optionInputs)) {
+    quit("Add --changed-text to use --with-matches.", undefined, {
+      argument: "--with-matches",
+    });
+  }
+
+  const selection: ActivitySelection = {
+    projectKey: values.project,
+    projectId: values["project-id"],
+    taskKey: values.task,
+    taskId: values["task-id"],
+    showDeleted: values["show-deleted"],
+  };
+  const filters: ActivityFollowInput = {
+    ...selection,
+    sessionId: values.session,
+    threadId: values.thread,
+    client: values.client,
+    actions: values.action?.map((action) => {
+      const parsed = activityActionSchema.safeParse(action);
+      if (!parsed.success) {
+        quit(
+          `Unknown action "${action}". Use ${activityActionSchema.options.join(", ")}`,
+          undefined,
+          {
+            argument: "--action",
+          },
+        );
+      }
+
+      return parsed.data;
+    }),
+    changed: values.changed?.map(parseChangedFilter),
+    changedText: values["changed-text"],
+    includeMatches: isText || values["with-matches"] === true,
+    since: parseTimestampInput(values.since, "--since"),
+    until: parseTimestampInput(values.until, "--until"),
+  };
+
+  return { selection, filters, isText };
+}
+
+/** The events as text output presents them, or as JSON records */
+function presentEvents(
+  events: Array<Activity>,
+  matchesByEventId: ReadonlyMap<string, Array<ActivityTextMatch>> | undefined,
+  selection: ActivitySelection,
+  isText: boolean,
+) {
+  if (isText) {
+    return {
+      events,
+      presented: presentActivities(events, { ...selection, matchesByEventId }),
+    };
+  }
+
+  const keyed = activity.attachTaskKeys(events);
+  return {
+    events:
+      matchesByEventId === undefined
+        ? keyed
+        : keyed.map((event) => ({ ...event, matches: matchesByEventId.get(event.id)! })),
+    presented: [],
+  };
+}
+
+/** Polls a follower once, ending the command with an error when it can read no further */
+function pollFollower(
+  values: ActivityFilterValues,
+  follower: ActivityFollower,
+  selection: ActivitySelection,
+  isText: boolean,
+) {
+  const polled = readSelectedActivity(values, () =>
+    readSnapshot(() => {
+      const polled = follower.poll();
+      return "stopped" in polled
+        ? polled
+        : presentEvents(polled.events, polled.matchesByEventId, selection, isText);
+    }),
+  );
+
+  if ("stopped" in polled) {
+    const reason =
+      polled.stopped === "file_replaced"
+        ? `The database file at ${polled.databasePath} was replaced or removed`
+        : `The database schema at ${polled.databasePath} changed`;
+
+    throw new CliError(
+      `${reason}, so following stopped. Run the command again to follow new activity.`,
+      "conflict",
+      { entity: "database", databasePath: polled.databasePath },
+    );
+  }
+
+  return polled;
 }
 
 function parseChangedFilter(input: string) {

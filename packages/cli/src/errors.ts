@@ -17,6 +17,7 @@ export const errorCodeSchema = z.enum([
   "not_found",
   "conflict",
   "storage",
+  "timed_out",
   "internal",
 ]);
 

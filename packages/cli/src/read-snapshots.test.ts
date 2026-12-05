@@ -351,7 +351,7 @@ test("activity follow releases each poll before output and reads commits made du
     const fixture = seedStore(directory);
     const signal = new AbortController().signal;
     const chunks: Array<string> = [];
-    let poll!: (signal: AbortSignal) => void | Promise<void>;
+    let poll!: Parameters<typeof follow.followUntilStopped>[0];
     const loop = spyOn(follow, "followUntilStopped").mockImplementation((run) => {
       poll = run;
       return Promise.resolve();

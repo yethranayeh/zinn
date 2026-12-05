@@ -407,6 +407,10 @@ const fixtures: Record<string, Fixture[]> = {
     { schema: "ActivityListWithMatches", args: ["--changed-text", "Alpha", "--with-matches"], check: (v) => { expect(v.length).toBeGreaterThan(0); expect(v.every((event: any) => event.matches.length > 0)).toBe(true); } },
     { schema: "ActivityWithMatches", args: ["--follow", "--changed-text", "Streamed", "--with-matches"], check: (v) => expect(v.matches[0].query).toBe("Streamed") },
   ],
+  "activity wait": [
+    { schema: "Activity", args: [] },
+    { schema: "ActivityWithMatches", args: ["--changed-text", "Streamed", "--with-matches"], check: (v) => expect(v.matches[0].query).toBe("Streamed") },
+  ],
   "activity view": [{ schema: "Activity", args: ["$event"] }],
   "backup": [{ schema: "Backup", args: [] }],
   "restore": [

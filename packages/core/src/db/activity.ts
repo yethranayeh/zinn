@@ -179,6 +179,24 @@ export function readLastPosition() {
   return position ?? 0;
 }
 
+/** Stored event position as counted by `readLastPosition` */
+export function readPosition(id: string) {
+  return getDb()
+    .query<{ position: number }, { $id: string }>(
+      `SELECT rowid AS position FROM ${DB_TABLE.activity} WHERE id = $id`,
+    )
+    .get({ $id: id })!.position;
+}
+
+/** Stored position of an event using `readLastPosition`'s count */
+export function getIdAtPosition(position: number) {
+  return getDb()
+    .query<{ id: string }, { $position: number }>(
+      `SELECT id FROM ${DB_TABLE.activity} WHERE rowid = $position`,
+    )
+    .get({ $position: position })?.id;
+}
+
 /**
  * A value that changes when another connection replaces tables or sets another schema version,
  *  as a restore, a migration and a reindex do. From SQLite's schema cookie and `PRAGMA user_version`.

@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { renameSync } from "node:fs";
 import { join } from "node:path";
-import { activity, backup, InputValidationError, project, task } from "../index";
+import { activity, backup, CoreError, InputValidationError, project, task } from "../index";
 import * as dbActivity from "./db/activity";
 import { getDb } from "./db";
 import { latestVersion, MIGRATIONS } from "./migrations/registry";
@@ -105,13 +105,12 @@ test("a restore between the initial cursor read and schema read invalidates the 
   });
 });
 
-test("JavaScript callers cannot paginate a follower and its selection validation stays intact", () => {
+test("JavaScript callers cannot limit a follower and its selection validation stays intact", () => {
   withTestStore(() => {
     project.create({ key: "APP" }, actor);
     const event = activity.getAll().events[0]!;
     for (const input of [
       { limit: 1 },
-      { startingAfter: event.id },
       { since: 2, until: 1 },
       { projectKey: "APP", taskKey: "APP-1" },
       { showDeleted: true },
@@ -119,6 +118,37 @@ test("JavaScript callers cannot paginate a follower and its selection validation
       expect(() => Reflect.apply(activity.follow, undefined, [input])).toThrow(InputValidationError);
     }
     expect(activity.getAll({ limit: 1, startingAfter: event.id }).events).toEqual([]);
+  });
+});
+
+// ZINN-678
+test("a follower started after an event reads what was committed after it in commit order, and reports where it read up to", () => {
+  withTestStore((directory) => {
+    const app = project.create({ key: "APP" }, actor);
+    const cursor = activity.getAll().events[0]!;
+    // Committed after the cursor, with timestamps before it, as when writers wait for the write lock.
+    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000002", 2_000, "move"));
+    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000001", 1_000));
+    task.create({ project_id: app.id, title: "Committed by this connection" }, actor);
+    const newest = activity.getAll().events.find((event) => event.entity_type === "task" && event.action === "create")!;
+
+    const follower = activity.follow({ startingAfter: cursor.id.replaceAll("-", "").toUpperCase() });
+    const moves = activity.follow({ startingAfter: cursor.id, actions: ["move"] });
+    expect(polledIds(follower)).toEqual(["00000000-0000-7000-8000-000000000002", "00000000-0000-7000-8000-000000000001", newest.id]);
+    expect(follower.readLastId()).toBe(newest.id);
+    expect(polledIds(follower)).toEqual([]);
+    expect(polledIds(moves)).toEqual(["00000000-0000-7000-8000-000000000002"]);
+    expect(moves.readLastId()).toBe(newest.id);
+
+    // A follower started at the newest event has read up to it before its first poll.
+    const fromNow = activity.follow();
+    expect(fromNow.readLastId()).toBe(newest.id);
+    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000003", 3_000));
+    expect(fromNow.readLastId()).toBe(newest.id);
+    expect(polledIds(fromNow)).toEqual(["00000000-0000-7000-8000-000000000003"]);
+    expect(fromNow.readLastId()).toBe("00000000-0000-7000-8000-000000000003");
+
+    expect(() => activity.follow({ startingAfter: "ffffffff" })).toThrow(CoreError);
   });
 });
 

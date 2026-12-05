@@ -32,6 +32,10 @@ These field roles are recommendations the user may adopt:
 
 When follow-up work appears, search for an existing task before creating one. Record a new task's problem and scope, and link it to the current work. A dependency points from the task that needs something to the task it needs; use a related relation when neither must precede the other. Recording follow-up work does not authorize doing it now. Result: follow-up work has a task and a useful link.
 
+## Wait for other agents
+
+When your work waits on another agent or a person, such as a worker's report comment or an answer to your question, wait for their activity with `zinn activity wait`. It takes the filters of `zinn activity list`, such as `zinn activity wait --task <task-key> --action comment_create --json`, prints the matching activity and exits. Run it as a background shell call when your host notifies you once a background call ends, and keep working meanwhile. Wait in the foreground only when no next step can proceed without the event. Keep `--for` below your host's time limit for one tool call. It defaults to 9m. After a match, stderr gives the command that waits for the next one. A wait that runs out of time fails with the error code `timed_out`, and the error's help gives the command that continues. Run the given command for your next wait: its `--starting-after` keeps activity committed between waits from being missed. Result: you act on the event once it arrives, and no event is missed between waits.
+
 ## Finish or hand off
 
 When implementation and appropriate verification are complete, add a concise outcome comment with checks and any remaining limitations, move the task to the project's review column, the one with the `review` category, and report its key with the reviewable result. Then release your claim with `zinn task release <task-key>`. Follow explicit user or repository completion rules when they differ. If work remains incomplete or blocked, record that state and the next step rather than moving it to review. When you give up on a task, release your claim too. Result: the board and final report agree about what is ready.

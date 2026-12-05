@@ -276,7 +276,7 @@ test("a help flag after command arguments saves nothing", async () => {
 
 test("root help and activity namespace help list the activity commands", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    expect((await runZinn(["--help"], directory)).stdout).toContain("activity {list|view}");
+    expect((await runZinn(["--help"], directory)).stdout).toContain("activity {list|wait|view}");
     const activityHelp = await runZinn(["activity", "--help"], directory);
     for (const { command } of parseRoutes(routes).filter(({ command }) => command.startsWith("activity "))) {
       expect(activityHelp.stdout).toContain(command.slice("activity ".length));
