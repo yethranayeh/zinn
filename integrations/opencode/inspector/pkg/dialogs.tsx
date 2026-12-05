@@ -2,7 +2,7 @@
 import type { Accessor } from "solid-js";
 import type { ScrollBoxRenderable } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
-import type { DetailForm, PlannedSection } from "./detail.ts";
+import type { ClaimSessionLine, DetailForm, PlannedSection } from "./detail.ts";
 import type { Ctx, DetailState, Excerpt, Relation, TaskDetail, TaskSummary } from "./types.ts";
 import type { ViewItem, ViewSection, Views } from "./views.ts";
 
@@ -18,7 +18,7 @@ import {
 import { useTerminalDimensions } from "@opentui/solid";
 
 import { labelColors, loadDetail, log } from "./data.ts";
-import { claimSessionTarget, claimText, formatLocalTime, planItems, planSections, textWidth, wrappedRows } from "./detail.ts";
+import { claimSessionLine, claimSessionTarget, claimText, formatLocalTime, planItems, planSections, textWidth, wrappedRows } from "./detail.ts";
 import { pickerOptions } from "./picker.ts";
 import { taskPriorityCell } from "./presentation.ts";
 import { firstParagraph, truncate } from "./rows.ts";
@@ -37,6 +37,8 @@ const META_SEPARATOR = " · ";
 // The task line may wrap onto this many rows before its items give way.
 const META_ROWS = 2;
 const LABEL_SEPARATOR = ", ";
+
+type HolderRow = ClaimSessionLine & { target: string | undefined };
 
 /** The task detail and the CLI's description of it, or why the modal cannot draw the task. */
 async function loadTaskView(key: string): Promise<DetailState> {
@@ -281,28 +283,40 @@ export function Detail(props: {
     const route = props.ctx.ui.router.current();
     return route.type === "session" ? route.sessionID : undefined;
   };
-  const holderSession = (detail: TaskDetail) =>
-    claimSessionTarget(detail.claim, sessions(), routedSessionID() ?? props.sessionID);
+  const holderRow = (detail: TaskDetail, section: ViewSection): HolderRow | undefined => {
+    const line = claimSessionLine(section.items, detail.claim);
+    if (line === undefined) {
+      return undefined;
+    }
+    return { ...line, target: claimSessionTarget(detail.claim, sessions(), routedSessionID() ?? props.sessionID) };
+  };
   // The holder's conversation replaces this one, so the modal closes first.
   const openHolderSession = (sessionID: string) => {
     log(props.ctx, "claim session opened", { key: key(), session: sessionID });
     props.ctx.ui.dialog.clear();
     props.ctx.ui.router.navigate({ type: "session", sessionID });
   };
-  const holderLine = (sessionID: string) => (
-    <box
-      width="100%"
-      backgroundColor={holderHovered() ? theme().backgroundElement : undefined}
-      onMouseOver={() => setHolderHovered(true)}
-      onMouseOut={() => setHolderHovered(false)}
-      onMouseUp={() => openHolderSession(sessionID)}
-    >
-      <text wrapMode="none" fg={theme().textMuted}>
-        <span style={{ fg: theme().accent }}>→ open holder's session</span>
-        {` ${sessionID}`}
-      </text>
-    </box>
-  );
+  const holderLine = (row: HolderRow) => {
+    const opens = row.target !== undefined;
+    return (
+      <box
+        width="100%"
+        backgroundColor={opens && holderHovered() ? theme().backgroundElement : undefined}
+        onMouseOver={() => setHolderHovered(opens)}
+        onMouseOut={() => setHolderHovered(false)}
+        onMouseUp={() => {
+          if (row.target !== undefined) {
+            openHolderSession(row.target);
+          }
+        }}
+      >
+        <text wrapMode="none" fg={theme().textMuted}>
+          {row.label === undefined ? "" : `${row.label}: `}
+          <span style={{ fg: opens ? theme().accent : theme().textMuted }}>{row.value}</span>
+        </text>
+      </box>
+    );
+  };
 
   const metaLine = (detail: TaskDetail, views: Views, section: ViewSection) => {
     const priority = detail.priority === null ? null : taskPriorityCell(detail.priority, { full: true });
@@ -411,16 +425,18 @@ export function Detail(props: {
 
   const section = (detail: TaskDetail, views: Views, entry: PlannedSection): JSX.Element => {
     switch (entry.section.id) {
-      case "task":
+      case "task": {
+        const row = holderRow(detail, entry.section);
         return (
           <box flexDirection="column">
             <text fg={theme().text}>
               <b>{detail.title}</b>
             </text>
             {metaLine(detail, views, entry.section)}
-            <Show when={holderSession(detail)}>{(sessionID: Accessor<string>) => holderLine(sessionID())}</Show>
+            <Show when={row}>{(value: Accessor<HolderRow>) => holderLine(value())}</Show>
           </box>
         );
+      }
       case "description":
         return (
           <box flexDirection="column">
@@ -473,7 +489,8 @@ export function Detail(props: {
     }
 
     const { detail, views } = current;
-    const holderRows = holderSession(detail) === undefined ? 0 : 1;
+    const taskSection = views.sections.find((section) => section.id === "task");
+    const holderRows = taskSection !== undefined && claimSessionLine(taskSection.items, detail.claim) !== undefined ? 1 : 0;
     const extraRows = (mentionLine() === undefined ? 0 : 2) + (excerpt() === undefined ? 0 : 2) + holderRows;
     const plan = planSections(
       views.sections,

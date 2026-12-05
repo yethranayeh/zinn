@@ -4,7 +4,7 @@ import type { TaskClaim } from "./types.ts";
 import type { ViewSection } from "./views.ts";
 
 import { views as cliViews } from "../../../../packages/cli/src/views.ts";
-import { claimSessionTarget, claimText, planItems, planSections, wrappedRows } from "./detail.ts";
+import { claimSessionLine, claimSessionTarget, claimText, planItems, planSections, wrappedRows } from "./detail.ts";
 import { firstParagraph } from "./rows.ts";
 import { parseViews } from "./views.ts";
 
@@ -91,7 +91,7 @@ test("drops task items by rank, later items first among equals, and keeps rank 0
   const items = task.items.filter((item) => item.role !== "title");
   const width = () => 10;
   const roles = (columns: number) => planItems(items, width, columns, 3).map((item) => item.role);
-  expect(roles(200)).toEqual(["key", "status", "column", "priority", "due", "claim", "labels"]);
+  expect(roles(200)).toEqual(["key", "status", "column", "priority", "due", "claim", "claimSession", "labels"]);
   expect(roles(80)).toEqual(["key", "status", "column", "priority", "claim", "labels"]);
   expect(roles(70)).toEqual(["key", "status", "column", "priority", "claim"]);
   expect(roles(57)).toEqual(["key", "status", "column", "priority"]);
@@ -177,4 +177,66 @@ test("with an unknown family, offers any session but the open one", () => {
     expect(claimSessionTarget(claim({ sessionId: "ses_other" }), family, "ses_root")).toBe("ses_other");
     expect(claimSessionTarget(claim({ sessionId: "ses_root" }), family, "ses_root")).toBeUndefined();
   }
+});
+
+test("shows the claim's session or thread under the CLI's label", () => {
+  const task = sections.find((section) => section.id === "task")!;
+  expect(claimSessionLine(task.items, claim({ sessionId: "ses_root" }))).toEqual({
+    label: "Holder's session",
+    value: "ses_root",
+  });
+  expect(claimSessionLine(task.items, claim({ sessionId: null, threadId: "thread_other" }))).toEqual({
+    label: "Holder's session",
+    value: "thread_other",
+  });
+});
+
+test("takes the claim session label from the parsed description", () => {
+  const modified = {
+    ...cliViews,
+    taskDetail: {
+      ...cliViews.taskDetail,
+      sections: cliViews.taskDetail.sections.map((section) =>
+        section.id !== "task"
+          ? section
+          : {
+              ...section,
+              items: section.items.map((item) =>
+                item.role === "claimSession" ? { ...item, label: "Opened session" } : item,
+              ),
+            },
+      ),
+    },
+  };
+  const result = parseViews(JSON.stringify({ cli: { version: "0.47.0" }, views: modified }));
+  if (result.kind !== "ready") {
+    throw new Error("the modified CLI description did not parse");
+  }
+  const task = result.views.sections.find((section) => section.id === "task")!;
+  expect(claimSessionLine(task.items, claim())).toEqual({ label: "Opened session", value: "ses_root" });
+});
+
+test("shows no claim session line without the item's role or a recorded session", () => {
+  const task = sections.find((section) => section.id === "task")!;
+  expect(claimSessionLine(task.items, claim({ sessionId: null, threadId: null }))).toBeUndefined();
+  expect(claimSessionLine(task.items, null)).toBeUndefined();
+
+  const viewsV1 = {
+    ...cliViews,
+    version: "1.0",
+    taskDetail: {
+      ...cliViews.taskDetail,
+      sections: cliViews.taskDetail.sections.map((section) =>
+        section.id !== "task"
+          ? section
+          : { ...section, items: section.items.filter((item) => item.role !== "claimSession") },
+      ),
+    },
+  };
+  const result = parseViews(JSON.stringify({ cli: { version: "0.46.0" }, views: viewsV1 }));
+  if (result.kind !== "ready") {
+    throw new Error("the views 1.0 description did not parse");
+  }
+  const v1Task = result.views.sections.find((section) => section.id === "task")!;
+  expect(claimSessionLine(v1Task.items, claim())).toBeUndefined();
 });

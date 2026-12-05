@@ -137,6 +137,24 @@ export function claimSessionTarget(
   return target;
 }
 
+export type ClaimSessionLine = { label?: string; value: string };
+
+/** The claim's recorded session or thread with the CLI's claimSession item label, when it publishes one. */
+export function claimSessionLine(
+  items: readonly ViewItem[],
+  claim: TaskClaim | null,
+): ClaimSessionLine | undefined {
+  const item = items.find((entry) => entry.role === "claimSession");
+  if (item === undefined) {
+    return undefined;
+  }
+  const value = claim?.sessionId ?? claim?.threadId;
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  return item.label === undefined ? { value } : { label: item.label, value };
+}
+
 function holderLabel(holder: TaskDetail["claimHolder"]): string | undefined {
   if (holder === null) {
     return undefined;

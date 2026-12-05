@@ -214,7 +214,11 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
           }
           if (mode === "update") {
             const logLines = () => readFileSync(log, "utf8").split("\n");
-            const holderLabel = "open holder's session";
+            const capabilities = JSON.parse(run([process.execPath, currentCLI, "capabilities", "--json"], app, env));
+            const taskSection = capabilities.views.taskDetail.sections.find((section: { id: string }) => section.id === "task");
+            const holderItem = taskSection?.items.find((item: { role: string }) => item.role === "claimSession");
+            assert.ok(holderItem?.label, "The CLI views block has no claim session label");
+            const holderLabel = holderItem.label;
             // Opens a task's detail through the board picker and clicks its claim holder's session.
             const openHolder = async (key: string, sessionID: string) => {
               tui.terminal!.write("\x1b");
