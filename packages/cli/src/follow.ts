@@ -7,12 +7,15 @@ const INTERRUPT_SIGNAL = "SIGINT";
 const CLOSED_PIPE_CODE = "EPIPE";
 
 /**
- * Calls poll every interval until the command is stopped.
+ * Calls poll every pollIntervalMs until the command is stopped.
  * Resolves when the reader of stdout has closed it, which a write reports.
  * Rejects with what poll throws, which is how poll ends the command.
  * An interrupt ends the process by its signal, as it ends a command that handles no signal.
  */
-export function followUntilStopped(poll: (signal: AbortSignal) => void | Promise<void>) {
+export function followUntilStopped(
+  poll: (signal: AbortSignal) => void | Promise<void>,
+  pollIntervalMs = FOLLOW_POLL_INTERVAL_MS,
+) {
   return new Promise<void>((resolve, reject) => {
     const stopped = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -35,7 +38,7 @@ export function followUntilStopped(poll: (signal: AbortSignal) => void | Promise
       }
 
       if (!stopped.signal.aborted) {
-        timer = setTimeout(pollOnce, FOLLOW_POLL_INTERVAL_MS);
+        timer = setTimeout(pollOnce, pollIntervalMs);
       }
     }
 
@@ -62,6 +65,6 @@ export function followUntilStopped(poll: (signal: AbortSignal) => void | Promise
       }
     });
 
-    timer = setTimeout(pollOnce, FOLLOW_POLL_INTERVAL_MS);
+    timer = setTimeout(pollOnce, pollIntervalMs);
   });
 }

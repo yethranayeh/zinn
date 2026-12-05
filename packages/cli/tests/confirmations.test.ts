@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { runCliInTerminal } from "../testing";
-import { backupFiles, runZinn, runZinnWithPipedYes, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import { backupFiles, runZinn, runZinnWithPipedYes, seededStore, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 // ? A database with something for each confirming command to change. Returns a backup taken before "Later" was added.
 async function seedConfirmationDatabase(dir: string) {
@@ -17,6 +17,8 @@ async function seedConfirmationDatabase(dir: string) {
 
   return backupPath;
 }
+
+const confirmationStore = seededStore(seedConfirmationDatabase);
 
 function confirmationSnapshot(dir: string) {
   const tables = withTestDb(dir, (db) =>
@@ -62,8 +64,8 @@ const CONFIRMING_COMMANDS = [
 
 test("confirming commands without --yes refuse when not in a terminal, and --yes still performs them", async () => {
   for (const { argsFor, isDone } of CONFIRMING_COMMANDS) {
-    await withIsolatedZinnDir(async (dir) => {
-      const args = argsFor(await seedConfirmationDatabase(dir));
+    await confirmationStore.withCopy(async (dir, seededBackupPath, inCopy) => {
+      const args = argsFor(inCopy(seededBackupPath));
       const before = confirmationSnapshot(dir);
 
       for (const refused of [await runZinn(args, dir), await runZinnWithPipedYes(args, dir)]) {
@@ -88,8 +90,8 @@ test("confirming commands without --yes refuse when not in a terminal, and --yes
 
 test.serial("confirming commands in a terminal act on y and cancel on n with exit code 0", async () => {
   for (const { argsFor, isDone } of CONFIRMING_COMMANDS) {
-    await withIsolatedZinnDir(async (dir) => {
-      const args = argsFor(await seedConfirmationDatabase(dir));
+    await confirmationStore.withCopy(async (dir, seededBackupPath, inCopy) => {
+      const args = argsFor(inCopy(seededBackupPath));
       const env = { ...TEST_ENVIRONMENT, ZINN_DIR: dir };
       const before = confirmationSnapshot(dir);
 
@@ -107,8 +109,7 @@ test.serial("confirming commands in a terminal act on y and cancel on n with exi
 });
 
 test.serial("confirmation prompts use stderr, preserve exact affirmative answers, and decline EOF", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    await seedConfirmationDatabase(dir);
+  await confirmationStore.withCopy(async (dir) => {
     const before = confirmationSnapshot(dir);
     const stderrPath = join(dir, "prompt.stderr");
     const options = { env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir, stderrPath };
@@ -132,8 +133,7 @@ test.serial("confirmation prompts use stderr, preserve exact affirmative answers
 });
 
 test.serial("interrupting a confirmation exits 130 and changes nothing", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    await seedConfirmationDatabase(dir);
+  await confirmationStore.withCopy(async (dir) => {
     const before = confirmationSnapshot(dir);
     const result = await runCliInTerminal(["task", "delete", "CONF-1"], {
       env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir, input: "\x03", inputWhen: "[y/N]",

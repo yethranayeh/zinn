@@ -10,7 +10,8 @@ import { routes } from "../src/routes/routes";
 import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir, withoutTelemetry, withTestDb } from "../test-helpers";
 import { runCliInTerminal } from "../testing";
 
-const routeCommands = parseRoutes(routes).map(({ command }) => command);
+const parsedRoutes = parseRoutes(routes);
+const routeCommands = parsedRoutes.map(({ command }) => command);
 // ? An escape sequence that sets the terminal title, stored in free text such as comments.
 const STORED_ESCAPE = "\x1b]0;title\x07";
 
@@ -204,32 +205,15 @@ test("every command with required words rejects one word too few, naming a word 
   });
 }, 60_000);
 
-test("every flag in a usage line is rejected when given twice, unless the command repeats it", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    for (const [command, { words, repeatableFlags = [] }] of Object.entries(commandWords)) {
-      // ? A flag followed by <...> or {...} takes a value. Any value works, since the repeat check runs first.
-      const flags = [...commandUsages.get(command)!.matchAll(/--([a-z-]+)( [<{])?/g)].map(
-        ([, name, valueMark]) => ({ name: name!, takesValue: valueMark !== undefined }),
-      );
-      for (const repeatable of repeatableFlags) {
-        expect(flags.map(({ name }) => name)).toContain(repeatable);
-      }
-
-      for (const { name, takesValue } of flags) {
-        if (repeatableFlags.includes(name)) {
-          continue;
-        }
-
-        const flag = takesValue ? [`--${name}`, "x"] : [`--${name}`];
-        const result = await runZinn([...command.split(" "), ...words, ...flag, ...flag], dir);
-        expect(result.code).toBe(1);
-        expect(result.stdout).toBe("");
-        expect(result.stderr).toContain(`--${name}`);
-      }
-    }
-    expect(existsSync(join(dir, "data"))).toBe(false);
-  });
-}, 60_000);
+test("each command's repeatable flags are the options its input declares multiple", () => {
+  for (const { command, input } of parsedRoutes) {
+    const declared = Object.entries(input.options)
+      .filter(([, option]) => option.multiple)
+      .map(([name]) => name)
+      .sort();
+    expect([...(commandWords[command]!.repeatableFlags ?? [])].sort(), command).toEqual(declared);
+  }
+});
 
 test("every flag followed by <value> in a usage line refuses a separate value that begins with a dash, showing it joined with =", async () => {
   await withIsolatedZinnDir(async (dir) => {

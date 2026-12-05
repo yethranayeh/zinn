@@ -5,6 +5,9 @@ import { withIsolatedZinnDir } from "../test-helpers";
 
 // ZINN-575
 const CASE_TIMEOUT_MS = 15_000;
+// A short interval keeps each case from waiting out the production one.
+const TEST_POLL_INTERVAL_MS = 50;
+const STALL_OBSERVATION_MS = TEST_POLL_INTERVAL_MS * 4;
 
 /** A stalled real Writable in a child process keeps stdout replacement local to the case. */
 async function runFollower(body: string) {
@@ -14,7 +17,7 @@ async function runFollower(body: string) {
       import assert from "node:assert/strict";
       import { Writable } from "node:stream";
       import { setTimeout as delay } from "node:timers/promises";
-      import { followUntilStopped, FOLLOW_POLL_INTERVAL_MS } from ${JSON.stringify(join(import.meta.dir, "follow.ts"))};
+      import { followUntilStopped } from ${JSON.stringify(join(import.meta.dir, "follow.ts"))};
       import { outputStream, setOutputMode } from ${JSON.stringify(join(import.meta.dir, "lib.ts"))};
       const report = process.stdout.write.bind(process.stdout);
       const firstWrite = Promise.withResolvers();
@@ -38,7 +41,7 @@ async function runFollower(body: string) {
         signal = currentSignal;
         polls++;
         await outputStream([{ id: polls }], () => "", signal);
-      });
+      }, ${TEST_POLL_INTERVAL_MS});
       await firstWrite.promise;
       ${body}
     `;
@@ -66,7 +69,7 @@ async function runFollower(body: string) {
 
 test("a stalled output pauses polling and resumes in order after draining", async () => {
   const result = await runFollower(`
-    await delay(FOLLOW_POLL_INTERVAL_MS + 100);
+    await delay(${STALL_OBSERVATION_MS});
     assert.equal(polls, 1);
     releaseWrite();
     await secondWrite.promise;

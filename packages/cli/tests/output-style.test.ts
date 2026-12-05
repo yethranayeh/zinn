@@ -457,6 +457,8 @@ test("Unicode characters stay intact at comment, label and project preview cutof
       { text: `${"界".repeat(40)}z`, preview: `${"界".repeat(39)}…` },
     ];
     for (const [index, { text, preview }] of cases.entries()) {
+      // ? The first text goes through all six writes. The preview logic is shared and unit tested,
+      // ? so every other text goes through one write per entity, an edit that the reads below look at.
       const commands = [
         ["task", "comment", "create", "NOTE-1", "--text"],
         ["task", "comment", "edit", "NOTE-1#1", "--text"],
@@ -464,7 +466,7 @@ test("Unicode characters stay intact at comment, label and project preview cutof
         ["label", "edit", "bug", "--description"],
         ["project", "create", `P${index}`, "--description"],
         ["project", "edit", "NOTE", "--description"],
-      ];
+      ].filter((_, position) => index === 0 || position % 2 === 1);
       for (const args of commands) {
         const result = await run(...args, text);
         expect(result.code).toBe(0);

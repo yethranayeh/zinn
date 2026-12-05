@@ -1,9 +1,10 @@
 import type { Activity } from "@zinn-dev/core";
 
-import { expect } from "bun:test";
+import { afterAll, expect } from "bun:test";
 import { Database } from "bun:sqlite";
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -13,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { TELEMETRY_FOLDER_NAME } from "../core/src/constant";
 import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { createSchema } from "../core/src/migrations/runner";
@@ -50,6 +51,57 @@ export async function withIsolatedZinnDir(run: (testDir: string) => Promise<void
   } finally {
     removeIsolatedZinnDir(testDir);
   }
+}
+
+/**
+ * Builds a seeded store folder once per test file and gives every case its own complete copy of it.
+ * The seed runs on the first case that needs it. Its return value is passed to each case unchanged,
+ * and a path in it that lies inside the seeded folder is rewritten into the case's copy by `inCopy`.
+ * The folder holds the database, the backups folder and anything else the seed wrote.
+ */
+export function seededStore<Seeded = void>(seed: (directory: string) => Promise<Seeded>) {
+  let template: Promise<{ directory: string; seeded: Seeded }> | undefined;
+
+  async function buildTemplate() {
+    const directory = mkdtempSync(PREFIX);
+
+    try {
+      const seeded = await seed(directory);
+      // The copies must hold every committed write, so nothing may wait in the write-ahead log.
+      withTestDb(directory, (db) => db.run("PRAGMA wal_checkpoint(TRUNCATE)"));
+      return { directory, seeded };
+    } catch (error) {
+      removeIsolatedZinnDir(directory);
+      throw error;
+    }
+  }
+
+  afterAll(async () => {
+    if (template) {
+      removeIsolatedZinnDir((await template).directory);
+    }
+  });
+
+  return {
+    async withCopy(
+      run: (directory: string, seeded: Seeded, inCopy: (path: string) => string) => Promise<void>,
+    ) {
+      template ??= buildTemplate();
+      const source = await template;
+
+      await withIsolatedZinnDir(async (directory) => {
+        cpSync(source.directory, directory, { recursive: true });
+        const inCopy = (path: string) => {
+          const inside = relative(source.directory, path);
+          if (inside.startsWith("..")) {
+            throw new Error(`"${path}" is not inside the seeded folder`);
+          }
+          return join(directory, inside);
+        };
+        await run(directory, source.seeded, inCopy);
+      });
+    },
+  };
 }
 
 /** Drops the telemetry folder, and everything under it, from a store folder listing read top-level or recursively */

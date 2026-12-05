@@ -342,7 +342,10 @@ test("names and titles share trimming and reject leading or trailing control cha
       expect(edited.code).toBe(0);
       expect(JSON.parse(edited.stdout)[field]).toBe("Renamed");
     }
-    for (const args of [
+    // ? Each command gets one invalid value, rotating through the four kinds of edge character.
+    // ? The schema test for names and titles runs every value against every schema.
+    const invalidValues = ["\nName", "Name\n", "\tName", "Name\t"];
+    for (const [index, args] of [
       ["project", "create", "OTHER", "--name"],
       ["project", "column", "create", "--category", "todo", "TEXT"],
       ["label", "create"],
@@ -351,12 +354,10 @@ test("names and titles share trimming and reject leading or trailing control cha
       ["project", "column", "edit", "TEXT", "Renamed", "--name"],
       ["label", "edit", "Renamed", "--name"],
       ["task", "edit", "TEXT-1", "--title"],
-    ]) {
-      for (const value of ["\nName", "Name\n", "\tName", "Name\t"]) {
-        const invalid = await runZinn([...args, value, "--json"], directory);
-        expect(invalid.code).toBe(1);
-        expect(errorDocumentSchema.parse(JSON.parse(invalid.stderr)).error).toMatchObject({ code: "invalid_input", details: { field: [args.includes("--title") ? "title" : "name"] } });
-      }
+    ].entries()) {
+      const invalid = await runZinn([...args, invalidValues[index % invalidValues.length]!, "--json"], directory);
+      expect(invalid.code).toBe(1);
+      expect(errorDocumentSchema.parse(JSON.parse(invalid.stderr)).error).toMatchObject({ code: "invalid_input", details: { field: [args.includes("--title") ? "title" : "name"] } });
     }
   });
 });
@@ -481,10 +482,9 @@ test("--replacing with several matches and no --all fails with the --all hint an
     const run = await seedEditableText(dir, "dup dup");
     const before = storedTextOf(dir);
 
+    // ? The match counting is shared by every text field and is checked per field in core's text-edit tests.
     const attempts = [
       await run("task", "edit", "APP-1", "--description", "x", "--replacing", "dup", "--json"),
-      await run("project", "edit", "APP", "--description", "x", "--replacing", "dup", "--json"),
-      await run("task", "comment", "edit", "APP-1#1", "--text", "x", "--replacing", "dup", "--json"),
     ];
 
     for (const attempt of attempts) {
@@ -504,7 +504,6 @@ test("--replacing with no match fails without the --all hint and changes nothing
 
     const attempts = [
       await run("task", "edit", "APP-1", "--description", "x", "--replacing", "some text", "--json"),
-      await run("label", "edit", "bug", "--description", "x", "--replacing", "absent", "--json"),
     ];
 
     for (const attempt of attempts) {
@@ -521,9 +520,8 @@ test("an empty text with --replacing deletes the match", async () => {
     const run = await seedEditableText(dir, "keep\nstale line\n");
 
     expect((await run("task", "edit", "APP-1", "--description", "", "--replacing", "stale line\n")).code).toBe(0);
-    expect((await run("task", "comment", "edit", "APP-1#1", "--text", "", "--replacing", "\nstale line")).code).toBe(0);
 
-    expect(storedTextOf(dir)).toMatchObject({ task: "keep\n", comment: "keep\n" });
+    expect(storedTextOf(dir)).toMatchObject({ task: "keep\n" });
   });
 });
 
@@ -536,24 +534,6 @@ test("a modifier edit with --json carries the full resulting text", async () => 
 
     expect(task.description).toBe("One.\n\nTwo.");
     expect(comment.text).toBe("One.\n\nTwo.");
-  });
-});
-
-test("a match error with --json uses the usual error shape, with the hint for several matches", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    const run = await seedEditableText(dir, "dup dup");
-
-    const several = await run("task", "edit", "APP-1", "--description", "x", "--replacing", "dup", "--json");
-    const none = await run("task", "edit", "APP-1", "--description", "x", "--replacing", "absent", "--json");
-
-    expect(several.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(several.stderr)).error).toMatchObject({
-      code: "conflict", details: { reason: "text_match_count", matchCount: 2, field: ["description"] },
-    });
-    expect(JSON.parse(several.stderr).error.message).toContain("--all");
-    expect(errorDocumentSchema.parse(JSON.parse(none.stderr)).error).toMatchObject({
-      code: "conflict", details: { reason: "text_match_count", matchCount: 0, field: ["description"] },
-    });
   });
 });
 

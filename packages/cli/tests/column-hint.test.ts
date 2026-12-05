@@ -5,7 +5,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation";
 import { errorDocumentSchema } from "../src/errors";
-import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import { CLI_PATH, runProcessAsync, runZinn, seededStore, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 async function seed(directory: string) {
   for (const args of [
@@ -21,6 +21,8 @@ async function seed(directory: string) {
     expect((await runZinn(args, directory)).code).toBe(0);
   }
 }
+
+const shopStore = seededStore(seed);
 
 function snapshot(directory: string) {
   return withTestDb(directory, db => ({
@@ -59,8 +61,7 @@ test("split-column hints cover six commands, retain error facts and execute only
   ];
   for (const json of [false, true]) {
     for (const { args, code, correctedExit } of cases) {
-      await withIsolatedZinnDir(async directory => {
-        await seed(directory);
+      await shopStore.withCopy(async directory => {
         const before = snapshot(directory);
         const input = json ? ["--json", ...args] : args;
         const result = await runZinn(input, directory);
@@ -99,8 +100,7 @@ test("split-column hints cover six commands, retain error facts and execute only
 }, 30_000);
 
 test("column-option hints use explicit, default and all-project scope without discarding real projects", async () => {
-  await withIsolatedZinnDir(async directory => {
-    await seed(directory);
+  await shopStore.withCopy(async directory => {
     expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", "Ready For Review"], directory)).code).toBe(0);
     writeFileSync(join(directory, "settings.json"), JSON.stringify({ defaultProject: "SHOP" }));
     for (const args of [
@@ -131,8 +131,7 @@ test("column-option hints use explicit, default and all-project scope without di
 });
 
 test("column hints preserve shell-sensitive names, option values, aliases and separator boundaries", async () => {
-  await withIsolatedZinnDir(async directory => {
-    await seed(directory);
+  await shopStore.withCopy(async directory => {
     const name = "QA O'Brien; $(touch marker)";
     expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", name], directory)).code).toBe(0);
     expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", "In --json"], directory)).code).toBe(0);
@@ -158,8 +157,7 @@ test("column hints preserve shell-sensitive names, option values, aliases and se
 });
 
 test("unmatched or unrelated column failures keep their original error and change nothing", async () => {
-  await withIsolatedZinnDir(async directory => {
-    await seed(directory);
+  await shopStore.withCopy(async directory => {
     expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", "Three Word Column"], directory)).code).toBe(0);
     expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", "SHOP-2 Progress"], directory)).code).toBe(0);
     expect((await runZinn(["project", "column", "edit", "OTHER", "In Progress", "--name", "Working"], directory)).code).toBe(0);
@@ -190,8 +188,7 @@ test("unmatched or unrelated column failures keep their original error and chang
 
 test("column order hints preserve a recognized direction rather than absorb it into a name", async () => {
   for (const json of [false, true]) {
-    await withIsolatedZinnDir(async directory => {
-      await seed(directory);
+    await shopStore.withCopy(async directory => {
       for (const name of ["A after B", "C"]) {
         expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", name], directory)).code).toBe(0);
       }
@@ -231,8 +228,7 @@ test("column order hints preserve a recognized direction rather than absorb it i
 });
 
 test("column order suppresses ambiguous split-source groupings and bulk move can diagnose a mistaken task-key fragment", async () => {
-  await withIsolatedZinnDir(async directory => {
-    await seed(directory);
+  await shopStore.withCopy(async directory => {
     for (const name of ["A B", "C before D", "A B after C", "D", "Progress"]) {
       expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", name], directory)).code).toBe(0);
     }
