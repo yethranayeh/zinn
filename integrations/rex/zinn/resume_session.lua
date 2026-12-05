@@ -156,7 +156,7 @@ rex.action{
   category = "Zinn",
   description = "Open the agent conversation that changed a Zinn task.",
   keywords = "zinn task resume session conversation agent claude opencode codex",
-  args = { task = "string?" },
+  args = { task = "string?", session = "string?" },
   run = function(_, args)
     local key = args.task
 
@@ -169,17 +169,32 @@ rex.action{
     end
 
     local sessions = sessions_of(cli.run(part, { "activity", "list", "--task", key }))
-    if #sessions == 0 then
-      notify.show("No session to resume", "No Claude Code, OpenCode or Codex session changed " .. key .. ".")
-      return { resumed = false, reason = "no_session" }
-    end
+    local session
+    if args.session ~= nil then
+      for _, candidate in ipairs(sessions) do
+        if candidate.id == args.session then
+          session = candidate
+          break
+        end
+      end
 
-    local session = sessions[1]
-    if #sessions > 1 then
-      local reason
-      session, reason = choose_session(key, sessions)
       if session == nil then
-        return { resumed = false, reason = reason }
+        notify.show("No session to resume", "Session " .. args.session .. " did not change " .. key .. ".")
+        return { resumed = false, reason = "unknown_session" }
+      end
+    else
+      if #sessions == 0 then
+        notify.show("No session to resume", "No Claude Code, OpenCode or Codex session changed " .. key .. ".")
+        return { resumed = false, reason = "no_session" }
+      end
+
+      session = sessions[1]
+      if #sessions > 1 then
+        local reason
+        session, reason = choose_session(key, sessions)
+        if session == nil then
+          return { resumed = false, reason = reason }
+        end
       end
     end
 

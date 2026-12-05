@@ -225,4 +225,70 @@ describe("Zinn: Resume session", () => {
     expect(outcome.result).toMatchObject({ resumed: false, reason: "cancelled" });
     expect(callsNamed(outcome, "new_window")).toHaveLength(0);
   });
+
+  test("a given session ID opens that session without offering the list", () => {
+    const outcome = run({
+      args: { task: "MDR-3", session: codexSession },
+      zinn: {
+        "activity list": [
+          event({}),
+          event({
+            actor_name: "codex",
+            actor_session_id: codexSession,
+            actor_thread_id: codexSession,
+            actor_directory: "/home/helly/mdr",
+            created_at: 1795600000000,
+          }),
+        ],
+      },
+    });
+
+    expect(callsNamed(outcome, "pick")).toHaveLength(0);
+    expect(openedBlock(outcome).block.options.initial_input).toBe(`codex resume ${codexSession}\r`);
+    expect(outcome.result).toMatchObject({ resumed: true, task: "MDR-3", session: codexSession, focused: false });
+  });
+
+  test("a session ID the task does not record opens nothing", () => {
+    const outcome = run({
+      args: { task: "MDR-3", session: "11e7f0aa-0000-4000-8000-000000000000" },
+      zinn: { "activity list": [event({})] },
+    });
+
+    expect(outcome.result).toMatchObject({ resumed: false, reason: "unknown_session" });
+    expect(callsNamed(outcome, "new_window")).toHaveLength(0);
+  });
+
+  test("a given session ID whose pane still runs the session is focused", () => {
+    const outcome = run({
+      args: { task: "MDR-3", session: claudeSession },
+      zinn: { "activity list": [event({})] },
+      blocks: [{ block_id: "block:running", label: `Claude Code ${claudeSession}`, placement: "placed" }],
+      processes: { "block:running": { child: { pid: 10 }, foreground: { pid: 11 } } },
+    });
+
+    expect(callsNamed(outcome, "focus_block")).toEqual([{ block_id: "block:running" }]);
+    expect(callsNamed(outcome, "new_window")).toHaveLength(0);
+  });
+
+  test("a session ID without a task is matched after the task picker", () => {
+    const outcome = run({
+      args: { session: claudeSession },
+      picks: ["MDR-3"],
+      zinn: { "task list": [], "activity list": [event({})] },
+    });
+
+    expect(callsNamed(outcome, "pick")).toHaveLength(1);
+    expect(openedBlock(outcome).window.window_label).toBe("MDR-3");
+    expect(openedBlock(outcome).block.options.initial_input).toBe(`claude --resume ${claudeSession}\r`);
+  });
+
+  test("an ID that is not a recorded session is never typed into a shell", () => {
+    const outcome = run({
+      args: { task: "MDR-3", session: "x; rm -rf ~" },
+      zinn: { "activity list": [event({})] },
+    });
+
+    expect(outcome.result).toMatchObject({ resumed: false, reason: "unknown_session" });
+    expect(callsNamed(outcome, "new_window")).toHaveLength(0);
+  });
 });

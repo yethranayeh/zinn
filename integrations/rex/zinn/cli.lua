@@ -2,7 +2,7 @@
 local cli = {}
 
 -- The actions' version, recorded in each command's client chain and exposed as require("zinn").version
-local version = "0.1.0"
+local version = "0.2.0"
 cli.version = version
 
 local command_timeout_seconds = 20

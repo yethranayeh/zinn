@@ -60,7 +60,7 @@ rex.bind("cmd+alt+n", "zinn_new_task", { project = "WEB" })
 
 With `title` as well, it asks nothing, which suits scripts: `rex do zinn_new_task title="Fix the login" project=WEB`.
 
-Zinn: Insert task takes `task` to paste that task without showing the list: `rex.bind("cmd+alt+i", "zinn_insert_task", { task = "WEB-12" })`. Zinn: Resume session takes `task` the same way.
+Zinn: Insert task takes `task` to paste that task without showing the list: `rex.bind("cmd+alt+i", "zinn_insert_task", { task = "WEB-12" })`. Zinn: Resume session takes `task` and `session` the same way.
 
 ## Zinn commands
 
