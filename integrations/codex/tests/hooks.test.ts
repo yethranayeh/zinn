@@ -17,14 +17,12 @@ import { infoDatabaseStateSchema } from "../../../packages/core/src/operations/i
 import { fromJSONSchema } from "zod/v4";
 import { EVENTS } from "../src/hooks/observe";
 const context = fixture();
-const pickupContext = fixture();
 const reader = createCliReader(context.settings);
 afterAll(() => reader.close());
 const artifact = await build(join(context.directory, "artifact"));
 const codexHookSchemas = join(import.meta.dir, "fixtures/codex-hooks-0.166.0-alpha.5.1");
 const base = { session_id: "chat-one", cwd: context.directory, model: "fixture-model", agent_id: "child-one", agent_type: "reviewer", turn_id: "turn-one" };
 afterAll(context.cleanup);
-afterAll(pickupContext.cleanup);
 context.cli(["project", "create", "APP"]);
 context.cli(["task", "create", "APP", "--title", "Literal <script>fixture</script>"]);
 let observationIndex = 0;
@@ -118,25 +116,34 @@ test("hook inputs and emitted responses match the pinned Codex schemas", () => {
     }
 });
 
-test.skipIf(process.platform === "win32")("packaged hook reminds once for each unclaimed pickup after a completed CLI change", () => {
-    const context = pickupContext;
-    const fixtureName = "PICKUP";
-    const otherStore = join(context.directory, "other-pickup-store");
+function pickupFixture(scenario: string) {
+    const started = performance.now();
+    const context = fixture();
+    const timings = { "fixture CLI": 0, PreToolUse: 0, command: 0, PostToolUse: 0, replay: 0 };
     const config = join(context.directory, "pickup.json");
     const quote = (word: string) => "'" + word.replace(/'/g, "'\\''") + "'";
     writeFileSync(config, JSON.stringify({ ...context.settings, observe: false }));
-    mkdirSync(otherStore);
-    for (const store of [context.settings.store, otherStore]) {
-        context.cli(["project", "create", fixtureName], store);
-        for (let number = 1; number <= 7; number++) {
-            context.cli(["task", "create", fixtureName, "--title", `Pickup fixture ${number}`], store);
+
+    function measure<T>(phase: keyof typeof timings, call: () => T): T {
+        const start = performance.now();
+        try {
+            return call();
+        } finally {
+            timings[phase] += performance.now() - start;
         }
     }
 
-    for (const task of [2, 3, 4, 7]) {
-        context.cli(["task", "move", `${fixtureName}-${task}`, "Doing"]);
+    function cli(args: string[], store?: string) {
+        return measure("fixture CLI", () => context.cli(args, store));
     }
-    context.cli(["task", "claim", `${fixtureName}-7`, "--lease", "30m"]);
+
+    function seed(taskCount: number, store = context.settings.store) {
+        mkdirSync(store, { recursive: true });
+        cli(["project", "create", "PICKUP"], store);
+        for (let number = 1; number <= taskCount; number++) {
+            cli(["task", "create", "PICKUP", "--title", `Pickup fixture ${number}`], store);
+        }
+    }
 
     let callNumber = 0;
     const outputSchema = fromJSONSchema(JSON.parse(readFileSync(
@@ -161,15 +168,15 @@ test.skipIf(process.platform === "win32")("packaged hook reminds once for each u
             expect(result.stderr.toString()).toBe("");
             return result.stdout.length > 0 ? JSON.parse(result.stdout.toString()) : null;
         }
-        const pre = hook({ hook_event_name: "PreToolUse", tool_input: { command } });
+        const pre = measure("PreToolUse", () => hook({ hook_event_name: "PreToolUse", tool_input: { command } }));
         const executedCommand = pre?.hookSpecificOutput?.updatedInput.command ?? command;
-        const executed = Bun.spawnSync(["/bin/sh", "-c", executedCommand], { env, cwd: context.directory });
+        const executed = measure("command", () => Bun.spawnSync(["/bin/sh", "-c", executedCommand], { env, cwd: context.directory }));
         expect(executed.exitCode, executed.stderr.toString()).toBe(options.exitCode ?? 0);
         const payload = {
             hook_event_name: "PostToolUse", tool_input: { command: executedCommand },
             tool_response: executed.stdout.toString() + executed.stderr.toString(),
         };
-        const post = hook(payload);
+        const post = measure("PostToolUse", () => hook(payload));
         if (keys.length === 0) {
             expect(post).toBeNull();
         } else {
@@ -177,22 +184,34 @@ test.skipIf(process.platform === "win32")("packaged hook reminds once for each u
             const message = post.hookSpecificOutput.additionalContext;
             expect([...new Set(keyCandidates(message))]).toEqual(keys);
             expect(message).toContain("zinn task claim");
-            expect(hook(payload)).toBeNull();
+            expect(measure("replay", () => hook(payload))).toBeNull();
         }
     }
+
+    return {
+        directory: context.directory,
+        cli,
+        run,
+        seed,
+        [Symbol.dispose]() {
+            const total = Math.round(performance.now() - started);
+            context.cleanup();
+            const phases = Object.entries(timings).map(([phase, elapsed]) => `${phase} ${Math.round(elapsed)} ms`);
+            console.info(`Pickup ${scenario} timing (${total} ms total, ${phases.join(", ")})`);
+        },
+    };
+}
+
+test.skipIf(process.platform === "win32")("packaged hook reminds once per unclaimed pickup in each chat and store", () => {
+    using pickup = pickupFixture("lifecycle");
+    const { run } = pickup;
+    const otherStore = join(pickup.directory, "other-pickup-store");
+    pickup.seed(1);
+    pickup.seed(1, otherStore);
 
     run(["task", "move", "PICKUP-1", "Doing"], ["PICKUP-1"]);
     run(["task", "edit", "PICKUP-1", "--title", "Edited after move", "--json"], []);
     run(["task", "comment", "create", "PICKUP-1", "--text", "Comment after move"], []);
-    run(["task", "edit", "PICKUP-2", "--title", "Pickup fixture 2", "--json"], []);
-    run(["task", "edit", "PICKUP-2", "--title", "Pickup fixture 2"], []);
-    run(["--json", "task", "edit", "PICKUP-2", "--title", "First edit"], ["PICKUP-2"]);
-    run(["task", "comment", "new", "PICKUP-3", "--text", "First comment with a reference to PICKUP-4"], ["PICKUP-3"]);
-    run(["task", "move", "PICKUP-4", "Missing"], [], { exitCode: 1 });
-    run(["task", "move", "PICKUP-4", "PICKUP-5", "PICKUP-6", "Doing", "--json"], ["PICKUP-5", "PICKUP-6"]);
-    run(["task", "view", "PICKUP-4"], []);
-    run(["task", "edit", "PICKUP-4", "--title", "Human edit"], [], { human: true });
-    run(["task", "comment", "create", "PICKUP-7", "--text", "Already held"], []);
     run(["task", "move", "PICKUP-1", "Review"], []);
     run(["task", "edit", "PICKUP-1", "--title", "Review feedback"], []);
     run(["task", "move", "PICKUP-1", "Doing"], ["PICKUP-1"]);
@@ -201,8 +220,26 @@ test.skipIf(process.platform === "win32")("packaged hook reminds once for each u
     run(["task", "claim", "PICKUP-1", "--lease", "30m"], []);
     run(["task", "release", "PICKUP-1"], []);
     run(["task", "comment", "create", "PICKUP-1", "--text", "After release", "--json"], ["PICKUP-1"]);
-    expect(context.cli(["task", "view", "PICKUP-1"]).claim).toBeNull();
-    expect(context.cli(["task", "view", "PICKUP-1"], otherStore).claim).toBeNull();
+    expect(pickup.cli(["task", "view", "PICKUP-1"]).claim).toBeNull();
+    expect(pickup.cli(["task", "view", "PICKUP-1"], otherStore).claim).toBeNull();
+}, 30000);
+
+test.skipIf(process.platform === "win32")("packaged hook filters pickup reminders to completed unclaimed CLI changes by the agent", () => {
+    using pickup = pickupFixture("command outcomes");
+    const { run } = pickup;
+    pickup.seed(6);
+    pickup.cli(["task", "move", "PICKUP-1", "PICKUP-2", "PICKUP-3", "PICKUP-6", "Doing"]);
+    pickup.cli(["task", "claim", "PICKUP-6", "--lease", "30m"]);
+
+    run(["task", "edit", "PICKUP-1", "--title", "Pickup fixture 1", "--json"], []);
+    run(["task", "edit", "PICKUP-1", "--title", "Pickup fixture 1"], []);
+    run(["--json", "task", "edit", "PICKUP-1", "--title", "First edit"], ["PICKUP-1"]);
+    run(["task", "comment", "new", "PICKUP-2", "--text", "First comment with a reference to PICKUP-3"], ["PICKUP-2"]);
+    run(["task", "move", "PICKUP-3", "Missing"], [], { exitCode: 1 });
+    run(["task", "move", "PICKUP-3", "PICKUP-4", "PICKUP-5", "Doing", "--json"], ["PICKUP-4", "PICKUP-5"]);
+    run(["task", "view", "PICKUP-3"], []);
+    run(["task", "edit", "PICKUP-3", "--title", "Human edit"], [], { human: true });
+    run(["task", "comment", "create", "PICKUP-6", "--text", "Already held"], []);
 }, 30000);
 
 test.skipIf(process.platform === "win32")("hook supplies scoped identity through the supported Unix shell rewrite", () => {
