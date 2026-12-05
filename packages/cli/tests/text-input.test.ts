@@ -520,8 +520,9 @@ test("an empty text with --replacing deletes the match", async () => {
     const run = await seedEditableText(dir, "keep\nstale line\n");
 
     expect((await run("task", "edit", "APP-1", "--description", "", "--replacing", "stale line\n")).code).toBe(0);
+    expect((await run("task", "comment", "edit", "APP-1#1", "--text", "", "--replacing", "\nstale line")).code).toBe(0);
 
-    expect(storedTextOf(dir)).toMatchObject({ task: "keep\n" });
+    expect(storedTextOf(dir)).toMatchObject({ task: "keep\n", comment: "keep\n" });
   });
 });
 

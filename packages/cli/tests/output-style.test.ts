@@ -475,15 +475,17 @@ test("Unicode characters stay intact at comment, label and project preview cutof
         expect(result.stdout).not.toContain("\uFFFD");
       }
 
+      // ? Rows from earlier texts can share this preview, so the check reads the edited row itself.
+      const rowOf = (stdout: string, name: string) => stdout.split("\n").find((line) => line.split(" | ")[0]!.trim() === name);
       const listed = await run("label", "list");
       expect(listed.code).toBe(0);
       expect(listed.stderr).toBe("");
-      expect(listed.stdout).toContain(` | ${preview}\n`);
+      expect(rowOf(listed.stdout, "bug")).toEndWith(` | ${preview}`);
       expect(listed.stdout).not.toContain("\uFFFD");
 
       const projectList = await run("project", "list");
       expect(projectList.code).toBe(0);
-      expect(projectList.stdout).toContain(` | ${preview}\n`);
+      expect(rowOf(projectList.stdout, "NOTE")).toEndWith(` | ${preview}`);
       expect(projectList.stdout).not.toContain("\uFFFD");
 
       const commentView = await run("task", "comment", "view", "NOTE-1#1");

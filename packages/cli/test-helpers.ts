@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -91,8 +92,9 @@ export function seededStore<Seeded = void>(seed: (directory: string) => Promise<
 
       await withIsolatedZinnDir(async (directory) => {
         cpSync(source.directory, directory, { recursive: true });
+        // ? Backup paths come back with links resolved, so both sides are compared resolved.
         const inCopy = (path: string) => {
-          const inside = relative(source.directory, path);
+          const inside = relative(realpathSync(source.directory), realpathSync(path));
           if (inside.startsWith("..")) {
             throw new Error(`"${path}" is not inside the seeded folder`);
           }
