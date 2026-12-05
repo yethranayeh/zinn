@@ -1,29 +1,14 @@
 ---
-import z from "../../public/art/zinn-z.svg?raw";
-import sun from "../../public/art/sun-dark.svg?raw";
+import wordmark from "../../public/art/zinn-wordmark.svg?raw";
 
-const isHomepage = Astro.url.pathname === "/";
+// Crops the artwork's 32-unit margin so the letters start at the site gutter
+const croppedWordmark = wordmark.replace('viewBox="0 0 1190 380"', 'viewBox="32 32 1126 316"');
 ---
 
-<a
-	class='mark relative block h-(--site-brand-height) w-16 shrink-0 overflow-hidden'
-	data-homepage={isHomepage ? "" : undefined}
-	href='/'
-	aria-label='Zinn homepage'>
-	<span class='absolute top-0 left-0 w-16 [&>svg]:block [&>svg]:w-full' aria-hidden='true' set:html={sun} />
-	<span class='absolute bottom-0.5 left-4.75 size-6.5' aria-hidden='true' set:html={z} />
+<a class='flex h-(--site-brand-height) min-w-11 shrink-0 items-center text-soot' href='/' aria-label='Zinn homepage'>
+	<span
+		class='block h-4.5 [&>svg]:block [&>svg]:h-full [&>svg]:w-auto [&_.i]:fill-cinnabar [&_path]:fill-current'
+		aria-hidden='true'
+		set:html={croppedWordmark}
+	/>
 </a>
-
-<style>
-	.mark[data-homepage] :global(.sun-halo) {
-		stroke: var(--color-soot);
-	}
-
-	.mark:not([data-homepage]):hover :global(.sun-halo) {
-		stroke: var(--color-soot);
-	}
-
-	.mark:not([data-homepage]):hover :global(.sun-halo-outer) {
-		transition: stroke 0s 250ms;
-	}
-</style>

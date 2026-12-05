@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 427.8" data-tier="ui">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 423.8" data-tier="ui">
   <title>ZINN Cinnabar Sun</title>
   <desc>The cinnabar sun with two horizon rings and a disc whose foot dissolves into ground</desc>
-  <path class="sun-halo" d="M65.8 423.8 A258 258 0 1 1 494.2 423.8" fill="none" stroke="var(--color-limestone)" stroke-width="2.5"/>
-  <path class="sun-halo sun-halo-outer" d="M49.1 423.8 A272 272 0 1 1 510.9 423.8" fill="none" stroke="var(--color-limestone)" stroke-width="1"/>
+  <path class="sun-halo" d="M65.8 423.8 A258 258 0 1 1 494.2 423.8" fill="none" stroke="var(--color-soot)" stroke-width="2.5"/>
+  <path class="sun-halo sun-halo-outer" d="M49.1 423.8 A272 272 0 1 1 510.9 423.8" fill="none" stroke="var(--color-soot)" stroke-width="1"/>
   <path class="sun" id="sun" d="M98 423.8 A232 232 0 1 1 462 423.8 Z" fill="var(--color-cinnabar)"/>
   <defs>
     <clipPath id="sun-outline">

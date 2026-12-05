@@ -1,5 +1,6 @@
 ---
 import CornerSun from "./CornerSun.astro";
+import HorizonSun from "./HorizonSun.astro";
 
 interface Props {
 	id?: string;
@@ -8,9 +9,11 @@ interface Props {
 	split?: boolean;
 	first?: boolean;
 	decorated?: boolean;
+	/** Shows the sun rising from the section's bottom rule on wide screens. */
+	sunrise?: boolean;
 }
 
-const { id, labelledBy, surface = "limestone", split = false, first = false, decorated = false } = Astro.props;
+const { id, labelledBy, surface = "limestone", split = false, first = false, decorated = false, sunrise = false } = Astro.props;
 ---
 
 <section id={id} aria-labelledby={labelledBy} class='relative border-t border-soot bg-limestone'>
@@ -27,5 +30,6 @@ const { id, labelledBy, surface = "limestone", split = false, first = false, dec
 		<div class:list={["relative py-4 md:py-20", { "grid gap-8 xl:grid-cols-2 xl:gap-12": split }]}>
 			<slot />
 		</div>
+		{sunrise && <HorizonSun />}
 	</div>
 </section>
