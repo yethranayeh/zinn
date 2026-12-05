@@ -276,6 +276,17 @@ test("ZINN-585: an archived task cannot be claimed, and archiving releases a cla
   });
 });
 
+test("ZINN-682: moving a claimed task into a review column releases its claim", async () => {
+  await withClaimStore(async (dir) => {
+    await runZinn(["task", "claim", "APP-1", "--lease", "30m"], dir, SESSION_A);
+    const moved = await runZinn(["task", "move", "APP-1", "Review", "--json"], dir, SESSION_A);
+    expect(moved.code).toBe(0);
+    expect(JSON.parse(moved.stdout)).toMatchObject({ key: "APP-1", claim: null });
+    expect(claimRows(dir)).toEqual([]);
+    expect(claimEvents(dir).at(-1)).toMatchObject({ action: "claim_release", actor_session_id: "session-a", changes: { cause: "review" } });
+  });
+});
+
 test("ZINN-585: task heartbeat renews the holder's claim with its lease and refuses without a claim or for another holder", async () => {
   await withClaimStore(async (dir) => {
     const unclaimed = await runZinn(["task", "heartbeat", "APP-1", "--json"], dir, SESSION_A);

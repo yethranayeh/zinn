@@ -80,7 +80,7 @@ zinn task claim APP-1 --lease 30m
 zinn task release APP-1
 ```
 
-The CLI allows you to replace an expired claim. Taking over another holder's live claim requires an explicit `--force` on `task claim`. Closing the chat leaves the lease to expire. Moving the task to a done or cancelled column, or archiving it, releases the claim. See [Claim tasks](/docs/cli/next#claim-tasks).
+The CLI allows you to replace an expired claim. Taking over another holder's live claim requires an explicit `--force` on `task claim`. Closing the chat leaves the lease to expire. Moving the task to a review, done or cancelled column, or archiving it, releases the claim. See [Claim tasks](/docs/cli/next#claim-tasks).
 
 When the trusted hooks verify a direct CLI command that moves a task into an in-progress column, changes its fields there or adds a comment there, the agent gets a reminder if the task has no live claim. A first comment can qualify on its own. The reminder appears once per pickup for that chat, task and database. It asks the agent to claim only if it is taking on the work. Failed commands, commands that change nothing and actions taken through the inspector do not prompt the agent.
 

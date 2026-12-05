@@ -376,9 +376,12 @@ function moveTask(props: TaskMoveProps, actor: Actor): KeyedTaskChange {
   const isClosingMove = CLOSED_COLUMN_CATEGORIES.some(
     (category) => category === columnMatch.category,
   );
+  const isReviewMove = columnMatch.category === "review";
 
   if (isClosingMove) {
     releaseTaskClaim(taskMatch.id, actor, "closed", now);
+  } else if (isReviewMove) {
+    releaseTaskClaim(taskMatch.id, actor, "review", now);
   }
 
   recordTaskActivity(actor, {

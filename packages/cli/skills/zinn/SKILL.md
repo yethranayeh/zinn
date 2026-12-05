@@ -38,7 +38,7 @@ When your work waits on another agent or a person, such as a worker's report com
 
 ## Finish or hand off
 
-When implementation and appropriate verification are complete, add a concise outcome comment with checks and any remaining limitations, move the task to the project's review column, the one with the `review` category, and report its key with the reviewable result. Then release your claim with `zinn task release <task-key>`. Follow explicit user or repository completion rules when they differ. If work remains incomplete or blocked, record that state and the next step rather than moving it to review. When you give up on a task, release your claim too. Result: the board and final report agree about what is ready.
+When implementation and appropriate verification are complete, add a concise outcome comment with checks and any remaining limitations, move the task to the project's review column, the one with the `review` category, and report its key with the reviewable result. The move releases your claim. Follow explicit user or repository completion rules when they differ. If work remains incomplete or blocked, record that state and the next step rather than moving it to review. When you give up on a task, release your claim with `zinn task release <task-key>`. Result: the board and final report agree about what is ready.
 
 ## Use the installed CLI
 

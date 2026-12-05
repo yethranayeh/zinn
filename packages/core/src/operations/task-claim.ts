@@ -21,7 +21,7 @@ import {
 const MS_PER_HOUR = 3_600_000;
 
 /** Why a claim was released, as its `claim_release` activity records it */
-export type ClaimReleaseCause = "release" | "archive" | "closed";
+export type ClaimReleaseCause = "release" | "archive" | "closed" | "review";
 
 /** Names a claim's holder by name or kind, and the session or thread it is matched by */
 function describeHolder(claim: TaskClaimRecord) {

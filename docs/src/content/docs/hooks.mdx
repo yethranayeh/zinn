@@ -105,7 +105,7 @@ A hook that exits without reading all of its stdin is fine.
 
 ### Claims and hooks
 
-[Task claims](/docs/cli/next#claim-tasks) record the actions `claim`, `claim_take`, `claim_heartbeat` and `claim_release`, and that section lists the changes each one records. Archiving a claimed task, or moving it into a done or cancelled column, runs hooks once with two records: first `claim_release`, with `changes.cause` set to `archive` or `closed`, then the archive or move. Other changes by the holder renew a claim without a claim record, and an expiring claim runs no hooks.
+[Task claims](/docs/cli/next#claim-tasks) record the actions `claim`, `claim_take`, `claim_heartbeat` and `claim_release`, and that section lists the changes each one records. Archiving a claimed task, or moving it into a review, done or cancelled column, runs hooks once with two records: first `claim_release`, with `changes.cause` set to `archive`, `review` or `closed`, then the archive or move. Other changes by the holder renew a claim without a claim record, and an expiring claim runs no hooks.
 
 ## Failures
 

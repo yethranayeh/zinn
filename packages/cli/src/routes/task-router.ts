@@ -1199,7 +1199,7 @@ After that limit, only a change to the task renews it.
 Claiming a task you hold renews your live claim or resumes your expired claim with the new lease.
 Claiming someone else's expired claim replaces it. A live claim by someone else is a conflict, unless --force takes it over.
 Agents are told apart by their session or thread, so an agent needs one its host sets, or ZINN_SESSION_ID.
-Archived tasks cannot be claimed. Archiving a task or moving it to a done or cancelled column releases its claim.
+Archived tasks cannot be claimed. Archiving a task or moving it to a review, done or cancelled column releases its claim.
 
 Examples:
   zinn task claim MDR-1 --lease 30m

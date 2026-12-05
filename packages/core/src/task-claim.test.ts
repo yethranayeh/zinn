@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { openDatabase } from "#sqlite";
 
-import { activityActionSchema, comment, label, project, relation, task } from "../index";
+import { activityActionSchema, column, comment, label, project, relation, task } from "../index";
 import { getDb, writeTransaction } from "./db";
 import * as dbClaim from "./db/claim";
 import { CLAIM_WORK_LIMIT_MS, MIN_CLAIM_LEASE_MS } from "./schemas/task";
@@ -346,7 +346,7 @@ test("ZINN-585: the holder's edits, comments, relations and moves renew the clai
       () => task.edit({ taskKey, title: "Renamed" }, agentA),
       () => comment.create({ taskKey, text: "Progress" }, agentA),
       () => relation.create({ sourceTaskKey: taskKey, targetTaskKey: other.key, relation_type: "related" }, agentA),
-      () => task.move({ taskKey, targetColumn: "Review" }, agentA),
+      () => task.move({ taskKey, targetColumn: "Doing" }, agentA),
     ];
     let time = START;
 
@@ -424,24 +424,23 @@ test("ZINN-585: heartbeats stop extending a claim 24 hours after the holder's la
   });
 });
 
-test("ZINN-585: archiving and closing moves release the claim under the acting actor, a review move keeps it", () => {
+test("ZINN-585, ZINN-682: archiving, closing moves and review moves release the claim under the acting actor", () => {
   withClaimStore((taskKey, projectId) => {
-    const keys = [taskKey, ...["Done", "Cancelled"].map((title) => task.create({ project_id: projectId, title }, alice).key)];
+    const keys = [taskKey, ...["Done", "Cancelled", "Review"].map((title) => task.create({ project_id: projectId, title }, alice).key)];
     for (const key of keys) {
       task.claim({ taskKey: key, leaseMs: LEASE_MS }, agentA);
     }
 
-    task.move({ taskKey: keys[1]!, targetColumn: "Review" }, alice);
-    expect(task.getByKey(keys[1]!).claim).not.toBeNull();
-
     const archived = task.archive(keys[0]!, alice);
     task.move({ taskKey: keys[1]!, targetColumn: "Done" }, alice);
     const [cancelled] = task.moveMany({ taskKeys: [keys[2]!], targetColumn: "Cancelled" }, alice);
+    const reviewed = task.move({ taskKey: keys[3]!, targetColumn: "Review" }, alice);
 
     expect(archived.claim).toBeNull();
     expect(cancelled!.task.claim).toBeNull();
+    expect(reviewed.claim).toBeNull();
     expect(claimRows()).toEqual([]);
-    for (const [key, cause] of [[keys[0]!, "archive"], [keys[1]!, "closed"], [keys[2]!, "closed"]] as const) {
+    for (const [key, cause] of [[keys[0]!, "archive"], [keys[1]!, "closed"], [keys[2]!, "closed"], [keys[3]!, "review"]] as const) {
       expect(claimActivity(key).at(-1)).toMatchObject({
         action: "claim_release",
         actor_name: "Alice",
@@ -449,6 +448,31 @@ test("ZINN-585: archiving and closing moves release the claim under the acting a
         changes: { actor_session_id: "session-a", cause },
       });
     }
+  });
+});
+
+test("ZINN-682: a move into a review column releases a live or expired claim once, and a move out creates none", () => {
+  withClaimStore((taskKey, projectId) => {
+    column.create({ projectKey: "APP", name: "Second review", category: "review" }, alice);
+    const expiredKey = task.create({ project_id: projectId, title: "Expired" }, alice).key;
+    task.claim({ taskKey, leaseMs: LEASE_MS }, agentA);
+    task.claim({ taskKey: expiredKey, leaseMs: LEASE_MS }, agentB);
+    at(START + LEASE_MS);
+    expect(task.getByKey(expiredKey).claim?.state).toBe("expired");
+
+    const [live, expired] = task.moveMany({ taskKeys: [taskKey, expiredKey], targetColumn: "Review" }, bob);
+    expect([live!.task.claim, expired!.task.claim]).toEqual([null, null]);
+    for (const [key, session] of [[taskKey, "session-a"], [expiredKey, "session-b"]] as const) {
+      expect(claimActivity(key)).toMatchObject([
+        { action: "claim" },
+        { action: "claim_release", actor_name: "Bob", actor_kind: "human", changes: { actor_session_id: session, cause: "review" } },
+      ]);
+    }
+
+    task.move({ taskKey, targetColumn: "Second review" }, agentA);
+    task.move({ taskKey, targetColumn: "Doing" }, agentA);
+    expect(claimRows()).toEqual([]);
+    expect(claimActivity(taskKey)).toHaveLength(2);
   });
 });
 
@@ -504,7 +528,7 @@ test("ZINN-585: every kind of task result carries the task's claim", () => {
     expect(task.edit({ taskKey, title: "Edited" }, agentA).task.claim).toMatchObject(live);
     label.create({ name: "bug" }, alice);
     expect(task.label.add({ taskKey, labelNames: ["bug"] }, agentA).task.claim).toMatchObject(live);
-    expect(task.move({ taskKey, targetColumn: "Review" }, agentA).claim).toMatchObject(live);
+    expect(task.move({ taskKey, targetColumn: "TODO" }, agentA).claim).toMatchObject(live);
     expect(task.moveMany({ taskKeys: [taskKey], targetColumn: "Doing" }, agentA)[0]!.task.claim).toMatchObject(live);
     expect(task.order({ taskKey, direction: "top" }, agentA).task.claim).toMatchObject(live);
     expect(task.orderMany({ taskKeys: [taskKey], direction: "bottom" }, agentA)[0]!.task.claim).toMatchObject(live);
