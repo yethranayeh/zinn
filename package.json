@@ -21,6 +21,7 @@
 		"check:imports": "c4yourself check",
 		"test:node": "node --test packages/core/src/sqlite/node.check.ts",
 		"test:stress": "bun scripts/stress/index.ts",
+		"ci:local": "bun scripts/ci-local.ts",
 		"docs:dev": "bun run --cwd docs dev",
 		"docs:build": "bun run --cwd docs build",
 		"docs:check": "bun run --cwd docs check",
