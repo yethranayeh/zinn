@@ -1,10 +1,11 @@
+import type { z } from "zod";
 import type {
   ActivityChangedField,
   ActivityListInput,
   ActivityTaskIdentitiesInput,
 } from "../schemas/activity.js";
 import type { Activity } from "../types.js";
-import type { z } from "zod";
+import type { ActivityTextMatch } from "./search.js";
 
 import { CoreError } from "../errors.js";
 import {
@@ -17,13 +18,16 @@ import { parseTaskKey, validateTaskInput } from "../schemas/task.js";
 import { parseClientChain } from "../schemas/actor.js";
 import { timestampSchema } from "../schemas/timestamp.js";
 import { standardizeName } from "../lib.js";
+
 import {
   getChangedLabelNames,
   getRecordedLabelNames,
   getRecordedNewValue,
   getRecordedNullableText,
+  getRecordedTexts,
   isRecord,
 } from "./recorded-changes.js";
+import { findChangedText } from "./search.js";
 import {
   attachActivityTaskKeys,
   attachTaskKey,
@@ -57,12 +61,20 @@ export type ActivityFollowInput = Omit<ActivityListInput, "limit" | "startingAft
  */
 export type ActivityFollowStop = "file_replaced" | "schema_changed";
 
+/** Map of event ID to added/removed text when `includeMatches` is `true` */
+type ActivityTextMatches = { matchesByEventId?: Map<string, Array<ActivityTextMatch>> };
+
 export type ActivityFollower = {
   /** The matching events committed since the previous call, oldest first, or why no more can be read */
-  poll: () => { events: Array<Activity> } | { stopped: ActivityFollowStop; databasePath: string };
+  poll: () =>
+    | ({ events: Array<Activity> } & ActivityTextMatches)
+    | { stopped: ActivityFollowStop; databasePath: string };
 };
 
 type ActivityListProps = z.output<typeof activityListSchema>;
+
+/** Events per batch when searching changed text—each batch loads a fresh in-memory FTS5 table. */
+const CHANGED_TEXT_BATCH_SIZE = 1_000;
 type ActivityTaskSelector = Pick<ActivityListInput, "taskKey" | "taskId" | "showDeleted">;
 type ActivityProjectSelector = Pick<ActivityListInput, "projectKey" | "projectId" | "showDeleted">;
 
@@ -347,36 +359,72 @@ function prepareSelection(props: ActivityListProps) {
     });
   };
 
-  const matchesFilters = (event: Activity) => matchesClient(event) && matchesChanges(event);
+  // An identical query given twice yields its excerpts once.
+  const queries = [...new Set(props.changedText ?? [])];
 
-  return { query, fetchCandidates, matchesFilters };
+  /** Matching candidates and the added/removed text for each */
+  const selectMatches = (candidates: Array<Activity>) => {
+    const events = candidates.filter((event) => matchesClient(event) && matchesChanges(event));
+    if (queries.length === 0) {
+      return { events, textMatches: new Map<string, Array<ActivityTextMatch>>() };
+    }
+
+    const textMatches = findChangedText(
+      new Map(events.map((event) => [event.id, getRecordedTexts(event)])),
+      queries,
+    );
+    return { events: events.filter((event) => textMatches.has(event.id)), textMatches };
+  };
+
+  const attachTextMatches = (
+    events: Array<Activity>,
+    textMatches: ReadonlyMap<string, Array<ActivityTextMatch>>,
+  ): ActivityTextMatches => {
+    if (props.includeMatches !== true) {
+      return {};
+    }
+
+    return {
+      matchesByEventId: new Map(events.map((event) => [event.id, textMatches.get(event.id) ?? []])),
+    };
+  };
+
+  return { query, fetchCandidates, selectMatches, attachTextMatches };
 }
 
 export const activity = {
   getAll: (
     input: ActivityListInput = {},
-  ): { events: Array<Activity>; hasMore: boolean; nextCursor?: string } => {
+  ): { events: Array<Activity>; hasMore: boolean; nextCursor?: string } & ActivityTextMatches => {
     const props = validateTaskInput(activityListSchema, input);
     return readSnapshot(() => {
-      const { query, fetchCandidates, matchesFilters } = prepareSelection(props);
+      const { query, fetchCandidates, selectMatches, attachTextMatches } = prepareSelection(props);
 
       if (props.limit === undefined) {
-        return { events: fetchCandidates(query).filter(matchesFilters), hasMore: false };
+        const { events, textMatches } = selectMatches(fetchCandidates(query));
+        return { events, hasMore: false, ...attachTextMatches(events, textMatches) };
       }
 
       const matchingEvents: Array<Activity> = [];
+      const textMatches = new Map<string, Array<ActivityTextMatch>>();
       const matchesNeeded = props.limit + 1;
-      query.limit = matchesNeeded;
+      query.limit =
+        props.changedText === undefined
+          ? matchesNeeded
+          : Math.max(matchesNeeded, CHANGED_TEXT_BATCH_SIZE);
 
       while (matchingEvents.length < matchesNeeded) {
         const candidates = fetchCandidates(query);
+        const selected = selectMatches(candidates);
 
-        for (const event of candidates) {
-          if (matchesFilters(event)) {
-            matchingEvents.push(event);
-            if (matchingEvents.length === matchesNeeded) {
-              break;
-            }
+        for (const event of selected.events) {
+          matchingEvents.push(event);
+          const eventMatches = selected.textMatches.get(event.id);
+          if (eventMatches !== undefined) {
+            textMatches.set(event.id, eventMatches);
+          }
+          if (matchingEvents.length === matchesNeeded) {
+            break;
           }
         }
 
@@ -387,12 +435,13 @@ export const activity = {
       }
 
       const events = matchingEvents.slice(0, props.limit);
+      const matches = attachTextMatches(events, textMatches);
       if (matchingEvents.length <= props.limit) {
-        return { events, hasMore: false };
+        return { events, hasMore: false, ...matches };
       }
 
       // Events never change position, so the last event's ID continues the list
-      return { events, hasMore: true, nextCursor: events.at(-1)!.id };
+      return { events, hasMore: true, nextCursor: events.at(-1)!.id, ...matches };
     });
   },
   /**
@@ -433,11 +482,13 @@ export const activity = {
             return { stopped: "schema_changed", databasePath };
           }
 
-          const { query, fetchCandidates, matchesFilters } = prepareSelection(props);
+          const { query, fetchCandidates, selectMatches, attachTextMatches } =
+            prepareSelection(props);
           query.afterPosition = position;
           position = dbActivity.readLastPosition();
 
-          return { events: fetchCandidates(query).filter(matchesFilters) };
+          const { events, textMatches } = selectMatches(fetchCandidates(query));
+          return { events, ...attachTextMatches(events, textMatches) };
         });
       },
     };

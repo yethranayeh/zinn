@@ -216,6 +216,11 @@ export function capabilityConsumer(
       if (selector.kind === "booleanOption") {
         return (options[selector.name] === true) === selector.value;
       }
+      if (selector.kind === "booleanOptions") {
+        return Object.entries(selector.values).every(
+          ([name, value]) => (options[name] === true) === value,
+        );
+      }
       const count = supplied(selector.name).length;
       return count >= selector.min && (selector.max === null || count <= selector.max);
     });

@@ -5,6 +5,7 @@ import { z } from "zod";
 export const resultSelectorSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("always") }),
   z.strictObject({ kind: z.literal("booleanOption"), name: z.string(), value: z.boolean() }),
+  z.strictObject({ kind: z.literal("booleanOptions"), values: z.record(z.string(), z.boolean()) }),
   z.strictObject({
     kind: z.literal("positionalCount"),
     name: z.string(),

@@ -1,4 +1,10 @@
-import type { Activity, ActivityAction, ActivityTaskIdentity, Actor } from "@zinn-dev/core";
+import type {
+  Activity,
+  ActivityAction,
+  ActivityTaskIdentity,
+  ActivityTextMatch,
+  Actor,
+} from "@zinn-dev/core";
 import type { PresentedActor } from "../result-schemas.js";
 import type { TerminalProps } from "./color.js";
 
@@ -15,6 +21,7 @@ import {
 } from "@zinn-dev/core";
 import { replaceControlCharacters } from "./control-characters.js";
 import { formatDescriptionPreview } from "./description-presentation.js";
+import { formatSearchExcerpt } from "./excerpt-presentation.js";
 import { formatCellSeparator, formatRows } from "./row-layout.js";
 import { formatSection } from "./section.js";
 import { formatLocalTime } from "./time.js";
@@ -32,6 +39,8 @@ export type PresentedActivity = {
   displayId: string;
   navigation: NavigationIdentity;
   removedTasks: Array<ActivityTaskIdentity>;
+  /** Added or removed text from the event for filtering listings by changed text. */
+  matches?: Array<ActivityTextMatch>;
 };
 
 const RECORDED_FIELDS = new Set([
@@ -336,6 +345,7 @@ export function presentActivities(
     showsFullIds?: boolean;
     /** Only deletions among the events mark a reused key, as in one current task's history */
     keysFromEventsOnly?: boolean;
+    matchesByEventId?: ReadonlyMap<string, Array<ActivityTextMatch>>;
   } = {},
 ): Array<PresentedActivity> {
   if (events.length === 0) {
@@ -475,6 +485,7 @@ export function presentActivities(
         !hasProjectSelector && options.taskKey === undefined && options.taskId === undefined
           ? []
           : tasks.filter((identity) => removedTaskIds.has(identity.id)),
+      matches: options.matchesByEventId?.get(event.id),
     };
   });
 }
@@ -703,7 +714,18 @@ function formatActivityContent(entry: PresentedActivity) {
     lines.push(`Task ID: ${event.entity_id}`);
   }
   lines.push(...formatRemovedTasks(entry));
+  lines.push(...(entry.matches ?? []).map(formatChangedTextExcerpt));
   return lines.join("\n");
+}
+
+const CHANGED_TEXT_SOURCE_LABELS = { title: "Title", description: "Description" };
+
+function formatChangedTextExcerpt(match: ActivityTextMatch) {
+  const source =
+    match.field === "comment"
+      ? `Comment ${match.comment_key}`
+      : CHANGED_TEXT_SOURCE_LABELS[match.field];
+  return formatSearchExcerpt(`${source} ${match.change}`, match);
 }
 
 function formatRecordedValue(value: unknown): string {

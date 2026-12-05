@@ -195,16 +195,18 @@ export const taskPageSchema = taskListSchema.safeExtend({
   startingAfter: z.string().optional(),
 });
 
+export const searchQuerySchema = z
+  .string({ error: searchQueryMessage })
+  .refine((value) => value.trim().length > 0, searchQueryMessage)
+  .refine(
+    (value) => !value.includes(SEARCH_COMMENT_SEPARATOR_CHARACTER),
+    "Search query cannot contain U+E000, the reserved comment separator.",
+  );
+
 export const taskSearchSchema = z
   .strictObject({
     ...deadlineFilters,
-    query: z
-      .string({ error: searchQueryMessage })
-      .refine((value) => value.trim().length > 0, searchQueryMessage)
-      .refine(
-        (value) => !value.includes(SEARCH_COMMENT_SEPARATOR_CHARACTER),
-        "Search query cannot contain U+E000, the reserved comment separator.",
-      ),
+    query: searchQuerySchema,
     projectKey: z.string().optional(),
     columnName: columnNameSchema.optional(),
     archive: taskArchiveFilterSchema.optional(),

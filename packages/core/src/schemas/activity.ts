@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { standardizeProjectKey } from "../lib.js";
-import { parseTaskKey } from "./task.js";
+import { parseTaskKey, searchQuerySchema } from "./task.js";
 import { projectCreateSchema } from "./project.js";
 import { listLimitSchema } from "./integer.js";
 import { timestampSchema } from "./timestamp.js";
@@ -114,6 +114,8 @@ export const activityListSchema = z
     client: z.string().min(1, "Client name cannot be empty").optional(),
     actions: z.array(activityActionSchema).optional(),
     changed: z.array(activityChangedSchema).optional(),
+    changedText: z.array(searchQuerySchema).optional(),
+    includeMatches: z.boolean().optional(),
     since: activityTimestampSchema.optional(),
     until: activityTimestampSchema.optional(),
     limit: listLimitSchema.optional(),

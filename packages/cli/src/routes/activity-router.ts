@@ -1,6 +1,6 @@
-import type { Activity, ActivityFollowInput } from "@zinn-dev/core";
+import type { Activity, ActivityFollowInput, ActivityTextMatch } from "@zinn-dev/core";
 import type { RouteDef } from "../types.js";
-import type { CommandInput } from "../input.js";
+import type { CommandInput, InputConstraint } from "../input.js";
 
 import { listLimitOption, listLimitDescription, parseListLimit } from "../list-limit.js";
 import { jsonResult } from "../results.js";
@@ -38,6 +38,17 @@ const changedFieldsWithValue = changedFieldListFormatter.format(
   ),
 );
 const changedValueHelp = `Values apply to ${changedFieldsWithValue}, ignoring case.`;
+
+const changedTextMatchesConstraint = {
+  kind: "requires",
+  input: "option:with-matches",
+  requires: "option:json",
+} as const satisfies InputConstraint;
+const changedTextQueryConstraint = {
+  kind: "requires",
+  input: "option:with-matches",
+  requires: "option:changed-text",
+} as const satisfies InputConstraint;
 
 const activityInputs = {
   list: {
@@ -104,6 +115,17 @@ const activityInputs = {
           description: `Fields: ${changedFieldList}. Omit the value to match any change. ${changedValueHelp} priority=none matches an unassigned priority.`,
         },
       },
+      "changed-text": {
+        type: "string",
+        multiple: true,
+        value: {
+          kind: "text",
+          name: "query",
+          description:
+            "Words that match the start of words in order, ignoring case, accents and punctuation between them.",
+        },
+      },
+      "with-matches": { type: "boolean", description: "Include match excerpts in JSON results" },
       follow: { type: "boolean" },
       limit: listLimitOption,
       "starting-after": { type: "string", value: { kind: "activity-id", name: "id" } },
@@ -121,10 +143,12 @@ const activityInputs = {
       },
       { kind: "exclusive", members: ["option:follow", "option:limit"] },
       { kind: "exclusive", members: ["option:follow", "option:starting-after"] },
+      changedTextMatchesConstraint,
+      changedTextQueryConstraint,
     ],
     notes: [
       "With --follow, the command prints activity committed after it starts, oldest first, and runs until stopped.",
-      "Repeated --action flags match any listed action. Repeated --changed filters for one field match any of them. Different fields must match the same event. All other filters must also match, before --limit applies.",
+      "Repeated --action flags match any listed action. Repeated --changed filters for one field match any of them. Repeated --changed-text queries match an event where any of them changed. Different fields must match the same event. All other filters must also match, before --limit applies.",
     ],
   },
   view: {
@@ -146,15 +170,36 @@ export const activityRouter = {
     confirmation: { kind: "none" },
     input: activityInputs.list,
     results: [
-      jsonResult("ActivityList", { kind: "booleanOption", name: "follow", value: false }),
-      jsonResult("Activity", { kind: "booleanOption", name: "follow", value: true }, "json-lines"),
+      jsonResult("ActivityList", {
+        kind: "booleanOptions",
+        values: { follow: false, "with-matches": false },
+      }),
+      jsonResult("ActivityListWithMatches", {
+        kind: "booleanOptions",
+        values: { follow: false, "with-matches": true },
+      }),
+      jsonResult(
+        "Activity",
+        { kind: "booleanOptions", values: { follow: true, "with-matches": false } },
+        "json-lines",
+      ),
+      jsonResult(
+        "ActivityWithMatches",
+        { kind: "booleanOptions", values: { follow: true, "with-matches": true } },
+        "json-lines",
+      ),
     ],
     run: (args) => {
       const { values, tokens } = parseCommandArgs(args, activityInputs.list);
 
-      const [selectorConstraint, deletedHistoryConstraint, ...followConstraints] =
-        activityInputs.list.constraints;
+      const [
+        selectorConstraint,
+        deletedHistoryConstraint,
+        followLimitConstraint,
+        followCursorConstraint,
+      ] = activityInputs.list.constraints;
       const optionInputs = getOptionInputs(values);
+      const isText = getOutputMode() === "text";
 
       if (violatesConstraint(selectorConstraint, optionInputs)) {
         const conflictingSelector = selectorConstraint.members.filter(
@@ -172,11 +217,26 @@ export const activityRouter = {
         });
       }
 
-      for (const constraint of followConstraints) {
+      for (const constraint of [followLimitConstraint, followCursorConstraint]) {
         if (violatesConstraint(constraint, optionInputs)) {
           const argument = constraint.members[1].replace("option:", "--");
           quit(`${argument} cannot be used with --follow`, undefined, { argument });
         }
+      }
+
+      if (
+        violatesConstraint(changedTextMatchesConstraint, {
+          ...optionInputs,
+          "option:json": !isText,
+        })
+      ) {
+        quit("Add --json to use --with-matches.", undefined, { argument: "--with-matches" });
+      }
+
+      if (violatesConstraint(changedTextQueryConstraint, optionInputs)) {
+        quit("Add --changed-text to use --with-matches.", undefined, {
+          argument: "--with-matches",
+        });
       }
 
       const limit = parseListLimit(values.limit);
@@ -207,13 +267,31 @@ export const activityRouter = {
           return parsed.data;
         }),
         changed: values.changed?.map(parseChangedFilter),
+        changedText: values["changed-text"],
+        includeMatches: isText || values["with-matches"] === true,
         since: parseTimestampInput(values.since, "--since"),
         until: parseTimestampInput(values.until, "--until"),
       };
-      const presentEvents = (events: Array<Activity>) =>
-        getOutputMode() === "json"
-          ? { events: activity.attachTaskKeys(events), presented: [] }
-          : { events, presented: presentActivities(events, selection) };
+      const presentEvents = (
+        events: Array<Activity>,
+        matchesByEventId?: ReadonlyMap<string, Array<ActivityTextMatch>>,
+      ) => {
+        if (isText) {
+          return {
+            events,
+            presented: presentActivities(events, { ...selection, matchesByEventId }),
+          };
+        }
+
+        const keyed = activity.attachTaskKeys(events);
+        return {
+          events:
+            matchesByEventId === undefined
+              ? keyed
+              : keyed.map((event) => ({ ...event, matches: matchesByEventId.get(event.id)! })),
+          presented: [],
+        };
+      };
 
       if (values.follow === true) {
         const follower = readSelectedActivity(values, () => activity.follow(filters));
@@ -222,7 +300,9 @@ export const activityRouter = {
           const polled = readSelectedActivity(values, () =>
             readSnapshot(() => {
               const polled = follower.poll();
-              return "stopped" in polled ? polled : presentEvents(polled.events);
+              return "stopped" in polled
+                ? polled
+                : presentEvents(polled.events, polled.matchesByEventId);
             }),
           );
 
@@ -247,7 +327,7 @@ export const activityRouter = {
       const page = readSelectedActivity(values, () =>
         readWithActivityPresentation(activityListSchema, input, () => {
           const page = activity.getAll(input);
-          return { ...page, ...presentEvents(page.events) };
+          return { ...page, ...presentEvents(page.events, page.matchesByEventId) };
         }),
       );
 
@@ -290,6 +370,10 @@ Returns all matching events unless --limit is supplied.
                    Without a value, labels match additions and removals.
                    Use ${changedFieldsWithoutValue} without a value.
                    Use priority=none for an unassigned priority.
+--changed-text <query> Match task events that add or remove the query in a title,
+                   description or comment. Repeat to match any query.
+--with-matches     Include excerpts of the added or removed text. Requires --json
+                   and --changed-text.
 --follow           Print new activity as it is committed, until stopped.
 --limit <n>        ${listLimitDescription}
 --starting-after <id> Continue with older events after this activity ID.
@@ -302,8 +386,17 @@ Use one of --project, --project-id, --task or --task-id.
 --show-deleted requires --project or --task.
 Repeated --action flags match any listed action.
 Repeated --changed filters for one field match any of them.
+Repeated --changed-text queries match an event where any of them changed.
 Different fields must match the same event. All other filters must also match.
 Initial task values also match. Column and label names match as recorded.
+
+--changed-text follows git log -S: an event matches when the query occurs a
+different number of times in its new text than in its old text. Creating a
+task or comment adds its text. Deleting a comment removes its text, and
+deleting a task removes its title.
+Each word matches the start of a word, ignoring case and accents. Several words
+match as one phrase, in order and adjacent, ignoring punctuation between them.
+task search instead matches each word anywhere in a task.
 
 Times accept integer epoch milliseconds or YYYY-MM-DDTHH:mm:ss with Z or a
 numeric offset such as +01:00. Optional fractional seconds have 1 to 3 digits.
@@ -316,7 +409,9 @@ reindex, or when its file is replaced or removed.
 --follow cannot be used with --limit or --starting-after.
 
 Use activity view <activity-id> for complete recorded changes.
-With --json, return an array of full activity records.
+With --json, return an array of full activity records. --with-matches adds an
+excerpt for each title, description or comment where a query was added or
+removed, with the query as given.
 With --follow --json, print each full activity record as one JSON object per line.
 
 Examples:
@@ -328,6 +423,8 @@ Examples:
   zinn activity list --action edit --changed description
   zinn activity list --changed column=Review
   zinn activity list --changed priority=high --changed labels=bug
+  zinn activity list --changed-text 'release name'
+  zinn activity list --task APP-2 --changed-text draft --json --with-matches
   zinn activity list --task APP-2
   zinn activity list --task APP-2 --show-deleted
   zinn activity list --follow --changed column=Review`,

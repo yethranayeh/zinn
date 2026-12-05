@@ -6,7 +6,7 @@ import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { TELEMETRY_FOLDER_NAME } from "../../core/src/constant";
 import { latestVersion, MIGRATIONS } from "../../core/src/migrations/registry";
 import { errorDocumentSchema } from "../src/errors";
-import { activitySchema } from "../src/result-schemas";
+import { activitySchema, resultSchemas } from "../src/result-schemas";
 import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir } from "../test-helpers";
 
 // ZINN-328. Each case spawns the real bin as the follower and commits through other processes.
@@ -386,5 +386,30 @@ test("pagination flags with --follow are refused and ordinary listing can combin
         }
       }
     }
+  });
+}, CASE_TIMEOUT_MS);
+
+test("a follower applies --changed-text and prints excerpts in text and with --json --with-matches", async () => {
+  await withFollowedStore(async (dir, start) => {
+    await zinn(dir, ["project", "create", "APP"]);
+    const jsonFollower = start(followCommand(["--changed-text", "hominin", "--json", "--with-matches"]));
+    const textFollower = start(followCommand(["--changed-text", "hominin"]));
+    await untilFollowing(jsonFollower, () => createTask(dir, "Hominin probe"));
+    await untilFollowing(textFollower, () => createTask(dir, "Hominin probe"));
+
+    await createTask(dir, "Unrelated");
+    const landed = await createTask(dir, "Landed Hominin");
+    const followedWithMatches = () =>
+      jsonFollower.lines().map((line) => resultSchemas.ActivityWithMatches.parse(JSON.parse(line)));
+    expect(await waitFor(() => followedWithMatches().at(-1)?.entity_id === landed.id, PROBE_WAIT_MS * 2)).toBe(true);
+
+    const followed = followedWithMatches();
+    expect(followed.every((event) => event.changes?.title !== "Unrelated")).toBe(true);
+    expect(followed.at(-1)!.matches).toEqual([
+      { field: "title", query: "hominin", change: "added", snippet: "Landed Hominin", highlights: [[7, 14]] },
+    ]);
+    expect(await waitFor(() => textFollower.text().includes("Landed Hominin"), PROBE_WAIT_MS * 2)).toBe(true);
+    expect(Bun.stripANSI(textFollower.text())).toContain("Title added");
+    expect(textFollower.text()).not.toContain("Unrelated");
   });
 }, CASE_TIMEOUT_MS);

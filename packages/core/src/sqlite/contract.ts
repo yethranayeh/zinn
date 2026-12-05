@@ -1033,6 +1033,27 @@ export function defineContractChecks(test: DefineTest, adapter: Adapter) {
     });
   });
 
+  test("an in-memory FTS5 phrase of prefixes matches adjacent words and highlights each occurrence once", () => {
+    withDatabase(adapter, (db) => {
+      db.exec(`CREATE VIRTUAL TABLE search USING fts5(
+        title, tokenize = 'unicode61 remove_diacritics 2')`);
+      const titles = ["Releases named", "release, Name and release name", "name release"];
+      for (const title of titles) {
+        db.query("INSERT INTO search (title) VALUES (?)").run(title);
+      }
+
+      const highlighted = db
+        .query<{ title: string }>(
+          "SELECT highlight(search, 0, '[', ']') AS title FROM search WHERE search MATCH ? ORDER BY rowid",
+        )
+        .all('"release"* + "name"*');
+      assert.deepEqual(highlighted, [
+        { title: "[Releases named]" },
+        { title: "[release, Name] and [release name]" },
+      ]);
+    });
+  });
+
   test("an independent connection snapshots committed WAL data while another holds BEGIN IMMEDIATE", () => {
     withDirectory((directory) => {
       const path = join(directory, "contract.sqlite");

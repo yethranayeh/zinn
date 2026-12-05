@@ -101,6 +101,17 @@ const taskSearchMatchSchema = z.discriminatedUnion("field", [
   }),
 ]);
 const taskSearchResultSchema = taskSchema.extend({ matches: z.array(taskSearchMatchSchema) });
+const changedTextFields = {
+  query: z.string().describe("The --changed-text query, as given, that this excerpt belongs to."),
+  change: z
+    .enum(["added", "removed"])
+    .describe("Whether the event added or removed occurrences of the query in this source."),
+  ...searchExcerptFields,
+};
+const activityTextMatchSchema = z.discriminatedUnion("field", [
+  z.strictObject({ field: z.enum(["title", "description"]), ...changedTextFields }),
+  z.strictObject({ field: z.literal("comment"), comment_key: z.string(), ...changedTextFields }),
+]);
 
 export const relationSchema = z.strictObject({
   id: z.string().describe("Stored relation ID."),
@@ -181,6 +192,14 @@ export const activitySchema = z.strictObject({
     .nullable()
     .describe(
       "Raw recorded JSON object, including unknown fields; null when no payload was recorded.",
+    ),
+});
+
+const activityWithMatchesSchema = activitySchema.extend({
+  matches: z
+    .array(activityTextMatchSchema)
+    .describe(
+      "An excerpt for each title, description or comment where the event added or removed a query.",
     ),
 });
 
@@ -468,6 +487,8 @@ export const resultSchemas = {
   LabelList: z.array(labelSchema),
   Activity: activitySchema,
   ActivityList: z.array(activitySchema),
+  ActivityWithMatches: activityWithMatchesSchema,
+  ActivityListWithMatches: z.array(activityWithMatchesSchema),
   Actor: actorSchema,
   Info: infoSchema,
   Doctor: doctorSchema,

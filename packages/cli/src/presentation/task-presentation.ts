@@ -15,9 +15,9 @@ import { formatLocalTime } from "./time.js";
 import { formatActivityList, formatActorLabel } from "./activity-presentation.js";
 import { formatCommentList } from "./comment-presentation.js";
 import { replaceControlCharacters } from "./control-characters.js";
+import { formatSearchExcerpt } from "./excerpt-presentation.js";
 import { formatRelationList } from "./relation-presentation.js";
 import { formatSection } from "./section.js";
-import { styleOutputText } from "./color.js";
 
 const EMPTY_CELL_MARKER = "-";
 const LABEL_NAME_SEPARATOR = ", ";
@@ -154,19 +154,10 @@ function formatClaim(
 
 const SEARCH_SOURCE_LABELS = { key: "Task key", title: "Title", description: "Description" };
 
-function formatSearchExcerpt(match: TaskSearchMatch) {
+function formatTaskSearchExcerpt(match: TaskSearchMatch) {
   const source =
     match.field === "comment" ? `Comment ${match.comment_key}` : SEARCH_SOURCE_LABELS[match.field];
-  const points = Array.from(replaceControlCharacters(match.snippet, { keepsLineBreaks: false }));
-  let snippet = "";
-  let offset = 0;
-  for (const [start, end] of match.highlights) {
-    snippet += points.slice(offset, start).join("");
-    snippet += styleOutputText(["bold", "yellow"], points.slice(start, end).join(""));
-    offset = end;
-  }
-  snippet += points.slice(offset).join("");
-  return `\n  ${source}${formatCellSeparator()}${snippet}`;
+  return `\n  ${formatSearchExcerpt(source, match)}`;
 }
 
 export function formatTaskList(
@@ -202,7 +193,7 @@ export function formatTaskList(
       const claimText = showsClaim
         ? `${formatCellSeparator()}${formatClaim(claim, showsClaimDetail, options.resumedExpiredClaim)}`
         : "";
-      const excerpts = presentedTask.matches?.map(formatSearchExcerpt).join("") ?? "";
+      const excerpts = presentedTask.matches?.map(formatTaskSearchExcerpt).join("") ?? "";
 
       return [
         { text: `${options.prefix ?? ""}${presentedTask.key}` },
@@ -255,7 +246,9 @@ export function formatTaskDetail(
         ];
       case "description":
         content =
-          presentedTask.description == null ? null : replaceControlCharacters(presentedTask.description);
+          presentedTask.description == null
+            ? null
+            : replaceControlCharacters(presentedTask.description);
         break;
       case "relations":
         content = formatRelationList(presentedTask.relations) || null;

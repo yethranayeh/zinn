@@ -404,6 +404,8 @@ const fixtures: Record<string, Fixture[]> = {
     { schema: "ActivityList", args: [] },
     { schema: "ActivityList", args: ["--task", "APP-999", "--show-deleted"] },
     { schema: "Activity", args: ["--follow"] },
+    { schema: "ActivityListWithMatches", args: ["--changed-text", "Alpha", "--with-matches"], check: (v) => { expect(v.length).toBeGreaterThan(0); expect(v.every((event: any) => event.matches.length > 0)).toBe(true); } },
+    { schema: "ActivityWithMatches", args: ["--follow", "--changed-text", "Streamed", "--with-matches"], check: (v) => expect(v.matches[0].query).toBe("Streamed") },
   ],
   "activity view": [{ schema: "Activity", args: ["$event"] }],
   "backup": [{ schema: "Backup", args: [] }],
@@ -440,6 +442,9 @@ function selectResult(route: ParsedRoute, args: string[]) {
     }
     if (selector.kind === "booleanOption") {
       return (values[selector.name] === true) === selector.value;
+    }
+    if (selector.kind === "booleanOptions") {
+      return Object.entries(selector.values).every(([name, value]) => (values[name] === true) === value);
     }
     const hasDirection = route.input.forms[0]!.positionals.some(input => input.name === "direction");
     const form = hasDirection ? validateOrderForms(positionals, route.input.forms) : route.input.forms[0]!;

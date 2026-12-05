@@ -52,7 +52,7 @@ import { decodeTaskCursor, encodeTaskCursor } from "../task-cursor.js";
 
 import { relation } from "./relation.js";
 import { blameTask } from "./task-blame.js";
-import { getSearchMatches } from "./search-matches.js";
+import { getSearchMatches, getSearchMatchExpression } from "./search.js";
 import { releaseTaskClaim, taskClaim } from "./task-claim.js";
 import {
   attachChangeClaims,
@@ -75,14 +75,6 @@ import {
 } from "./shared.js";
 
 const guardedTaskFields = ["title", "description", "priority", "due_at"] as const;
-
-function getSearchMatchExpression(query: string) {
-  return query
-    .trim()
-    .split(/\s+/)
-    .map((word) => `"${word.replaceAll('"', '""')}"*`)
-    .join(" ");
-}
 
 function filterTasksByLabels<T extends Pick<Task, "id">>(
   tasks: Array<T>,
