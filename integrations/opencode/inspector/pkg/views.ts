@@ -1,5 +1,3 @@
-import type { Loaded } from "./types.ts";
-
 import { asString, isRecord, runZinn } from "./data.ts";
 
 /** The first CLI release that publishes the task detail description. */

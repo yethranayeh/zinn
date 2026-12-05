@@ -1,6 +1,5 @@
 import type {
   Ctx,
-  DetailState,
   Loaded,
   Relation,
   TaskClaim,
