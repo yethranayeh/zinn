@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { TEST_ENVIRONMENT } from "./test-isolation.ts";
 import {
   acquireFullRunLock,
+  formatSummary,
   readArguments,
   readJunit,
   releaseFullRunLock,
@@ -60,6 +61,27 @@ test("--failed takes a run id joined or as the next argument", () => {
     failedRun: "20261101-114112-42",
     bunArguments: ["--bail"],
   });
+});
+
+test("a sharded run names its shard in the summary", () => {
+  const selected = readArguments(["--shard=2/3", "--timings", "scripts/test-timings.json"]);
+  expect(selected.shard).toBe("2/3");
+  expect(readArguments(["--shard", "1/3"])).toMatchObject({ shard: "1/3", isFullRun: true });
+  expect(readArguments([]).shard).toBeUndefined();
+
+  const summary = {
+    runId: "20261101-114112-42",
+    results: { passed: 5, failed: [] },
+    exitCode: 0,
+    signal: null,
+    command: "bun run test",
+    seconds: 1,
+    loadAtStart: 0,
+    loadAtEnd: 0,
+    resultsPath: ".test-results/20261101-114112-42",
+  };
+  expect(formatSummary({ ...summary, shard: selected.shard })).toContain("shard 2/3");
+  expect(formatSummary(summary)).not.toContain("shard");
 });
 
 test("--release selects the release checks and is not passed to bun test", () => {

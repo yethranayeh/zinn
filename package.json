@@ -15,6 +15,7 @@
 		"measure": "bun scripts/measure/zinn/index.ts",
 		"measure:quiet": "bun scripts/measure/quiet-session/index.ts",
 		"test": "bun scripts/test.ts",
+		"test:timings": "bun scripts/test.ts --timings=scripts/test-timings.json --update-timings",
 		"test:release": "bun scripts/test.ts --release",
 		"typecheck": "bun scripts/typecheck.ts",
 		"check:imports": "c4yourself check",

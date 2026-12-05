@@ -41,11 +41,12 @@ Zinn uses [Bun](https://bun.sh), pnpm, Node.js, and Git. From the repository roo
 bun install
 bun run typecheck
 bun run test
+bun run test:timings
 bun run test:node
 bun run test:release
 ```
 
-`bun run test:release` runs the build and package checks, which need pnpm, Git, and Node.js 24.16.0 or newer on `PATH`. The [website](docs/README.md) has its own checks.
+`bun run test:timings` runs the full suite and rewrites `scripts/test-timings.json`, which CI reads to balance its three test shards. Run it after adding, removing or substantially changing test files. `bun run test:release` runs the build and package checks, which need pnpm, Git, and Node.js 24.16.0 or newer on `PATH`. The [website](docs/README.md) has its own checks.
 
 Seed and use the isolated `.zinn-dev` database:
 

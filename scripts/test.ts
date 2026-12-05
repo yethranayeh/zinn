@@ -67,6 +67,7 @@ export function readArguments(args: ReadonlyArray<string>) {
   const bunArguments: Array<string> = [];
   let hasTargets = false;
   let hasNamePattern = false;
+  let shard: string | undefined;
 
   for (let index = 0; index < args.length; index++) {
     const argument = args[index]!;
@@ -88,11 +89,17 @@ export function readArguments(args: ReadonlyArray<string>) {
       continue;
     }
     bunArguments.push(argument);
+    if (argument.startsWith("--shard=")) {
+      shard = argument.slice("--shard=".length);
+    }
     const isNamePattern = ["-t", "--test-name-pattern"].includes(argument.split("=")[0]!);
     hasNamePattern ||= isNamePattern;
     if (FLAGS_WITH_VALUES.has(argument) && index + 1 < args.length) {
       index++;
       bunArguments.push(args[index]!);
+      if (argument === "--shard") {
+        shard = args[index];
+      }
       continue;
     }
     if (!argument.startsWith("-")) {
@@ -106,6 +113,7 @@ export function readArguments(args: ReadonlyArray<string>) {
     release,
     bunArguments,
     hasTargets,
+    shard,
     isFullRun: !rerunFailed && !hasTargets && !hasNamePattern,
   };
 }
@@ -349,24 +357,30 @@ type Summary = {
   loadAtEnd: number;
   resultsPath: string;
   wholeFileRetries?: Array<string>;
+  /** The "n/total" of a sharded run, which covers only part of the suite. */
+  shard?: string;
 };
 
 export function formatSummary(summary: Summary) {
   const { runId, results, exitCode, signal } = summary;
   const lines: Array<string> = [];
   const cpus = availableParallelism();
+  const run =
+    summary.shard === undefined
+      ? `Test run ${runId}`
+      : `Test run ${runId} (shard ${summary.shard})`;
 
   if (signal !== null) {
     lines.push(
-      `Test run ${runId} was stopped by ${signal}. Bun writes junit.xml only when a run finishes, so the console output in output.log is all there is.`,
+      `${run} was stopped by ${signal}. Bun writes junit.xml only when a run finishes, so the console output in output.log is all there is.`,
     );
   } else if (results === undefined) {
     lines.push(
-      `Test run ${runId} ended with exit code ${exitCode} and wrote no junit.xml. The console output is in output.log.`,
+      `${run} ended with exit code ${exitCode} and wrote no junit.xml. The console output is in output.log.`,
     );
   } else if (results.failed.length > 0) {
     lines.push(
-      `Test run ${runId} failed: ${results.failed.length} failed, ${results.passed} passed.`,
+      `${run} failed: ${results.failed.length} failed, ${results.passed} passed.`,
     );
     for (const test of results.failed) {
       const outcome = test.timedOut ? "timed out" : "failed   ";
@@ -385,10 +399,10 @@ export function formatSummary(summary: Summary) {
     }
   } else if (exitCode !== 0) {
     lines.push(
-      `Test run ${runId} failed outside any test (exit code ${exitCode}): ${results.passed} tests passed. The error is in output.log.`,
+      `${run} failed outside any test (exit code ${exitCode}): ${results.passed} tests passed. The error is in output.log.`,
     );
   } else {
-    lines.push(`Test run ${runId} passed: ${results.passed} tests.`);
+    lines.push(`${run} passed: ${results.passed} tests.`);
   }
 
   for (const file of summary.wholeFileRetries ?? []) {
@@ -422,7 +436,7 @@ async function main() {
   const repositoryDirectory = process.cwd();
   const resultsDirectory = join(repositoryDirectory, RESULTS_DIRECTORY);
   const args = process.argv.slice(2);
-  const { rerunFailed, failedRun, release, bunArguments, hasTargets, isFullRun } =
+  const { rerunFailed, failedRun, release, bunArguments, hasTargets, isFullRun, shard } =
     readArguments(args);
   mkdirSync(resultsDirectory, { recursive: true });
 
@@ -571,6 +585,7 @@ async function main() {
     loadAtStart,
     loadAtEnd: loadavg()[0]!,
     resultsPath,
+    shard,
     wholeFileRetries: selections.flatMap((selection) => selection.wholeFile ?? []),
   });
   writeFileSync(join(runDirectory, "summary.txt"), summaryText);
