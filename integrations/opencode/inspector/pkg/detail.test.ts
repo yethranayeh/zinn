@@ -4,7 +4,7 @@ import type { TaskClaim } from "./types.ts";
 import type { ViewSection } from "./views.ts";
 
 import { views as cliViews } from "../../../../packages/cli/src/views.ts";
-import { claimText, planItems, planSections, wrappedRows } from "./detail.ts";
+import { claimSessionTarget, claimText, planItems, planSections, wrappedRows } from "./detail.ts";
 import { firstParagraph } from "./rows.ts";
 import { parseViews } from "./views.ts";
 
@@ -148,4 +148,33 @@ test("an expired claim keeps its expiry wording and no mark", () => {
     }
   }
   expect(claimText(views, null, null, family, now)).toBeUndefined();
+});
+
+test("opens the claim's OpenCode session, else its OpenCode thread", () => {
+  const family = new Set(["ses_root", "ses_child"]);
+  expect(claimSessionTarget(claim({ sessionId: "ses_other", threadId: "ses_other_child" }), family, "ses_root")).toBe("ses_other");
+  expect(claimSessionTarget(claim({ sessionId: "codex-thread", threadId: "ses_other" }), family, "ses_root")).toBe("ses_other");
+  expect(claimSessionTarget(claim({ sessionId: "ses_other", state: "expired" }), family, "ses_root")).toBe("ses_other");
+});
+
+test("offers no session for other hosts' IDs, a claim without one, or no claim", () => {
+  const family = new Set(["ses_root"]);
+  const uuid = "6f1c2a7e-3b9d-4e2f-9a51-0c8d7e6b5a43";
+  expect(claimSessionTarget(claim({ sessionId: uuid, threadId: uuid }), family, "ses_root")).toBeUndefined();
+  expect(claimSessionTarget(claim({ sessionId: null, threadId: null }), family, "ses_root")).toBeUndefined();
+  expect(claimSessionTarget(null, family, "ses_root")).toBeUndefined();
+});
+
+test("offers no session for this session's claim, live or expired", () => {
+  const family = new Set(["ses_root", "ses_child"]);
+  expect(claimSessionTarget(claim({ sessionId: "ses_child" }), family, "ses_root")).toBeUndefined();
+  expect(claimSessionTarget(claim({ sessionId: "ses_root", state: "expired" }), family, "ses_root")).toBeUndefined();
+  expect(claimSessionTarget(claim({ sessionId: "agent-uuid", threadId: "ses_child" }), family, "ses_root")).toBeUndefined();
+});
+
+test("with an unknown family, offers any session but the open one", () => {
+  for (const family of [undefined, new Set<string>()]) {
+    expect(claimSessionTarget(claim({ sessionId: "ses_other" }), family, "ses_root")).toBe("ses_other");
+    expect(claimSessionTarget(claim({ sessionId: "ses_root" }), family, "ses_root")).toBeUndefined();
+  }
 });

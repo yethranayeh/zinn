@@ -109,6 +109,34 @@ export function formatLocalTime(at: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// OpenCode session IDs start with this prefix. Other hosts record UUIDs or their own IDs.
+const OPENCODE_SESSION_PREFIX = "ses_";
+
+/**
+ * The OpenCode session to open from a claim: its session, else its thread, when that is an OpenCode ID.
+ * None when the claim is held in the open session or its family, which may be unknown.
+ */
+export function claimSessionTarget(
+  claim: TaskClaim | null,
+  family: ReadonlySet<string> | undefined,
+  openSessionID: string | undefined,
+): string | undefined {
+  if (claim === null) {
+    return undefined;
+  }
+  const candidates = [claim.sessionId, claim.threadId];
+  const target = candidates.find((id): id is string => id !== null && id.startsWith(OPENCODE_SESSION_PREFIX));
+  if (target === undefined) {
+    return undefined;
+  }
+  const isHeldInFamily = candidates.some((id) => id !== null && family?.has(id) === true);
+  const isOpen = target === openSessionID;
+  if (isHeldInFamily || isOpen) {
+    return undefined;
+  }
+  return target;
+}
+
 function holderLabel(holder: TaskDetail["claimHolder"]): string | undefined {
   if (holder === null) {
     return undefined;

@@ -18,7 +18,7 @@ import {
 import { useTerminalDimensions } from "@opentui/solid";
 
 import { labelColors, loadDetail, log } from "./data.ts";
-import { claimText, formatLocalTime, planItems, planSections, textWidth, wrappedRows } from "./detail.ts";
+import { claimSessionTarget, claimText, formatLocalTime, planItems, planSections, textWidth, wrappedRows } from "./detail.ts";
 import { pickerOptions } from "./picker.ts";
 import { taskPriorityCell } from "./presentation.ts";
 import { firstParagraph, truncate } from "./rows.ts";
@@ -168,6 +168,7 @@ export function Detail(props: {
   const [excerpt, setExcerpt] = createSignal<Excerpt | undefined>();
   const [backHovered, setBackHovered] = createSignal(false);
   const [closeHovered, setCloseHovered] = createSignal(false);
+  const [holderHovered, setHolderHovered] = createSignal(false);
 
   // Load the task on open and navigation, and again at each turn end while the dialog stays open.
   const [reloadDue, setReloadDue] = createSignal(0);
@@ -275,6 +276,33 @@ export function Detail(props: {
   );
   const columns = () =>
     Math.max(1, Math.min(LARGE_DIALOG_COLUMNS, dimensions().width) - DIALOG_SIDE_COLUMNS);
+
+  const routedSessionID = () => {
+    const route = props.ctx.ui.router.current();
+    return route.type === "session" ? route.sessionID : undefined;
+  };
+  const holderSession = (detail: TaskDetail) =>
+    claimSessionTarget(detail.claim, sessions(), routedSessionID() ?? props.sessionID);
+  // The holder's conversation replaces this one, so the modal closes first.
+  const openHolderSession = (sessionID: string) => {
+    log(props.ctx, "claim session opened", { key: key(), session: sessionID });
+    props.ctx.ui.dialog.clear();
+    props.ctx.ui.router.navigate({ type: "session", sessionID });
+  };
+  const holderLine = (sessionID: string) => (
+    <box
+      width="100%"
+      backgroundColor={holderHovered() ? theme().backgroundElement : undefined}
+      onMouseOver={() => setHolderHovered(true)}
+      onMouseOut={() => setHolderHovered(false)}
+      onMouseUp={() => openHolderSession(sessionID)}
+    >
+      <text wrapMode="none" fg={theme().textMuted}>
+        <span style={{ fg: theme().accent }}>→ open holder's session</span>
+        {` ${sessionID}`}
+      </text>
+    </box>
+  );
 
   const metaLine = (detail: TaskDetail, views: Views, section: ViewSection) => {
     const priority = detail.priority === null ? null : taskPriorityCell(detail.priority, { full: true });
@@ -390,6 +418,7 @@ export function Detail(props: {
               <b>{detail.title}</b>
             </text>
             {metaLine(detail, views, entry.section)}
+            <Show when={holderSession(detail)}>{(sessionID: Accessor<string>) => holderLine(sessionID())}</Show>
           </box>
         );
       case "description":
@@ -444,7 +473,8 @@ export function Detail(props: {
     }
 
     const { detail, views } = current;
-    const extraRows = (mentionLine() === undefined ? 0 : 2) + (excerpt() === undefined ? 0 : 2);
+    const holderRows = holderSession(detail) === undefined ? 0 : 1;
+    const extraRows = (mentionLine() === undefined ? 0 : 2) + (excerpt() === undefined ? 0 : 2) + holderRows;
     const plan = planSections(
       views.sections,
       (viewSection, form) => measureSection(detail, viewSection, form, columns()),

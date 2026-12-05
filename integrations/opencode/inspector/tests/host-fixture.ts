@@ -82,6 +82,14 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
     const message = { id: "msg_inspector_fixture", type: "user", time: { created: Date.now() }, text: "Inspect PKG-1, PKG-2, PKG-3, PKG-4 and PKG-999" };
     await request("/api/experimental/session/import", { info: root, messages: [message], location: { directory: app } });
     await request("/api/experimental/session/import", { info: child, messages: [], location: { directory: app } });
+    // A conversation in another directory, which a claim on PKG-2 points to.
+    const elsewhere = join(fixture.directory, "elsewhere");
+    mkdirSync(elsewhere);
+    const otherTemplate = (await request("/api/session", { title: "Inspector fixture template", location: { directory: elsewhere } })).data;
+    const other = { ...otherTemplate, id: `${otherTemplate.id}_other`, title: "Inspector fixture other directory" };
+    const otherMarker = "Other directory conversation marker";
+    await request("/api/experimental/session/import", { info: other, messages: [{ id: "msg_inspector_fixture_other", type: "user", time: { created: Date.now() }, text: otherMarker }], location: { directory: elsewhere } });
+    const unknownSession = "ses_inspector_fixture_unknown";
     run([process.execPath, consumer.releasedCLI, "task", "create", "PKG", "--title", "Archived reference", "--json"], app, env);
     run([process.execPath, consumer.releasedCLI, "task", "archive", "PKG-4"], app, env);
     run([process.execPath, consumer.releasedCLI, "task", "comment", "create", "PKG-1", "--text", "Child activity"], app, { ...env, OPENCODE_SESSION_ID: child.id });
@@ -204,6 +212,49 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
               () => `Task detail did not show the mention excerpt: ${readFileSync(log, "utf8")}`,
             );
           }
+          if (mode === "update") {
+            const logLines = () => readFileSync(log, "utf8").split("\n");
+            const holderLabel = "open holder's session";
+            // Opens a task's detail through the board picker and clicks its claim holder's session.
+            const openHolder = async (key: string, sessionID: string) => {
+              tui.terminal!.write("\x1b");
+              await Bun.sleep(250);
+              tui.terminal!.write("/zinn");
+              await Bun.sleep(250);
+              tui.terminal!.write("\r");
+              await Bun.sleep(500);
+              const from = output.length;
+              tui.terminal!.write(key);
+              await Bun.sleep(250);
+              tui.terminal!.write("\r");
+              await until(
+                () => output.slice(from).includes(holderLabel) && output.slice(from).includes(sessionID),
+                () => `Task detail of ${key} did not offer the holder's session: ${output.slice(-2000)}`,
+              );
+              // The row starts where the renderer last moved the cursor before drawing the label.
+              const drawn = output.slice(0, output.lastIndexOf(holderLabel));
+              const moves = [...drawn.matchAll(/\x1b\[(\d+);(\d+)H/g)];
+              const [, row, column] = moves.at(-1)!;
+              const clicked = output.length;
+              tui.terminal!.write(`\x1b[<0;${column};${row}M`);
+              tui.terminal!.write(`\x1b[<0;${column};${row}m`);
+              await until(
+                () => logLines().some((line) => line.includes("claim session opened") && line.includes(sessionID)),
+                () => `Clicking the holder's session did not open it: ${readFileSync(log, "utf8")}`,
+              );
+              await until(
+                () => logLines().some((line) => line.includes("dialog closed") && line.includes(key)),
+                () => "Opening the holder's session did not close the detail",
+              );
+              return clicked;
+            };
+            const afterUnknown = await openHolder("PKG-1", unknownSession);
+            await Bun.sleep(1000);
+            assert.ok(!logLines().some((line) => line.includes("sidebar mounted") && line.includes(unknownSession)), "An unknown session ID changed the route");
+            const afterOther = await openHolder("PKG-2", other.id);
+            assert.ok(!output.slice(afterUnknown, afterOther).includes(otherMarker), "The other conversation showed before its claim was clicked");
+            await until(() => output.slice(afterOther).includes(otherMarker), () => `The other directory's conversation did not open: ${output.slice(-2000)}`);
+          }
         }
         frames.push(output);
       } finally {
@@ -214,6 +265,9 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
     };
     await launch([{ package: fixture.extracted, options: { rows: 2, current: "glyph" } }], "install");
     cli = currentCLI;
+    // The released CLI has no claims, so they are recorded once the source's CLI takes over.
+    run([process.execPath, currentCLI, "task", "claim", "PKG-1", "--lease", "1h"], app, { ...env, ZINN_SESSION_ID: unknownSession });
+    run([process.execPath, currentCLI, "task", "claim", "PKG-2", "--lease", "1h"], app, { ...env, ZINN_SESSION_ID: other.id });
     const listed = await waitForPlugin("zinn");
     assert.equal(listed.state.status, "active");
     assert.deepEqual(listed.features, { server: true, tui: true, gui: true });
