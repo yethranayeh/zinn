@@ -17,6 +17,7 @@
 		"test": "bun scripts/test.ts",
 		"test:release": "bun scripts/test.ts --release",
 		"typecheck": "bun scripts/typecheck.ts",
+		"check:imports": "c4yourself check",
 		"test:node": "node --test packages/core/src/sqlite/node.check.ts",
 		"test:stress": "bun scripts/stress/index.ts",
 		"docs:dev": "bun run --cwd docs dev",
@@ -39,6 +40,7 @@
 	},
 	"devDependencies": {
 		"@types/bun": "latest",
-		"typescript": "^5"
+		"c4yourself": "0.1.0",
+		"typescript": "^5.9.0"
 	}
 }

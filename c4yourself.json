@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/c4yourself/c4yourself.schema.json",
+  "tsconfigs": [
+    "packages/core/tsconfig.build.json",
+    "packages/cli/tsconfig.build.json"
+  ],
+  "conditionSets": [
+    [
+      "bun"
+    ]
+  ],
+  "rules": [
+    {
+      "name": "core storage never imports operations",
+      "from": [
+        "packages/core/src/db/**",
+        "packages/core/src/migrations/**",
+        "packages/core/src/schemas/**",
+        "packages/core/src/sqlite/**"
+      ],
+      "never": [
+        "packages/core/src/operations/**"
+      ]
+    }
+  ]
+}
