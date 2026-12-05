@@ -140,6 +140,42 @@ export function readRows(db: Database, exact = false): StoreRows {
   };
 }
 
+const DATABASE_ENTITY = "database";
+const UPGRADE_ACTION = "upgrade";
+
+type UpgradeChanges = {
+  previous_version?: unknown;
+  version?: unknown;
+  zinn_version?: unknown;
+  backup?: unknown;
+};
+
+function isUpgradeRow(row: string) {
+  const { entity_type, action } = JSON.parse(row) as { entity_type: string; action: string };
+  return entity_type === DATABASE_ENTITY && action === UPGRADE_ACTION;
+}
+
+/** The older rows that are gone from `newRows`, and the rows `newRows` added, counting duplicates. */
+function diffRows(oldRows: Array<string>, newRows: Array<string>) {
+  const remaining = new Map<string, number>();
+  for (const row of newRows) {
+    remaining.set(row, (remaining.get(row) ?? 0) + 1);
+  }
+
+  const lost: Array<string> = [];
+  for (const row of oldRows) {
+    const count = remaining.get(row) ?? 0;
+    if (count === 0) {
+      lost.push(row);
+    } else {
+      remaining.set(row, count - 1);
+    }
+  }
+
+  const added = [...remaining].flatMap(([row, count]) => Array<string>(count).fill(row));
+  return { lost, added };
+}
+
 // Creates add task/activity rows and rewrite search; the project counter is compared separately.
 const GROWING_BY_CREATES = new Set(["task", "activity"]);
 const REWRITTEN_BY_CREATES = new Set(["task_search"]);
@@ -148,12 +184,14 @@ const REWRITTEN_BY_CREATES = new Set(["task_search"]);
  * Compares a store with the older rows it came from. Every table must hold exactly the older rows,
  *  except that task creates and, with `allowsComments`, comment creates may add rows and increment
  *  counters. Older content must remain; invariants check counters and rewritten search rows.
+ *  The activity table must also gain exactly `expectedUpgrades` upgrade rows, however much else it may gain.
  */
 export function compareWithOlder(
   before: StoreRows,
   after: StoreRows,
   allowsNewRows: boolean,
   allowsComments = false,
+  expectedUpgrades = 0,
 ) {
   const problems: Array<string> = [];
 
@@ -179,6 +217,20 @@ export function compareWithOlder(
       }
     } else if (rewritesSearch) {
       continue;
+    } else if (table === "activity") {
+      const { lost, added } = diffRows(oldRows, newRows);
+      const upgrades = added.filter(isUpgradeRow).length;
+      if (lost.length > 0) {
+        problems.push(
+          `${lost.length} older activity row(s) changed or are missing, first ${lost[0]!.slice(0, 160)}`,
+        );
+      }
+      if (upgrades !== expectedUpgrades) {
+        problems.push(`${upgrades} new upgrade rows in activity, expected ${expectedUpgrades}`);
+      }
+      if (added.length > upgrades && !addsRows) {
+        problems.push(`activity gained ${added.length - upgrades} row(s) besides upgrades`);
+      }
     } else if (addsRows) {
       const normalize = (row: string) => {
         if (allowsComments && table === "task") {
@@ -277,8 +329,84 @@ export function checkBackups(
   return { names, problems };
 }
 
-/** Checks a store the upgrade finished: its version, its invariants and its rows against the older ones. */
-export function checkUpgraded(zinnDirectory: string, before: StoreRows, allowsNewRows: boolean) {
+/** The finished backups in the backups directory, by file name. */
+export function backupFileNames(zinnDirectory: string) {
+  const directory = backupDirectoryOf(zinnDirectory);
+  return existsSync(directory)
+    ? readdirSync(directory)
+        .filter((name) => name.endsWith(".sqlite"))
+        .sort()
+    : [];
+}
+
+/** What the upgrade row says: both versions, a Zinn version, and a backup file name from `backupNames`. */
+export function checkUpgradeRows(
+  before: StoreRows,
+  after: StoreRows,
+  backupNames: ReadonlyArray<string>,
+) {
+  const { added } = diffRows(before.rows.activity ?? [], after.rows.activity ?? []);
+
+  return added.filter(isUpgradeRow).flatMap((row) => {
+    const found = JSON.parse(row) as { entity_id: string; changes: unknown };
+    const problems: Array<string> = [];
+    let changes: UpgradeChanges;
+    try {
+      changes = (
+        typeof found.changes === "string" ? JSON.parse(found.changes) : found.changes
+      ) as UpgradeChanges;
+    } catch {
+      return ["the upgrade row's changes are not JSON"];
+    }
+
+    if (found.entity_id !== DATABASE_ENTITY) {
+      problems.push(`the upgrade row's entity_id is ${found.entity_id}`);
+    }
+    if (changes.previous_version !== before.version) {
+      problems.push(
+        `the upgrade row's previous_version is ${changes.previous_version}, expected ${before.version}`,
+      );
+    }
+    if (changes.version !== UPGRADED_VERSION) {
+      problems.push(
+        `the upgrade row's version is ${changes.version}, expected ${UPGRADED_VERSION}`,
+      );
+    }
+    if (typeof changes.zinn_version !== "string" || changes.zinn_version === "") {
+      problems.push("the upgrade row has no zinn_version");
+    }
+    if (typeof changes.backup !== "string" || !backupNames.includes(changes.backup)) {
+      problems.push(
+        `the upgrade row names backup ${JSON.stringify(changes.backup)}, expected one of ${backupNames.join(", ") || "none"}`,
+      );
+    }
+    return problems;
+  });
+}
+
+/** An upgraded store's rows against the older ones: exactly one correct upgrade row, nothing else unexpected. */
+export function upgradeProblems(
+  before: StoreRows,
+  after: StoreRows,
+  allowsNewRows: boolean,
+  backupNames: ReadonlyArray<string>,
+) {
+  return [
+    ...compareWithOlder(before, after, allowsNewRows, false, 1),
+    ...checkUpgradeRows(before, after, backupNames),
+  ];
+}
+
+/**
+ * Checks a store the upgrade finished: its version, its invariants and its rows against the older ones,
+ *  including its one upgrade row. `backupNames` are the backups that row may name, by default every backup.
+ */
+export function checkUpgraded(
+  zinnDirectory: string,
+  before: StoreRows,
+  allowsNewRows: boolean,
+  backupNames: ReadonlyArray<string> = backupFileNames(zinnDirectory),
+) {
   const db = openForChecks(databasePathOf(zinnDirectory));
 
   try {
@@ -287,11 +415,39 @@ export function checkUpgraded(zinnDirectory: string, before: StoreRows, allowsNe
     if (version !== UPGRADED_VERSION) {
       problems.push(`schema version is ${version}, expected ${UPGRADED_VERSION}`);
     }
-    problems.push(...compareWithOlder(before, readRows(db), allowsNewRows));
+    problems.push(...upgradeProblems(before, readRows(db), allowsNewRows, backupNames));
     return problems;
   } finally {
     db.close();
   }
+}
+
+/** The non-empty stderr lines of a command, without the lock-wait message. */
+export function outputLinesOf(stderr: string) {
+  return stderr
+    .replace(LOCK_WAIT_MESSAGE, "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
+/**
+ * Checks the facts an upgrade notice carries: the backup's path and the two versions. Taking the path
+ *  out first leaves the versions as the only numbers, whatever the sentence around them says.
+ */
+export function checkUpgradeNotice(line: string, backupPath: string) {
+  const problems: Array<string> = [];
+  if (!line.includes(backupPath)) {
+    problems.push(`the notice does not name the backup ${backupPath}: ${line}`);
+  }
+
+  const versions = (line.replace(backupPath, "").match(/\d+/g) ?? []).map(Number);
+  if (versions.length !== 2 || versions[0] !== OLDER_VERSION || versions[1] !== UPGRADED_VERSION) {
+    problems.push(
+      `the notice carries versions ${versions.join(", ")}, expected ${OLDER_VERSION} and ${UPGRADED_VERSION}: ${line}`,
+    );
+  }
+  return problems;
 }
 
 /**

@@ -3,18 +3,23 @@
  *  migration after core's own). All of them run the real CLI against isolated stores.
  *
  *   migrate-open-race   several processes run ordinary commands on one older store at once: exactly one
- *                       upgrades and takes the one backup, the rest find it current; rows survive.
+ *                       upgrades and takes the one backup, the rest find it current; rows survive. Exactly
+ *                       one process prints the upgrade notice, naming both versions and the backup, and
+ *                       the store holds one upgrade row naming that backup.
  *   migrate-race        `zinn migrate` and ordinary commands race to upgrade one older store: whoever
- *                       wins, there is one upgrade and one backup, and migrate reports it truthfully.
+ *                       wins, there is one upgrade and one backup, migrate reports it truthfully, and
+ *                       the store holds one upgrade row (naming the backup migrate reports, if it won).
  *   migrate-lock-timeout  callers that wait longer than their budget for a running upgrade, an ordinary
  *                       writer, a reader and `zinn migrate`, stop with the timeout message and change
- *                       nothing, while the upgrade carries on.
+ *                       nothing, while the upgrade carries on and leaves one upgrade row besides its own work.
  *   migrate-kill        SIGKILL the upgrading process at each stage of the migration, including after
  *                       the page cache spilled uncommitted pages into the -wal file: the store keeps its
- *                       old version, rows and search index, the backup is usable, and the next run
- *                       upgrades it from scratch.
+ *                       old version, rows and search index and has no upgrade row, the backup is usable,
+ *                       and the next run upgrades it from scratch with one upgrade row naming its own
+ *                       backup. A kill after the commit leaves the row with the new version.
  *   migrate-create-race  several processes create one fresh store at once, with the test migration in
- *                       the chain: one creates it and runs the chain, the rest open it normally; no backup.
+ *                       the chain: one creates it and runs the chain, the rest open it normally; no backup
+ *                       and no upgrade row.
  *   migrate-sizing      the disk space an upgrade really takes (main file with its -wal and -shm files,
  *                       and the backup, sampled while it runs) stays below the runner's own estimate for
  *                       the same store. SQLite's temporary files are not sampled: it unlinks them as soon
@@ -23,7 +28,7 @@
 import type { Options, ScenarioResult } from "../harness.ts";
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { readSchemaVersion } from "../../../packages/core/src/migrations/runner.ts";
 import { estimateRequiredFree, measureSpace } from "../../../packages/core/src/migrations/space.ts";
@@ -38,9 +43,11 @@ import {
 } from "../harness.ts";
 import {
   backupDirectoryOf,
+  backupFileNames,
   checkBackups,
   checkSearchIndex,
   checkUpgraded,
+  checkUpgradeNotice,
   cliErrorOf,
   compareWithOlder,
   copyOlderStore,
@@ -51,9 +58,11 @@ import {
   migratingCliCommand,
   OLDER_VERSION,
   olderStoreTemplate,
+  outputLinesOf,
   readEvents,
   readRows,
   UPGRADED_VERSION,
+  upgradeProblems,
   waitForEvent,
 } from "../migration-support.ts";
 import { createRandom, deriveSeed, type Random } from "../random.ts";
@@ -213,16 +222,6 @@ export async function runMigrateOpenRace(
 
       const waiting = outcomes.filter((outcome) => outcome.stderr.includes(LOCK_WAIT_MESSAGE));
       waitingCounts.push(waiting.length);
-      const unexpected = outcomes.filter(
-        (outcome) => outcome.stderr.replace(LOCK_WAIT_MESSAGE, "").trim() !== "",
-      );
-      if (unexpected.length > 0) {
-        fail(
-          "unexpected output on stderr",
-          `round ${round}: ${unexpected[0]!.stderr.trim().slice(0, 300)}`,
-          zinnDirectory,
-        );
-      }
       if (waiting.length === 0) {
         fail(
           "no process waited for the upgrade",
@@ -247,10 +246,41 @@ export async function runMigrateOpenRace(
         );
       }
 
+      // One process prints the upgrade notice, naming both versions and the one backup. The others
+      //  print at most the lock-wait message.
+      if (backups.names.length === 1) {
+        const backupPath = join(backupDirectoryOf(zinnDirectory), backups.names[0]!);
+        const linesPerProcess = outcomes.map((outcome) => outputLinesOf(outcome.stderr));
+        const printers = linesPerProcess.filter((lines) =>
+          lines.some((line) => line.includes(backupPath)),
+        );
+        const strays = linesPerProcess.flat().filter((line) => !line.includes(backupPath));
+        const noticeProblems =
+          printers.length !== 1
+            ? [`${printers.length} processes printed the upgrade notice, expected one`]
+            : printers[0]!.length !== 1
+              ? [`the process that printed the notice printed ${printers[0]!.length} lines`]
+              : checkUpgradeNotice(printers[0]![0]!, backupPath);
+        if (strays.length > 0) {
+          fail(
+            "unexpected output on stderr",
+            `round ${round}: ${strays[0]!.slice(0, 300)}`,
+            zinnDirectory,
+          );
+        }
+        if (noticeProblems.length > 0) {
+          fail(
+            "the upgrade notice is missing or wrong",
+            `round ${round}: ${noticeProblems.join("\n    ")}`,
+            zinnDirectory,
+          );
+        }
+      }
+
       const created = commands.filter(
         (command, index) => command.kind === "create" && outcomes[index]!.exitCode === 0,
       ).length;
-      const problems = checkUpgraded(zinnDirectory, store.before, created > 0);
+      const problems = checkUpgraded(zinnDirectory, store.before, created > 0, backups.names);
       const taskCount = withDatabase(
         databasePathOf(zinnDirectory),
         (db) => db.query<{ count: number }>("SELECT COUNT(*) AS count FROM task").get()!.count,
@@ -424,7 +454,14 @@ export async function runMigrateRace(
       const created = commands.filter(
         (command, index) => command.kind === "create" && outcomes[index]!.exitCode === 0,
       ).length;
-      const problems = checkUpgraded(zinnDirectory, store.before, created > 0);
+      // The row names the backup `zinn migrate` reports when it did the upgrade, else the one backup.
+      const reportedBackup = upgradedByMigrate[0]?.backupPath;
+      const problems = checkUpgraded(
+        zinnDirectory,
+        store.before,
+        created > 0,
+        reportedBackup == null ? backups.names : [basename(reportedBackup)],
+      );
       const taskCount = withDatabase(
         databasePathOf(zinnDirectory),
         (db) => db.query<{ count: number }>("SELECT COUNT(*) AS count FROM task").get()!.count,
@@ -572,8 +609,8 @@ export async function runMigrateLockTimeout(
       const starts = countMigrationStarts(eventsFile);
       const backups = checkBackups(zinnDirectory, store.before);
       const upgraderCreated = upgraderArgs[0] === "task" ? 1 : 0;
-      // The waiters changed nothing: only the upgrader's own work is in the store.
-      const problems = checkUpgraded(zinnDirectory, store.before, upgraderCreated > 0);
+      // The waiters changed nothing: the store holds the upgrader's own work and its one upgrade row.
+      const problems = checkUpgraded(zinnDirectory, store.before, upgraderCreated > 0, backups.names);
       const taskCount = withDatabase(
         databasePathOf(zinnDirectory),
         (db) => db.query<{ count: number }>("SELECT COUNT(*) AS count FROM task").get()!.count,
@@ -761,9 +798,13 @@ export async function runMigrateKill(
           const rows = readRows(db);
           committed = rows.version !== OLDER_VERSION;
           const found = [...checkZinnInvariants(db), ...checkSearchIndex(db, store.taskCount)];
-          if (!committed) {
-            found.push(...compareWithOlder(store.before, rows, false));
-          }
+          // A rolled-back upgrade leaves the older rows exactly. A committed one has its upgrade row,
+          //  written in the same transaction as the version bump.
+          found.push(
+            ...(committed
+              ? upgradeProblems(store.before, rows, false, backupFileNames(zinnDirectory))
+              : compareWithOlder(store.before, rows, false)),
+          );
           return found;
         }),
       );
@@ -804,8 +845,12 @@ export async function runMigrateKill(
         continue;
       }
 
-      const problems = checkUpgraded(zinnDirectory, store.before, false);
       const backups = checkBackups(zinnDirectory, store.before);
+      // The one upgrade row names the backup of the run that committed: not the killed run's backup.
+      const committingBackups = committed
+        ? backups.names
+        : backups.names.filter((name) => !backupsAfterKill.names.includes(name));
+      const problems = checkUpgraded(zinnDirectory, store.before, false, committingBackups);
       const expectedStarts = committed ? 1 : 2;
       const starts = countMigrationStarts(eventsFile);
       if (starts !== expectedStarts) {
@@ -827,6 +872,10 @@ export async function runMigrateKill(
         COMMAND_TIMEOUT_MS,
         { STRESS_EVENTS_FILE: eventsFile },
       );
+      if (problems.length === 0) {
+        // Still one upgrade row: the later command added none.
+        problems.push(...checkUpgraded(zinnDirectory, store.before, false, committingBackups));
+      }
       if (
         again.exitCode !== 0 ||
         countMigrationStarts(eventsFile) !== expectedStarts ||
@@ -1107,6 +1156,15 @@ export async function runMigrateCreateRace(
           }
           if (projects !== acknowledged) {
             found.push(`${acknowledged} project creates succeeded, ${projects} projects exist`);
+          }
+          // Creating a store is not an upgrade, so it writes no upgrade row.
+          const upgradeRows = db
+            .query<{ count: number }>(
+              "SELECT COUNT(*) AS count FROM activity WHERE entity_type = 'database' AND action = 'upgrade'",
+            )
+            .get()!.count;
+          if (upgradeRows !== 0) {
+            found.push(`creating the store wrote ${upgradeRows} upgrade row(s)`);
           }
           return found;
         }),
