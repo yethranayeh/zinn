@@ -360,32 +360,63 @@ test("moving the database file away ends a follower with an error naming the dat
   });
 }, CASE_TIMEOUT_MS);
 
-test("pagination flags with --follow are refused and ordinary listing can combine them", async () => {
+test("--limit with --follow is refused and ordinary listing can combine it with --starting-after", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await zinn(dir, ["project", "create", "APP"]);
     await createTask(dir, "Newest event");
     const events = await zinn(dir, ["activity", "list"]);
     const page = await zinn(dir, ["activity", "list", "--limit", "1", "--starting-after", events[0].id]);
     expect(page.map((event: { id: string }) => event.id)).toEqual([events[1].id]);
-    for (const [flag, value] of [["--limit", "1"], ["--starting-after", events[0].id]]) {
-      for (const mode of [[], ["--json"]]) {
-        const result = await runProcessAsync(
-          [process.execPath, CLI_PATH, "activity", "list", "--follow", flag, value, ...mode],
-          { env: environment(dir), cwd: dir, timeoutMs: 20_000 },
-        );
+    for (const mode of [[], ["--json"]]) {
+      const result = await runProcessAsync(
+        [process.execPath, CLI_PATH, "activity", "list", "--follow", "--limit", "1", ...mode],
+        { env: environment(dir), cwd: dir, timeoutMs: 20_000 },
+      );
 
-        expect(result.code).toBe(1);
-        expect(result.stdout).toBe("");
-        if (mode.length > 0) {
-          const { error } = errorDocumentSchema.parse(JSON.parse(result.stderr));
-          expect(error.code).toBe("invalid_input");
-          expect(error.details?.argument).toBe(flag);
-        } else {
-          expect(result.stderr).toContain(flag);
-          expect(result.stderr).toContain("--follow");
-        }
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe("");
+      if (mode.length > 0) {
+        const { error } = errorDocumentSchema.parse(JSON.parse(result.stderr));
+        expect(error.code).toBe("invalid_input");
+        expect(error.details?.argument).toBe("--limit");
+      } else {
+        expect(result.stderr).toContain("--limit");
+        expect(result.stderr).toContain("--follow");
       }
     }
+  });
+}, CASE_TIMEOUT_MS);
+
+// ZINN-679
+test("a follower after an event prints what was committed after it, then live activity, with no gap or duplicate", async () => {
+  await withFollowedStore(async (dir, start) => {
+    await zinn(dir, ["project", "create", "APP"]);
+    await createTask(dir, "Before the cursor");
+    const cursor = (await zinn(dir, ["activity", "list", "--limit", "1"]))[0].id as string;
+    await createTask(dir, "After the cursor");
+    await createTask(dir, "Also after the cursor");
+
+    const follower = start(followCommand(["--starting-after", cursor, "--json"]));
+    const createsFollower = start(followCommand(["--starting-after", cursor.replaceAll("-", ""), "--action", "create"]));
+    // Commits that race the follower's start fall on either side of the seam.
+    const racing = [];
+    for (let index = 0; index < 3; index++) {
+      racing.push(await createTask(dir, `Racing ${index}`));
+    }
+    await untilFollowing(follower, () => createTask(dir, "probe"));
+    const last = await createTask(dir, "Committed while following");
+    await untilPrinted(follower, (event) => event.entity_id === last.id);
+
+    const recorded = (await zinn(dir, ["activity", "list"])).reverse();
+    const afterCursor = recorded.slice(recorded.findIndex((event: { id: string }) => event.id === cursor) + 1);
+    expect(followedEvents(follower)).toEqual(afterCursor);
+
+    expect(await waitFor(() => createsFollower.text().includes("Committed while following"), PROBE_WAIT_MS * 2)).toBe(true);
+    const text = createsFollower.text();
+    for (const title of ["After the cursor", "Also after the cursor", ...racing.map((task) => task.title as string)]) {
+      expect(text.split(title)).toHaveLength(2);
+    }
+    expect(text).not.toContain("Before the cursor");
   });
 }, CASE_TIMEOUT_MS);
 

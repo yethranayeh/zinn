@@ -146,10 +146,6 @@ const followLimitConstraint = {
   kind: "exclusive",
   members: ["option:follow", "option:limit"],
 } as const satisfies InputConstraint;
-const followCursorConstraint = {
-  kind: "exclusive",
-  members: ["option:follow", "option:starting-after"],
-} as const satisfies InputConstraint;
 const filterNote =
   "Repeated --action flags match any listed action. Repeated --changed filters for one field match any of them. Repeated --changed-text queries match an event where any of them changed. Different fields must match the same event. All other filters must also match";
 
@@ -172,12 +168,11 @@ const activityInputs = {
       selectorConstraint,
       deletedHistoryConstraint,
       followLimitConstraint,
-      followCursorConstraint,
       changedTextMatchesConstraint,
       changedTextQueryConstraint,
     ],
     notes: [
-      "With --follow, the command prints activity committed after it starts, oldest first, and runs until stopped.",
+      "With --follow, the command prints activity committed after it starts, or after the --starting-after event in commit order, oldest first, and runs until stopped.",
       `${filterNote}, before --limit applies.`,
     ],
   },
@@ -249,23 +244,27 @@ export const activityRouter = {
       const { values, tokens } = parseCommandArgs(args, activityInputs.list);
       const optionInputs = getOptionInputs(values);
 
-      for (const constraint of [followLimitConstraint, followCursorConstraint]) {
-        if (violatesConstraint(constraint, optionInputs)) {
-          const argument = constraint.members[1].replace("option:", "--");
-          quit(`${argument} cannot be used with --follow`, undefined, { argument });
-        }
+      if (violatesConstraint(followLimitConstraint, optionInputs)) {
+        quit("--limit cannot be used with --follow", undefined, { argument: "--limit" });
       }
 
       const { selection, filters, isText } = parseActivityFilters(values);
       const limit = parseListLimit(values.limit);
 
       if (values.follow === true) {
-        const follower = readSelectedActivity(values, () => activity.follow(filters));
+        const follower = readSelectedActivity(values, () =>
+          activity.follow({ ...filters, startingAfter: values["starting-after"] }),
+        );
 
-        return followUntilStopped(async (signal) => {
-          const polled = pollFollower(values, follower, selection, isText);
-          await outputStream(polled.events, () => formatActivityList(polled.presented), signal);
-        });
+        // The first poll runs at once, so activity after --starting-after prints without delay.
+        return followUntilStopped(
+          async (signal) => {
+            const polled = pollFollower(values, follower, selection, isText);
+            await outputStream(polled.events, () => formatActivityList(polled.presented), signal);
+          },
+          FOLLOW_POLL_INTERVAL_MS,
+          0,
+        );
       }
 
       const input = { ...filters, limit, startingAfter: values["starting-after"] };
@@ -324,7 +323,8 @@ Returns all matching events unless --limit is supplied.
                    and --changed-text.
 --follow           Print new activity as it is committed, until stopped.
 --limit <n>        ${listLimitDescription}
---starting-after <id> Continue with older events after this activity ID.
+--starting-after <id> Continue after this activity ID: with older events, or with
+                   --follow, with newer events in commit order.
 
 Continuation accepts the same IDs as activity view. The cursor event need not
 match the filters. Omit --limit to return every remaining match.
@@ -350,11 +350,12 @@ Times accept integer epoch milliseconds or YYYY-MM-DDTHH:mm:ss with Z or a
 numeric offset such as +01:00. Optional fractional seconds have 1 to 3 digits.
 Both bounds are inclusive. --until must be at or after --since.
 
---follow prints only activity committed after it starts, oldest first, and the
-filters apply to it. It ends on Ctrl-C, once its output is closed, and with an
-error when the database schema changes, including a restore, migration or
-reindex, or when its file is replaced or removed.
---follow cannot be used with --limit or --starting-after.
+--follow prints the activity committed after it starts, oldest first, and the
+filters apply to it. With --starting-after, it first prints the matches committed
+after that event, then keeps following. It ends on Ctrl-C, once its output is
+closed, and with an error when the database schema changes, including a restore,
+migration or reindex, or when its file is replaced or removed.
+--follow cannot be used with --limit.
 
 Use activity view <activity-id> for complete recorded changes.
 With --json, return an array of full activity records. --with-matches adds an
@@ -375,7 +376,8 @@ Examples:
   zinn activity list --task APP-2 --changed-text draft --json --with-matches
   zinn activity list --task APP-2
   zinn activity list --task APP-2 --show-deleted
-  zinn activity list --follow --changed column=Review`,
+  zinn activity list --follow --changed column=Review
+  zinn activity list --follow --starting-after 019abcdf-1234-7abc-8def-0123456789ab`,
   },
   wait: {
     summary: "Wait until matching activity is committed, print it and exit.",

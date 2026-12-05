@@ -74,24 +74,21 @@ test("generated syntax keeps braces for literal words; a required choice of flag
   );
 });
 
-test("overlapping follow exclusions preserve pagination in a separate usage form", () => {
+test("activity list usage excludes --limit from --follow and lets either take --starting-after", () => {
   const input = routes.activity.list.input;
   const forms = generateInputUsage(input);
-  const listing = forms.filter((form) => !form.includes("--follow"));
-  const following = forms.filter((form) => form.includes("--follow"));
-  expect(listing).toHaveLength(1);
-  expect(listing[0]).toContain("[--limit <n>] [--starting-after <id>]");
-  expect(following).toHaveLength(1);
-  expect(following[0]).not.toContain("--limit");
-  expect(following[0]).not.toContain("--starting-after");
-  expect(following[0]).not.toContain("[--follow]");
+  expect(forms).toHaveLength(1);
+  expect(forms[0]).toContain("[--follow|--limit <n>] [--starting-after <id>]");
 
-  for (const pagination of ["limit", "starting-after"]) {
-    const supplied = getOptionInputs({ follow: true, [pagination]: "value" });
-    expect(input.constraints.some((constraint) => violatesConstraint(constraint, supplied))).toBe(true);
+  const followingWithLimit = getOptionInputs({ follow: true, limit: "1" });
+  expect(input.constraints.some((constraint) => violatesConstraint(constraint, followingWithLimit))).toBe(true);
+  // ZINN-679
+  for (const supplied of [
+    getOptionInputs({ limit: "1", "starting-after": "value" }),
+    getOptionInputs({ follow: true, "starting-after": "value" }),
+  ]) {
+    expect(input.constraints.some((constraint) => violatesConstraint(constraint, supplied))).toBe(false);
   }
-  const listingInputs = getOptionInputs({ limit: "1", "starting-after": "value" });
-  expect(input.constraints.some((constraint) => violatesConstraint(constraint, listingInputs))).toBe(false);
 });
 
 test("every declared singular option rejects repetition before storage access", async () => {
