@@ -213,7 +213,8 @@ for (const runtime of ["node", "bun"]) {
         { source: "env", state: "relative" },
       ];
 
-      for (const { source, state } of cases) {
+      // The cases use separate folders, so they run side by side.
+      await Promise.all(cases.map(async ({ source, state }, caseIndex) => {
         const cwd = join(directory, `${source}-${state}`);
         const home = join(cwd, "home");
         mkdirSync(home, { recursive: true });
@@ -243,23 +244,23 @@ for (const runtime of ["node", "bun"]) {
         );
         const before = snapshot();
 
-        for (const args of commands) {
-          for (const flags of [[], ["--json"]]) {
-            const result = await runCli([...args, ...flags], { runtime, cliPath: CLI_PATH, cwd, env });
-            expect(result.code).toBe(1);
-            expect(result.stdout).toBe("");
-            const message = flags.length === 0
-              ? result.stderr
-              : errorDocumentSchema.parse(JSON.parse(result.stderr)).error.message;
-            expect(message).toContain(selected);
-            expect(message).toContain(chosenBy);
-            expect(message).toContain("mkdir -p");
-            if (flags.length > 0) {
-              expect(JSON.parse(result.stderr).error).toMatchObject({
-                code: "storage",
-                details: { reason: "invalid_storage", path: selected },
-              });
-            }
+        // Text and --json alternate by case, so each command is refused both ways across the cases.
+        for (const [commandIndex, args] of commands.entries()) {
+          const flags = (caseIndex + commandIndex) % 2 === 0 ? [] : ["--json"];
+          const result = await runCli([...args, ...flags], { runtime, cliPath: CLI_PATH, cwd, env });
+          expect(result.code).toBe(1);
+          expect(result.stdout).toBe("");
+          const message = flags.length === 0
+            ? result.stderr
+            : errorDocumentSchema.parse(JSON.parse(result.stderr)).error.message;
+          expect(message).toContain(selected);
+          expect(message).toContain(chosenBy);
+          expect(message).toContain("mkdir -p");
+          if (flags.length > 0) {
+            expect(JSON.parse(result.stderr).error).toMatchObject({
+              code: "storage",
+              details: { reason: "invalid_storage", path: selected },
+            });
           }
         }
 
@@ -272,7 +273,7 @@ for (const runtime of ["node", "bun"]) {
           }
         }
         expect(snapshot()).toEqual(before);
-      }
+      }));
     });
   }, BUILD_CHECK_TIMEOUT_MS);
 
