@@ -101,9 +101,9 @@ export const CATEGORY_TASKS = [
   catRow(21, 'Cancelled', 'cancelled'),
 ]
 
-/** The `views` block of `zinn capabilities --json` at 0.47.0-dev. scripts/claude-code-sync.test.ts holds it to the CLI's own. */
+/** The `views` block of `zinn capabilities --json`, held to the CLI's own by scripts/claude-code-sync.test.ts. */
 export const VIEWS = {
-  version: '1.0',
+  version: '1.1',
   taskDetail: {
     sections: [
       {
@@ -137,6 +137,11 @@ export const VIEWS = {
           {
             role: 'claim',
             rank: 1
+          },
+          {
+            role: 'claimSession',
+            rank: 3,
+            label: "Holder's session"
           },
           {
             role: 'labels',

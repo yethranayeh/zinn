@@ -6,7 +6,7 @@ import { bold, dim, runZinn, runZinnInTerminal, taskViewContent, withIsolatedZin
 
 test("task view exposes stored timestamps after its content and history, using local UTC offsets", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const run = (...args: Array<string>) => runZinn(args, dir, { TZ: "Europe/Berlin" });
+    const run = (...args: Array<string>) => runZinn(args, dir, { TZ: "Europe/Berlin", ZINN_SESSION_ID: "session-time" });
     expect((await run("project", "create", "TIME")).code).toBe(0);
     expect((await run("label", "create", "timing")).code).toBe(0);
     const created = await run(
@@ -30,11 +30,13 @@ test("task view exposes stored timestamps after its content and history, using l
     const sections = views.taskDetail.sections;
     const times = sections.find((section) => section.id === "times")!;
     const taskRow = sections.find((section) => section.id === "task")!;
+    const claimSessionLabel = taskRow.items.find((item) => item.role === "claimSession")!.label!;
     // An active task's row has no status cell.
     const rowCells = {
       key: "TIME-1", column: "Backlog", priority: "High", title: "Timestamped",
-      due: expect.stringMatching(/^Due /), claim: expect.stringMatching(/^Claimed by /), labels: "timing",
-    };
+      due: expect.stringMatching(/^Due /), claim: expect.stringMatching(/^Claimed by /),
+      claimSession: `${claimSessionLabel}: session-time`, labels: "timing",
+    } satisfies Record<string, string | RegExp>;
     const timestampValues = { createdAt: "2026-01-15 11:07 +01:00", updatedAt: "2026-07-15 11:42 +02:00" };
 
     for (const history of [[], ["--history"]]) {
@@ -83,6 +85,46 @@ test("task view exposes stored timestamps after its content and history, using l
     expect(changed.updated_at).toBeGreaterThan(updatedAt);
     expect(withTestDb(dir, (db) => db.query("SELECT updated_at FROM task WHERE number = 1").get()))
       .toEqual({ updated_at: changed.updated_at });
+  });
+});
+
+test("task view shows the claim holder's session or thread only when the claim recorded one", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    const run = (...args: Array<string>) => runZinn(args, dir);
+    expect((await run("project", "create", "APP")).code).toBe(0);
+    for (const title of ["Agent", "Thread", "Person", "Unclaimed"]) {
+      expect((await run("task", "create", "APP", "--title", title)).code).toBe(0);
+    }
+    const discovery = await run("capabilities", "--json");
+    const taskItems = (JSON.parse(discovery.stdout) as Capabilities).views.taskDetail.sections.find(
+      (section) => section.id === "task",
+    )!.items!;
+    const claimSessionLabel = taskItems.find((item) => item.role === "claimSession")!.label!;
+
+    const sessionClaim = await runZinn(["task", "claim", "APP-1", "--lease", "1h"], dir, {
+      AI_AGENT: "worker", ZINN_SESSION_ID: "ses_worker",
+    });
+    expect(sessionClaim.code, sessionClaim.stderr).toBe(0);
+    const threadClaim = await runZinn(["task", "claim", "APP-2", "--lease", "1h"], dir, {
+      AI_AGENT: "worker", ZINN_THREAD_ID: "thread_worker",
+    });
+    expect(threadClaim.code, threadClaim.stderr).toBe(0);
+    expect((await run("task", "claim", "APP-3", "--lease", "1h")).code).toBe(0);
+
+    expect((await run("task", "view", "APP-1")).stdout).toContain(`${claimSessionLabel}: ses_worker`);
+    expect((await run("task", "view", "APP-2")).stdout).toContain(`${claimSessionLabel}: thread_worker`);
+    expect((await run("task", "view", "APP-3")).stdout).not.toContain(claimSessionLabel);
+    expect((await run("task", "view", "APP-4")).stdout).not.toContain(claimSessionLabel);
+    expect((await run("task", "list", "APP")).stdout).not.toContain("ses_worker");
+
+    const twoHoursAgo = Date.now() - 2 * 60 * 60 * 1000;
+    withTestDb(dir, (db) => {
+      db.run(
+        "UPDATE task_claim SET claimed_at = ?, renewed_at = ?, worked_at = ? WHERE actor_session_id = ?",
+        [twoHoursAgo, twoHoursAgo, twoHoursAgo, "ses_worker"],
+      );
+    });
+    expect((await run("task", "view", "APP-1")).stdout).toContain(`${claimSessionLabel}: ses_worker`);
   });
 });
 

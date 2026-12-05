@@ -1,5 +1,12 @@
+/** Task item naming the claim holder's recorded session or thread */
+export const claimSessionItem = {
+  role: "claimSession",
+  rank: 3,
+  label: "Holder's session",
+} as const;
+
 export const views = {
-  version: "1.0",
+  version: "1.1",
   taskDetail: {
     sections: [
       {
@@ -13,6 +20,7 @@ export const views = {
           { role: "title", rank: 0 },
           { role: "due", rank: 2 },
           { role: "claim", rank: 1 },
+          claimSessionItem,
           { role: "labels", rank: 1 },
         ],
       },

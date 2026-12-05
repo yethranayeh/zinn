@@ -883,7 +883,9 @@ Show a task with its description, relations, comments, and creation and update t
 A section is shown when the task has that content. The description prints in full, keeping its line breaks.
 Task update time advances for edits, label attachment changes, moves, reorders, archiving and unarchiving.
 With --json, created_at and updated_at are stored epoch milliseconds.
-A claim shows with its holder and when its lease ends, also once it expired.
+Displays a claim along with its holder, any recorded session or thread,
+and its lease expiration (even after it expires).
+
 Use --history to include this task's recorded activity, newest first, including reorders and comment changes.
 Use activity view <activity-id> for full recorded changes. Text times are local with a UTC offset.
 With --history --json, the activity field contains full activity records, or [] when none are recorded.

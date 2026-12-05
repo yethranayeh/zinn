@@ -32,7 +32,7 @@ test("the emitted contract covers every route and finite result, including itsel
     directory: join(root, "discovery"), env, expected: manifest,
   });
   expect(actual.views).toEqual({
-    version: "1.0",
+    version: "1.1",
     taskDetail: {
       sections: [
         {
@@ -45,6 +45,7 @@ test("the emitted contract covers every route and finite result, including itsel
             { role: "title", rank: 0 },
             { role: "due", rank: 2 },
             { role: "claim", rank: 1 },
+            { role: "claimSession", rank: 3, label: "Holder's session" },
             { role: "labels", rank: 1 },
           ],
         },

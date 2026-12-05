@@ -7,7 +7,7 @@ import type { TerminalProps } from "./color.js";
 
 import { label, task } from "@zinn-dev/core";
 
-import { views } from "../views.js";
+import { claimSessionItem, views } from "../views.js";
 import { columnNameCell, columnPlacement, createColumnBoard } from "./column-presentation.js";
 import { labelNameCell } from "./label-presentation.js";
 import { formatCell, formatCellSeparator, formatRows } from "./row-layout.js";
@@ -169,6 +169,8 @@ export function formatTaskList(
     labelColorsByName?: ReadonlyMap<string, string>;
     /** Shows an expired claim too, and when each claim's lease ends */
     showsClaimDetail?: boolean;
+    /** Displays the claim holder's recorded session or thread following the claim */
+    showsClaimSession?: boolean;
     resumedExpiredClaim?: boolean;
   } = {},
 ) {
@@ -193,6 +195,11 @@ export function formatTaskList(
       const claimText = showsClaim
         ? `${formatCellSeparator()}${formatClaim(claim, showsClaimDetail, options.resumedExpiredClaim)}`
         : "";
+      const claimSessionId = claim?.actor_session_id ?? claim?.actor_thread_id ?? null;
+      const claimSessionText =
+        showsClaim && options.showsClaimSession === true && claimSessionId !== null
+          ? `${formatCellSeparator()}${claimSessionItem.label}: ${claimSessionId}`
+          : "";
       const excerpts = presentedTask.matches?.map(formatTaskSearchExcerpt).join("") ?? "";
 
       return [
@@ -200,7 +207,9 @@ export function formatTaskList(
         ...statusCells,
         columnNameCell(presentedTask.column, presentedTask.column_category),
         taskPriorityCell(presentedTask.priority, options.showsFullPriority ?? false),
-        { text: `${presentedTask.title}${deadline}${claimText}${labels}${excerpts}` },
+        {
+          text: `${presentedTask.title}${deadline}${claimText}${claimSessionText}${labels}${excerpts}`,
+        },
       ];
     }),
   );
@@ -241,6 +250,7 @@ export function formatTaskDetail(
             showsStatus: presentedTask.status === "Archived",
             showsFullPriority: true,
             showsClaimDetail: true,
+            showsClaimSession: true,
             labelColorsByName: options.labelColorsByName,
           }),
         ];
