@@ -13,6 +13,8 @@ import {
 import { availableParallelism, constants, loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
 
+import ts from "typescript";
+
 // More CLI subprocesses at once make the timeout measure queueing instead of test work.
 const MAX_CONCURRENT_TESTS = 4;
 // Tests that start several CLI subprocesses need more than Bun's 5 second default.
@@ -26,6 +28,10 @@ const LOCK_FILE = "full-run.lock";
 const LOCK_POLL_INTERVAL_MS = 500;
 // Below this many failures, mostly timeouts can still be real hangs worth reading one by one.
 const MIN_FAILURES_FOR_LOAD_HINT = 3;
+// A passed test that used more than this share of its time limit is listed: CI runners can take about twice as long as a local run.
+const NEAR_TIMEOUT_SHARE = 0.5;
+// Shorter passed tests are not checked against their limit, so a run reads only the source of its slower tests.
+const MIN_CHECKED_SECONDS = 1;
 const RUN_ID_PATTERN = /^\d{8}-\d{6}-\d+$/;
 const TEMP_ROOT_PREFIX = "zinn-tests-";
 // bun test flags whose value can follow as a separate argument, so that argument is not a path filter.
@@ -56,6 +62,8 @@ export type FailedTest = {
   timedOut: boolean;
 };
 export type RunResults = { passed: number; failed: Array<FailedTest> };
+type TestCase = FailedTest & { outcome: "passed" | "failed" | "skipped" };
+export type SlowTest = { file: string; line?: number; name: string; seconds: number; limitSeconds: number };
 type LockHolder = { pid: number; runId: string; startedAt: string; command: string };
 type TestSelection = { arguments: Array<string>; wholeFile?: string };
 
@@ -139,9 +147,9 @@ function readAttributes(text: string) {
   return attributes;
 }
 
-/** Reads passed and failed tests from Bun's JUnit report. Skipped and filtered-out tests count as neither. */
-export function readJunit(xml: string): RunResults {
-  const results: RunResults = { passed: 0, failed: [] };
+/** Reads every test case in Bun's JUnit report with its outcome. */
+export function readTestCases(xml: string) {
+  const cases: Array<TestCase> = [];
   let current:
     | { attributes: Record<string, string>; failed: boolean; timedOut: boolean; skipped: boolean }
     | undefined;
@@ -150,17 +158,20 @@ export function readJunit(xml: string): RunResults {
     if (current === undefined) {
       return;
     }
+    let outcome: TestCase["outcome"] = "passed";
     if (current.failed) {
-      results.failed.push({
-        file: current.attributes.file ?? "",
-        line: current.attributes.line === undefined ? undefined : Number(current.attributes.line),
-        name: current.attributes.name ?? "",
-        seconds: Number(current.attributes.time ?? 0),
-        timedOut: current.timedOut,
-      });
-    } else if (!current.skipped) {
-      results.passed++;
+      outcome = "failed";
+    } else if (current.skipped) {
+      outcome = "skipped";
     }
+    cases.push({
+      file: current.attributes.file ?? "",
+      line: current.attributes.line === undefined ? undefined : Number(current.attributes.line),
+      name: current.attributes.name ?? "",
+      seconds: Number(current.attributes.time ?? 0),
+      timedOut: current.timedOut,
+      outcome,
+    });
     current = undefined;
   };
 
@@ -194,7 +205,109 @@ export function readJunit(xml: string): RunResults {
     current.timedOut ||= readAttributes(attributeText!).type === "TimeoutError";
   }
 
-  return results;
+  return cases;
+}
+
+/** Reads passed and failed tests from Bun's JUnit report. Skipped and filtered-out tests count as neither. */
+export function readJunit(xml: string): RunResults {
+  const cases = readTestCases(xml);
+  return {
+    passed: cases.filter((test) => test.outcome === "passed").length,
+    failed: cases
+      .filter((test) => test.outcome === "failed")
+      .map(({ file, line, name, seconds, timedOut }) => ({ file, line, name, seconds, timedOut })),
+  };
+}
+
+/** The run's default test timeout: the last --timeout given to bun test, else the suite's. */
+export function readDefaultTimeout(bunArguments: ReadonlyArray<string>) {
+  let timeoutMs = TEST_TIMEOUT_MS;
+  for (const [index, argument] of bunArguments.entries()) {
+    if (argument === "--timeout" && index + 1 < bunArguments.length) {
+      timeoutMs = Number(bunArguments[index + 1]);
+    } else if (argument.startsWith("--timeout=")) {
+      timeoutMs = Number(argument.slice("--timeout=".length));
+    }
+  }
+  return timeoutMs;
+}
+
+function rootName(expression: ts.Expression) {
+  let current = expression;
+  while (ts.isCallExpression(current) || ts.isPropertyAccessExpression(current)) {
+    current = current.expression;
+  }
+  return ts.isIdentifier(current) ? current.text : undefined;
+}
+
+/**
+ * The timeouts that test calls in a source file pass as their third argument, by the line each call starts on.
+ * A timeout is a number or a constant the file declares as one.
+ */
+export function readTestTimeouts(source: string) {
+  const file = ts.createSourceFile("test.ts", source, ts.ScriptTarget.Latest, true);
+  const constants = new Map<string, number>();
+  const calls: Array<{ line: number; timeout: ts.Expression }> = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+      const isConstant = (ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const) !== 0;
+      if (isConstant && ts.isNumericLiteral(node.initializer)) {
+        constants.set(node.name.text, Number(node.initializer.text));
+      }
+    }
+    const isTestCall =
+      ts.isCallExpression(node) && node.arguments.length >= 3 && ["test", "it"].includes(rootName(node.expression) ?? "");
+    if (isTestCall) {
+      const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
+      calls.push({ line, timeout: node.arguments[2]! });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+
+  const millisecondsOf = (timeout: ts.Expression) => {
+    if (ts.isNumericLiteral(timeout)) {
+      return Number(timeout.text);
+    }
+    if (ts.isIdentifier(timeout)) {
+      return constants.get(timeout.text);
+    }
+    return undefined;
+  };
+  const timeouts = new Map<number, number>();
+  for (const { line, timeout } of calls) {
+    const milliseconds = millisecondsOf(timeout);
+    if (milliseconds !== undefined) {
+      timeouts.set(line, milliseconds);
+    }
+  }
+  return timeouts;
+}
+
+/** Passed tests that used more than half their time limit: their own timeout, else the run's default. Closest to their limit first. */
+export function findNearTimeouts(
+  cases: Array<TestCase>,
+  defaultTimeoutMs: number,
+  readSource: (file: string) => string,
+) {
+  const timeoutsByFile = new Map<string, Map<number, number>>();
+  const slow: Array<SlowTest> = [];
+  for (const test of cases) {
+    if (test.outcome !== "passed" || test.seconds < MIN_CHECKED_SECONDS) {
+      continue;
+    }
+    let timeouts = timeoutsByFile.get(test.file);
+    if (timeouts === undefined) {
+      timeouts = readTestTimeouts(readSource(test.file));
+      timeoutsByFile.set(test.file, timeouts);
+    }
+    const limitMs = (test.line === undefined ? undefined : timeouts.get(test.line)) ?? defaultTimeoutMs;
+    if (test.seconds * 1000 > limitMs * NEAR_TIMEOUT_SHARE) {
+      const { file, line, name, seconds } = test;
+      slow.push({ file, line, name, seconds, limitSeconds: limitMs / 1000 });
+    }
+  }
+  return slow.sort((first, second) => second.seconds / second.limitSeconds - first.seconds / first.limitSeconds);
 }
 
 function escapeRegExp(text: string) {
@@ -357,6 +470,7 @@ type Summary = {
   loadAtEnd: number;
   resultsPath: string;
   wholeFileRetries?: Array<string>;
+  nearTimeouts?: Array<SlowTest>;
   /** The "n/total" of a sharded run, which covers only part of the suite. */
   shard?: string;
 };
@@ -405,6 +519,18 @@ export function formatSummary(summary: Summary) {
     lines.push(`${run} passed: ${results.passed} tests.`);
   }
 
+  const nearTimeouts = summary.nearTimeouts ?? [];
+  if (nearTimeouts.length > 0) {
+    lines.push(
+      "These tests passed but took more than half their time limit. A slower machine, such as a CI runner, can time them out:",
+    );
+    for (const test of nearTimeouts) {
+      const limit = Number(test.limitSeconds.toFixed(2));
+      lines.push(
+        `  ${test.seconds.toFixed(1)} s of ${limit} s  ${test.file}${test.line ? `:${test.line}` : ""}  ${test.name}`,
+      );
+    }
+  }
   for (const file of summary.wholeFileRetries ?? []) {
     lines.push(`Retried the whole file because a failure had no test name or source line: ${file}`);
   }
@@ -575,9 +701,16 @@ async function main() {
     }
   }
 
+  const junit = existsSync(junitPath) ? readFileSync(junitPath, "utf8") : undefined;
   const summaryText = formatSummary({
     runId,
-    results: existsSync(junitPath) ? readJunit(readFileSync(junitPath, "utf8")) : undefined,
+    results: junit === undefined ? undefined : readJunit(junit),
+    nearTimeouts:
+      junit === undefined
+        ? undefined
+        : findNearTimeouts(readTestCases(junit), readDefaultTimeout(bunArguments), (file) =>
+            readFileSync(join(repositoryDirectory, file), "utf8"),
+          ),
     exitCode,
     signal,
     command,

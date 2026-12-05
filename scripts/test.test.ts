@@ -5,9 +5,12 @@ import { join } from "node:path";
 import { TEST_ENVIRONMENT } from "./test-isolation.ts";
 import {
   acquireFullRunLock,
+  findNearTimeouts,
   formatSummary,
   readArguments,
+  readDefaultTimeout,
   readJunit,
+  readTestTimeouts,
   releaseFullRunLock,
   removeStaleTempRoots,
   runsToRemove,
@@ -157,6 +160,83 @@ test("Bun's JUnit report yields failed tests with location and timeout, and pass
     { file: "sample.test.ts", line: 4, name: "compares (strings)", timedOut: false },
     { file: "sample.test.ts", line: 5, name: "waits too long", timedOut: true },
   ]);
+}));
+
+test("a test call's timeout is its third argument, as a number or a constant the file declares", () => {
+  const source = `import { test } from "bun:test";
+const CASE_TIMEOUT_MS = 15_000;
+test("own number", async () => {}, 2_000);
+test("own constant", async () => {}, CASE_TIMEOUT_MS);
+test.each([1, 2])("each %d", async () => {}, 4_000);
+test.serial("serial", async () => {}, 5_000);
+test("default", async () => {});
+`;
+
+  expect([...readTestTimeouts(source)]).toEqual([
+    [3, 2_000],
+    [4, 15_000],
+    [5, 4_000],
+    [6, 5_000],
+  ]);
+});
+
+test("the run's default timeout is the last --timeout given, else the suite's", () => {
+  expect(readDefaultTimeout([])).toBe(30_000);
+  expect(readDefaultTimeout(["--timeout", "120000"])).toBe(120_000);
+  expect(readDefaultTimeout(["--timeout=1000", "./a.test.ts", "--timeout=5000"])).toBe(5_000);
+});
+
+test("passed tests over half their own or the default limit are listed, closest to the limit first", () => {
+  const source = `import { test } from "bun:test";
+const OWN_TIMEOUT_MS = 15_000;
+test("own limit, near", async () => {}, 2_000);
+test("own limit, far", async () => {}, OWN_TIMEOUT_MS);
+test("default limit, near", async () => {});
+test("default limit, failed", async () => {});
+`;
+  const testCase = (line: number, name: string, seconds: number, outcome: "passed" | "failed") => ({
+    file: "a.test.ts",
+    line,
+    name,
+    seconds,
+    timedOut: false,
+    outcome,
+  });
+  const cases = [
+    testCase(5, "default limit, near", 20, "passed"),
+    testCase(3, "own limit, near", 1.5, "passed"),
+    testCase(4, "own limit, far", 5, "passed"),
+    testCase(6, "default limit, failed", 29, "failed"),
+  ];
+
+  const slow = findNearTimeouts(cases, 30_000, () => source);
+
+  expect(slow.map(({ name, limitSeconds }) => ({ name, limitSeconds }))).toEqual([
+    { name: "own limit, near", limitSeconds: 2 },
+    { name: "default limit, near", limitSeconds: 30 },
+  ]);
+});
+
+test("the summary lists a passed test that took over half its limit", withDirectory((directory) => {
+  writeFileSync(
+    join(directory, "slow.test.ts"),
+    `import { test } from "bun:test";
+test("sleeps past half its limit", async () => { await Bun.sleep(1_200); });
+test("returns at once", () => {});
+`,
+  );
+
+  const result = Bun.spawnSync([process.execPath, SCRIPT_PATH, "./slow.test.ts", "--timeout=2000"], {
+    cwd: directory,
+    env: TEST_ENVIRONMENT,
+  });
+  const summary = result.stdout.toString();
+
+  expect(result.exitCode).toBe(0);
+  for (const fact of ["slow.test.ts:2", "sleeps past half its limit", "of 2 s"]) {
+    expect(summary).toContain(fact);
+  }
+  expect(summary).not.toContain("returns at once");
 }));
 
 test("a run keeps its results and summary, and --failed reruns only the failed tests", withDirectory((directory) => {
