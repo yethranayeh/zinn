@@ -13,6 +13,7 @@ import { INSPECTOR_VERSION } from "../src/runtime";
 import { EVENTS } from "../src/hooks/observe";
 import { CODEX_CLIENT, MINIMUM_CLI_VERSION } from "../src/shared/cli";
 import { persist, sessionDirectory, type Observation } from "../src/shared/feed";
+import type { StoredActivity } from "../../../packages/core/src/db/activity-insert.ts";
 import { openDatabase } from "../../../packages/core/src/sqlite/bun.ts";
 import { latestVersion, MIGRATIONS } from "../../../packages/core/src/migrations/registry.ts";
 import { actorEnvironmentNames, cliPath, fixture, inspectStore, repository, seedOlderStore, waitFor } from "./helpers";
@@ -828,7 +829,25 @@ else { writeFileSync(${JSON.stringify(started)}, 'started'); setTimeout(() => im
         const result = (await pending).structuredContent as any;
         expect(result).toMatchObject({ kind: "ready", task: standalone });
         expect(performance.now() - began).toBeGreaterThan(delayMs);
-        expect(inspectStore(store)).toEqual(inspectStore(control));
+        const panelState = inspectStore(store);
+        const controlState = inspectStore(control);
+        for (const { snapshot } of [panelState, controlState]) {
+            const activity = snapshot.rows.activity as StoredActivity[];
+            const upgrades = activity.filter(row => row.action === "upgrade");
+            expect(upgrades).toHaveLength(1);
+            const upgrade = upgrades[0]!;
+            const {
+                id: _id, created_at: _createdAt, actor_client: _client, actor_directory: _directory,
+                changes, ...event
+            } = upgrade;
+            const { backup: _backup, ...stableChanges } = JSON.parse(changes!);
+            expect(stableChanges).toMatchObject({
+                previous_version: before.snapshot.version,
+                version: latestVersion(MIGRATIONS),
+            });
+            snapshot.rows.activity = activity.map(row => row === upgrade ? { ...event, changes: stableChanges } : row);
+        }
+        expect(panelState).toEqual(controlState);
         expect(readdirSync(join(store, "backups"))).toHaveLength(1);
         expect(readdirSync(join(control, "backups"))).toHaveLength(1);
     } finally {
