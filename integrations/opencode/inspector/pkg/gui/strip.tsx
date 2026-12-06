@@ -5,6 +5,7 @@ import type { KeyNode, StripNode } from "./dom.ts";
 
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 
+import { CARD_CSS, CardBody, MONO } from "./card.tsx";
 import {
   closeOnViewportChange,
   isTransparent,
@@ -13,7 +14,7 @@ import {
   viewportHeight,
   viewportWidth,
 } from "./dom.ts";
-import { ageOf, oldestFirst, SOURCE_WORD } from "./keys.ts";
+import { oldestFirst } from "./keys.ts";
 import { ZINN_WORDMARK } from "./wordmark.ts";
 
 /**
@@ -33,7 +34,6 @@ const STRIP_FRESH = 104;
 const STRIP_SPACER = 16;
 const STRIP_HATCH_INK = "10%";
 const STRIP_RULE = "color-mix(in srgb, currentColor 17%, transparent)";
-const MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
 
 const CARD_WIDTH_MAX = 352;
 const CARD_MARGIN = 8;
@@ -82,47 +82,6 @@ const KEY_CELL: JSX.CSSProperties = {
   "white-space": "nowrap",
 };
 
-const CARD_HEAD: JSX.CSSProperties = {
-  display: "flex",
-  "align-items": "baseline",
-  gap: "8px",
-  "margin-bottom": "6px",
-};
-const CARD_KEY: JSX.CSSProperties = {
-  "font-family": MONO,
-  "font-size": "12px",
-  "font-weight": 600,
-  "font-variant-numeric": "tabular-nums",
-};
-const CARD_META: JSX.CSSProperties = {
-  "font-style": "normal",
-  opacity: 0.65,
-  "white-space": "nowrap",
-};
-const CARD_ROWS: JSX.CSSProperties = {
-  display: "grid",
-  "grid-template-columns": "max-content minmax(0, 1fr)",
-  "column-gap": "10px",
-  "row-gap": "2px",
-  "align-items": "start",
-};
-const CARD_LABEL: JSX.CSSProperties = {
-  ...STRIP_LABEL,
-  "font-size": "9px",
-  "font-style": "normal",
-};
-const CARD_VALUE: JSX.CSSProperties = {
-  "min-width": "0",
-  overflow: "hidden",
-  "text-overflow": "ellipsis",
-};
-const CARD_TITLE: JSX.CSSProperties = {
-  ...CARD_VALUE,
-  display: "-webkit-box",
-  "-webkit-line-clamp": "2",
-  "-webkit-box-orient": "vertical",
-};
-
 /**
  * The elastic cell between the counts and the stamp. It is hatched rather than
  * blank so a missing render and an intentional seam do not look the same.
@@ -149,18 +108,6 @@ const STRIP_CSS = `
 [data-zinn-key] { opacity: 0.72; transition: none; }
 [data-zinn-key]:hover { opacity: 1; }
 [data-zinn-key]:focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
-[data-zinn-card] {
-  position: fixed;
-  pointer-events: none;
-  z-index: 2147483647;
-  border: 1px solid ${STRIP_RULE};
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 11px;
-  line-height: 1.45;
-  color: inherit;
-  text-align: left;
-}
 `;
 
 const countInk = (category: string) => {
@@ -396,6 +343,7 @@ export function BoardStrip(props: {
     >
       <style>
         {HATCH_CSS}
+        {CARD_CSS}
         {STRIP_CSS}
       </style>
 
@@ -568,39 +516,12 @@ export function BoardStrip(props: {
 
           return (
             <div id="zinn-hover-card" data-zinn-card="" role="tooltip" style={cardStyle(open())}>
-              <div style={CARD_HEAD}>
-                <b style={CARD_KEY}>{open().key}</b>
-                <Show when={task()?.priority}>
-                  {(priority: Accessor<string>) => <i style={CARD_META}>{priority()}</i>}
-                </Show>
-                <Show when={task()?.column}>
-                  {(column: Accessor<string>) => <i style={CARD_META}>{column()}</i>}
-                </Show>
-                <span
-                  data-zinn-hatch=""
-                  style={
-                    {
-                      flex: "1 1 8px",
-                      height: "6px",
-                      "--zinn-hatch-ink": STRIP_HATCH_INK,
-                    } as JSX.CSSProperties
-                  }
-                />
-                <Show when={entry()?.at}>
-                  {(at: Accessor<string>) => <i style={CARD_META}>{ageOf(at())}</i>}
-                </Show>
-              </div>
-
-              <div style={CARD_ROWS}>
-                <span style={CARD_LABEL}>Task</span>
-                <span style={CARD_TITLE}>{task()?.title ?? "not on the board"}</span>
-                <span style={CARD_LABEL}>Touched</span>
-                <span style={CARD_VALUE}>{ageOf(entry()?.at ?? "")}</span>
-                <span style={CARD_LABEL}>Why</span>
-                <span style={CARD_VALUE}>
-                  {SOURCE_WORD[entry()?.source ?? ""] ?? entry()?.source ?? ""}
-                </span>
-              </div>
+              <CardBody
+                cardKey={open().key}
+                task={task()}
+                entry={entry()}
+                source={entry()?.source ?? ""}
+              />
             </div>
           );
         }}
