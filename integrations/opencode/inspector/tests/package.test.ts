@@ -22,13 +22,15 @@ test("the packed inspector ships without OpenTUI peers and installs independentl
   expect(manifest.exports).toEqual(fixture.manifest.exports);
   expect(manifest.exports["."]).toBe("./dist/index.js");
   expect(manifest.exports["./tui"]).toBe("./dist/tui.js");
+  expect(manifest.exports["./rpc"]).toBe("./dist/rpc.js");
   expect(manifest.exports["./gui-experimental"]).toBe("./dist/gui-experimental.cjs");
   expect(existsSync(join(consumer.installed, "dist/index.js"))).toBe(true);
   expect(existsSync(join(consumer.installed, "dist/tui.js"))).toBe(true);
+  expect(existsSync(join(consumer.installed, "dist/rpc.js"))).toBe(true);
   expect(existsSync(join(consumer.installed, "dist/gui-experimental.cjs"))).toBe(true);
   const gui = readFileSync(join(consumer.installed, "dist/gui-experimental.cjs"), "utf8");
   expect(gui.length).toBeGreaterThan(0);
-  expect(gui).toContain("zinn.board");
+  expect(gui).toContain("zinn.snapshot");
   expect(existsSync(join(consumer.installed, "pkg/tui.tsx"))).toBe(false);
   expect(manifest.dependencies).toBeUndefined();
   expect(manifest.peerDependencies["@opencode/plugin"]).toBe(">=2.3.2 <3");

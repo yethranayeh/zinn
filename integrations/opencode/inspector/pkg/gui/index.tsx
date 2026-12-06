@@ -1,14 +1,13 @@
 /** @jsxImportSource solid-js */
-import type { BoardSummary } from "./ipc.ts";
+import type { BoardSummary } from "../rpc.ts";
 import type { Settings } from "./prefs.ts";
 
 import { Plugin, SettingsPage, Slot } from "@opencode/plugin/gui";
 import { createSignal } from "solid-js";
 
-import { Board } from "./ipc.ts";
+import { ZinnSnapshot } from "../rpc.ts";
 import { SettingsView } from "./settings.tsx";
 import { BoardStrip } from "./strip.tsx";
-import { parseBoard, resolveZinn, runZinn, summarize } from "./zinn.ts";
 import { DEFAULT_SETTINGS, Prefs, REFRESH_CHOICES } from "./prefs.ts";
 import { createBoardRefresh } from "./refresh.ts";
 
@@ -32,13 +31,19 @@ export default Plugin.define({
       const target = directory();
 
       try {
-        const raw = await ctx.main(Board).read([target]);
+        const snapshot = await ctx.client.rpc(ZinnSnapshot).snapshot({ directory: target });
         if (request !== generation) {
           return;
         }
 
-        setSummary(JSON.parse(raw) as BoardSummary);
-        setError("");
+        if (snapshot.readAt > 0) {
+          setSummary({
+            total: snapshot.total,
+            columns: snapshot.columns,
+            readAt: snapshot.readAt,
+          });
+        }
+        setError(snapshot.error);
       } catch (cause) {
         if (request !== generation) {
           return;
@@ -147,16 +152,5 @@ export default Plugin.define({
       board.stop();
       if (syncTimer !== undefined) clearInterval(syncTimer);
     };
-  },
-
-  main(ctx) {
-    const zinn = resolveZinn();
-    ctx.provide(Board, {
-      async read(parts) {
-        const directory = parts[0] ?? "";
-        const raw = await runZinn(zinn, ["task", "list", "--json"], directory);
-        return JSON.stringify(summarize(parseBoard(raw), Date.now()));
-      },
-    });
   },
 });

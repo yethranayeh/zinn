@@ -2,7 +2,6 @@ import type {
   Ctx,
   Loaded,
   Relation,
-  TaskClaim,
   TaskComment,
   TaskDetail,
   TaskSummary,
@@ -12,39 +11,30 @@ import { appendFileSync } from "node:fs";
 import { createSignal } from "solid-js";
 import packageJson from "../package.json" with { type: "json" };
 
+import {
+  asFiniteNumber,
+  asString,
+  asStringArray,
+  errorText,
+  isRecord,
+  parseClaim,
+} from "./parse.ts";
+
+export {
+  asFiniteNumber,
+  asString,
+  asStringArray,
+  errorText,
+  isRecord,
+  parseClaim,
+} from "./parse.ts";
+
 type BunProc = Bun.Subprocess<"ignore", "pipe", "pipe">;
 /** Child environment overrides. A null removes the variable from the child. */
 export type ChildEnvironment = Record<string, string | null>;
 
 const INSPECTOR_CLIENT = `zinn-opencode:inspector/${packageJson.version}`;
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-export function asString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
-export function asStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  const out: string[] = [];
-  for (const item of value) {
-    if (typeof item === "string") {
-      out.push(item);
-    }
-  }
-  return out;
-}
-export function asFiniteNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-export function errorText(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return String(error);
-}
 export function log(_ctx: Ctx, message: string, extra?: Record<string, unknown>): void {
   const path = process.env.ZINN_INSPECTOR_LOG;
   if (!path) {
@@ -193,64 +183,6 @@ export async function runZinn(
     clearTimeout(timer);
   }
 }
-export function parseClaim(value: unknown): TaskClaim | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  const state = asString(value["state"]);
-  if (state !== "live" && state !== "expired") {
-    return null;
-  }
-
-  return {
-    state,
-    sessionId: asString(value["actor_session_id"]) ?? null,
-    threadId: asString(value["actor_thread_id"]) ?? null,
-    renewedAt: asFiniteNumber(value["renewed_at"]),
-    leaseMs: asFiniteNumber(value["lease_ms"]),
-    expiresAt: asFiniteNumber(value["expires_at"]),
-  };
-}
-export function parseTaskList(raw: string): Loaded<Map<string, TaskSummary>> {
-  let data: unknown;
-
-  try {
-    data = JSON.parse(raw);
-  } catch (error) {
-    return { ok: false, error: `bad zinn json: ${errorText(error)}` };
-  }
-
-  if (!Array.isArray(data)) {
-    return { ok: false, error: "unexpected zinn task list shape" };
-  }
-
-  const map = new Map<string, TaskSummary>();
-  for (const item of data) {
-    if (!isRecord(item)) {
-      continue;
-    }
-    const key = asString(item["key"]);
-    const title = asString(item["title"]);
-    if (!key || !title) {
-      continue;
-    }
-    map.set(key, {
-      key,
-      title,
-      status: asString(item["status"]) ?? "",
-      column: asString(item["column"]) ?? "",
-      columnCategory: asString(item["column_category"]) ?? null,
-      priority: asString(item["priority"]) ?? null,
-      labels: asStringArray(item["labels"]),
-      claim: parseClaim(item["claim"]),
-    });
-  }
-  return { ok: true, value: map };
-}
-export function activeTaskMap(tasks: ReadonlyMap<string, TaskSummary>): Map<string, TaskSummary> {
-  return new Map([...tasks].filter(([, task]) => task.status === "Active"));
-}
 export const LABEL_HEX = {
   red: "#cd3131",
   green: "#0dbc79",
@@ -386,26 +318,44 @@ export function parseTaskDetail(raw: string): Loaded<TaskDetail> {
     },
   };
 }
-export let keyMapCache: Promise<Loaded<Map<string, TaskSummary>>> | undefined;
-export let keyMapInflight: Promise<Loaded<Map<string, TaskSummary>>> | undefined;
-export function loadKeyMap(): Promise<Loaded<Map<string, TaskSummary>>> {
-  if (!keyMapCache) {
-    void loadLabelColors();
-    const pending = runZinn(["task", "list", "--all", "--json"]).then((result) => {
-      if (!result.ok) {
-        return result;
-      }
-      return parseTaskList(result.value);
-    });
-    keyMapCache = pending;
-    keyMapInflight = pending;
-    void pending.then(() => {
-      if (keyMapInflight === pending) {
-        keyMapInflight = undefined;
-      }
-    });
+export type BoardRead = {
+  map: Map<string, TaskSummary> | undefined;
+  readAt: number;
+  error: string;
+};
+/** The session's directory, then this plugin's, then the default location. */
+export function sessionDirectory(ctx: Ctx, sessionID: string): string {
+  return (
+    ctx.data.session.get(sessionID)?.location.directory ??
+    ctx.location?.directory ??
+    ctx.data.location.default().directory
+  );
+}
+export async function loadKeyMap(
+  ctx: Ctx,
+  sessionID: string,
+  force = false,
+): Promise<BoardRead> {
+  void loadLabelColors();
+  const directory = sessionDirectory(ctx, sessionID);
+  if (!directory) {
+    return { map: undefined, readAt: 0, error: "no Zinn directory for this session" };
   }
-  return keyMapCache;
+  try {
+    // Loaded here so modules that only use local CLI reads need no RPC peer at import time.
+    const { ZinnSnapshot, taskMap } = await import("./rpc.js");
+    const snapshot = await ctx.client.rpc(ZinnSnapshot).snapshot({ directory, force });
+    if (snapshot.readAt > 0) {
+      return {
+        map: taskMap(snapshot.tasks),
+        readAt: snapshot.readAt,
+        error: snapshot.error,
+      };
+    }
+    return { map: undefined, readAt: 0, error: snapshot.error || "no board snapshot" };
+  } catch (error) {
+    return { map: undefined, readAt: 0, error: errorText(error) };
+  }
 }
 export const LABEL_TTL_MS = 5 * 60 * 1000;
 export let labelColorsCache: Promise<void> | undefined;
@@ -437,16 +387,15 @@ export function loadLabelColors(force = false): Promise<void> {
   labelColorsCache = pending;
   return pending;
 }
-export function refreshKeyMap(forceLabels = false): Promise<Loaded<Map<string, TaskSummary>>> {
+export function refreshKeyMap(
+  ctx: Ctx,
+  sessionID: string,
+  forceLabels = false,
+  force = false,
+): Promise<BoardRead> {
   void loadLabelColors(forceLabels);
-  if (keyMapInflight) {
-    keyMapCache = keyMapInflight;
-    return keyMapInflight;
-  }
-  keyMapCache = undefined;
-  return loadKeyMap();
+  return loadKeyMap(ctx, sessionID, force);
 }
-export const BOARD_TTL_MS = 60 * 1000;
 export function shouldReadBoard(input: {
   force: boolean;
   zinnTotal: number;

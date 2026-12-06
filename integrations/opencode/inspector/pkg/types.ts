@@ -1,25 +1,10 @@
 import type { Plugin } from "@opencode/plugin/tui";
+import type { TaskClaim as RpcTaskClaim, TaskEntry } from "./rpc.ts";
 import type { Views } from "./views.ts";
 
 export type Ctx = Plugin.Context;
-export type TaskClaim = {
-  state: "live" | "expired";
-  sessionId: string | null;
-  threadId: string | null;
-  renewedAt: number | null;
-  leaseMs: number | null;
-  expiresAt: number | null;
-};
-export type TaskSummary = {
-  key: string;
-  title: string;
-  status: string;
-  column: string;
-  columnCategory: string | null;
-  priority: string | null;
-  labels: string[];
-  claim: TaskClaim | null;
-};
+export type TaskClaim = RpcTaskClaim;
+export type TaskSummary = TaskEntry;
 export type Relation = {
   type: string;
   /** Null for a symmetric relation. */

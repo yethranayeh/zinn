@@ -47,8 +47,6 @@ import {
 } from "./options.ts";
 import { inspectorTheme } from "./theme.ts";
 import {
-  BOARD_TTL_MS,
-  activeTaskMap,
   errorText,
   flaggedFor,
   loadKeyMap,
@@ -56,6 +54,8 @@ import {
   refreshKeyMap,
   shouldReadBoard,
 } from "./data.ts";
+import type { BoardRead } from "./data.ts";
+import { BOARD_TTL_MS, activeTaskMap } from "./rpc.ts";
 
 // Re-render the mark's expiry while the panel is idle.
 const MARK_CLOCK_INTERVAL_MS = 30 * 1000;
@@ -75,6 +75,7 @@ export function Sidebar(props: {
     return loaded.ok ? activeTaskMap(loaded.value) : undefined;
   });
   const [loading, setLoading] = createSignal(true);
+  const [boardError, setBoardError] = createSignal("");
   const [probeDue, setProbeDue] = createSignal(0);
   let alive = true;
   let probeCycle = 0;
@@ -88,38 +89,47 @@ export function Sidebar(props: {
   const renewedLocally = new Map<string, number>();
   const stoppedClaims = new Set<string>();
 
-  const apply = (result: Loaded<Map<string, TaskSummary>>, reason: string, force: boolean) => {
+  const apply = (reading: BoardRead, reason: string, force: boolean) => {
     if (!alive) {
       return;
     }
 
-    if (result.ok) {
-      log(props.ctx, "board keys loaded", { reason, keys: result.value.size });
+    if (reading.map) {
+      log(props.ctx, "board keys loaded", {
+        reason,
+        keys: reading.map.size,
+        readAt: reading.readAt,
+      });
     } else {
-      log(props.ctx, "board keys failed", { reason, error: result.error });
+      log(props.ctx, "board keys failed", { reason, error: reading.error });
     }
 
     // One update, so a new key set and a due probe round start together.
     batch(() => {
-      setMap(result);
       setLoading(false);
-      if (result.ok) {
-        const now = Date.now();
-        const zinnCommands = untrack(() => scan().zinnCommands);
-        lastBoardReadAt = now;
-        lastBoardReadZinn = zinnCommands;
-        if (
-          shouldProbe({
-            force,
-            zinnCommands,
-            lastProbeZinn,
-            msSinceProbe: now - lastProbeAt,
-          })
-        ) {
-          lastProbeAt = now;
-          lastProbeZinn = zinnCommands;
-          setProbeDue((n) => n + 1);
-        }
+      if (!reading.map) {
+        setMap({ ok: false, error: reading.error });
+        setBoardError("");
+        return;
+      }
+
+      setMap({ ok: true, value: reading.map });
+      setBoardError(reading.error);
+      const now = Date.now();
+      const zinnCommands = untrack(() => scan().zinnCommands);
+      lastBoardReadAt = reading.readAt;
+      lastBoardReadZinn = zinnCommands;
+      if (
+        shouldProbe({
+          force,
+          zinnCommands,
+          lastProbeZinn,
+          msSinceProbe: now - lastProbeAt,
+        })
+      ) {
+        lastProbeAt = now;
+        lastProbeZinn = zinnCommands;
+        setProbeDue((n) => n + 1);
       }
     });
   };
@@ -152,7 +162,8 @@ export function Sidebar(props: {
 
       const zinnTotal = untrack(() => scan().zinnCommands);
       const msSinceRead = Date.now() - lastBoardReadAt;
-      const force = reason !== "turn ended";
+      // A command since the last read must not be served from a pre-command snapshot.
+      const force = reason === "header click" || zinnTotal !== lastBoardReadZinn;
       if (
         !shouldReadBoard({
           force,
@@ -173,7 +184,7 @@ export function Sidebar(props: {
         }
         return;
       }
-      const result = await refreshKeyMap(forceLabels);
+      const result = await refreshKeyMap(props.ctx, props.sessionID, forceLabels, force);
       apply(result, reason, force);
     })().finally(() => {
       if (refreshInflight === run) {
@@ -234,8 +245,8 @@ export function Sidebar(props: {
       }
       lastIdleID = newestIdleID(props.ctx.data.session.message.list(props.sessionID));
       setBaselineReady(true);
-      const result = await loadKeyMap();
-      apply(result, "mount", true);
+      const result = await loadKeyMap(props.ctx, props.sessionID);
+      apply(result, "mount", false);
     })();
   });
 
@@ -458,7 +469,7 @@ export function Sidebar(props: {
         key: mention.key,
         title: summary?.title ?? "",
         priority,
-        labels,
+        labels: [...labels],
         column,
         category,
         glyph: isCreated ? "+" : columnGlyph(column, category, summary?.status ?? "Active"),
@@ -553,7 +564,10 @@ export function Sidebar(props: {
       return undefined;
     }
     const loaded = map();
-    return loaded.ok ? undefined : loaded.error;
+    if (!loaded.ok) {
+      return loaded.error;
+    }
+    return boardError() || undefined;
   });
   const sectionHasRows = () => knownRows().length + unknownRows().length > 0;
   const knownKeys = () => scan().known.map((mention) => mention.key);

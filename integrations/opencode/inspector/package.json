@@ -26,6 +26,7 @@
 	"homepage": "https://zinn.sh/integrations/opencode/inspector",
 	"exports": {
 		".": "./dist/index.js",
+		"./rpc": "./dist/rpc.js",
 		"./tui": "./dist/tui.js",
 		"./gui-experimental": "./dist/gui-experimental.cjs"
 	},

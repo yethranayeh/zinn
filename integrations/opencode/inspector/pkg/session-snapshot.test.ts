@@ -31,6 +31,10 @@ function scanOf(known: Scan["known"]): Scan {
 
 const sessionRoute = () => ({ type: "session" as const, sessionID: "ses_open" });
 
+function readOf(map: Map<string, TaskSummary> | undefined, error = "") {
+  return { map, readAt: map ? 1 : 0, error };
+}
+
 test("a route without a session does not read the board", async () => {
   let boardReads = 0;
   const result = await loadSessionSnapshot({
@@ -40,7 +44,7 @@ test("a route without a session does not read the board", async () => {
     },
     loadBoard: async () => {
       boardReads += 1;
-      return { ok: true, value: new Map() };
+      return readOf(new Map());
     },
     scan: () => scanOf([]),
     log: () => {},
@@ -50,12 +54,12 @@ test("a route without a session does not read the board", async () => {
   expect(boardReads).toBe(0);
 });
 
-test("a failed board read returns the error without scanning", async () => {
+test("a board read without a map returns the error without scanning", async () => {
   let scans = 0;
   const result = await loadSessionSnapshot({
     currentRoute: sessionRoute,
     syncMessages: async () => {},
-    loadBoard: async () => ({ ok: false, error: "zinn task list failed" }),
+    loadBoard: async () => readOf(undefined, "zinn task list failed"),
     scan: () => {
       scans += 1;
       return scanOf([]);
@@ -77,13 +81,17 @@ test("a successful read carries the board, known mentions and their counts", asy
     { key: "PKG-2", count: 1 },
   ];
   let synced = "";
+  let boardFor = "";
   let scanned = "";
   const result = await loadSessionSnapshot({
     currentRoute: sessionRoute,
     syncMessages: async (sessionID) => {
       synced = sessionID;
     },
-    loadBoard: async () => ({ ok: true, value: map }),
+    loadBoard: async (sessionID) => {
+      boardFor = sessionID;
+      return readOf(map);
+    },
     scan: (sessionID) => {
       scanned = sessionID;
       return scanOf(known);
@@ -96,6 +104,7 @@ test("a successful read carries the board, known mentions and their counts", asy
     return;
   }
   expect(synced).toBe("ses_open");
+  expect(boardFor).toBe("ses_open");
   expect(scanned).toBe("ses_open");
   expect(result.snapshot.sessionID).toBe("ses_open");
   expect(result.snapshot.map).toBe(map);
@@ -107,6 +116,23 @@ test("a successful read carries the board, known mentions and their counts", asy
   ]);
 });
 
+test("a read with a map and an error proceeds with the map", async () => {
+  const map = new Map([["PKG-1", task("PKG-1", "Active")]]);
+  const result = await loadSessionSnapshot({
+    currentRoute: sessionRoute,
+    syncMessages: async () => {},
+    loadBoard: async () => readOf(map, "the last read failed"),
+    scan: () => scanOf([{ key: "PKG-1", count: 1 }]),
+    log: () => {},
+  });
+
+  expect(result.kind).toBe("ready");
+  if (result.kind !== "ready") {
+    return;
+  }
+  expect(result.snapshot.map).toBe(map);
+});
+
 test("a failed message sync continues with the cached messages", async () => {
   const logs: string[] = [];
   const result = await loadSessionSnapshot({
@@ -114,7 +140,7 @@ test("a failed message sync continues with the cached messages", async () => {
     syncMessages: async () => {
       throw new Error("offline");
     },
-    loadBoard: async () => ({ ok: true, value: new Map() }),
+    loadBoard: async () => readOf(new Map()),
     scan: () => scanOf([{ key: "PKG-9", count: 1 }]),
     log: (message) => {
       logs.push(message);

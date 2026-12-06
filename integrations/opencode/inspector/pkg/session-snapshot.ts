@@ -1,6 +1,8 @@
-import type { Ctx, Loaded, Mention, Scan, TaskSummary } from "./types.ts";
+import type { Ctx, Mention, Scan, TaskSummary } from "./types.ts";
 
-import { activeTaskMap, errorText, loadKeyMap, log } from "./data.ts";
+import { activeTaskMap } from "./rpc.ts";
+import { errorText, loadKeyMap, log } from "./data.ts";
+import type { BoardRead } from "./data.ts";
 import { mentionCounts, scanSession } from "./scan.ts";
 
 export type SessionSnapshot = {
@@ -28,7 +30,7 @@ type CurrentRoute = ReturnType<Ctx["ui"]["router"]["current"]>;
 export type SessionSnapshotSource = {
   currentRoute: () => CurrentRoute;
   syncMessages: (sessionID: string) => Promise<void>;
-  loadBoard: () => Promise<Loaded<Map<string, TaskSummary>>>;
+  loadBoard: (sessionID: string) => Promise<BoardRead>;
   scan: (sessionID: string, map: Map<string, TaskSummary>) => Scan;
   log: (message: string, extra?: Record<string, unknown>) => void;
 };
@@ -37,7 +39,7 @@ export function sessionSnapshotSource(ctx: Ctx): SessionSnapshotSource {
   return {
     currentRoute: () => ctx.ui.router.current(),
     syncMessages: (sessionID) => ctx.data.session.message.sync(sessionID),
-    loadBoard: loadKeyMap,
+    loadBoard: (sessionID) => loadKeyMap(ctx, sessionID),
     scan: (sessionID, map) => scanSession(ctx, sessionID, map),
     log: (message, extra) => log(ctx, message, extra),
   };
@@ -59,18 +61,18 @@ export async function loadSessionSnapshot(
     source.log("message sync failed", { reason: "command", error: errorText(error) });
   }
 
-  const loaded = await source.loadBoard();
-  if (!loaded.ok) {
-    return { kind: "error", error: loaded.error };
+  const reading = await source.loadBoard(sessionID);
+  if (!reading.map) {
+    return { kind: "error", error: reading.error };
   }
 
-  const scan = source.scan(sessionID, loaded.value);
+  const scan = source.scan(sessionID, reading.map);
   return {
     kind: "ready",
     snapshot: {
       sessionID,
-      map: loaded.value,
-      activeMap: activeTaskMap(loaded.value),
+      map: reading.map,
+      activeMap: activeTaskMap(reading.map),
       known: scan.known,
       counts: mentionCounts(scan.known),
     },

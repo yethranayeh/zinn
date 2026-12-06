@@ -1,6 +1,6 @@
 /** @jsxImportSource solid-js */
 import type { Accessor, JSX } from "solid-js";
-import type { BoardSummary } from "./ipc.ts";
+import type { BoardSummary } from "../rpc.ts";
 
 import { For, Show } from "solid-js";
 

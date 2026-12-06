@@ -133,8 +133,12 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
           await until(() => pickers().length === 1, () => `Board picker did not open without the sidebar: ${output.slice(-1000)}`);
           const boardPicker = pickers()[0]!;
           assert.equal(JSON.parse(boardPicker.slice(boardPicker.indexOf("{"))).options, 3, "Board picker included archived tasks");
+          // The board picker may be served from the plugin server's fresh cache, so it makes no read or one read.
           const taskListCalls = readFileSync(calls, "utf8").split("\n").filter((line) => line.startsWith("task list"));
-          assert.deepEqual(taskListCalls, ["task list --all --json"], "The board picker did not read the board through the CLI");
+          assert.ok(taskListCalls.length <= 1, `Board picker read the board more than once: ${taskListCalls.join(" | ")}`);
+          for (const call of taskListCalls) {
+            assert.equal(call, "task list --all --json", "The board picker read the board outside the plugin server");
+          }
           tui.terminal!.write("\x1b");
           await Bun.sleep(250);
           tui.terminal!.write("\x10");
@@ -167,6 +171,13 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
           await Bun.sleep(250);
         } else {
           await until(() => readFileSync(log, "utf8").includes("board keys loaded") && output.includes("ZINN"), () => `Inspector did not render: ${readFileSync(log, "utf8")} ${output.slice(-2000)}`);
+          const taskListCount = () => readFileSync(calls, "utf8").split("\n").filter((line) => line.startsWith("task list")).length;
+          if (mode === "install") {
+            // The first launch reads the board once at mount, then leaves it to the plugin server's cache.
+            await until(() => taskListCount() === 1, () => `The sidebar did not read the board once at mount: ${readFileSync(calls, "utf8")}`);
+            await Bun.sleep(1_500);
+            assert.equal(taskListCount(), 1, "The sidebar re-read the board while idle");
+          }
           const diagnostics = readFileSync(log, "utf8");
           const expectedArtifact = mode === "update" ? "updated inspector artifact" : "plugin options";
           assert.ok(diagnostics.includes(expectedArtifact), "Expected package content did not load");
@@ -191,7 +202,6 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
           const activityCalls = readFileSync(calls, "utf8").split("\n").filter((line) => line.startsWith("activity list"));
           assert.ok(activityCalls.length > 0, "The mount made no activity read");
           assert.equal(new Set(activityCalls).size, activityCalls.length, `The mount repeated an activity read: ${activityCalls.join(" | ")}`);
-          const taskListCount = () => readFileSync(calls, "utf8").split("\n").filter((line) => line.startsWith("task list")).length;
           const taskListsBeforePicker = taskListCount();
           tui.terminal!.write("/zinn");
           await Bun.sleep(250);
@@ -274,10 +284,10 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
     run([process.execPath, currentCLI, "task", "claim", "PKG-2", "--lease", "1h"], app, { ...env, ZINN_SESSION_ID: other.id });
     const listed = await waitForPlugin("zinn");
     assert.equal(listed.state.status, "active");
-    assert.deepEqual(listed.features, { server: true, tui: true, gui: true });
+    assert.deepEqual(listed.features, { server: true, tui: true, rpc: true, gui: true });
     const guiResponse = await request(`/api/plugin/gui?id=zinn&directory=${encodeURIComponent(app)}`);
     const bundle = guiResponse.data ?? guiResponse;
-    assert.ok(bundle.code.includes("zinn.board"), "GUI bundle did not contain the board IPC");
+    assert.ok(bundle.code.includes("zinn.snapshot"), "GUI bundle did not contain the board RPC");
     assert.deepEqual(bundle.options, { rows: 2, current: "glyph" });
     await launch([{ package: fixture.extracted, options: { rows: 2, current: "glyph" } }], "hidden");
     await launch([{ package: updated.extracted, options: { rows: 2, current: "glyph" } }], "update");
