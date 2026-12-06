@@ -47,7 +47,20 @@ test("a CLI type inferred from a zod schema prints its fields", () => {
 });
 
 test("props read the same with single or double quotes, across lines", () => {
-  const expected = { from: "packages/core/index.ts", names: ["TaskBlame"], title: "Task blame result shape", asWritten: undefined };
-  expect(typeShapeProps(`<TypeShape from="packages/core/index.ts" names={["TaskBlame"]} title="Task blame result shape" />`)).toEqual(expected);
-  expect(typeShapeProps(`<TypeShape\n\tfrom='packages/core/index.ts'\n\tnames={["TaskBlame"]}\n\ttitle='Task blame result shape'\n/>`)).toEqual(expected);
+  const expected = {
+    from: "packages/core/index.ts",
+    names: ["TaskBlame"],
+    title: "Task blame result shape",
+    asWritten: undefined,
+  };
+  expect(
+    typeShapeProps(
+      `<TypeShape from="packages/core/index.ts" names={["TaskBlame"]} title="Task blame result shape" />`,
+    ),
+  ).toEqual(expected);
+  expect(
+    typeShapeProps(
+      `<TypeShape\n\tfrom='packages/core/index.ts'\n\tnames={["TaskBlame"]}\n\ttitle='Task blame result shape'\n/>`,
+    ),
+  ).toEqual(expected);
 });

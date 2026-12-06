@@ -36,10 +36,7 @@ import {
   type InstallInfo,
 } from "./setup.ts";
 import { formatTimingTable } from "./report.ts";
-import {
-  readLoadAverages,
-  readNodeVersion,
-} from "./system.ts";
+import { readLoadAverages, readNodeVersion } from "./system.ts";
 
 type FileEntry = {
   path: string;
@@ -381,11 +378,7 @@ async function runDisk(options: {
   console.log(`Results: ${recordDirectory}`);
 }
 
-async function runHyperfine(
-  runner: Runner,
-  args: readonly string[],
-  cwd: string,
-): Promise<void> {
+async function runHyperfine(runner: Runner, args: readonly string[], cwd: string): Promise<void> {
   // Streamed, so each command's result reaches the terminal or session log as hyperfine prints it.
   const result = await runner.spawn(args, {
     cwd,

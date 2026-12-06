@@ -14,151 +14,221 @@ import {
   withTestDb,
 } from "../test-helpers";
 
-test.serial("NO_COLOR turns color off in a terminal, so text output reads as it does when piped", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    await runZinn(["project", "create", "PLAIN"], dir);
-    await runZinn(["task", "create", "PLAIN", "--title", "waiting"], dir);
-    await runZinn(["label", "create", "bug", "--color", "red", "--description", "Broken"], dir);
+test.serial(
+  "NO_COLOR turns color off in a terminal, so text output reads as it does when piped",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      await runZinn(["project", "create", "PLAIN"], dir);
+      await runZinn(["task", "create", "PLAIN", "--title", "waiting"], dir);
+      await runZinn(["label", "create", "bug", "--color", "red", "--description", "Broken"], dir);
 
-    const noColor = { NO_COLOR: "1" };
-    expect((await runZinnInTerminal(["task", "list", "PLAIN"], dir, noColor)).output).toBe(
-      "PLAIN-1 | Backlog | - | waiting\n",
-    );
-    expect((await runZinnInTerminal(["label", "list"], dir, noColor)).output).toBe(
-      "bug | red | Broken\n",
-    );
+      const noColor = { NO_COLOR: "1" };
+      expect((await runZinnInTerminal(["task", "list", "PLAIN"], dir, noColor)).output).toBe(
+        "PLAIN-1 | Backlog | - | waiting\n",
+      );
+      expect((await runZinnInTerminal(["label", "list"], dir, noColor)).output).toBe(
+        "bug | red | Broken\n",
+      );
 
-    // An empty NO_COLOR counts as unset.
-    expect((await runZinnInTerminal(["label", "list"], dir, { NO_COLOR: "" })).output).toBe(
-      `\x1b[31mbug\x1b[39m${DIM_SEPARATOR}Broken\n`,
-    );
-  });
-});
+      // An empty NO_COLOR counts as unset.
+      expect((await runZinnInTerminal(["label", "list"], dir, { NO_COLOR: "" })).output).toBe(
+        `\x1b[31mbug\x1b[39m${DIM_SEPARATOR}Broken\n`,
+      );
+    });
+  },
+);
 
-test.serial("FORCE_COLOR colors piped output and wins over NO_COLOR, while FORCE_COLOR=0 turns color off", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    await runZinn(["project", "create", "FORCE"], dir);
-    await runZinn(["task", "create", "FORCE", "--title", "waiting"], dir);
-    await runZinn(["label", "create", "bug", "--color", "red", "--description", "Broken"], dir);
+test.serial(
+  "FORCE_COLOR colors piped output and wins over NO_COLOR, while FORCE_COLOR=0 turns color off",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      await runZinn(["project", "create", "FORCE"], dir);
+      await runZinn(["task", "create", "FORCE", "--title", "waiting"], dir);
+      await runZinn(["label", "create", "bug", "--color", "red", "--description", "Broken"], dir);
 
-    const coloredLabel = `\x1b[31mbug\x1b[39m${DIM_SEPARATOR}Broken\n`;
-    expect((await runZinn(["task", "list", "FORCE"], dir, { FORCE_COLOR: "1" })).stdout).toBe(
-      `FORCE-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}waiting\n`,
-    );
-    expect((await runZinn(["label", "list"], dir, { FORCE_COLOR: "1", NO_COLOR: "1" })).stdout).toBe(coloredLabel);
+      const coloredLabel = `\x1b[31mbug\x1b[39m${DIM_SEPARATOR}Broken\n`;
+      expect((await runZinn(["task", "list", "FORCE"], dir, { FORCE_COLOR: "1" })).stdout).toBe(
+        `FORCE-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}waiting\n`,
+      );
+      expect(
+        (await runZinn(["label", "list"], dir, { FORCE_COLOR: "1", NO_COLOR: "1" })).stdout,
+      ).toBe(coloredLabel);
 
-    // Any non-empty value other than 0 forces color; an empty FORCE_COLOR counts as unset.
-    expect((await runZinn(["label", "list"], dir, { FORCE_COLOR: "true" })).stdout).toBe(coloredLabel);
-    expect((await runZinn(["label", "list"], dir, { FORCE_COLOR: "" })).stdout).toBe("bug | red | Broken\n");
-    expect((await runZinnInTerminal(["label", "list"], dir, { FORCE_COLOR: "0" })).output).toBe(
-      "bug | red | Broken\n",
-    );
-  });
-});
+      // Any non-empty value other than 0 forces color; an empty FORCE_COLOR counts as unset.
+      expect((await runZinn(["label", "list"], dir, { FORCE_COLOR: "true" })).stdout).toBe(
+        coloredLabel,
+      );
+      expect((await runZinn(["label", "list"], dir, { FORCE_COLOR: "" })).stdout).toBe(
+        "bug | red | Broken\n",
+      );
+      expect((await runZinnInTerminal(["label", "list"], dir, { FORCE_COLOR: "0" })).output).toBe(
+        "bug | red | Broken\n",
+      );
+    });
+  },
+);
 
-test.serial("Zinn's color policy controls rendering even when Node's environment rules differ", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    await runZinn(["label", "create", "bug", "--color", "red"], dir);
-    const environments = [
-      { values: { FORCE_COLOR: "banana" }, pipeHasColor: true },
-      { values: { FORCE_COLOR: "banana", NO_COLOR: "1" }, pipeHasColor: true },
-      { values: { NODE_DISABLE_COLORS: "1" }, pipeHasColor: false },
-      { values: { TERM: "dumb" }, pipeHasColor: false },
-    ];
+test.serial(
+  "Zinn's color policy controls rendering even when Node's environment rules differ",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      await runZinn(["label", "create", "bug", "--color", "red"], dir);
+      const environments = [
+        { values: { FORCE_COLOR: "banana" }, pipeHasColor: true },
+        { values: { FORCE_COLOR: "banana", NO_COLOR: "1" }, pipeHasColor: true },
+        { values: { NODE_DISABLE_COLORS: "1" }, pipeHasColor: false },
+        { values: { TERM: "dumb" }, pipeHasColor: false },
+      ];
 
-    for (const { values, pipeHasColor } of environments) {
-      const env = { FORCE_COLOR: "", NO_COLOR: "", NODE_DISABLE_COLORS: "", TERM: "xterm-256color", ...values };
-      const piped = await runZinn(["label", "list"], dir, env);
-      expect(piped.code).toBe(0);
-      expect(piped.stdout.includes("\x1b[31m")).toBe(pipeHasColor);
-      expect(piped.stdout.includes("red")).toBe(!pipeHasColor);
+      for (const { values, pipeHasColor } of environments) {
+        const env = {
+          FORCE_COLOR: "",
+          NO_COLOR: "",
+          NODE_DISABLE_COLORS: "",
+          TERM: "xterm-256color",
+          ...values,
+        };
+        const piped = await runZinn(["label", "list"], dir, env);
+        expect(piped.code).toBe(0);
+        expect(piped.stdout.includes("\x1b[31m")).toBe(pipeHasColor);
+        expect(piped.stdout.includes("red")).toBe(!pipeHasColor);
 
-      const terminal = await runZinnInTerminal(["label", "list"], dir, env);
-      expect(terminal.code).toBe(0);
-      expect(terminal.output).toContain("\x1b[31mbug\x1b[39m");
-      expect(terminal.output).not.toContain("red");
+        const terminal = await runZinnInTerminal(["label", "list"], dir, env);
+        expect(terminal.code).toBe(0);
+        expect(terminal.output).toContain("\x1b[31mbug\x1b[39m");
+        expect(terminal.output).not.toContain("red");
 
-      const json = await runZinn(["label", "list", "--json"], dir, env);
-      expect(json.code).toBe(0);
-      expect(json.stdout).not.toContain("\x1b");
-      expect(JSON.parse(json.stdout)).toEqual([{ id: expect.any(String), name: "bug", color: "red", description: null }]);
-    }
-  });
-});
+        const json = await runZinn(["label", "list", "--json"], dir, env);
+        expect(json.code).toBe(0);
+        expect(json.stdout).not.toContain("\x1b");
+        expect(JSON.parse(json.stdout)).toEqual([
+          { id: expect.any(String), name: "bug", color: "red", description: null },
+        ]);
+      }
+    });
+  },
+);
 
-test.serial("task rows color each attached label name by its label color, with dimmed separators and unchanged column widths", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    await runZinn(["label", "create", "bug", "--color", "red"], dir);
-    await runZinn(["label", "create", "cli", "--color", "blue"], dir);
-    await runZinn(["label", "create", "docs", "--color", "cyan"], dir);
-    await runZinn(["project", "create", "TAGS", "--name", "Task labels"], dir);
-    await runZinn(
-      ["task", "create", "TAGS", "--title", "Several labels", "--priority", "urgent", "--label", "docs", "--label", "bug", "--label", "cli"],
-      dir,
-    );
-    await runZinn(["task", "create", "TAGS", "--title", "No labels"], dir);
-    await runZinn(["task", "move", "TAGS-2", "Done"], dir);
+test.serial(
+  "task rows color each attached label name by its label color, with dimmed separators and unchanged column widths",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      await runZinn(["label", "create", "bug", "--color", "red"], dir);
+      await runZinn(["label", "create", "cli", "--color", "blue"], dir);
+      await runZinn(["label", "create", "docs", "--color", "cyan"], dir);
+      await runZinn(["project", "create", "TAGS", "--name", "Task labels"], dir);
+      await runZinn(
+        [
+          "task",
+          "create",
+          "TAGS",
+          "--title",
+          "Several labels",
+          "--priority",
+          "urgent",
+          "--label",
+          "docs",
+          "--label",
+          "bug",
+          "--label",
+          "cli",
+        ],
+        dir,
+      );
+      await runZinn(["task", "create", "TAGS", "--title", "No labels"], dir);
+      await runZinn(["task", "move", "TAGS-2", "Done"], dir);
 
-    // Labels are listed by name, and only the names are colored: the ", " joins stay plain, and the " | " before them is dimmed like the others.
-    const coloredLabels = "\x1b[31mbug\x1b[39m, \x1b[34mcli\x1b[39m, \x1b[36mdocs\x1b[39m";
-    const coloredRows = [
-      `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}U${DIM_SEPARATOR}Several labels${DIM_SEPARATOR}${coloredLabels}`,
-      `TAGS-2${DIM_SEPARATOR}\x1b[32m${"Done".padEnd("Backlog".length)}\x1b[39m${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}No labels`,
-      "",
-    ].join("\n");
+      // Labels are listed by name, and only the names are colored: the ", " joins stay plain, and the " | " before them is dimmed like the others.
+      const coloredLabels = "\x1b[31mbug\x1b[39m, \x1b[34mcli\x1b[39m, \x1b[36mdocs\x1b[39m";
+      const coloredRows = [
+        `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}U${DIM_SEPARATOR}Several labels${DIM_SEPARATOR}${coloredLabels}`,
+        `TAGS-2${DIM_SEPARATOR}\x1b[32m${"Done".padEnd("Backlog".length)}\x1b[39m${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}No labels`,
+        "",
+      ].join("\n");
 
-    expect((await runZinnInTerminal(["task", "list", "TAGS"], dir)).output).toBe(coloredRows);
-    expect((await runZinn(["task", "list", "TAGS"], dir, { FORCE_COLOR: "1" })).stdout).toBe(coloredRows);
-    expect((await runZinn(["task", "search", "Several", "TAGS"], dir, { FORCE_COLOR: "1" })).stdout).toStartWith(
-      `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}U${DIM_SEPARATOR}Several labels${DIM_SEPARATOR}${coloredLabels}\n`,
-    );
-    expect((await runZinn(["task", "list", "TAGS", "--all"], dir, { FORCE_COLOR: "1" })).stdout).toContain(
-      `TAGS-1${DIM_SEPARATOR}Active${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}U${DIM_SEPARATOR}Several labels${DIM_SEPARATOR}${coloredLabels}\n`,
-    );
+      expect((await runZinnInTerminal(["task", "list", "TAGS"], dir)).output).toBe(coloredRows);
+      expect((await runZinn(["task", "list", "TAGS"], dir, { FORCE_COLOR: "1" })).stdout).toBe(
+        coloredRows,
+      );
+      expect(
+        (await runZinn(["task", "search", "Several", "TAGS"], dir, { FORCE_COLOR: "1" })).stdout,
+      ).toStartWith(
+        `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}U${DIM_SEPARATOR}Several labels${DIM_SEPARATOR}${coloredLabels}\n`,
+      );
+      expect(
+        (await runZinn(["task", "list", "TAGS", "--all"], dir, { FORCE_COLOR: "1" })).stdout,
+      ).toContain(
+        `TAGS-1${DIM_SEPARATOR}Active${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}U${DIM_SEPARATOR}Several labels${DIM_SEPARATOR}${coloredLabels}\n`,
+      );
 
-    // A label's color applies to every task that has the label.
-    await runZinn(["label", "edit", "bug", "--color", "yellow"], dir);
-    expect((await runZinn(["task", "list", "TAGS"], dir, { FORCE_COLOR: "1" })).stdout).toContain(
-      "\x1b[33mbug\x1b[39m, \x1b[34mcli\x1b[39m",
-    );
-  });
-});
+      // A label's color applies to every task that has the label.
+      await runZinn(["label", "edit", "bug", "--color", "yellow"], dir);
+      expect((await runZinn(["task", "list", "TAGS"], dir, { FORCE_COLOR: "1" })).stdout).toContain(
+        "\x1b[33mbug\x1b[39m, \x1b[34mcli\x1b[39m",
+      );
+    });
+  },
+);
 
-test.serial("label names in task write rows and in task view are colored by their label color", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    await runZinn(["label", "create", "bug", "--color", "red"], dir);
-    await runZinn(["label", "create", "docs", "--color", "cyan"], dir);
-    await runZinn(["project", "create", "TAGS"], dir);
+test.serial(
+  "label names in task write rows and in task view are colored by their label color",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      await runZinn(["label", "create", "bug", "--color", "red"], dir);
+      await runZinn(["label", "create", "docs", "--color", "cyan"], dir);
+      await runZinn(["project", "create", "TAGS"], dir);
 
-    const forceColor = { FORCE_COLOR: "1" };
-    const coloredLabels = "\x1b[31mbug\x1b[39m, \x1b[36mdocs\x1b[39m";
+      const forceColor = { FORCE_COLOR: "1" };
+      const coloredLabels = "\x1b[31mbug\x1b[39m, \x1b[36mdocs\x1b[39m";
 
-    expect(
-      (await runZinn(["task", "create", "TAGS", "--title", "Tagged", "--label", "docs", "--label", "bug"], dir, forceColor)).stdout,
-    ).toBe(`TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Tagged${DIM_SEPARATOR}${coloredLabels}\n`);
-    expect(taskViewContent((await runZinn(["task", "view", "TAGS-1"], dir, forceColor)).stdout)).toBe(
-      `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Tagged${DIM_SEPARATOR}${coloredLabels}\n`,
-    );
-    expect(taskViewContent((await runZinnInTerminal(["task", "view", "TAGS-1"], dir)).output)).toBe(
-      `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Tagged${DIM_SEPARATOR}${coloredLabels}\n`,
-    );
-    expect((await runZinn(["task", "label", "remove", "TAGS-1", "bug"], dir, forceColor)).stdout).toBe(
-      `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Tagged${DIM_SEPARATOR}\x1b[36mdocs\x1b[39m\n`,
-    );
-    expect((await runZinn(["task", "label", "add", "TAGS-1", "bug"], dir, forceColor)).stdout).toBe(
-      `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Tagged${DIM_SEPARATOR}${coloredLabels}\n`,
-    );
-    expect(
-      (await runZinn(["task", "edit", "TAGS-1", "--title", "Retitled"], dir, forceColor)).stdout,
-    ).toBe(`TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Retitled${DIM_SEPARATOR}${coloredLabels}\n`);
-  });
-});
+      expect(
+        (
+          await runZinn(
+            ["task", "create", "TAGS", "--title", "Tagged", "--label", "docs", "--label", "bug"],
+            dir,
+            forceColor,
+          )
+        ).stdout,
+      ).toBe(
+        `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Tagged${DIM_SEPARATOR}${coloredLabels}\n`,
+      );
+      expect(
+        taskViewContent((await runZinn(["task", "view", "TAGS-1"], dir, forceColor)).stdout),
+      ).toBe(
+        `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Tagged${DIM_SEPARATOR}${coloredLabels}\n`,
+      );
+      expect(
+        taskViewContent((await runZinnInTerminal(["task", "view", "TAGS-1"], dir)).output),
+      ).toBe(
+        `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Tagged${DIM_SEPARATOR}${coloredLabels}\n`,
+      );
+      expect(
+        (await runZinn(["task", "label", "remove", "TAGS-1", "bug"], dir, forceColor)).stdout,
+      ).toBe(
+        `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Tagged${DIM_SEPARATOR}\x1b[36mdocs\x1b[39m\n`,
+      );
+      expect(
+        (await runZinn(["task", "label", "add", "TAGS-1", "bug"], dir, forceColor)).stdout,
+      ).toBe(
+        `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Tagged${DIM_SEPARATOR}${coloredLabels}\n`,
+      );
+      expect(
+        (await runZinn(["task", "edit", "TAGS-1", "--title", "Retitled"], dir, forceColor)).stdout,
+      ).toBe(
+        `TAGS-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}Retitled${DIM_SEPARATOR}${coloredLabels}\n`,
+      );
+    });
+  },
+);
 
 test("task rows dim the separators and the empty priority marker, whether or not the task has a priority or labels", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["label", "create", "bug", "--color", "red"], dir);
     await runZinn(["project", "create", "DIM"], dir);
-    await runZinn(["task", "create", "DIM", "--title", "Both", "--priority", "high", "--label", "bug"], dir);
+    await runZinn(
+      ["task", "create", "DIM", "--title", "Both", "--priority", "high", "--label", "bug"],
+      dir,
+    );
     await runZinn(["task", "create", "DIM", "--title", "Priority only", "--priority", "low"], dir);
     await runZinn(["task", "create", "DIM", "--title", "Labels only", "--label", "bug"], dir);
     await runZinn(["task", "create", "DIM", "--title", "Neither"], dir);
@@ -185,10 +255,12 @@ test("task rows dim the separators and the empty priority marker, whether or not
     expect((await runZinn(["task", "list", "DIM"], dir, forceColor)).stdout).toBe(dimmedRows);
     expect((await runZinn(["task", "list", "DIM"], dir)).stdout).toBe(plainRows);
     expect((await runZinn(["task", "list", "DIM"], dir, { NO_COLOR: "1" })).stdout).toBe(plainRows);
-    expect(taskViewContent((await runZinn(["task", "view", "DIM-3"], dir, forceColor)).stdout)).toBe(
-      dimmedRows.split("\n")[2] + "\n",
+    expect(
+      taskViewContent((await runZinn(["task", "view", "DIM-3"], dir, forceColor)).stdout),
+    ).toBe(dimmedRows.split("\n")[2] + "\n");
+    expect(taskViewContent((await runZinn(["task", "view", "DIM-3"], dir)).stdout)).toBe(
+      "DIM-3 | Backlog | - | Labels only | bug\n",
     );
-    expect(taskViewContent((await runZinn(["task", "view", "DIM-3"], dir)).stdout)).toBe("DIM-3 | Backlog | - | Labels only | bug\n");
   });
 });
 
@@ -199,14 +271,35 @@ test("task view bolds its section headings and dims the separators and comment t
     await run({}, "project", "create", "MDR");
     await run({}, "label", "create", "bug", "--color", "red");
     await run({}, "label", "create", "cli", "--color", "blue");
-    await run({}, "task", "create", "MDR", "--title", "Refine the numbers", "--description", "First line.\nSecond line.", "--priority", "high", "--label", "cli", "--label", "bug");
+    await run(
+      {},
+      "task",
+      "create",
+      "MDR",
+      "--title",
+      "Refine the numbers",
+      "--description",
+      "First line.\nSecond line.",
+      "--priority",
+      "high",
+      "--label",
+      "cli",
+      "--label",
+      "bug",
+    );
     await run({}, "task", "create", "MDR", "--title", "Check the totals");
     await run({}, "task", "relation", "create", "MDR-1", "MDR-2", "--type", "dependency");
     await run({}, "task", "comment", "create", "MDR-1", "--text", "Ready for review");
     await run({}, "task", "comment", "create", "MDR-1", "--text", "Line one\nLine two");
     withTestDb(dir, (db) => {
-      db.run("UPDATE comment SET created_at = ?, updated_at = ? WHERE number = 1", [Date.UTC(2026, 8, 25, 17, 42), Date.UTC(2026, 8, 25, 17, 42)]);
-      db.run("UPDATE comment SET created_at = ?, updated_at = ? WHERE number = 2", [Date.UTC(2026, 8, 25, 18, 7), Date.UTC(2026, 8, 25, 18, 7)]);
+      db.run("UPDATE comment SET created_at = ?, updated_at = ? WHERE number = 1", [
+        Date.UTC(2026, 8, 25, 17, 42),
+        Date.UTC(2026, 8, 25, 17, 42),
+      ]);
+      db.run("UPDATE comment SET created_at = ?, updated_at = ? WHERE number = 2", [
+        Date.UTC(2026, 8, 25, 18, 7),
+        Date.UTC(2026, 8, 25, 18, 7),
+      ]);
     });
 
     // Later lines of a comment start under its text, so the indent counts the plain widths of the cells before it.
@@ -250,15 +343,28 @@ test("task view bolds its section headings and dims the separators and comment t
       "",
     ].join("\n");
     expect(taskViewContent((await run({}, "task", "view", "MDR-1")).stdout)).toBe(piped);
-    expect(taskViewContent((await run({ NO_COLOR: "1" }, "task", "view", "MDR-1")).stdout)).toBe(piped);
-    expect((await run({ FORCE_COLOR: "1" }, "task", "view", "MDR-1", "--json")).stdout).not.toContain("\x1b");
+    expect(taskViewContent((await run({ NO_COLOR: "1" }, "task", "view", "MDR-1")).stdout)).toBe(
+      piped,
+    );
+    expect(
+      (await run({ FORCE_COLOR: "1" }, "task", "view", "MDR-1", "--json")).stdout,
+    ).not.toContain("\x1b");
   });
 });
 
 test("project view bolds its section headings, dims the separators and colors column names as task rows do, and project list dims the separator before a preview", async () => {
   await withIsolatedZinnDir(async (dir) => {
     const run = (env: Record<string, string>, ...args: Array<string>) => runZinn(args, dir, env);
-    await run({}, "project", "create", "MDR", "--name", "Macrodata", "--description", "First line.\nSecond line.");
+    await run(
+      {},
+      "project",
+      "create",
+      "MDR",
+      "--name",
+      "Macrodata",
+      "--description",
+      "First line.\nSecond line.",
+    );
     // A name wider than "Archived" gives project view and column list the same name width.
     await run({}, "project", "column", "edit", "MDR", "Doing", "--name", "In Progress");
     await run({}, "task", "create", "MDR", "--title", "Waiting");
@@ -317,9 +423,17 @@ test("project view bolds its section headings, dims the separators and colors co
         "",
       ].join("\n"),
     );
-    expect((await run({}, "project", "list")).stdout).toBe("MDR | Macrodata | 2 active | 1 archived | First line. Second line.\n");
-    expect((await run({ FORCE_COLOR: "1" }, "project", "view", "MDR", "--json")).stdout).not.toContain("\x1b");
-    const columnEnvironments: Array<Record<string, string>> = [{}, { FORCE_COLOR: "1" }, { NO_COLOR: "1" }];
+    expect((await run({}, "project", "list")).stdout).toBe(
+      "MDR | Macrodata | 2 active | 1 archived | First line. Second line.\n",
+    );
+    expect(
+      (await run({ FORCE_COLOR: "1" }, "project", "view", "MDR", "--json")).stdout,
+    ).not.toContain("\x1b");
+    const columnEnvironments: Array<Record<string, string>> = [
+      {},
+      { FORCE_COLOR: "1" },
+      { NO_COLOR: "1" },
+    ];
     for (const env of columnEnvironments) {
       const projectView = (await run(env, "project", "view", "MDR")).stdout;
       const columnList = (await run(env, "project", "column", "list", "MDR")).stdout;
@@ -342,7 +456,10 @@ test("comment lists dim the separators and timestamps, while a single comment ha
     });
 
     const env = { TZ: "Europe/Berlin" };
-    const colored = await runZinn(["task", "comment", "list", "NOTE-1"], dir, { ...env, FORCE_COLOR: "1" });
+    const colored = await runZinn(["task", "comment", "list", "NOTE-1"], dir, {
+      ...env,
+      FORCE_COLOR: "1",
+    });
     expect(colored.stdout).toBe(
       [
         `NOTE-1#1${DIM_SEPARATOR}${dim("2026-09-24 11:05 +02:00")}${DIM_SEPARATOR}First comment`,
@@ -359,92 +476,135 @@ test("comment lists dim the separators and timestamps, while a single comment ha
     );
 
     expect(
-      (await runZinn(["task", "comment", "edit", "NOTE-1#2", "--text", "Edited"], dir, { FORCE_COLOR: "1" })).stdout,
+      (
+        await runZinn(["task", "comment", "edit", "NOTE-1#2", "--text", "Edited"], dir, {
+          FORCE_COLOR: "1",
+        })
+      ).stdout,
     ).toBe(`NOTE-1#2${DIM_SEPARATOR}Edited\n`);
-    expect((await runZinn(["task", "comment", "edit", "NOTE-1#2", "--text", "Edited again"], dir)).stdout).toBe(
-      "NOTE-1#2 | Edited again\n",
-    );
+    expect(
+      (await runZinn(["task", "comment", "edit", "NOTE-1#2", "--text", "Edited again"], dir))
+        .stdout,
+    ).toBe("NOTE-1#2 | Edited again\n");
   });
 });
 
-test.serial("task text output names labels without color words when color is off, and JSON keeps plain label names", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    await runZinn(["label", "create", "bug", "--color", "red"], dir);
-    await runZinn(["label", "create", "docs", "--color", "cyan"], dir);
-    await runZinn(["project", "create", "TAGS"], dir);
-    await runZinn(["task", "create", "TAGS", "--title", "Tagged", "--priority", "urgent", "--label", "docs", "--label", "bug"], dir);
+test.serial(
+  "task text output names labels without color words when color is off, and JSON keeps plain label names",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      await runZinn(["label", "create", "bug", "--color", "red"], dir);
+      await runZinn(["label", "create", "docs", "--color", "cyan"], dir);
+      await runZinn(["project", "create", "TAGS"], dir);
+      await runZinn(
+        [
+          "task",
+          "create",
+          "TAGS",
+          "--title",
+          "Tagged",
+          "--priority",
+          "urgent",
+          "--label",
+          "docs",
+          "--label",
+          "bug",
+        ],
+        dir,
+      );
 
-    const plainRow = "TAGS-1 | Backlog | U | Tagged | bug, docs\n";
-    const detailRow = "TAGS-1 | Backlog | Urgent | Tagged | bug, docs\n";
-    const colorOff = { FORCE_COLOR: "0" };
-    const noColor = { NO_COLOR: "1" };
+      const plainRow = "TAGS-1 | Backlog | U | Tagged | bug, docs\n";
+      const detailRow = "TAGS-1 | Backlog | Urgent | Tagged | bug, docs\n";
+      const colorOff = { FORCE_COLOR: "0" };
+      const noColor = { NO_COLOR: "1" };
 
-    // Piped, with color forced off, and with NO_COLOR in a terminal all read alike, with no color words.
-    expect((await runZinn(["task", "list", "TAGS"], dir)).stdout).toBe(plainRow);
-    expect((await runZinn(["task", "list", "TAGS"], dir, colorOff)).stdout).toBe(plainRow);
-    expect((await runZinnInTerminal(["task", "list", "TAGS"], dir, noColor)).output).toBe(plainRow);
-    expect(taskViewContent((await runZinn(["task", "view", "TAGS-1"], dir)).stdout)).toBe(detailRow);
-    expect(taskViewContent((await runZinn(["task", "view", "TAGS-1"], dir, colorOff)).stdout)).toBe(detailRow);
-    expect(taskViewContent((await runZinnInTerminal(["task", "view", "TAGS-1"], dir, noColor)).output)).toBe(detailRow);
+      // Piped, with color forced off, and with NO_COLOR in a terminal all read alike, with no color words.
+      expect((await runZinn(["task", "list", "TAGS"], dir)).stdout).toBe(plainRow);
+      expect((await runZinn(["task", "list", "TAGS"], dir, colorOff)).stdout).toBe(plainRow);
+      expect((await runZinnInTerminal(["task", "list", "TAGS"], dir, noColor)).output).toBe(
+        plainRow,
+      );
+      expect(taskViewContent((await runZinn(["task", "view", "TAGS-1"], dir)).stdout)).toBe(
+        detailRow,
+      );
+      expect(
+        taskViewContent((await runZinn(["task", "view", "TAGS-1"], dir, colorOff)).stdout),
+      ).toBe(detailRow);
+      expect(
+        taskViewContent((await runZinnInTerminal(["task", "view", "TAGS-1"], dir, noColor)).output),
+      ).toBe(detailRow);
 
-    for (const args of [["task", "list", "TAGS", "--json"], ["task", "view", "TAGS-1", "--json"]]) {
-      for (const env of [{}, { FORCE_COLOR: "1" }] as Array<Record<string, string>>) {
-        const json = (await runZinn(args, dir, env)).stdout;
-        expect(json).not.toContain("\x1b");
-        expect([JSON.parse(json)].flat()[0].labels).toEqual(["bug", "docs"]);
+      for (const args of [
+        ["task", "list", "TAGS", "--json"],
+        ["task", "view", "TAGS-1", "--json"],
+      ]) {
+        for (const env of [{}, { FORCE_COLOR: "1" }] as Array<Record<string, string>>) {
+          const json = (await runZinn(args, dir, env)).stdout;
+          expect(json).not.toContain("\x1b");
+          expect([JSON.parse(json)].flat()[0].labels).toEqual(["bug", "docs"]);
+        }
       }
-    }
-  });
-});
+    });
+  },
+);
 
-test.serial("task move, list and view color workflow column names only in a terminal, while JSON stays raw", async () => {
-  await withIsolatedZinnDir(async (testDir) => {
-    await runZinn(["project", "create", "COLOR", "--name", "Column colors"], testDir);
-    await runZinn(["task", "create", "COLOR", "--title", "waiting"], testDir);
-    await runZinn(["task", "create", "COLOR", "--title", "finished"], testDir);
+test.serial(
+  "task move, list and view color workflow column names only in a terminal, while JSON stays raw",
+  async () => {
+    await withIsolatedZinnDir(async (testDir) => {
+      await runZinn(["project", "create", "COLOR", "--name", "Column colors"], testDir);
+      await runZinn(["task", "create", "COLOR", "--title", "waiting"], testDir);
+      await runZinn(["task", "create", "COLOR", "--title", "finished"], testDir);
 
-    const moved = await runZinnInTerminal(["task", "move", "COLOR-2", "Done"], testDir);
-    expect(moved.code).toBe(0);
-    expect(moved.output).toBe(`COLOR-2${DIM_SEPARATOR}${GREEN_DONE}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}finished\n`);
+      const moved = await runZinnInTerminal(["task", "move", "COLOR-2", "Done"], testDir);
+      expect(moved.code).toBe(0);
+      expect(moved.output).toBe(
+        `COLOR-2${DIM_SEPARATOR}${GREEN_DONE}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}finished\n`,
+      );
 
-    expect((await runZinnInTerminal(["task", "list", "COLOR"], testDir)).output).toBe(
-      [
-        `COLOR-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}waiting`,
-        `COLOR-2${DIM_SEPARATOR}\x1b[32m${"Done".padEnd("Backlog".length)}\x1b[39m${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}finished`,
-        "",
-      ].join("\n"),
-    );
-    expect((await runZinnInTerminal(["task", "view", "COLOR-1"], testDir)).output).toContain(
-      GRAY_BACKLOG,
-    );
-    expect((await runZinnInTerminal(["task", "view", "COLOR-2"], testDir)).output).toContain(
-      GREEN_DONE,
-    );
+      expect((await runZinnInTerminal(["task", "list", "COLOR"], testDir)).output).toBe(
+        [
+          `COLOR-1${DIM_SEPARATOR}${GRAY_BACKLOG}${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}waiting`,
+          `COLOR-2${DIM_SEPARATOR}\x1b[32m${"Done".padEnd("Backlog".length)}\x1b[39m${DIM_SEPARATOR}${DIM_EMPTY_PRIORITY}${DIM_SEPARATOR}finished`,
+          "",
+        ].join("\n"),
+      );
+      expect((await runZinnInTerminal(["task", "view", "COLOR-1"], testDir)).output).toContain(
+        GRAY_BACKLOG,
+      );
+      expect((await runZinnInTerminal(["task", "view", "COLOR-2"], testDir)).output).toContain(
+        GREEN_DONE,
+      );
 
-    // Piped output keeps the same layout without color codes.
-    expect((await runZinn(["task", "list", "COLOR"], testDir)).stdout).toBe(
-      ["COLOR-1 | Backlog | - | waiting", "COLOR-2 | Done    | - | finished", ""].join("\n"),
-    );
-    expect(taskViewContent((await runZinn(["task", "view", "COLOR-2"], testDir)).stdout)).toBe("COLOR-2 | Done | - | finished\n");
-    expect((await runZinn(["task", "move", "COLOR-2", "Done"], testDir)).stdout).toBe(
-      "COLOR-2 | Done | - | finished\n",
-    );
+      // Piped output keeps the same layout without color codes.
+      expect((await runZinn(["task", "list", "COLOR"], testDir)).stdout).toBe(
+        ["COLOR-1 | Backlog | - | waiting", "COLOR-2 | Done    | - | finished", ""].join("\n"),
+      );
+      expect(taskViewContent((await runZinn(["task", "view", "COLOR-2"], testDir)).stdout)).toBe(
+        "COLOR-2 | Done | - | finished\n",
+      );
+      expect((await runZinn(["task", "move", "COLOR-2", "Done"], testDir)).stdout).toBe(
+        "COLOR-2 | Done | - | finished\n",
+      );
 
-    const listedJson = (await runZinn(["task", "list", "COLOR", "--json"], testDir)).stdout;
-    expect(listedJson).not.toContain("\x1b");
-    expect(JSON.parse(listedJson).map((task: { column: string }) => task.column)).toEqual([
-      "Backlog",
-      "Done",
-    ]);
-  });
-});
+      const listedJson = (await runZinn(["task", "list", "COLOR", "--json"], testDir)).stdout;
+      expect(listedJson).not.toContain("\x1b");
+      expect(JSON.parse(listedJson).map((task: { column: string }) => task.column)).toEqual([
+        "Backlog",
+        "Done",
+      ]);
+    });
+  },
+);
 
 test("Unicode characters stay intact at comment, label and project preview cutoffs", async () => {
   await withIsolatedZinnDir(async (directory) => {
     const run = (...args: Array<string>) => runZinn(args, directory);
     expect((await run("project", "create", "NOTE")).code).toBe(0);
     expect((await run("task", "create", "NOTE", "--title", "Commented task")).code).toBe(0);
-    expect((await run("task", "comment", "create", "NOTE-1", "--text", "Initial text")).code).toBe(0);
+    expect((await run("task", "comment", "create", "NOTE-1", "--text", "Initial text")).code).toBe(
+      0,
+    );
     expect((await run("label", "create", "bug")).code).toBe(0);
 
     const cases = [
@@ -476,7 +636,8 @@ test("Unicode characters stay intact at comment, label and project preview cutof
       }
 
       // ? Rows from earlier texts can share this preview, so the check reads the edited row itself.
-      const rowOf = (stdout: string, name: string) => stdout.split("\n").find((line) => line.split(" | ")[0]!.trim() === name);
+      const rowOf = (stdout: string, name: string) =>
+        stdout.split("\n").find((line) => line.split(" | ")[0]!.trim() === name);
       const listed = await run("label", "list");
       expect(listed.code).toBe(0);
       expect(listed.stderr).toBe("");
@@ -502,7 +663,12 @@ test("Unicode characters stay intact at comment, label and project preview cutof
       expect(JSON.parse(comment.stdout).text).toBe(text);
       const labels = await run("label", "list", "--json");
       expect(labels.code).toBe(0);
-      expect(JSON.parse(labels.stdout)).toContainEqual({ id: expect.any(String), name: "bug", color: "white", description: text });
+      expect(JSON.parse(labels.stdout)).toContainEqual({
+        id: expect.any(String),
+        name: "bug",
+        color: "white",
+        description: text,
+      });
       const project = await run("project", "view", "NOTE", "--json");
       expect(project.code).toBe(0);
       expect(JSON.parse(project.stdout).description).toBe(text);
@@ -516,59 +682,88 @@ test("project list and write rows show truncated description previews, project v
     const description = "  Context\n" + "x".repeat(200);
     const preview = `Context ${"x".repeat(71)}…`;
     expect(preview).toHaveLength(80);
-    const taskProject = JSON.parse((await run("project", "create", "PRE", "--description", description, "--json")).stdout);
+    const taskProject = JSON.parse(
+      (await run("project", "create", "PRE", "--description", description, "--json")).stdout,
+    );
     await run("task", "create", "PRE", "--title", "Task", "--description", description);
     expect((await run("task", "list", "PRE")).stdout).toBe("PRE-1 | Backlog | - | Task\n");
-    expect((await run("project", "list")).stdout).toBe(`PRE | PRE | 1 active | 0 archived | ${preview}\n`);
-    expect((await run("project", "view", "PRE")).stdout).toStartWith(`PRE | PRE\n\nDescription:\n${description}\n\nColumns:\n`);
-    expect((await run("project", "edit", "PRE", "--description", description)).stdout).toBe(`PRE | PRE | ${preview}\n`);
+    expect((await run("project", "list")).stdout).toBe(
+      `PRE | PRE | 1 active | 0 archived | ${preview}\n`,
+    );
+    expect((await run("project", "view", "PRE")).stdout).toStartWith(
+      `PRE | PRE\n\nDescription:\n${description}\n\nColumns:\n`,
+    );
+    expect((await run("project", "edit", "PRE", "--description", description)).stdout).toBe(
+      `PRE | PRE | ${preview}\n`,
+    );
     expect(taskProject.description).toBe(description);
-    expect(JSON.parse((await run("project", "view", "PRE", "--json")).stdout).description).toBe(description);
-    expect((await run("project", "edit", "PRE", "--description", " \n ")).stdout).toBe("PRE | PRE\n");
+    expect(JSON.parse((await run("project", "view", "PRE", "--json")).stdout).description).toBe(
+      description,
+    );
+    expect((await run("project", "edit", "PRE", "--description", " \n ")).stdout).toBe(
+      "PRE | PRE\n",
+    );
   });
 });
 
-test.serial("detail views print Heading: when piped, even with forced color, and draw heading rules in a terminal without color", async () => {
-  await withIsolatedZinnDir(async (dir) => {
-    await runZinn(["project", "create", "HEAD", "--description", "Project text"], dir);
-    await runZinn(["task", "create", "HEAD", "--title", "Headed", "--description", "Task text"], dir);
-    await runZinn(["task", "create", "HEAD", "--title", "Other"], dir);
-    await runZinn(["task", "relation", "create", "HEAD-1", "HEAD-2", "--type", "related"], dir);
-    await runZinn(["task", "comment", "create", "HEAD-1", "--text", "A comment"], dir);
-    const activityId = JSON.parse((await runZinn(["activity", "list", "--task", "HEAD-1", "--json"], dir)).stdout).at(-1).id;
+test.serial(
+  "detail views print Heading: when piped, even with forced color, and draw heading rules in a terminal without color",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      await runZinn(["project", "create", "HEAD", "--description", "Project text"], dir);
+      await runZinn(
+        ["task", "create", "HEAD", "--title", "Headed", "--description", "Task text"],
+        dir,
+      );
+      await runZinn(["task", "create", "HEAD", "--title", "Other"], dir);
+      await runZinn(["task", "relation", "create", "HEAD-1", "HEAD-2", "--type", "related"], dir);
+      await runZinn(["task", "comment", "create", "HEAD-1", "--text", "A comment"], dir);
+      const activityId = JSON.parse(
+        (await runZinn(["activity", "list", "--task", "HEAD-1", "--json"], dir)).stdout,
+      ).at(-1).id;
 
-    const columns = 40;
-    const views = [
-      { args: ["task", "view", "HEAD-1"], headings: ["Description", "Relations", "Comments"] },
-      { args: ["project", "view", "HEAD"], headings: ["Description", "Columns"] },
-      { args: ["task", "blame", "HEAD-1"], headings: ["Fields", "Relations", "Description", "Attribution"] },
-      { args: ["activity", "view", activityId], headings: ["Entity", "Navigation", "Actor", "Changes"], nestedHeadings: ["title:"] },
-    ];
-    for (const { args, headings, nestedHeadings = [] } of views) {
-      const piped = await runZinn(args, dir);
-      expect(piped.code).toBe(0);
-      const pipedLines = piped.stdout.split("\n");
-      expect(pipedLines.filter((line) => headings.some((heading) => line === `${heading}:`))).toHaveLength(headings.length);
-      expect(piped.stdout).not.toContain("\x1b");
-      expect(piped.stdout).not.toMatch(/ -{2,}$/m);
+      const columns = 40;
+      const views = [
+        { args: ["task", "view", "HEAD-1"], headings: ["Description", "Relations", "Comments"] },
+        { args: ["project", "view", "HEAD"], headings: ["Description", "Columns"] },
+        {
+          args: ["task", "blame", "HEAD-1"],
+          headings: ["Fields", "Relations", "Description", "Attribution"],
+        },
+        {
+          args: ["activity", "view", activityId],
+          headings: ["Entity", "Navigation", "Actor", "Changes"],
+          nestedHeadings: ["title:"],
+        },
+      ];
+      for (const { args, headings, nestedHeadings = [] } of views) {
+        const piped = await runZinn(args, dir);
+        expect(piped.code).toBe(0);
+        const pipedLines = piped.stdout.split("\n");
+        expect(
+          pipedLines.filter((line) => headings.some((heading) => line === `${heading}:`)),
+        ).toHaveLength(headings.length);
+        expect(piped.stdout).not.toContain("\x1b");
+        expect(piped.stdout).not.toMatch(/ -{2,}$/m);
 
-      const forced = await runZinn(args, dir, { FORCE_COLOR: "1" });
-      for (const heading of headings) {
-        expect(forced.stdout).toContain(`\n${bold(`${heading}:`)}\n`);
-      }
-      expect(forced.stdout).not.toMatch(/-{2,}/);
+        const forced = await runZinn(args, dir, { FORCE_COLOR: "1" });
+        for (const heading of headings) {
+          expect(forced.stdout).toContain(`\n${bold(`${heading}:`)}\n`);
+        }
+        expect(forced.stdout).not.toMatch(/-{2,}/);
 
-      const terminal = await runZinnInTerminal(args, dir, { NO_COLOR: "1" }, columns);
-      expect(terminal.code).toBe(0);
-      expect(terminal.output).not.toContain("\x1b");
-      const terminalLines = terminal.output.split("\n");
-      for (const heading of headings) {
-        expect(terminalLines).toContain(`${heading} ${"-".repeat(columns - heading.length - 1)}`);
-        expect(terminalLines).not.toContain(`${heading}:`);
+        const terminal = await runZinnInTerminal(args, dir, { NO_COLOR: "1" }, columns);
+        expect(terminal.code).toBe(0);
+        expect(terminal.output).not.toContain("\x1b");
+        const terminalLines = terminal.output.split("\n");
+        for (const heading of headings) {
+          expect(terminalLines).toContain(`${heading} ${"-".repeat(columns - heading.length - 1)}`);
+          expect(terminalLines).not.toContain(`${heading}:`);
+        }
+        for (const nestedHeading of nestedHeadings) {
+          expect(terminalLines).toContain(nestedHeading);
+        }
       }
-      for (const nestedHeading of nestedHeadings) {
-        expect(terminalLines).toContain(nestedHeading);
-      }
-    }
-  });
-});
+    });
+  },
+);

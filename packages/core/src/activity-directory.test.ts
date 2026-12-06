@@ -9,12 +9,20 @@ const actor = { name: "Directory test", email: null, kind: "human" as const };
 test("activity records a declared directory as given and null when none is declared", () => {
   withTestStore(() => {
     const app = project.create({ key: "APP" }, actor);
-    for (const directory of ["/work/app", "C:\\work\\app", " /path with spaces/ ", undefined, null]) {
+    for (const directory of [
+      "/work/app",
+      "C:\\work\\app",
+      " /path with spaces/ ",
+      undefined,
+      null,
+    ]) {
       const item = task.create({ project_id: app.id, title: "Item" }, { ...actor, directory });
       const [event] = task.activity(item.key);
       expect(event!.actor_directory).toBe(directory ?? null);
       expect(activity.getById(event!.id).actor_directory).toBe(directory ?? null);
-      expect(task.blame(item.key).fields.title.attribution?.actor_directory).toBe(directory ?? null);
+      expect(task.blame(item.key).fields.title.attribution?.actor_directory).toBe(
+        directory ?? null,
+      );
     }
     expect(() => actorSchema.parse({ ...actor, directory: "" })).toThrow();
   });

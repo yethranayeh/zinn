@@ -8,7 +8,17 @@ test("task search adds text excerpts and keeps the ordinary JSON task list", asy
   await withIsolatedZinnDir(async (dir) => {
     const run = (...args: Array<string>) => runZinn(args, dir);
     await run("project", "create", "FIND");
-    await run("task", "create", "FIND", "--title", "Refine the numbers", "--description", "Quarterly quota", "--priority", "high");
+    await run(
+      "task",
+      "create",
+      "FIND",
+      "--title",
+      "Refine the numbers",
+      "--description",
+      "Quarterly quota",
+      "--priority",
+      "high",
+    );
     await run("task", "create", "FIND", "--title", "Unrelated");
     const comment = "Blocked on\u007f refinement tools";
     expect((await run("task", "comment", "create", "FIND-2", "--text", comment)).code).toBe(0);
@@ -36,15 +46,23 @@ test("task search adds text excerpts and keeps the ordinary JSON task list", asy
     const enriched = await run("task", "search", "refine quota", "--json", "--with-matches");
     expect(enriched.code).toBe(0);
     expect(enriched.stderr).toBe("");
-    expect(JSON.parse(enriched.stdout)).toEqual([{ ...listed[0], matches: [
-      { field: "title", snippet: "Refine the numbers", highlights: [[0, 6]] },
-      { field: "description", snippet: "Quarterly quota", highlights: [[10, 15]] },
-    ] }]);
+    expect(JSON.parse(enriched.stdout)).toEqual([
+      {
+        ...listed[0],
+        matches: [
+          { field: "title", snippet: "Refine the numbers", highlights: [[0, 6]] },
+          { field: "description", snippet: "Quarterly quota", highlights: [[10, 15]] },
+        ],
+      },
+    ]);
     const withComment = await run("task", "search", "REFIN", "--json", "--with-matches");
     expect(withComment.code).toBe(0);
-    expect(JSON.parse(withComment.stdout)).toContainEqual({ ...listed[1], matches: [
-      { field: "comment", comment_key: "FIND-2#1", snippet: comment, highlights: [[12, 22]] },
-    ] });
+    expect(JSON.parse(withComment.stdout)).toContainEqual({
+      ...listed[1],
+      matches: [
+        { field: "comment", comment_key: "FIND-2#1", snippet: comment, highlights: [[12, 22]] },
+      ],
+    });
   });
 });
 
@@ -54,7 +72,17 @@ test("task search shows why a description-only result matched", async () => {
     const description = "Quarterly refinement checklist";
     await run("project", "create", "SEEK");
     await run("label", "create", "ops");
-    await run("task", "create", "SEEK", "--title", "Calibrate sensors", "--description", description, "--label", "ops");
+    await run(
+      "task",
+      "create",
+      "SEEK",
+      "--title",
+      "Calibrate sensors",
+      "--description",
+      description,
+      "--label",
+      "ops",
+    );
     await run("task", "create", "SEEK", "--title", "Unrelated");
 
     const result = await run("task", "search", "checklist");
@@ -105,9 +133,9 @@ test("task search filters by exact column name", async () => {
     const empty = await run("task", "search", "nomatches", "COLS", "--column", "Review", "--json");
     expect(empty).toMatchObject({ code: 0, stderr: "" });
     expect(JSON.parse(empty.stdout)).toEqual([]);
-    expect((await run("task", "search", "checklist", "COLS", "--column", "Review")).stdout).toContain(
-      "COLS-3",
-    );
+    expect(
+      (await run("task", "search", "checklist", "COLS", "--column", "Review")).stdout,
+    ).toContain("COLS-3");
   });
 });
 
@@ -116,8 +144,22 @@ test("task-key search resolves columns without the default project", async () =>
     const run = (...args: Array<string>) => runZinn(args, dir);
     expect((await run("project", "create", "APP")).code).toBe(0);
     expect((await run("project", "create", "OTHER")).code).toBe(0);
-    expect((await run("project", "column", "create", "--category", "todo", "OTHER", "Working")).code).toBe(0);
-    expect((await run("task", "create", "OTHER", "--title", "Available elsewhere", "--column", "Working")).code).toBe(0);
+    expect(
+      (await run("project", "column", "create", "--category", "todo", "OTHER", "Working")).code,
+    ).toBe(0);
+    expect(
+      (
+        await run(
+          "task",
+          "create",
+          "OTHER",
+          "--title",
+          "Available elsewhere",
+          "--column",
+          "Working",
+        )
+      ).code,
+    ).toBe(0);
     await Bun.write(join(dir, "settings.json"), JSON.stringify({ defaultProject: "APP" }));
 
     const scoped = await run("task", "search", "OTHER-1", "APP", "--column", "working", "--json");
@@ -137,7 +179,11 @@ test("task search with no matches exits zero without output", async () => {
     await runZinn(["project", "create", "EMPTY"], dir);
     await runZinn(["task", "create", "EMPTY", "--title", "Something"], dir);
 
-    expect(await runZinn(["task", "search", "nothing"], dir)).toEqual({ stdout: "", stderr: "", code: 0 });
+    expect(await runZinn(["task", "search", "nothing"], dir)).toEqual({
+      stdout: "",
+      stderr: "",
+      code: 0,
+    });
     expect(await runZinn(["task", "search", "nothing", "--json"], dir)).toEqual({
       stdout: "[]\n",
       stderr: "",
@@ -149,7 +195,10 @@ test("task search with no matches exits zero without output", async () => {
 test("task search treats FTS syntax as text and accepts a leading dash after --", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["project", "create", "SYN"], dir);
-    await runZinn(["task", "create", "SYN", "--title", "Fix sign-in (again)", "--description", "AND NOT"], dir);
+    await runZinn(
+      ["task", "create", "SYN", "--title", "Fix sign-in (again)", "--description", "AND NOT"],
+      dir,
+    );
 
     for (const query of ["-", '"', ":", "(", "AND", "NOT", "*", 'sign-in "', "NEAR(a b)"]) {
       const result = await runZinn(["task", "search", "--", query], dir);
@@ -227,20 +276,38 @@ test("task search hides archived matches with a stderr hint and filters by proje
 
     const archived = await run("task", "search", "widget", "ONE", "--archived");
     expect(archived.stderr).toBe("");
-    expect(archived.stdout.trimEnd().split("\n").filter((line) => line.startsWith("ONE-")).sort()).toEqual([
+    expect(
+      archived.stdout
+        .trimEnd()
+        .split("\n")
+        .filter((line) => line.startsWith("ONE-"))
+        .sort(),
+    ).toEqual([
       `ONE-2 | Backlog | - | Widget archived`,
       `ONE-3 | Backlog | - | Widget also archived`,
     ]);
 
     const all = await run("task", "search", "widget", "--all");
     expect(all.stderr).toBe("");
-    expect(all.stdout.trimEnd().split("\n").filter((line) => /^\w+-\d+ /.test(line))).toHaveLength(4);
+    expect(
+      all.stdout
+        .trimEnd()
+        .split("\n")
+        .filter((line) => /^\w+-\d+ /.test(line)),
+    ).toHaveLength(4);
     expect(all.stdout).toContain(`ONE-2 | Archived | Backlog | - | Widget archived`);
     expect(all.stdout).toContain(`TWO-1 | Active   | Backlog | - | Widget elsewhere`);
 
     const limited = await run("task", "search", "widget", "--all", "--limit", "3");
-    expect(limited.stdout.trimEnd().split("\n").filter((line) => /^\w+-\d+ /.test(line))).toHaveLength(3);
-    expect((await run("task", "search", "widget", "TWO")).stdout).toContain("TWO-1 | Backlog | - | Widget elsewhere");
+    expect(
+      limited.stdout
+        .trimEnd()
+        .split("\n")
+        .filter((line) => /^\w+-\d+ /.test(line)),
+    ).toHaveLength(3);
+    expect((await run("task", "search", "widget", "TWO")).stdout).toContain(
+      "TWO-1 | Backlog | - | Widget elsewhere",
+    );
   });
 });
 
@@ -255,18 +322,39 @@ test("task search validates its arguments", async () => {
 
     const usage = "Usage: zinn task search";
     const cases = [
-      [[], { code: "invalid_input", details: { argument: "query" }, help: expect.stringContaining(usage) }],
+      [
+        [],
+        {
+          code: "invalid_input",
+          details: { argument: "query" },
+          help: expect.stringContaining(usage),
+        },
+      ],
       [[""], { code: "invalid_input", details: { field: ["query"] } }],
       [["\uE000", "--with-matches"], { code: "invalid_input", details: { field: ["query"] } }],
-      [["a", "VAL", "extra"], { code: "invalid_input", message: expect.stringContaining("extra"), details: { field: [] }, help: expect.stringContaining(usage) }],
-      [["a", "--archived", "--all"], { code: "invalid_input", details: { argument: "--archived" } }],
+      [
+        ["a", "VAL", "extra"],
+        {
+          code: "invalid_input",
+          message: expect.stringContaining("extra"),
+          details: { field: [] },
+          help: expect.stringContaining(usage),
+        },
+      ],
+      [
+        ["a", "--archived", "--all"],
+        { code: "invalid_input", details: { argument: "--archived" } },
+      ],
       [["a", "--limit", "0"], { code: "invalid_input", details: { argument: "--limit" } }],
       [["a", "--limit", "two"], { code: "invalid_input", details: { argument: "--limit" } }],
       [["a", "--limit", "0x5"], { code: "invalid_input", details: { argument: "--limit" } }],
       [["a", "--limit", "1e1"], { code: "invalid_input", details: { argument: "--limit" } }],
       [["a", "--limit", " 5 "], { code: "invalid_input", details: { argument: "--limit" } }],
       [["a", "--limit", "5."], { code: "invalid_input", details: { argument: "--limit" } }],
-      [["a", "--limit", "1", "--limit", "2"], { code: "invalid_input", details: { argument: "--limit" } }],
+      [
+        ["a", "--limit", "1", "--limit", "2"],
+        { code: "invalid_input", details: { argument: "--limit" } },
+      ],
       [["a", "MISSING"], { code: "not_found", details: { entity: "project", key: "MISSING" } }],
     ] as const;
     for (const [args, expected] of cases) {

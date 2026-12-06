@@ -6,11 +6,7 @@ import { createRunner, type OutputLine } from "./runner.ts";
 
 test("the runner captures stdout, stderr and the exit code", async () => {
   const runner = createRunner();
-  const result = await runner.capture([
-    "sh",
-    "-c",
-    "printf 'hello'; printf 'bad' >&2; exit 3",
-  ]);
+  const result = await runner.capture(["sh", "-c", "printf 'hello'; printf 'bad' >&2; exit 3"]);
   expect(result.exitCode).toBe(3);
   expect(result.stdout).toBe("hello");
   expect(result.stderr).toBe("bad");
@@ -19,11 +15,7 @@ test("the runner captures stdout, stderr and the exit code", async () => {
 test("the runner streams stdout and stderr line by line", async () => {
   const runner = createRunner();
   const lines: OutputLine[] = [];
-  const handle = runner.spawn([
-    "sh",
-    "-c",
-    "printf 'first\\nsecond\\n'; printf 'warning\\n' >&2",
-  ], {
+  const handle = runner.spawn(["sh", "-c", "printf 'first\\nsecond\\n'; printf 'warning\\n' >&2"], {
     onOutput: (output) => {
       lines.push(output);
     },

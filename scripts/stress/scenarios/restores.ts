@@ -501,15 +501,13 @@ export async function runRestoreConcurrentWriter(
         throw new Error(`Restore failed: ${restoring.stderr}`);
       }
 
-      const duringOutcomes = waiters.map(
-        (child, index): Outcome => ({
-          exitCode: codes[index + 1]!,
-          stdout: child.lines.join("\n"),
-          stderr: child.stderr,
-          timedOut: child.timedOut,
-          durationMs: performance.now() - child.startedAt,
-        }),
-      );
+      const duringOutcomes = waiters.map((child, index): Outcome => ({
+        exitCode: codes[index + 1]!,
+        stdout: child.lines.join("\n"),
+        stderr: child.stderr,
+        timedOut: child.timedOut,
+        durationMs: performance.now() - child.startedAt,
+      }));
 
       const afterWrites = writes(round, "after", LATER_WRITES);
       // A rejected CLI input must leave no task, activity or counter increment.

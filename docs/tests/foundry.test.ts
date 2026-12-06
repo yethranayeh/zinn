@@ -37,7 +37,11 @@ test.each(uiFolders.filter((folder) => existsSync(join(uiDirectory, folder, "var
   (folder) => {
     const variantsFile = join(uiDirectory, folder, "variants.ts");
     const pageImports = importsOf(join(foundryPagesDirectory, `${folder}.astro`));
-    expect(pageImports.some(({ target }) => target === variantsFile || target === variantsFile.slice(0, -".ts".length))).toBe(true);
+    expect(
+      pageImports.some(
+        ({ target }) => target === variantsFile || target === variantsFile.slice(0, -".ts".length),
+      ),
+    ).toBe(true);
   },
 );
 
@@ -45,10 +49,16 @@ test.each(proposedFolders)("foundry/proposed/%s has a Foundry page", (folder) =>
   expect(existsSync(join(foundryPagesDirectory, "proposed", `${folder}.astro`))).toBe(true);
 });
 
-test.each(proposedFolders)("the built page for foundry/proposed/%s shows the Proposed tag", (folder) => {
-  const page = readFileSync(join(foundryBuildDirectory, "proposed", folder, "index.html"), "utf8");
-  expect(page).toContain('data-status="proposed"');
-});
+test.each(proposedFolders)(
+  "the built page for foundry/proposed/%s shows the Proposed tag",
+  (folder) => {
+    const page = readFileSync(
+      join(foundryBuildDirectory, "proposed", folder, "index.html"),
+      "utf8",
+    );
+    expect(page).toContain('data-status="proposed"');
+  },
+);
 
 test.each(uiFolders)("the built page for src/components/ui/%s shows no Proposed tag", (folder) => {
   const page = readFileSync(join(foundryBuildDirectory, folder, "index.html"), "utf8");
@@ -106,7 +116,12 @@ test("the tab trace crop covers the focus ring and any open tooltip", () => {
     w: 204,
     h: 100,
   });
-  expect(cropFor({ x: 0, y: 0, w: 44, h: 44 }, null, surface)).toEqual({ x: 0, y: 0, w: 52, h: 52 });
+  expect(cropFor({ x: 0, y: 0, w: 44, h: 44 }, null, surface)).toEqual({
+    x: 0,
+    y: 0,
+    w: 52,
+    h: 52,
+  });
   expect(cropFor({ x: 100, y: 60, w: 44, h: 44 }, null, { w: 300, h: 100 })).toEqual({
     x: 92,
     y: 52,
@@ -154,7 +169,9 @@ test("the strip fits fixed slots and reuses them in order", () => {
 test("Foundry's build holds exactly the pages in foundry/pages", () => {
   const expectedPages = [...new Bun.Glob("**/*.astro").scanSync({ cwd: foundryPagesDirectory })]
     .map((page) => page.slice(0, -".astro".length))
-    .map((route) => (route === "index" || route.endsWith("/index") ? `${route}.html` : `${route}/index.html`))
+    .map((route) =>
+      route === "index" || route.endsWith("/index") ? `${route}.html` : `${route}/index.html`,
+    )
     .sort();
   const builtPages = [...new Bun.Glob("**/*.html").scanSync({ cwd: foundryBuildDirectory })].sort();
   expect(builtPages).toEqual(expectedPages);
@@ -162,7 +179,9 @@ test("Foundry's build holds exactly the pages in foundry/pages", () => {
 
 test("Foundry's build copies only the listed files from public", async () => {
   const { shippedPublicFiles } = await import("../foundry.config.mjs");
-  const publicFiles = [...new Bun.Glob("**/*").scanSync({ cwd: join(docsDirectory, "public"), dot: true })];
+  const publicFiles = [
+    ...new Bun.Glob("**/*").scanSync({ cwd: join(docsDirectory, "public"), dot: true }),
+  ];
   // Foundry writes its own _headers.
   const copiedFiles = publicFiles
     .filter((file) => file !== "_headers" && existsSync(join(foundryBuildDirectory, file)))
@@ -173,7 +192,9 @@ test("Foundry's build copies only the listed files from public", async () => {
 test("every path Foundry's pages and styles reference exists in its build", () => {
   // Matches root-relative paths in attributes and in CSS url().
   const referencePattern = /(?:(?:href|src)="|url\(["']?)(\/[^"'#?)\s]*)/g;
-  const builtFiles = [...new Bun.Glob("**/*.{html,css}").scanSync({ cwd: foundryBuildDirectory, absolute: true })];
+  const builtFiles = [
+    ...new Bun.Glob("**/*.{html,css}").scanSync({ cwd: foundryBuildDirectory, absolute: true }),
+  ];
   const missingPaths = builtFiles.flatMap((file) =>
     [...readFileSync(file, "utf8").matchAll(referencePattern)]
       .map(([, path]) => (path.endsWith("/") ? `${path}index.html` : path))
@@ -184,12 +205,19 @@ test("every path Foundry's pages and styles reference exists in its build", () =
 });
 
 test("Foundry's build serves the headers from foundry/_headers", () => {
-  expect(readFileSync(join(foundryBuildDirectory, "_headers"), "utf8")).toBe(readFileSync(join(foundryDirectory, "_headers"), "utf8"));
+  expect(readFileSync(join(foundryBuildDirectory, "_headers"), "utf8")).toBe(
+    readFileSync(join(foundryDirectory, "_headers"), "utf8"),
+  );
 });
 
 test("every Foundry page asks search engines not to index it", () => {
-  const pagesWithoutNoindex = [...new Bun.Glob("**/*.html").scanSync({ cwd: foundryBuildDirectory })].filter(
-    (page) => !readFileSync(join(foundryBuildDirectory, page), "utf8").includes('<meta name="robots" content="noindex">'),
+  const pagesWithoutNoindex = [
+    ...new Bun.Glob("**/*.html").scanSync({ cwd: foundryBuildDirectory }),
+  ].filter(
+    (page) =>
+      !readFileSync(join(foundryBuildDirectory, page), "utf8").includes(
+        '<meta name="robots" content="noindex">',
+      ),
   );
   expect(pagesWithoutNoindex).toEqual([]);
 });

@@ -14,7 +14,10 @@ test("CLI initialization errors expose the underlying message and code", async (
 
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "storage", details: { reason: "not_database", cause: { code: "SQLITE_NOTADB", errcode: 26 } } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "storage",
+      details: { reason: "not_database", cause: { code: "SQLITE_NOTADB", errcode: 26 } },
+    });
 
     expect(readFileSync(path, "utf8")).toBe(contents);
   });

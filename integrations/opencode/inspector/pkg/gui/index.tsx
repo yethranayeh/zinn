@@ -181,13 +181,12 @@ export default Plugin.define({
         {
           id: "refresh",
           title: "Refresh the board summary every",
-          description: "How often the strip re-reads Zinn while a session is open. Home and drafts make no reads.",
+          description:
+            "How often the strip re-reads Zinn while a session is open. Home and drafts make no reads.",
           keywords: "interval poll sync",
         },
       ],
-      render: () => (
-        <SettingsView ui={ctx.ui} title="Zinn" settings={settings} update={update} />
-      ),
+      render: () => <SettingsView ui={ctx.ui} title="Zinn" settings={settings} update={update} />,
     });
 
     return () => {

@@ -2,7 +2,13 @@ import { expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { errorDocumentSchema } from "../src/errors";
-import { createDatabase, databaseSnapshot, runZinn, withIsolatedZinnDir, withoutTelemetry } from "../test-helpers";
+import {
+  createDatabase,
+  databaseSnapshot,
+  runZinn,
+  withIsolatedZinnDir,
+  withoutTelemetry,
+} from "../test-helpers";
 
 test("an unmarked database is refused for reads and writes and stays unchanged", async () => {
   await withIsolatedZinnDir(async (dir) => {
@@ -27,7 +33,10 @@ test("an unmarked database is refused for reads and writes and stays unchanged",
       const json = await runZinn(["--json", ...args], dir);
       expect(json.code).toBe(1);
       expect(json.stdout).toBe("");
-      expect(errorDocumentSchema.parse(JSON.parse(json.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "unmarked_database", schemaVersion: 0 } });
+      expect(errorDocumentSchema.parse(JSON.parse(json.stderr)).error).toMatchObject({
+        code: "conflict",
+        details: { reason: "unmarked_database", schemaVersion: 0 },
+      });
     }
     expect(databaseSnapshot(dir)).toEqual(before);
     expect(existsSync(join(dir, "backups"))).toBe(false);

@@ -11,7 +11,7 @@ import { withDatabaseInspection } from "./migrations/classify";
 import { latestVersion, MIGRATIONS } from "./migrations/registry";
 
 test("column inspection reads names and requested task identities without initialization or migration", () => {
-  withTestStore(directory => {
+  withTestStore((directory) => {
     const actor = { name: "Test", email: null, kind: "human" as const };
     const app = project.create({ key: "APP" }, actor);
     project.create({ key: "OTHER" }, actor);
@@ -19,14 +19,15 @@ test("column inspection reads names and requested task identities without initia
     resetDatabaseForTests();
     const path = join(directory, "data", "zinn.sqlite");
     const resolvedPath = resolveDatabasePath(path);
-    const snapshot = () => withDatabaseInspection(resolvedPath, db => ({
-      version: db.query("PRAGMA user_version").get(),
-      schema: db.query("SELECT type, name, sql FROM sqlite_schema ORDER BY name").all(),
-      projects: db.query("SELECT * FROM project ORDER BY id").all(),
-      columns: db.query("SELECT * FROM project_column ORDER BY id").all(),
-      tasks: db.query("SELECT * FROM task ORDER BY id").all(),
-      activity: db.query("SELECT * FROM activity ORDER BY id").all(),
-    }));
+    const snapshot = () =>
+      withDatabaseInspection(resolvedPath, (db) => ({
+        version: db.query("PRAGMA user_version").get(),
+        schema: db.query("SELECT type, name, sql FROM sqlite_schema ORDER BY name").all(),
+        projects: db.query("SELECT * FROM project ORDER BY id").all(),
+        columns: db.query("SELECT * FROM project_column ORDER BY id").all(),
+        tasks: db.query("SELECT * FROM task ORDER BY id").all(),
+        activity: db.query("SELECT * FROM activity ORDER BY id").all(),
+      }));
     const latest = latestVersion(MIGRATIONS);
     for (const version of [latest, latest - 1, latest + 1, 0]) {
       const fixture = openDatabase(path);
@@ -38,8 +39,11 @@ test("column inspection reads names and requested task identities without initia
         assert.equal(context, null);
       } else {
         assert.deepEqual(context?.taskKeys, ["APP-1"]);
-        assert.deepEqual(context?.projects.map(entry => entry.key), ["APP", "OTHER"]);
-        assert.ok(context?.projects.every(entry => entry.columns.includes("Doing")));
+        assert.deepEqual(
+          context?.projects.map((entry) => entry.key),
+          ["APP", "OTHER"],
+        );
+        assert.ok(context?.projects.every((entry) => entry.columns.includes("Doing")));
       }
       assert.deepEqual(snapshot(), before);
     }
@@ -47,7 +51,7 @@ test("column inspection reads names and requested task identities without initia
 });
 
 test("column inspection creates no absent storage and leaves empty or invalid files untouched", () => {
-  withTestStore(directory => {
+  withTestStore((directory) => {
     const dataDirectory = join(directory, "data");
     const path = join(dataDirectory, "zinn.sqlite");
     assert.throws(() => column.inspect());

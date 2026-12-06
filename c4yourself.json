@@ -1,14 +1,7 @@
 {
   "$schema": "./node_modules/c4yourself/c4yourself.schema.json",
-  "tsconfigs": [
-    "packages/core/tsconfig.build.json",
-    "packages/cli/tsconfig.build.json"
-  ],
-  "conditionSets": [
-    [
-      "bun"
-    ]
-  ],
+  "tsconfigs": ["packages/core/tsconfig.build.json", "packages/cli/tsconfig.build.json"],
+  "conditionSets": [["bun"]],
   "rules": [
     {
       "name": "core storage never imports operations",
@@ -18,9 +11,7 @@
         "packages/core/src/schemas/**",
         "packages/core/src/sqlite/**"
       ],
-      "never": [
-        "packages/core/src/operations/**"
-      ]
+      "never": ["packages/core/src/operations/**"]
     }
   ]
 }

@@ -18,14 +18,14 @@ type ControlledFailure = { code: string; errno: number } | { apiError: true };
 
 function runInitializationCheck(inputFailure: ControlledFailure, failures: number, delayMs = 0) {
   return withTestStore(() => {
-
     const failureSpec = inputFailure;
     function controlledFailure() {
       if ("apiError" in failureSpec) {
         return Object.assign(new TypeError("controlled startup failure"), { code: "SQLITE_BUSY" });
       }
       return Object.assign(new Error("controlled startup failure"), {
-        name: "SQLiteError", errno: failureSpec.errno,
+        name: "SQLiteError",
+        errno: failureSpec.errno,
       });
     }
     const failure = controlledFailure();
@@ -57,15 +57,20 @@ function runInitializationCheck(inputFailure: ControlledFailure, failures: numbe
       },
       resultCode: adapter.driver.resultCode,
     };
-    const mockedOpen = spyOn(adapter, "openResolvedDatabase").mockImplementation((path, options) => openResolvedWith(driver, path, options));
+    const mockedOpen = spyOn(adapter, "openResolvedDatabase").mockImplementation((path, options) =>
+      openResolvedWith(driver, path, options),
+    );
     const began = performance.now();
     try {
-
       const db = getDb({ createsDatabase: true });
       const cached = getDb() === db;
       const timeout = db.query<{ timeout: number }>("PRAGMA busy_timeout").get()!.timeout;
-      const foreignKeys = db.query<{ foreign_keys: number }>("PRAGMA foreign_keys").get()!.foreign_keys;
-      const synchronous = db.query<{ synchronous: number }>("PRAGMA synchronous").get()!.synchronous;
+      const foreignKeys = db
+        .query<{ foreign_keys: number }>("PRAGMA foreign_keys")
+        .get()!.foreign_keys;
+      const synchronous = db
+        .query<{ synchronous: number }>("PRAGMA synchronous")
+        .get()!.synchronous;
       const fullfsync = db.query<{ fullfsync: number }>("PRAGMA fullfsync").get()!.fullfsync;
       db.close();
       return { ok: true, opened, closed, cached, timeout, foreignKeys, synchronous, fullfsync };
@@ -74,12 +79,19 @@ function runInitializationCheck(inputFailure: ControlledFailure, failures: numbe
       const cause = error.cause;
       const normalized = cause instanceof SqliteError;
       return {
-        ok: false, opened, closed, message: error.message, code: cause instanceof SqliteError ? cause.code : undefined,
-        errcode: cause instanceof SqliteError ? cause.errcode : undefined, normalized,
+        ok: false,
+        opened,
+        closed,
+        message: error.message,
+        code: cause instanceof SqliteError ? cause.code : undefined,
+        errcode: cause instanceof SqliteError ? cause.errcode : undefined,
+        normalized,
         retainedCause: (cause instanceof SqliteError ? cause.cause : cause) === failure,
         elapsedMs: performance.now() - began,
       };
-    } finally { mockedOpen.mockRestore(); }
+    } finally {
+      mockedOpen.mockRestore();
+    }
   });
 }
 
@@ -91,7 +103,14 @@ test.each([
   { code: "SQLITE_IOERR_TRUNCATE", errno: 1546 },
 ])("initialization recovers from $code and closes failed connections", (failure) => {
   expect(runInitializationCheck(failure, 1)).toEqual({
-    ok: true, opened: 2, closed: 2, cached: true, timeout: 30_000, foreignKeys: 1, synchronous: 2, fullfsync: 1,
+    ok: true,
+    opened: 2,
+    closed: 2,
+    cached: true,
+    timeout: 30_000,
+    foreignKeys: 1,
+    synchronous: 2,
+    fullfsync: 1,
   });
 });
 
@@ -170,7 +189,9 @@ test("reset closes connections and prepared statements before selecting another 
     expect(() => statement.get()).toThrow();
     expect(getStorage().directory).toBe(next);
     expect(getDb({ createsDatabase: true })).not.toBe(original);
-    expect(getDb().query("SELECT name FROM sqlite_schema WHERE name = 'reset_test'").all()).toEqual([]);
+    expect(getDb().query("SELECT name FROM sqlite_schema WHERE name = 'reset_test'").all()).toEqual(
+      [],
+    );
 
     resetDatabaseForTests();
     process.env.ZINN_DIR = directory;
@@ -189,13 +210,25 @@ test("reset clears the opening policy and read-only state", () => {
     } finally {
       fixture.close();
     }
-    configureDatabase({ client: "test", version: "1", executable: "/test/zinn", release: "source", actor: { name: "Test Human", email: null, kind: "human" as const } });
+    configureDatabase({
+      client: "test",
+      version: "1",
+      executable: "/test/zinn",
+      release: "source",
+      actor: { name: "Test Human", email: null, kind: "human" as const },
+    });
     getDb();
     expect(() => assertWritable()).toThrow("/test/zinn");
     resetDatabaseForTests();
     process.env.ZINN_DIR = directory;
     getDb();
-    const afterReset = (() => { try { assertWritable(); } catch (error) { return error; } })();
+    const afterReset = (() => {
+      try {
+        assertWritable();
+      } catch (error) {
+        return error;
+      }
+    })();
     expect(afterReset).toBeInstanceOf(ReadOnlyDatabaseError);
     expect((afterReset as ReadOnlyDatabaseError).message).not.toContain("/test/zinn");
 
@@ -213,12 +246,22 @@ test("a failed close leaves the connection and selected store available for clea
     const storage = getStorage();
     const connection = getDb({ createsDatabase: true });
     const failure = new Error("controlled close failure");
-    const close = spyOn(connection, "close").mockImplementation(() => { throw failure; });
+    const close = spyOn(connection, "close").mockImplementation(() => {
+      throw failure;
+    });
     try {
       expect(() => resetDatabaseForTests()).toThrow(failure);
       expect(getDb()).toBe(connection);
       expect(getStorage()).toEqual(storage);
-      expect(() => configureDatabase({ client: "test", version: "1", executable: "/test/zinn", release: "source", actor: { name: "Test Human", email: null, kind: "human" as const } })).toThrow();
+      expect(() =>
+        configureDatabase({
+          client: "test",
+          version: "1",
+          executable: "/test/zinn",
+          release: "source",
+          actor: { name: "Test Human", email: null, kind: "human" as const },
+        }),
+      ).toThrow();
       expect(connection.query("SELECT 1 AS value").get()).toEqual({ value: 1 });
     } finally {
       close.mockRestore();

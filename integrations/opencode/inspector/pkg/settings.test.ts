@@ -1,10 +1,6 @@
 import { expect, test } from "bun:test";
 import type { InspectorOptions } from "./options.ts";
-import type {
-  SettingsController,
-  SettingsMenuHost,
-  StoredSettings,
-} from "./settings.ts";
+import type { SettingsController, SettingsMenuHost, StoredSettings } from "./settings.ts";
 
 import {
   RESET_CHOICE,
@@ -96,8 +92,12 @@ test("cycles each setting to its other value", () => {
   expect(nextChoice(SETTING_ROWS, { ...defaults, rows: 2 })).toBe("rows:1");
   expect(nextChoice(SETTING_CURRENT, { ...defaults, current: "off" })).toBe("current:glyph");
   expect(nextChoice(SETTING_CURRENT, { ...defaults, current: "glyph" })).toBe("current:off");
-  expect(nextChoice(SETTING_RENEW_CLAIMS, { ...defaults, renewClaims: true })).toBe("renewClaims:off");
-  expect(nextChoice(SETTING_RENEW_CLAIMS, { ...defaults, renewClaims: false })).toBe("renewClaims:on");
+  expect(nextChoice(SETTING_RENEW_CLAIMS, { ...defaults, renewClaims: true })).toBe(
+    "renewClaims:off",
+  );
+  expect(nextChoice(SETTING_RENEW_CLAIMS, { ...defaults, renewClaims: false })).toBe(
+    "renewClaims:on",
+  );
   expect(nextChoice(RESET_CHOICE, defaults)).toBeUndefined();
   expect(nextChoice("unknown", defaults)).toBeUndefined();
 });

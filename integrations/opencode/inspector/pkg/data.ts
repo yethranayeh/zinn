@@ -1,11 +1,4 @@
-import type {
-  Ctx,
-  Loaded,
-  Relation,
-  TaskComment,
-  TaskDetail,
-  TaskSummary,
-} from "./types.ts";
+import type { Ctx, Loaded, Relation, TaskComment, TaskDetail, TaskSummary } from "./types.ts";
 
 import { appendFileSync } from "node:fs";
 import { createSignal } from "solid-js";
@@ -309,7 +302,10 @@ export function parseTaskDetail(raw: string): Loaded<TaskDetail> {
       claimHolder:
         holderName === undefined
           ? null
-          : { name: holderName, kind: isRecord(claim) ? (asString(claim["actor_kind"]) ?? null) : null },
+          : {
+              name: holderName,
+              kind: isRecord(claim) ? (asString(claim["actor_kind"]) ?? null) : null,
+            },
       relations: parseRelations(data["relations"]),
       comments: parseComments(data["comments"]),
       description: asString(data["description"]) ?? "",
@@ -331,11 +327,7 @@ export function sessionDirectory(ctx: Ctx, sessionID: string): string {
     ctx.data.location.default().directory
   );
 }
-export async function loadKeyMap(
-  ctx: Ctx,
-  sessionID: string,
-  force = false,
-): Promise<BoardRead> {
+export async function loadKeyMap(ctx: Ctx, sessionID: string, force = false): Promise<BoardRead> {
   void loadLabelColors();
   const directory = sessionDirectory(ctx, sessionID);
   if (!directory) {

@@ -187,7 +187,8 @@ class FakeRunner implements Runner {
     if (key === "ps -A -r -o pcpu=,rss=,pid=,comm=") {
       return {
         exitCode: 0,
-        stdout: " 42.0 51200   101 /Applications/Busy App.app/Contents/MacOS/Busy App\n  1.5  2048   202 /usr/sbin/idle\n",
+        stdout:
+          " 42.0 51200   101 /Applications/Busy App.app/Contents/MacOS/Busy App\n  1.5  2048   202 /usr/sbin/idle\n",
         stderr: "",
       };
     }
@@ -303,10 +304,7 @@ type TestSession = {
   writes: string[];
 };
 
-function createSession(
-  runner: Runner,
-  overrides: Partial<SessionOptions> = {},
-): TestSession {
+function createSession(runner: Runner, overrides: Partial<SessionOptions> = {}): TestSession {
   const root = mkdtempSync(join(tmpdir(), "quiet-session-test-"));
   const writes: string[] = [];
   const options: SessionOptions = {
@@ -394,7 +392,9 @@ test("prior states are read first and only enabled settings change", async () =>
     expect(calls).not.toContain("sudo mdutil -i off /");
     expect(calls).not.toContain("sudo mdutil -i on /");
     expect(calls.filter((call) => call === "sudo -v")).toHaveLength(1);
-    expect(runner.calls.some((call) => call.method === "spawn" && call.argv[0] === "caffeinate")).toBe(true);
+    expect(
+      runner.calls.some((call) => call.method === "spawn" && call.argv[0] === "caffeinate"),
+    ).toBe(true);
     const jobProcess = runner.processes.find((process) => process.argv[0] === "sh");
     expect(jobProcess?.options?.processGroup).toBe(true);
     expect(existsSync(options.statePath)).toBe(false);
@@ -563,7 +563,9 @@ test("a signal stops the running job, restores once and exits with the signal co
     const outcome = await running;
     expect(outcome.exitCode).toBe(130);
     expect(runner.hanging.get("sleep 60")?.stopped).toBe(true);
-    expect(runner.guards[0]!.requests.filter((request) => request === "undo spotlight /")).toHaveLength(1);
+    expect(
+      runner.guards[0]!.requests.filter((request) => request === "undo spotlight /"),
+    ).toHaveLength(1);
     expect(outcome.restores).toHaveLength(1);
     expect(existsSync(options.statePath)).toBe(false);
   } finally {
@@ -849,7 +851,9 @@ test("a session samples load and the busiest processes into the session folder",
     const [header, ...rows] = readFileSync(samplesPath, "utf8").trim().split("\n");
     const columns = header!.split("\t");
     expect(rows.length).toBeGreaterThanOrEqual(2);
-    const busiest = Object.fromEntries(columns.map((name, index) => [name, rows[0]!.split("\t")[index]]));
+    const busiest = Object.fromEntries(
+      columns.map((name, index) => [name, rows[0]!.split("\t")[index]]),
+    );
     expect(busiest.load1).toBe("2.50");
     expect(busiest.pid).toBe("101");
     expect(busiest.command).toBe("/Applications/Busy App.app/Contents/MacOS/Busy App");
@@ -880,9 +884,9 @@ test("a dry run takes no samples", async () => {
   const { options, root } = createSession(runner, { dryRun: true });
   try {
     await runSession(options);
-    expect(callsOf(runner).some((call) => call.startsWith("ps ") || call.startsWith("sysctl"))).toBe(
-      false,
-    );
+    expect(
+      callsOf(runner).some((call) => call.startsWith("ps ") || call.startsWith("sysctl")),
+    ).toBe(false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

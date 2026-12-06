@@ -5,11 +5,19 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation";
 import { errorDocumentSchema } from "../src/errors";
-import { CLI_PATH, runProcessAsync, runZinn, seededStore, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import {
+  CLI_PATH,
+  runProcessAsync,
+  runZinn,
+  seededStore,
+  withIsolatedZinnDir,
+  withTestDb,
+} from "../test-helpers";
 
 async function seed(directory: string) {
   for (const args of [
-    ["project", "create", "SHOP"], ["project", "create", "OTHER"],
+    ["project", "create", "SHOP"],
+    ["project", "create", "OTHER"],
     // Multi-word names are what the hints are for.
     ["project", "column", "create", "--category", "in_progress", "SHOP", "In Progress"],
     ["project", "column", "create", "--category", "in_progress", "OTHER", "In Progress"],
@@ -25,7 +33,7 @@ async function seed(directory: string) {
 const shopStore = seededStore(seed);
 
 function snapshot(directory: string) {
-  return withTestDb(directory, db => ({
+  return withTestDb(directory, (db) => ({
     version: db.query("PRAGMA user_version").get(),
     schema: db.query("SELECT type, name, sql FROM sqlite_schema ORDER BY name").all(),
     projects: db.query("SELECT * FROM project ORDER BY id").all(),
@@ -36,32 +44,76 @@ function snapshot(directory: string) {
 }
 
 function suggestion(stderr: string, json: boolean) {
-  const message = json ? errorDocumentSchema.parse(JSON.parse(stderr)).error.message : stderr.split("\n\n")[0]!;
+  const message = json
+    ? errorDocumentSchema.parse(JSON.parse(stderr)).error.message
+    : stderr.split("\n\n")[0]!;
   const start = message.indexOf("zinn ");
   expect(start).toBeGreaterThanOrEqual(0);
   return message.slice(start);
 }
 
 async function runSuggestion(command: string, directory: string) {
-  return runProcessAsync(["/bin/sh", "-c", command.replace(/^zinn /, 'exec bun "$1" '), "column-hint", CLI_PATH], {
-    cwd: directory,
-    env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory },
-  });
+  return runProcessAsync(
+    ["/bin/sh", "-c", command.replace(/^zinn /, 'exec bun "$1" '), "column-hint", CLI_PATH],
+    {
+      cwd: directory,
+      env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory },
+    },
+  );
 }
 
 test("split-column hints cover six commands, retain error facts and execute only when entered", async () => {
   const cases: Array<{ args: string[]; code: ErrorCode; correctedExit: number }> = [
-    { args: ["project", "column", "new", "SHOP", "--category", "todo", "In", "Progress"], code: "invalid_input", correctedExit: 1 },
-    { args: ["project", "column", "edit", "SHOP", "In", "Progress", "--name", "Working"], code: "invalid_input", correctedExit: 0 },
-    { args: ["project", "column", "order", "SHOP", "In", "Progress", "first"], code: "invalid_input", correctedExit: 0 },
-    { args: ["project", "column", "order", "SHOP", "Review", "before", "In", "Progress"], code: "invalid_input", correctedExit: 0 },
-    { args: ["task", "new", "SHOP", "--title", "A 'quoted' $(touch marker) title", "--priority", "HIGH", "--column", "In", "Progress"], code: "invalid_input", correctedExit: 0 },
-    { args: ["task", "ls", "SHOP", "--column=In", "Progress"], code: "invalid_input", correctedExit: 0 },
-    { args: ["task", "move", "shop-1", "OTHER-1", "In", "Progress"], code: "not_found", correctedExit: 0 },
+    {
+      args: ["project", "column", "new", "SHOP", "--category", "todo", "In", "Progress"],
+      code: "invalid_input",
+      correctedExit: 1,
+    },
+    {
+      args: ["project", "column", "edit", "SHOP", "In", "Progress", "--name", "Working"],
+      code: "invalid_input",
+      correctedExit: 0,
+    },
+    {
+      args: ["project", "column", "order", "SHOP", "In", "Progress", "first"],
+      code: "invalid_input",
+      correctedExit: 0,
+    },
+    {
+      args: ["project", "column", "order", "SHOP", "Review", "before", "In", "Progress"],
+      code: "invalid_input",
+      correctedExit: 0,
+    },
+    {
+      args: [
+        "task",
+        "new",
+        "SHOP",
+        "--title",
+        "A 'quoted' $(touch marker) title",
+        "--priority",
+        "HIGH",
+        "--column",
+        "In",
+        "Progress",
+      ],
+      code: "invalid_input",
+      correctedExit: 0,
+    },
+    {
+      args: ["task", "ls", "SHOP", "--column=In", "Progress"],
+      code: "invalid_input",
+      correctedExit: 0,
+    },
+    {
+      args: ["task", "move", "shop-1", "OTHER-1", "In", "Progress"],
+      code: "not_found",
+      correctedExit: 0,
+    },
   ];
   for (const json of [false, true]) {
     for (const { args, code, correctedExit } of cases) {
-      await shopStore.withCopy(async directory => {
+      await shopStore.withCopy(async (directory) => {
         const before = snapshot(directory);
         const input = json ? ["--json", ...args] : args;
         const result = await runZinn(input, directory);
@@ -84,12 +136,22 @@ test("split-column hints cover six commands, retain error facts and execute only
         expect(existsSync(join(directory, "marker"))).toBe(false);
         if (args[1] === "new") {
           expect(command).toContain("--priority HIGH");
-          expect(withTestDb(directory, db => db.query("SELECT title FROM task WHERE number = 3").get()))
-            .toEqual({ title: "A 'quoted' $(touch marker) title" });
+          expect(
+            withTestDb(directory, (db) =>
+              db.query("SELECT title FROM task WHERE number = 3").get(),
+            ),
+          ).toEqual({ title: "A 'quoted' $(touch marker) title" });
         }
         if (args[1] === "move") {
-          expect(withTestDb(directory, db => db.query("SELECT project_column.name FROM task JOIN project_column ON task.column_id = project_column.id WHERE task.number = 1 ORDER BY task.id").all()))
-            .toEqual([{ name: "In Progress" }, { name: "In Progress" }]);
+          expect(
+            withTestDb(directory, (db) =>
+              db
+                .query(
+                  "SELECT project_column.name FROM task JOIN project_column ON task.column_id = project_column.id WHERE task.number = 1 ORDER BY task.id",
+                )
+                .all(),
+            ),
+          ).toEqual([{ name: "In Progress" }, { name: "In Progress" }]);
         }
         if (correctedExit === 1 || args[1] === "ls") {
           expect(snapshot(directory)).toEqual(before);
@@ -100,8 +162,15 @@ test("split-column hints cover six commands, retain error facts and execute only
 }, 30_000);
 
 test("column-option hints use explicit, default and all-project scope without discarding real projects", async () => {
-  await shopStore.withCopy(async directory => {
-    expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", "Ready For Review"], directory)).code).toBe(0);
+  await shopStore.withCopy(async (directory) => {
+    expect(
+      (
+        await runZinn(
+          ["project", "column", "create", "--category", "todo", "SHOP", "Ready For Review"],
+          directory,
+        )
+      ).code,
+    ).toBe(0);
     writeFileSync(join(directory, "settings.json"), JSON.stringify({ defaultProject: "SHOP" }));
     for (const args of [
       ["task", "create", "--title", "Default", "--column", "In", "Progress"],
@@ -117,24 +186,47 @@ test("column-option hints use explicit, default and all-project scope without di
       expect((await runSuggestion(command, directory)).code).toBe(0);
     }
     writeFileSync(join(directory, "settings.json"), "{}");
-    const allProjects = await runZinn(["task", "list", "--column", "Needs", "Review", "--json"], directory);
+    const allProjects = await runZinn(
+      ["task", "list", "--column", "Needs", "Review", "--json"],
+      directory,
+    );
     expect(allProjects.code).toBe(1);
     expect((await runSuggestion(suggestion(allProjects.stderr, true), directory)).code).toBe(0);
-    const noDefault = await runZinn(["task", "create", "--title", "No scope", "--column", "In", "Progress", "--json"], directory);
+    const noDefault = await runZinn(
+      ["task", "create", "--title", "No scope", "--column", "In", "Progress", "--json"],
+      directory,
+    );
     expect(noDefault.code).toBe(1);
     expect(JSON.parse(noDefault.stderr).error.message).not.toContain("zinn ");
     expect((await runZinn(["project", "create", "PROGRESS"], directory)).code).toBe(0);
-    const realProject = await runZinn(["task", "create", "SHOP", "--title", "Explicit", "--column", "In", "Progress", "--json"], directory);
+    const realProject = await runZinn(
+      ["task", "create", "SHOP", "--title", "Explicit", "--column", "In", "Progress", "--json"],
+      directory,
+    );
     expect(realProject.code).toBe(1);
     expect(JSON.parse(realProject.stderr).error.message).not.toContain("zinn ");
   });
 });
 
 test("column hints preserve shell-sensitive names, option values, aliases and separator boundaries", async () => {
-  await shopStore.withCopy(async directory => {
+  await shopStore.withCopy(async (directory) => {
     const name = "QA O'Brien; $(touch marker)";
-    expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", name], directory)).code).toBe(0);
-    expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", "In --json"], directory)).code).toBe(0);
+    expect(
+      (
+        await runZinn(
+          ["project", "column", "create", "--category", "todo", "SHOP", name],
+          directory,
+        )
+      ).code,
+    ).toBe(0);
+    expect(
+      (
+        await runZinn(
+          ["project", "column", "create", "--category", "todo", "SHOP", "In --json"],
+          directory,
+        )
+      ).code,
+    ).toBe(0);
     for (const args of [
       ["project", "column", "edit", "--name", "After 'review'", "SHOP", ...name.split(" ")],
       ["--json", "project", "column", "edit", "--name=After", "SHOP", "--", "In", "--json"],
@@ -157,10 +249,31 @@ test("column hints preserve shell-sensitive names, option values, aliases and se
 });
 
 test("unmatched or unrelated column failures keep their original error and change nothing", async () => {
-  await shopStore.withCopy(async directory => {
-    expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", "Three Word Column"], directory)).code).toBe(0);
-    expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", "SHOP-2 Progress"], directory)).code).toBe(0);
-    expect((await runZinn(["project", "column", "edit", "OTHER", "In Progress", "--name", "Working"], directory)).code).toBe(0);
+  await shopStore.withCopy(async (directory) => {
+    expect(
+      (
+        await runZinn(
+          ["project", "column", "create", "--category", "todo", "SHOP", "Three Word Column"],
+          directory,
+        )
+      ).code,
+    ).toBe(0);
+    expect(
+      (
+        await runZinn(
+          ["project", "column", "create", "--category", "todo", "SHOP", "SHOP-2 Progress"],
+          directory,
+        )
+      ).code,
+    ).toBe(0);
+    expect(
+      (
+        await runZinn(
+          ["project", "column", "edit", "OTHER", "In Progress", "--name", "Working"],
+          directory,
+        )
+      ).code,
+    ).toBe(0);
     expect((await runZinn(["task", "archive", "SHOP-2"], directory)).code).toBe(0);
     const before = snapshot(directory);
     for (const args of [
@@ -180,7 +293,9 @@ test("unmatched or unrelated column failures keep their original error and chang
       const result = await runZinn([...args, "--json"], directory);
       expect(result.code).toBe(1);
       expect(result.stdout).toBe("");
-      expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error.message).not.toContain("zinn ");
+      expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error.message).not.toContain(
+        "zinn ",
+      );
       expect(snapshot(directory)).toEqual(before);
     }
   });
@@ -188,9 +303,16 @@ test("unmatched or unrelated column failures keep their original error and chang
 
 test("column order hints preserve a recognized direction rather than absorb it into a name", async () => {
   for (const json of [false, true]) {
-    await shopStore.withCopy(async directory => {
+    await shopStore.withCopy(async (directory) => {
       for (const name of ["A after B", "C"]) {
-        expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", name], directory)).code).toBe(0);
+        expect(
+          (
+            await runZinn(
+              ["project", "column", "create", "--category", "todo", "SHOP", name],
+              directory,
+            )
+          ).code,
+        ).toBe(0);
       }
       const args = ["project", "column", "order", "SHOP", "A", "after", "B", "before", "C"];
       const input = json ? [...args, "--json"] : args;
@@ -210,7 +332,14 @@ test("column order hints preserve a recognized direction rather than absorb it i
       expect(snapshot(directory)).toEqual(before);
 
       for (const name of ["A", "B before C"]) {
-        expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", name], directory)).code).toBe(0);
+        expect(
+          (
+            await runZinn(
+              ["project", "column", "create", "--category", "todo", "SHOP", name],
+              directory,
+            )
+          ).code,
+        ).toBe(0);
       }
       const beforeHint = snapshot(directory);
       const result = await runZinn(input, directory);
@@ -219,42 +348,73 @@ test("column order hints preserve a recognized direction rather than absorb it i
       expect(command).toContain("SHOP A after 'B before C'");
       expect(snapshot(directory)).toEqual(beforeHint);
       expect((await runSuggestion(command, directory)).code).toBe(0);
-      const orderedNames = withTestDb(directory, db => db.query<{ name: string }, []>(
-        "SELECT name FROM project_column WHERE project_id = (SELECT id FROM project WHERE key = 'SHOP') ORDER BY column_order",
-      ).all().map(entry => entry.name));
+      const orderedNames = withTestDb(directory, (db) =>
+        db
+          .query<{ name: string }, []>(
+            "SELECT name FROM project_column WHERE project_id = (SELECT id FROM project WHERE key = 'SHOP') ORDER BY column_order",
+          )
+          .all()
+          .map((entry) => entry.name),
+      );
       expect(orderedNames.indexOf("A")).toBe(orderedNames.indexOf("B before C") + 1);
     });
   }
 });
 
 test("column order suppresses ambiguous split-source groupings and bulk move can diagnose a mistaken task-key fragment", async () => {
-  await shopStore.withCopy(async directory => {
+  await shopStore.withCopy(async (directory) => {
     for (const name of ["A B", "C before D", "A B after C", "D", "Progress"]) {
-      expect((await runZinn(["project", "column", "create", "--category", "todo", "SHOP", name], directory)).code).toBe(0);
+      expect(
+        (
+          await runZinn(
+            ["project", "column", "create", "--category", "todo", "SHOP", name],
+            directory,
+          )
+        ).code,
+      ).toBe(0);
     }
     const before = snapshot(directory);
-    const ambiguous = await runZinn(["project", "column", "order", "SHOP", "A", "B", "after", "C", "before", "D", "--json"], directory);
+    const ambiguous = await runZinn(
+      ["project", "column", "order", "SHOP", "A", "B", "after", "C", "before", "D", "--json"],
+      directory,
+    );
     expect(ambiguous.code).toBe(1);
     expect(JSON.parse(ambiguous.stderr).error.message).not.toContain("zinn ");
     expect(snapshot(directory)).toEqual(before);
-    const mistakenKey = await runZinn(["task", "move", "SHOP-1", "In", "Progress", "--json"], directory);
+    const mistakenKey = await runZinn(
+      ["task", "move", "SHOP-1", "In", "Progress", "--json"],
+      directory,
+    );
     expect(mistakenKey.code).toBe(1);
-    expect(JSON.parse(mistakenKey.stderr).error).toMatchObject({ code: "invalid_input", details: { field: ["taskKey"] } });
+    expect(JSON.parse(mistakenKey.stderr).error).toMatchObject({
+      code: "invalid_input",
+      details: { field: ["taskKey"] },
+    });
     expect(snapshot(directory)).toEqual(before);
     expect((await runSuggestion(suggestion(mistakenKey.stderr, true), directory)).code).toBe(0);
   });
 });
 
 test("syntax-error column lookups neither create absent storage nor migrate or read unmarked storage", async () => {
-  await withIsolatedZinnDir(async directory => {
-    const args = ["project", "column", "edit", "SHOP", "In", "Progress", "--name", "Working", "--json"];
+  await withIsolatedZinnDir(async (directory) => {
+    const args = [
+      "project",
+      "column",
+      "edit",
+      "SHOP",
+      "In",
+      "Progress",
+      "--name",
+      "Working",
+      "--json",
+    ];
     const absent = await runZinn(args, directory);
     expect(absent.code).toBe(1);
     expect(JSON.parse(absent.stderr).error.message).not.toContain("zinn ");
     expect(existsSync(join(directory, "data"))).toBe(false);
     await seed(directory);
     for (const version of [1, 0, 999]) {
-      withTestDb(directory, db => db.run(`PRAGMA user_version = ${version}`));
+      withTestDb(directory, (db) => db.run(`PRAGMA user_version = ${version}`));
       const before = snapshot(directory);
       const result = await runZinn(args, directory);
       expect(result.code).toBe(1);

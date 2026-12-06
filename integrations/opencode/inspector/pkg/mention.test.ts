@@ -56,11 +56,7 @@ test("takes the newest message, not the oldest", () => {
 });
 
 test("finds a key that only exists in a todowrite plan", () => {
-  const excerpt = lastMentionExcerpt(
-    ctxWith([plan("finish the ZTP-3 backfill")]),
-    "s",
-    "ZTP-3",
-  );
+  const excerpt = lastMentionExcerpt(ctxWith([plan("finish the ZTP-3 backfill")]), "s", "ZTP-3");
   expect(excerpt?.match).toBe("ZTP-3");
   expect(excerpt?.after).toBe(" backfill");
 });

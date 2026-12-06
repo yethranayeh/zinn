@@ -16,16 +16,24 @@ test("column deletion preserves task history and records project-scoped activity
     const history = activity.getAll({ taskKey: first.key }).events;
     const eventsBefore = new Set(activity.getAll().events.map((event) => event.id));
 
-    assert.deepEqual(column.delete({ projectKey: "app", columnName: " BACKLOG " }, actor), original);
+    assert.deepEqual(
+      column.delete({ projectKey: "app", columnName: " BACKLOG " }, actor),
+      original,
+    );
     assert.equal(column.getById(original.id), null);
     assert.deepEqual(activity.getAll({ taskKey: first.key }).events, history);
     const events = activity.getAll().events.filter((event) => !eventsBefore.has(event.id));
     assert.equal(events.length, 1);
     assert.deepEqual(events[0], {
-      ...events[0], entity_type: "column", entity_id: original.id, action: "delete",
+      ...events[0],
+      entity_type: "column",
+      entity_id: original.id,
+      action: "delete",
       changes: { project: { id: app.id, key: "APP" }, name: "Backlog" },
     });
-    assert.ok(activity.getAll({ projectKey: "APP" }).events.some((event) => event.id === events[0]!.id));
+    assert.ok(
+      activity.getAll({ projectKey: "APP" }).events.some((event) => event.id === events[0]!.id),
+    );
     assert.deepEqual(getDb().query("PRAGMA foreign_key_check").all(), []);
   });
 });
@@ -37,10 +45,16 @@ test("column deletion refuses active, mixed and archived tasks without changing 
     task.create({ project_id: app.id, title: "Second" }, actor);
     const refuses = (active: number, archived: number) => {
       const before = snapshot(getDb());
-      assert.throws(() => column.delete({ projectKey: "APP", columnName: "backlog" }, actor),
-        (error) => error instanceof CoreError && error.kind === "conflict" &&
-          error.facts.reason === "has_tasks" && error.facts.entity === "column" &&
-          error.message.includes(`${active} active`) && error.message.includes(`${archived} archived`));
+      assert.throws(
+        () => column.delete({ projectKey: "APP", columnName: "backlog" }, actor),
+        (error) =>
+          error instanceof CoreError &&
+          error.kind === "conflict" &&
+          error.facts.reason === "has_tasks" &&
+          error.facts.entity === "column" &&
+          error.message.includes(`${active} active`) &&
+          error.message.includes(`${archived} archived`),
+      );
       assert.deepEqual(snapshot(getDb()), before);
     };
     refuses(2, 0);
@@ -65,7 +79,10 @@ test("column deletion permits no columns and task creation rolls back numbering 
     for (const entry of column.getAllByProjectKey("APP")) {
       column.delete({ projectKey: "APP", columnName: entry.name }, actor);
     }
-    assert.deepEqual(column.getTaskCountsByProjectKey("APP"), { columns: [], archivedTaskCount: 0 });
+    assert.deepEqual(column.getTaskCountsByProjectKey("APP"), {
+      columns: [],
+      archivedTaskCount: 0,
+    });
     const before = snapshot(getDb());
     for (const [columnName, kind, facts] of [
       [undefined, "conflict", { entity: "project", key: "APP", reason: "no_columns" }],
@@ -96,12 +113,19 @@ test("column deletion validates entities and rolls back when activity cannot be 
       ["missing", "Done", "project", "MISSING"],
       ["APP", "Missing", "column", "Missing"],
     ]) {
-      assert.throws(() => column.delete({ projectKey: projectKey!, columnName: columnName! }, actor),
-        (error) => error instanceof CoreError && error.kind === "missing" &&
-          error.facts.entity === entity && error.facts.key === key);
+      assert.throws(
+        () => column.delete({ projectKey: projectKey!, columnName: columnName! }, actor),
+        (error) =>
+          error instanceof CoreError &&
+          error.kind === "missing" &&
+          error.facts.entity === entity &&
+          error.facts.key === key,
+      );
       assert.deepEqual(snapshot(getDb()), before);
     }
-    getDb().exec("CREATE TRIGGER refuse_activity BEFORE INSERT ON activity BEGIN SELECT RAISE(ABORT, 'activity refused'); END");
+    getDb().exec(
+      "CREATE TRIGGER refuse_activity BEFORE INSERT ON activity BEGIN SELECT RAISE(ABORT, 'activity refused'); END",
+    );
     const beforeFailure = snapshot(getDb());
     assert.throws(() => column.delete({ projectKey: "APP", columnName: "Done" }, actor));
     assert.deepEqual(snapshot(getDb()), beforeFailure);

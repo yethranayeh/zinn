@@ -11,7 +11,8 @@ import { sessionDirectory } from "../shared/feed";
 const refusalMessages = {
   claimed: (key: string) => `Zinn skipped renewal for ${key} because another holder claimed it.`,
   not_claimed: (key: string) => `Zinn skipped renewal for ${key} because its claim was released.`,
-  claim_limit: (key: string) => `The Zinn claim on ${key} reached the 24-hour work limit. Only a task change by the holder renews it.`,
+  claim_limit: (key: string) =>
+    `The Zinn claim on ${key} reached the 24-hour work limit. Only a task change by the holder renews it.`,
 };
 
 function markOnce(path: string): boolean {
@@ -59,8 +60,8 @@ export async function renewClaims(
     return null;
   }
 
-  const completionMatchesThread = (event === "Stop" && agent === undefined) ||
-    (event === "SubagentStop" && agent !== undefined);
+  const completionMatchesThread =
+    (event === "Stop" && agent === undefined) || (event === "SubagentStop" && agent !== undefined);
   if (!completionMatchesThread || !existsSync(usedTool) || !markOnce(completed)) {
     return null;
   }
@@ -70,8 +71,12 @@ export async function renewClaims(
   const reader = createCliReader(resolved.settings, { deadline, reuseVersionCheck: true });
   const notices: string[] = [];
   try {
-    const info = resolved.info ?? await reader.run<PresentedInfo>(["info"], signal);
-    if (!info.ok || info.value?.database?.state !== "current" || info.value.database.error !== null) {
+    const info = resolved.info ?? (await reader.run<PresentedInfo>(["info"], signal));
+    if (
+      !info.ok ||
+      info.value?.database?.state !== "current" ||
+      info.value.database.error !== null
+    ) {
       return null;
     }
     const tasks = await readTaskList(reader, signal, { allProjects: true });
@@ -84,9 +89,10 @@ export async function renewClaims(
         return [];
       }
       // A delegated tool shell declares the root session and the executing child thread.
-      const ownsClaim = claim.actor_session_id !== null
-        ? claim.actor_session_id === session
-        : claim.actor_thread_id === thread;
+      const ownsClaim =
+        claim.actor_session_id !== null
+          ? claim.actor_session_id === session
+          : claim.actor_thread_id === thread;
       return ownsClaim ? [{ id, key, claim }] : [];
     });
     claims.sort((left, right) => left.claim.expires_at - right.claim.expires_at);
@@ -100,14 +106,17 @@ export async function renewClaims(
         continue;
       }
 
-      const acquisition = sessionDirectory(directory, JSON.stringify([
-        resolved.settings.store, id, claim.claimed_at,
-      ]));
+      const acquisition = sessionDirectory(
+        directory,
+        JSON.stringify([resolved.settings.store, id, claim.claimed_at]),
+      );
       const refused = acquisition + ".refused";
       // Two turns can list the same lease before either heartbeat completes.
-      const attempt = sessionDirectory(directory, JSON.stringify([
-        acquisition, claim.renewed_at, claim.lease_ms,
-      ])) + ".attempt";
+      const attempt =
+        sessionDirectory(
+          directory,
+          JSON.stringify([acquisition, claim.renewed_at, claim.lease_ms]),
+        ) + ".attempt";
       if (existsSync(refused) || !markOnce(attempt)) {
         continue;
       }

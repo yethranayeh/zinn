@@ -36,7 +36,9 @@ export function computeDiskSlopes(sizes: Readonly<Record<string, number>>): Disk
     perCommentTasks === undefined ||
     perCommentComments === undefined
   ) {
-    throw new Error("The disk figures need the 1000 and 10000 task fixtures with and without comments");
+    throw new Error(
+      "The disk figures need the 1000 and 10000 task fixtures with and without comments",
+    );
   }
   return {
     perTask: Math.round((perTaskTo - perTaskFrom) / (PER_TASK_TO - PER_TASK_FROM)),

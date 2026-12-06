@@ -115,9 +115,7 @@ export async function readHyperfineSummary(
   }
   const summary: Record<string, CommandTiming> = {};
   for (const name of names) {
-    const result = (document.results ?? []).find(
-      (entry) => (entry.name ?? entry.command) === name,
-    );
+    const result = (document.results ?? []).find((entry) => (entry.name ?? entry.command) === name);
     if (result === undefined) {
       throw new Error(`hyperfine wrote no result for ${name} in ${filePath}`);
     }

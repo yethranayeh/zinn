@@ -9,12 +9,7 @@ import { homedir } from "node:os";
 import { CliError } from "../errors.js";
 
 import { generateCommandUsage, noInput } from "../input.js";
-import {
-  diagnostic,
-  getOutputMode,
-  output,
-  parseCommandArgs,
-} from "../lib.js";
+import { diagnostic, getOutputMode, output, parseCommandArgs } from "../lib.js";
 import { jsonResult } from "../results.js";
 import {
   formatSkillStatus,

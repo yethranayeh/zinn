@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 
-import { orderResults, sectionsToShow, type PagefindResult } from "../src/components/search/pagefind";
+import {
+  orderResults,
+  sectionsToShow,
+  type PagefindResult,
+} from "../src/components/search/pagefind";
 
 function section(title: string): PagefindResult["sub_results"][number] {
   return {
@@ -24,22 +28,35 @@ function page(title: string, subTitleList: string[] = []): PagefindResult {
 const titles = (pages: PagefindResult[]) => pages.map((result) => result.meta.title);
 
 test("a section title naming the query leads its page above a page named only by body matches", () => {
-  const pages = orderResults("telemetry", [page("Settings", ["Control local telemetry"]), page("Data and backups", ["Telemetry"])]);
+  const pages = orderResults("telemetry", [
+    page("Settings", ["Control local telemetry"]),
+    page("Data and backups", ["Telemetry"]),
+  ]);
   expect(titles(pages)).toEqual(["Data and backups", "Settings"]);
 });
 
 test("a page title naming the query ranks above a section naming it", () => {
-  const pages = orderResults("hooks", [page("Integration guides", ["Hooks overview"]), page("Hooks", ["Running hooks"])]);
+  const pages = orderResults("hooks", [
+    page("Integration guides", ["Hooks overview"]),
+    page("Hooks", ["Running hooks"]),
+  ]);
   expect(titles(pages)).toEqual(["Hooks", "Integration guides"]);
 });
 
 test("a multiword query matches a section title with the same words", () => {
-  const pages = orderResults("control local telemetry", [page("Data and backups", ["Telemetry"]), page("Settings", ["Control local telemetry"])]);
+  const pages = orderResults("control local telemetry", [
+    page("Data and backups", ["Telemetry"]),
+    page("Settings", ["Control local telemetry"]),
+  ]);
   expect(titles(pages)).toEqual(["Settings", "Data and backups"]);
 });
 
 test("a subset section title promotes its page while keeping the exact-tier page above it", () => {
-  const pages = orderResults("telemetry", [page("Settings", ["Control local telemetry"]), page("Privacy", ["Local CLI data"]), page("Data and backups", ["Telemetry"])]);
+  const pages = orderResults("telemetry", [
+    page("Settings", ["Control local telemetry"]),
+    page("Privacy", ["Local CLI data"]),
+    page("Data and backups", ["Telemetry"]),
+  ]);
   expect(titles(pages)).toEqual(["Data and backups", "Settings", "Privacy"]);
 });
 
@@ -59,7 +76,10 @@ test("dashed flags split into their words", () => {
 });
 
 test("queries outside the title token budget leave the order alone", () => {
-  const pages = [page("Settings", ["Control local telemetry"]), page("Data and backups", ["Telemetry"])];
+  const pages = [
+    page("Settings", ["Control local telemetry"]),
+    page("Data and backups", ["Telemetry"]),
+  ];
   const fiveTokens = "telemetry records mode retention limits";
   expect(titles(orderResults(fiveTokens, pages))).toEqual(titles(pages));
   expect(titles(orderResults("--", pages))).toEqual(titles(pages));
@@ -74,7 +94,11 @@ test("equal tiers keep their original order in both directions", () => {
 
 test("section titles naming the query lead their page before the match-count order", () => {
   const result = page("Data and backups", ["Retention", "Telemetry", "Clear or turn off records"]);
-  expect(sectionsToShow(result, "telemetry").map((shown) => shown.title)).toEqual(["Telemetry", "Retention", "Clear or turn off records"]);
+  expect(sectionsToShow(result, "telemetry").map((shown) => shown.title)).toEqual([
+    "Telemetry",
+    "Retention",
+    "Clear or turn off records",
+  ]);
 });
 
 test("equally named sections follow the match-count order", () => {
@@ -82,12 +106,18 @@ test("equally named sections follow the match-count order", () => {
   const result = page("Data and backups", ["Record fields", "Clear or turn off records"]);
   result.sub_results[0].locations = [0];
   result.sub_results[1].locations = [0, 1];
-  expect(sectionsToShow(result, "record").map((shown) => shown.title)).toEqual(["Clear or turn off records", "Record fields"]);
+  expect(sectionsToShow(result, "record").map((shown) => shown.title)).toEqual([
+    "Clear or turn off records",
+    "Record fields",
+  ]);
 });
 
 test("sections without the query keep the match-count order", () => {
   const result = page("Data and backups", ["Retention", "Telemetry"]);
   result.sub_results[0].locations = [0];
   result.sub_results[1].locations = [0, 1];
-  expect(sectionsToShow(result, "maxAgeDays").map((shown) => shown.title)).toEqual(["Telemetry", "Retention"]);
+  expect(sectionsToShow(result, "maxAgeDays").map((shown) => shown.title)).toEqual([
+    "Telemetry",
+    "Retention",
+  ]);
 });

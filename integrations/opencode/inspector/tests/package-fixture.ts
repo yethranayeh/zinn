@@ -1,5 +1,15 @@
 import { strict as assert } from "node:assert";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -35,7 +45,9 @@ export function packInspector(updated = false) {
       mkdirSync(value!, { recursive: true });
     }
   }
-  for (const path of listWorkingTreeFiles(repository).filter((path) => path.startsWith(integration))) {
+  for (const path of listWorkingTreeFiles(repository).filter((path) =>
+    path.startsWith(integration),
+  )) {
     const relative = path.slice(integration.length);
     if (relative.startsWith("node_modules/")) {
       continue;
@@ -46,23 +58,35 @@ export function packInspector(updated = false) {
   }
   writeFileSync(join(stage, "NOTES.md"), "Private fixture material\n");
   writeFileSync(join(stage, "pkg/development.test.ts"), "throw new Error('test fixture');\n");
-  symlinkSync(join(repository, integration, "node_modules"), join(stage, "node_modules"), "junction");
+  symlinkSync(
+    join(repository, integration, "node_modules"),
+    join(stage, "node_modules"),
+    "junction",
+  );
   const manifest = JSON.parse(readFileSync(join(stage, "package.json"), "utf8"));
   if (updated) {
     manifest.version += "-update-fixture";
     writeFileSync(join(stage, "package.json"), JSON.stringify(manifest));
     const entry = join(stage, "pkg/tui.tsx");
-    writeFileSync(entry, readFileSync(entry, "utf8").replace('"plugin options"', '"updated inspector artifact"'));
+    writeFileSync(
+      entry,
+      readFileSync(entry, "utf8").replace('"plugin options"', '"updated inspector artifact"'),
+    );
   }
   run(["pnpm", "pack", "--pack-destination", directory], stage, env);
   const archive = join(directory, `zinn-dev-opencode-${manifest.version}.tgz`);
   const members = run(["tar", "-tzf", archive], stage, env).trim().split("\n").sort();
-  const expected = ["package/package.json", "package/README.md", "package/LICENSE", ...manifest.files.flatMap((path: string) => {
-    const absolute = join(stage, path);
-    return statSync(absolute).isDirectory()
-      ? readdirSync(absolute).map((entry) => `package/${path}/${entry}`)
-      : [`package/${path}`];
-  })].sort();
+  const expected = [
+    "package/package.json",
+    "package/README.md",
+    "package/LICENSE",
+    ...manifest.files.flatMap((path: string) => {
+      const absolute = join(stage, path);
+      return statSync(absolute).isDirectory()
+        ? readdirSync(absolute).map((entry) => `package/${path}/${entry}`)
+        : [`package/${path}`];
+    }),
+  ].sort();
   assert.deepEqual(members, expected, "Package members differ from the source allowlist");
   const extracted = join(directory, "extracted");
   mkdirSync(extracted);
@@ -74,10 +98,19 @@ export function installConsumer(fixture: ReturnType<typeof packInspector>) {
   const consumer = join(fixture.directory, "consumer");
   mkdirSync(consumer);
   const hostPackage = `@opencode/cli-${process.platform}-${process.arch}`;
-  writeFileSync(join(consumer, "package.json"), JSON.stringify({
-    name: "inspector-package-consumer", private: true, type: "module",
-    dependencies: { "@zinn-dev/opencode": `file:${fixture.archive}`, "@zinn-dev/cli": "0.41.0", [hostPackage]: hostVersion },
-  }));
+  writeFileSync(
+    join(consumer, "package.json"),
+    JSON.stringify({
+      name: "inspector-package-consumer",
+      private: true,
+      type: "module",
+      dependencies: {
+        "@zinn-dev/opencode": `file:${fixture.archive}`,
+        "@zinn-dev/cli": "0.41.0",
+        [hostPackage]: hostVersion,
+      },
+    }),
+  );
   run([process.execPath, "install"], consumer, fixture.env);
   const installed = join(consumer, "node_modules/@zinn-dev/opencode");
   const host = join(consumer, "node_modules", hostPackage, "bin/opencode");
@@ -91,5 +124,12 @@ export function installConsumer(fixture: ReturnType<typeof packInspector>) {
     chmodSync(wrapper, 0o755);
   };
   useCLI(releasedCLI);
-  return { consumer, installed, host, releasedCLI, useCLI, env: { ...fixture.env, PATH: `${bin}:${fixture.env.PATH}` } };
+  return {
+    consumer,
+    installed,
+    host,
+    releasedCLI,
+    useCLI,
+    env: { ...fixture.env, PATH: `${bin}:${fixture.env.PATH}` },
+  };
 }

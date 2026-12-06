@@ -19,9 +19,7 @@ test("an existing record folder is never overwritten", async () => {
     const directory = await createRecordFolder(root, "time-0.44.0", START);
     await writeMeta(directory, { first: true });
 
-    await expect(createRecordFolder(root, "time-0.44.0", START)).rejects.toThrow(
-      "already exists",
-    );
+    await expect(createRecordFolder(root, "time-0.44.0", START)).rejects.toThrow("already exists");
     expect(JSON.parse(readFileSync(join(directory, "meta.json"), "utf8"))).toEqual({
       first: true,
     });

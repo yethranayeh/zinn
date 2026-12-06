@@ -42,12 +42,7 @@ import { COMMAND_NAMES, selectCommands } from "./commands.ts";
 import { measuredEnvironment } from "./exec.ts";
 import { buildMeta } from "./meta.ts";
 import { removeRunDirectory, resolveScratchDirectory } from "./paths.ts";
-import {
-  ensureFixture,
-  fixtureDatabasePath,
-  fixtureSpec,
-  type InstallInfo,
-} from "./setup.ts";
+import { ensureFixture, fixtureDatabasePath, fixtureSpec, type InstallInfo } from "./setup.ts";
 import { readLoadAverages } from "./system.ts";
 
 /** Arguments for the plain node run that has no fixture. */
@@ -129,7 +124,9 @@ export async function runEnergy(options: EnergyRunOptions): Promise<void> {
   await mkdir(runsDirectory, { recursive: true });
 
   const plan = energyWorkloadPlan(options.parsed);
-  const sizes = [...new Set(plan.flatMap((entry) => (entry.size === undefined ? [] : [entry.size])))];
+  const sizes = [
+    ...new Set(plan.flatMap((entry) => (entry.size === undefined ? [] : [entry.size]))),
+  ];
   for (const tasks of sizes) {
     const spec = fixtureSpec(tasks, true);
     await ensureFixture({
@@ -346,8 +343,7 @@ function createWorkloads(options: {
     if (entry.command !== undefined && command === undefined) {
       throw new Error(`Unknown command in the energy plan: ${entry.command}`);
     }
-    const fixture =
-      entry.size === undefined ? undefined : fixtureSpec(entry.size, true);
+    const fixture = entry.size === undefined ? undefined : fixtureSpec(entry.size, true);
     return {
       label,
       async prepare() {

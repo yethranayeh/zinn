@@ -3,7 +3,13 @@ import { expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { errorDocumentSchema } from "../src/errors";
-import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import {
+  CLI_PATH,
+  runProcessAsync,
+  runZinn,
+  withIsolatedZinnDir,
+  withTestDb,
+} from "../test-helpers";
 
 // ? ZINN-581: --expect-* flags refuse a comment, project or label edit when a stored value differs from the expected one.
 
@@ -19,7 +25,8 @@ const stored = (dir: string): Stored =>
     comment: db.query<Stored["comment"], []>("SELECT text FROM comment").get()!,
     project: db.query<Stored["project"], []>("SELECT name, description FROM project").get()!,
     label: db.query<Stored["label"], []>("SELECT name, description, color FROM label").get()!,
-    activity: db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM activity").get()!.count,
+    activity: db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM activity").get()!
+      .count,
   }));
 
 const parseError = (stderr: string) => errorDocumentSchema.parse(JSON.parse(stderr)).error;
@@ -75,16 +82,32 @@ async function expectEdited(dir: string, args: string[]) {
 }
 
 const commentConflict = { entity: "comment", key: "APP-1#1", changedFields: ["text"] };
-const projectConflict = (changedFields: string[]) => ({ entity: "project", key: "APP", changedFields });
+const projectConflict = (changedFields: string[]) => ({
+  entity: "project",
+  key: "APP",
+  changedFields,
+});
 const labelConflict = (changedFields: string[]) => ({ entity: "label", key: "bug", changedFields });
 
 test("task comment edit: a stale --expect-text refuses the edit, and a matching one lets it through", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await seedChanged(dir);
 
-    await expectValueChanged(dir, [...commentEdit, "--text", "B", "--expect-text", "A"], commentConflict);
-    await expectValueChanged(dir, [...commentEdit, "--text", "C", "--expect-text", "A"], commentConflict);
-    await expectValueChanged(dir, [...commentEdit, "--text", "More", "--append", "--expect-text", "A"], commentConflict);
+    await expectValueChanged(
+      dir,
+      [...commentEdit, "--text", "B", "--expect-text", "A"],
+      commentConflict,
+    );
+    await expectValueChanged(
+      dir,
+      [...commentEdit, "--text", "C", "--expect-text", "A"],
+      commentConflict,
+    );
+    await expectValueChanged(
+      dir,
+      [...commentEdit, "--text", "More", "--append", "--expect-text", "A"],
+      commentConflict,
+    );
     await expectValueChanged(
       dir,
       [...commentEdit, "--text", "x", "--replacing", "missing", "--expect-text", "A"],
@@ -92,7 +115,15 @@ test("task comment edit: a stale --expect-text refuses the edit, and a matching 
     );
     expect(stored(dir).comment.text).toBe("C");
 
-    await expectEdited(dir, [...commentEdit, "--text", "D", "--replacing", "C", "--expect-text", "C"]);
+    await expectEdited(dir, [
+      ...commentEdit,
+      "--text",
+      "D",
+      "--replacing",
+      "C",
+      "--expect-text",
+      "C",
+    ]);
     await expectEdited(dir, [...commentEdit, "--text", "More", "--append", "--expect-text", "D"]);
     expect(stored(dir).comment.text).toBe("D\n\nMore");
 
@@ -108,7 +139,11 @@ test("task comment edit: --expect-text-file reads the expected text from a file 
     writeFileSync(path, "C\n");
 
     await expectEdited(dir, [...commentEdit, "--text", "D", "--expect-text-file", path]);
-    const fromStdin = await runZinnWithStdin([...commentEdit, "--text", "E", "--expect-text-file", "-", "--json"], dir, "D\n");
+    const fromStdin = await runZinnWithStdin(
+      [...commentEdit, "--text", "E", "--expect-text-file", "-", "--json"],
+      dir,
+      "D\n",
+    );
     expect(fromStdin.code, fromStdin.stderr).toBe(0);
     expect(stored(dir).comment.text).toBe("E");
   });
@@ -118,11 +153,29 @@ test("project edit: stale expected values refuse every field, and matching ones 
   await withIsolatedZinnDir(async (dir) => {
     await seedChanged(dir);
 
-    await expectValueChanged(dir, [...projectEdit, "--description", "B", "--expect-description", "A"], projectConflict(["description"]));
-    await expectValueChanged(dir, [...projectEdit, "--description", "C", "--expect-description", "A"], projectConflict(["description"]));
     await expectValueChanged(
       dir,
-      [...projectEdit, "--name", "Name B", "--description", "B", "--expect-name", "Name A", "--expect-description", "A"],
+      [...projectEdit, "--description", "B", "--expect-description", "A"],
+      projectConflict(["description"]),
+    );
+    await expectValueChanged(
+      dir,
+      [...projectEdit, "--description", "C", "--expect-description", "A"],
+      projectConflict(["description"]),
+    );
+    await expectValueChanged(
+      dir,
+      [
+        ...projectEdit,
+        "--name",
+        "Name B",
+        "--description",
+        "B",
+        "--expect-name",
+        "Name A",
+        "--expect-description",
+        "A",
+      ],
       projectConflict(["description"]),
     );
     await expectValueChanged(
@@ -150,7 +203,15 @@ test("project edit: --append and --replacing are guarded by the whole stored des
       [...projectEdit, "--description", "x", "--replacing", "missing", "--expect-description", "A"],
       projectConflict(["description"]),
     );
-    await expectEdited(dir, [...projectEdit, "--description", "D", "--replacing", "C", "--expect-description", "C"]);
+    await expectEdited(dir, [
+      ...projectEdit,
+      "--description",
+      "D",
+      "--replacing",
+      "C",
+      "--expect-description",
+      "C",
+    ]);
     expect(stored(dir).project.description).toBe("D");
   });
 }, 30_000);
@@ -159,7 +220,11 @@ test("project edit: --expect-description '' matches no description and refuses a
   await withIsolatedZinnDir(async (dir) => {
     await seedChanged(dir);
 
-    await expectValueChanged(dir, [...projectEdit, "--name", "Name B", "--expect-description", ""], projectConflict(["description"]));
+    await expectValueChanged(
+      dir,
+      [...projectEdit, "--name", "Name B", "--expect-description", ""],
+      projectConflict(["description"]),
+    );
     await expectEdited(dir, [...projectEdit, "--description", ""]);
     await expectEdited(dir, [...projectEdit, "--name", "Name B", "--expect-description", ""]);
     expect(stored(dir).project).toEqual({ name: "Name B", description: null });
@@ -178,20 +243,56 @@ test("label edit: stale expected values refuse every field, and matching ones le
   await withIsolatedZinnDir(async (dir) => {
     await seedChanged(dir);
 
-    await expectValueChanged(dir, [...labelEdit, "--description", "B", "--expect-description", "A"], labelConflict(["description"]));
-    await expectValueChanged(dir, [...labelEdit, "--description", "C", "--expect-description", "A"], labelConflict(["description"]));
     await expectValueChanged(
       dir,
-      [...labelEdit, "--name", "defect", "--description", "B", "--expect-name", "bug", "--expect-description", "A"],
+      [...labelEdit, "--description", "B", "--expect-description", "A"],
       labelConflict(["description"]),
     );
     await expectValueChanged(
       dir,
-      [...labelEdit, "--color", "blue", "--expect-color", "green", "--expect-description", "A", "--expect-name", "Bug"],
+      [...labelEdit, "--description", "C", "--expect-description", "A"],
+      labelConflict(["description"]),
+    );
+    await expectValueChanged(
+      dir,
+      [
+        ...labelEdit,
+        "--name",
+        "defect",
+        "--description",
+        "B",
+        "--expect-name",
+        "bug",
+        "--expect-description",
+        "A",
+      ],
+      labelConflict(["description"]),
+    );
+    await expectValueChanged(
+      dir,
+      [
+        ...labelEdit,
+        "--color",
+        "blue",
+        "--expect-color",
+        "green",
+        "--expect-description",
+        "A",
+        "--expect-name",
+        "Bug",
+      ],
       labelConflict(["name", "description", "color"]),
     );
 
-    await expectEdited(dir, [...labelEdit, "--color", "blue", "--expect-color", "red", "--expect-name", "bug"]);
+    await expectEdited(dir, [
+      ...labelEdit,
+      "--color",
+      "blue",
+      "--expect-color",
+      "red",
+      "--expect-name",
+      "bug",
+    ]);
     expect(stored(dir).label).toEqual({ name: "bug", description: "C", color: "blue" });
   });
 }, 30_000);
@@ -210,7 +311,15 @@ test("label edit: --append and --replacing are guarded by the whole stored descr
       [...labelEdit, "--description", "x", "--replacing", "missing", "--expect-description", "A"],
       labelConflict(["description"]),
     );
-    await expectEdited(dir, [...labelEdit, "--description", "D", "--replacing", "C", "--expect-description", "C"]);
+    await expectEdited(dir, [
+      ...labelEdit,
+      "--description",
+      "D",
+      "--replacing",
+      "C",
+      "--expect-description",
+      "C",
+    ]);
     expect(stored(dir).label.description).toBe("D");
   });
 }, 30_000);
@@ -219,7 +328,11 @@ test("label edit: --expect-description '' matches no description and refuses a s
   await withIsolatedZinnDir(async (dir) => {
     await seedChanged(dir);
 
-    await expectValueChanged(dir, [...labelEdit, "--color", "blue", "--expect-description", ""], labelConflict(["description"]));
+    await expectValueChanged(
+      dir,
+      [...labelEdit, "--color", "blue", "--expect-description", ""],
+      labelConflict(["description"]),
+    );
     await expectEdited(dir, [...labelEdit, "--description", ""]);
     await expectEdited(dir, [...labelEdit, "--color", "blue", "--expect-description", ""]);
     expect(stored(dir).label).toEqual({ name: "bug", description: null, color: "blue" });
@@ -267,10 +380,19 @@ test("expect flag usage errors come before any text is read or the database open
     const missing = join(dir, "missing.md");
     const cases: Array<[string[], string]> = [
       [[...commentEdit, "--text-file", "-", "--expect-text-file", "-"], "--expect-text-file"],
-      [[...commentEdit, "--text", "B", "--expect-text", "A", "--expect-text-file", missing], "--expect-text-file"],
-      [[...projectEdit, "--description-file", "-", "--expect-description-file", "-"], "--expect-description-file"],
+      [
+        [...commentEdit, "--text", "B", "--expect-text", "A", "--expect-text-file", missing],
+        "--expect-text-file",
+      ],
+      [
+        [...projectEdit, "--description-file", "-", "--expect-description-file", "-"],
+        "--expect-description-file",
+      ],
       [[...projectEdit, "--expect-name", " ", "--description-file", missing], "name"],
-      [[...labelEdit, "--description-file", "-", "--expect-description-file", "-"], "--expect-description-file"],
+      [
+        [...labelEdit, "--description-file", "-", "--expect-description-file", "-"],
+        "--expect-description-file",
+      ],
       [[...labelEdit, "--expect-color", "pink", "--description-file", missing], "color"],
       [[...labelEdit, "--expect-name", " ", "--description-file", missing], "name"],
     ];

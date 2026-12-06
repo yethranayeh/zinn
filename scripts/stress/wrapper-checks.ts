@@ -30,13 +30,17 @@ export function checkWrapperDatabase(db: Database) {
     problems.push(`foreign_key_check: ${foreignKeyViolations.length} violation(s)`);
   }
 
-  const tables = new Set(firstValues(db.query("SELECT name FROM sqlite_master WHERE type = 'table'").all()));
+  const tables = new Set(
+    firstValues(db.query("SELECT name FROM sqlite_master WHERE type = 'table'").all()),
+  );
   if (!tables.has("account") || !tables.has("transfer") || !tables.has("step")) {
     // A kill before the first schema commit leaves no tables; there is nothing else to check.
     return { problems, sequencesByWorker: new Map<string, Set<number>>() };
   }
 
-  const balances = db.query<{ id: number; balance: number }>("SELECT id, balance FROM account ORDER BY id").all();
+  const balances = db
+    .query<{ id: number; balance: number }>("SELECT id, balance FROM account ORDER BY id")
+    .all();
   const expected = new Map<number, number>();
   for (let id = 1; id <= ACCOUNT_COUNT; id++) {
     expected.set(id, INITIAL_BALANCE);
@@ -56,11 +60,15 @@ export function checkWrapperDatabase(db: Database) {
   }
   for (const account of balances) {
     if (account.balance !== expected.get(account.id)) {
-      problems.push(`account ${account.id}: balance ${account.balance}, but stored rows add up to ${expected.get(account.id)}`);
+      problems.push(
+        `account ${account.id}: balance ${account.balance}, but stored rows add up to ${expected.get(account.id)}`,
+      );
     }
   }
 
-  const discarded = db.query<{ count: number }>("SELECT COUNT(*) AS count FROM step WHERE kept = 0").get()!.count;
+  const discarded = db
+    .query<{ count: number }>("SELECT COUNT(*) AS count FROM step WHERE kept = 0")
+    .get()!.count;
   if (discarded > 0) {
     problems.push(`${discarded} rolled-back savepoint row(s) are present`);
   }
@@ -75,7 +83,9 @@ export function checkWrapperDatabase(db: Database) {
   }
 
   const sequencesByWorker = new Map<string, Set<number>>();
-  for (const row of db.query<{ worker: string; seq: number }>("SELECT worker, seq FROM transfer").all()) {
+  for (const row of db
+    .query<{ worker: string; seq: number }>("SELECT worker, seq FROM transfer")
+    .all()) {
     const sequences = sequencesByWorker.get(row.worker) ?? new Set<number>();
     sequences.add(row.seq);
     sequencesByWorker.set(row.worker, sequences);

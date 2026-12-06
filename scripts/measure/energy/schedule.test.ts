@@ -21,7 +21,10 @@ test("the block loop logs idle and work windows with the run count", async () =>
     discardStdout?: boolean;
   }> = [];
   const runner = {
-    async capture(argv: readonly string[], options?: { env?: Record<string, string>; discardStdout?: boolean }) {
+    async capture(
+      argv: readonly string[],
+      options?: { env?: Record<string, string>; discardStdout?: boolean },
+    ) {
       calls.push({ argv, env: options?.env, discardStdout: options?.discardStdout });
       clock += 100;
       return { exitCode: 0, stdout: "", stderr: "" };

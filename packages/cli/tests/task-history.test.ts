@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import type { Activity } from "@zinn-dev/core";
-import { runZinn, seedRecordedActivity, taskViewContent, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import {
+  runZinn,
+  seedRecordedActivity,
+  taskViewContent,
+  withIsolatedZinnDir,
+  withTestDb,
+} from "../test-helpers";
 
 test("task view history opts into shared activity previews and full JSON without writes", async () => {
   await withIsolatedZinnDir(async (directory) => {
@@ -26,13 +32,19 @@ test("task view history opts into shared activity previews and full JSON without
     await run("task", "archive", "APP-1");
     await run("task", "unarchive", "APP-1");
 
-    const events: Array<Activity> = JSON.parse(await run("activity", "list", "--task", "APP-1", "--json"));
+    const events: Array<Activity> = JSON.parse(
+      await run("activity", "list", "--task", "APP-1", "--json"),
+    );
     expect(events.find((event) => event.action === "order")).toBeDefined();
-    expect(events.find((event) => event.action === "comment_delete")?.changes?.comment).toMatchObject({
-      key: "APP-1#2", text: "Deleted comment",
+    expect(
+      events.find((event) => event.action === "comment_delete")?.changes?.comment,
+    ).toMatchObject({
+      key: "APP-1#2",
+      text: "Deleted comment",
     });
     expect(events.find((event) => event.action === "comment_edit")?.changes?.text).toEqual([
-      originalComment, "Current comment",
+      originalComment,
+      "Current comment",
     ]);
 
     const ordinaryText = await run("task", "view", "APP-1");
@@ -46,7 +58,9 @@ test("task view history opts into shared activity previews and full JSON without
 
     const previews = await run("activity", "list", "--task", "APP-1");
     const historyText = await run("task", "view", "APP-1", "--history");
-    expect(taskViewContent(historyText).startsWith(taskViewContent(ordinaryText).trimEnd())).toBe(true);
+    expect(taskViewContent(historyText).startsWith(taskViewContent(ordinaryText).trimEnd())).toBe(
+      true,
+    );
     expect(taskViewContent(historyText).endsWith(previews)).toBe(true);
     expect(historyText).not.toContain(originalComment);
     const commentEdit = events.find((event) => event.action === "comment_edit")!;
@@ -59,7 +73,9 @@ test("task view history opts into shared activity previews and full JSON without
 test("task view only reads history when requested and includes an empty activity array", async () => {
   await withIsolatedZinnDir(async (directory) => {
     expect((await runZinn(["project", "create", "APP"], directory)).code).toBe(0);
-    expect((await runZinn(["task", "create", "APP", "--title", "Before recording"], directory)).code).toBe(0);
+    expect(
+      (await runZinn(["task", "create", "APP", "--title", "Before recording"], directory)).code,
+    ).toBe(0);
     const taskId = withTestDb(directory, (db) => {
       db.run("DELETE FROM activity");
       return db.query<{ id: string }, []>("SELECT id FROM task").get()!.id;
@@ -73,27 +89,57 @@ test("task view only reads history when requested and includes an empty activity
       await runZinn(["task", "view", "APP-1"], directory),
     );
 
-    await seedRecordedActivity(directory, [{ id: "abcdef12-1234-7000-8000-000000000001", entity_id: taskId }]);
+    await seedRecordedActivity(directory, [
+      { id: "abcdef12-1234-7000-8000-000000000001", entity_id: taskId },
+    ]);
     withTestDb(directory, (db) => db.run("UPDATE activity SET changes = 'invalid JSON'"));
     expect(await runZinn(["task", "view", "APP-1", "--json"], directory)).toEqual(ordinary);
     expect((await runZinn(["task", "view", "APP-1"], directory)).code).toBe(0);
-    expect((await runZinn(["task", "view", "APP-1", "--history", "--json"], directory)).code).toBe(1);
+    expect((await runZinn(["task", "view", "APP-1", "--history", "--json"], directory)).code).toBe(
+      1,
+    );
   });
 });
 
 test("task view history orders timestamp ties and preserves full records for only its task", async () => {
   await withIsolatedZinnDir(async (directory) => {
     expect((await runZinn(["project", "create", "APP"], directory)).code).toBe(0);
-    expect((await runZinn(["task", "create", "APP", "--title", "Current task"], directory)).code).toBe(0);
+    expect(
+      (await runZinn(["task", "create", "APP", "--title", "Current task"], directory)).code,
+    ).toBe(0);
     const taskId = withTestDb(directory, (db) => {
       db.run("DELETE FROM activity");
       return db.query<{ id: string }, []>("SELECT id FROM task").get()!.id;
     });
     const events = await seedRecordedActivity(directory, [
-      { id: "abcdef12-1234-7000-8000-000000000001", entity_id: taskId, created_at: 3, changes: { title: ["Old title", "Current task"], future: { text: "Full\nrecorded payload" } } },
-      { id: "fedcba12-1234-7000-8000-000000000001", entity_id: taskId, created_at: 1, action: "order" },
-      { id: "abcdef12-1234-7000-8000-000000000002", entity_id: taskId, created_at: 3, action: "archive", actor_email: null },
-      { id: "abcdef12-1234-7000-8000-000000000003", entity_id: taskId, entity_type: "label", created_at: 4 },
+      {
+        id: "abcdef12-1234-7000-8000-000000000001",
+        entity_id: taskId,
+        created_at: 3,
+        changes: {
+          title: ["Old title", "Current task"],
+          future: { text: "Full\nrecorded payload" },
+        },
+      },
+      {
+        id: "fedcba12-1234-7000-8000-000000000001",
+        entity_id: taskId,
+        created_at: 1,
+        action: "order",
+      },
+      {
+        id: "abcdef12-1234-7000-8000-000000000002",
+        entity_id: taskId,
+        created_at: 3,
+        action: "archive",
+        actor_email: null,
+      },
+      {
+        id: "abcdef12-1234-7000-8000-000000000003",
+        entity_id: taskId,
+        entity_type: "label",
+        created_at: 4,
+      },
     ]);
     const viewed = await runZinn(["task", "view", "APP-1", "--history", "--json"], directory);
     expect(viewed.code).toBe(0);
@@ -121,15 +167,23 @@ test("task view history keeps archived tasks separate from deleted lifetimes wit
     await run("project", "create", "APP");
     await run("task", "create", "APP", "--title", "Current lifetime");
     await run("task", "archive", "APP-1");
-    const currentTaskId = withTestDb(directory, (db) => db.query<{ id: string }, []>("SELECT id FROM task").get()!.id);
-    const allLifetimes: Array<Activity> = JSON.parse(await run("activity", "list", "--task", "APP-1", "--show-deleted", "--json"));
+    const currentTaskId = withTestDb(
+      directory,
+      (db) => db.query<{ id: string }, []>("SELECT id FROM task").get()!.id,
+    );
+    const allLifetimes: Array<Activity> = JSON.parse(
+      await run("activity", "list", "--task", "APP-1", "--show-deleted", "--json"),
+    );
     expect(allLifetimes.some((event) => event.entity_id !== currentTaskId)).toBe(true);
     const viewed = JSON.parse(await run("task", "view", "APP-1", "--history", "--json"));
     expect(viewed.status).toBe("Archived");
-    expect(viewed.activity).toEqual(allLifetimes.filter((event) => event.entity_type === "task" && event.entity_id === currentTaskId));
+    expect(viewed.activity).toEqual(
+      allLifetimes.filter(
+        (event) => event.entity_type === "task" && event.entity_id === currentTaskId,
+      ),
+    );
     const text = await run("task", "view", "APP-1", "--history");
     expect(text).not.toContain(currentTaskId);
     expect(text).not.toContain("Previous lifetime");
   });
 });
-

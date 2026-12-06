@@ -75,7 +75,13 @@ export function parseBoard(projectStdout: string, tasksStdout: string): BoardVie
     const name = str(t["column"]);
     let col = byName.get(name);
     if (col === undefined) {
-      col = { name, category: categoryOf(t["column_category"]), isFirst: t["is_first"] === true, isLast: t["is_last"] === true, tasks: [] };
+      col = {
+        name,
+        category: categoryOf(t["column_category"]),
+        isFirst: t["is_first"] === true,
+        isLast: t["is_last"] === true,
+        tasks: [],
+      };
       columns.push(col);
       byName.set(name, col);
     }

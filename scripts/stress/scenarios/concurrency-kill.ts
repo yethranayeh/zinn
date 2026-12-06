@@ -16,7 +16,19 @@ import type { Options, ScenarioResult } from "../harness.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { Child, cliCommand, CORE_WORKER, countBy, createResult, describeLatencies, percentile, RunDirectory, runToCompletion, sleep, WRAPPER_WORKER } from "../harness.ts";
+import {
+  Child,
+  cliCommand,
+  CORE_WORKER,
+  countBy,
+  createResult,
+  describeLatencies,
+  percentile,
+  RunDirectory,
+  runToCompletion,
+  sleep,
+  WRAPPER_WORKER,
+} from "../harness.ts";
 import { createRandom, deriveSeed, type Random } from "../random.ts";
 import { checkWrapperDatabase, readWorkerLog } from "../wrapper-checks.ts";
 import { completeLines, CONTEND_PROJECT_KEY } from "../workload.ts";
@@ -40,7 +52,12 @@ type KillEvent = { lane: string; runNumber: number; seq: number; at: number };
 type AckEvent = { lane: string; at: number; latencyMs: number };
 
 /** Runs every lane, killing writers that announce the write lock, until the requested kills are done. */
-async function runKillingLanes(lanes: Array<Lane>, directory: string, kills: number, random: Random) {
+async function runKillingLanes(
+  lanes: Array<Lane>,
+  directory: string,
+  kills: number,
+  random: Random,
+) {
   const killEvents: Array<KillEvent> = [];
   const acks: Array<AckEvent> = [];
   const errors: Array<string> = [];
@@ -62,7 +79,8 @@ async function runKillingLanes(lanes: Array<Lane>, directory: string, kills: num
         const [kind, first, ...rest] = line.split(" ");
 
         if (kind === "LOCK") {
-          const isKillDue = !isStopping && killEvents.length < kills && receivedAt - lastKillAt >= MIN_KILL_GAP_MS;
+          const isKillDue =
+            !isStopping && killEvents.length < kills && receivedAt - lastKillAt >= MIN_KILL_GAP_MS;
           if (isKillDue && random.chance(KILL_CHANCE_PER_LOCK)) {
             child.kill();
             lastKillAt = performance.now();
@@ -80,7 +98,9 @@ async function runKillingLanes(lanes: Array<Lane>, directory: string, kills: num
       await child.exited;
       if (!child.wasKilled) {
         unexpectedExits++;
-        errors.push(`${lane.name} exited ${child.process.exitCode}: ${child.stderr.trim().slice(0, 300)}`);
+        errors.push(
+          `${lane.name} exited ${child.process.exitCode}: ${child.stderr.trim().slice(0, 300)}`,
+        );
         if (unexpectedExits >= MAX_UNEXPECTED_EXITS_PER_LANE) {
           return;
         }
@@ -98,7 +118,8 @@ async function runKillingLanes(lanes: Array<Lane>, directory: string, kills: num
   const lastKill = killEvents.at(-1);
   if (lastKill) {
     const recoveryDeadline = performance.now() + RECOVERY_TIMEOUT_MS;
-    const hasRecovered = () => acks.some((ack) => ack.lane !== lastKill.lane && ack.at > lastKill.at);
+    const hasRecovered = () =>
+      acks.some((ack) => ack.lane !== lastKill.lane && ack.at > lastKill.at);
     while (!hasRecovered() && performance.now() < recoveryDeadline) {
       await sleep(POLL_MS);
     }
@@ -139,7 +160,11 @@ function describeRecovery(killEvents: Array<KillEvent>, acks: Array<AckEvent>) {
   };
 }
 
-export async function runConcurrencyKillCore(options: Options, run: RunDirectory, reproduce: string): Promise<ScenarioResult> {
+export async function runConcurrencyKillCore(
+  options: Options,
+  run: RunDirectory,
+  reproduce: string,
+): Promise<ScenarioResult> {
   const name = "concurrency-kill-core";
   const result = createResult(name);
   const zinnDirectory = run.create(name);
@@ -147,7 +172,12 @@ export async function runConcurrencyKillCore(options: Options, run: RunDirectory
   let keepDirectory = false;
   const fail = (kind: string, detail: string) => {
     keepDirectory = true;
-    result.failures.push({ scenario: name, kind, detail: `${detail}\n    reproduce: ${reproduce}`, keptDirectory: zinnDirectory });
+    result.failures.push({
+      scenario: name,
+      kind,
+      detail: `${detail}\n    reproduce: ${reproduce}`,
+      keptDirectory: zinnDirectory,
+    });
   };
 
   try {
@@ -155,7 +185,11 @@ export async function runConcurrencyKillCore(options: Options, run: RunDirectory
       ["project", "create", CONTEND_PROJECT_KEY],
       ["task", "create", CONTEND_PROJECT_KEY, "--title", "shared"],
     ]) {
-      const setup = await runToCompletion(cliCommand([...args, "--json"]), zinnDirectory, LANE_TIMEOUT_MS);
+      const setup = await runToCompletion(
+        cliCommand([...args, "--json"]),
+        zinnDirectory,
+        LANE_TIMEOUT_MS,
+      );
       if (setup.exitCode !== 0) {
         fail("setup failed", setup.stderr);
         return result;
@@ -167,15 +201,29 @@ export async function runConcurrencyKillCore(options: Options, run: RunDirectory
       return {
         name: laneName,
         command: (runNumber) => [
-          "bun", CORE_WORKER, "--mode", "contend", "--lane", laneName, "--run", String(runNumber),
-          "--seed", String(deriveSeed(options.seed, `${name}-${laneName}-${runNumber}`)),
-          "--log", join(zinnDirectory, `${laneName}.log`),
+          "bun",
+          CORE_WORKER,
+          "--mode",
+          "contend",
+          "--lane",
+          laneName,
+          "--run",
+          String(runNumber),
+          "--seed",
+          String(deriveSeed(options.seed, `${name}-${laneName}-${runNumber}`)),
+          "--log",
+          join(zinnDirectory, `${laneName}.log`),
         ],
       };
     });
 
     run.assertIsolated(zinnDirectory);
-    const { killEvents, acks, errors } = await runKillingLanes(lanes, zinnDirectory, options.kills, random);
+    const { killEvents, acks, errors } = await runKillingLanes(
+      lanes,
+      zinnDirectory,
+      options.kills,
+      random,
+    );
     result.iterations = killEvents.length;
 
     const problems = withDatabase(join(zinnDirectory, "data", "zinn.sqlite"), (db) => {
@@ -185,8 +233,12 @@ export async function runConcurrencyKillCore(options: Options, run: RunDirectory
 
       for (const lane of lanes) {
         const logPath = join(zinnDirectory, `${lane.name}.log`);
-        const entries = existsSync(logPath) ? completeLines(readFileSync(logPath, "utf8")).map((line) => JSON.parse(line)) : [];
-        const acknowledged = new Set(entries.filter((entry) => entry.t === "ack").map((entry) => entry.marker as string));
+        const entries = existsSync(logPath)
+          ? completeLines(readFileSync(logPath, "utf8")).map((line) => JSON.parse(line))
+          : [];
+        const acknowledged = new Set(
+          entries.filter((entry) => entry.t === "ack").map((entry) => entry.marker as string),
+        );
 
         for (const entry of entries.filter((candidate) => candidate.t === "begin")) {
           const present = isCoreWritePresent(db, entry.op, `${entry.marker} ${entry.op}`);
@@ -215,17 +267,31 @@ export async function runConcurrencyKillCore(options: Options, run: RunDirectory
     });
 
     const recovery = describeRecovery(killEvents, acks);
-    result.notes.push(`${acks.length} commits by ${options.processes} writers; commit latency ${describeLatencies(acks.map((ack) => ack.latencyMs))}`);
+    result.notes.push(
+      `${acks.length} commits by ${options.processes} writers; commit latency ${describeLatencies(acks.map((ack) => ack.latencyMs))}`,
+    );
     result.notes.push(recovery.text);
 
     if (killEvents.length < options.kills) {
-      fail("not enough kills", `only ${killEvents.length} of ${options.kills} kills happened before the deadline`);
+      fail(
+        "not enough kills",
+        `only ${killEvents.length} of ${options.kills} kills happened before the deadline`,
+      );
     }
     if (recovery.neverRecovered > 0) {
-      fail("writers did not recover", `${recovery.neverRecovered} kill(s) were not followed by any commit from another writer`);
+      fail(
+        "writers did not recover",
+        `${recovery.neverRecovered} kill(s) were not followed by any commit from another writer`,
+      );
     }
     if (errors.length > 0) {
-      fail("errors reached a writer", countBy(errors).map(([message, count]) => `${count}x ${message}`).slice(0, 10).join("\n    "));
+      fail(
+        "errors reached a writer",
+        countBy(errors)
+          .map(([message, count]) => `${count}x ${message}`)
+          .slice(0, 10)
+          .join("\n    "),
+      );
     }
     if (problems.length > 0) {
       fail("lost writes or invariants violated", problems.slice(0, 10).join("\n    "));
@@ -257,14 +323,19 @@ function isCoreWritePresent(db: Database, operation: string, text: string) {
   if (operation === "create") {
     return (
       db
-        .query<{ id: string }, [string]>(`SELECT activity.entity_id AS id FROM activity JOIN task ON task.id = activity.entity_id
+        .query<
+          { id: string },
+          [string]
+        >(`SELECT activity.entity_id AS id FROM activity JOIN task ON task.id = activity.entity_id
         WHERE activity.entity_type = 'task' AND activity.action = 'create' AND json_extract(activity.changes, '$.title') = ?`)
         .get(text) != null
     );
   }
 
   if (operation === "comment") {
-    return db.query<{ id: string }, [string]>("SELECT id FROM comment WHERE text = ?").get(text) != null;
+    return (
+      db.query<{ id: string }, [string]>("SELECT id FROM comment WHERE text = ?").get(text) != null
+    );
   }
 
   return (
@@ -290,7 +361,10 @@ function checkFinalTitles(db: Database) {
     .all()
     .filter((row) => row.title !== row.recorded);
 
-  return mismatches.map((row) => `task ${row.id}: title ${JSON.stringify(row.title)}, but its history ends at ${JSON.stringify(row.recorded)}`);
+  return mismatches.map(
+    (row) =>
+      `task ${row.id}: title ${JSON.stringify(row.title)}, but its history ends at ${JSON.stringify(row.recorded)}`,
+  );
 }
 
 function describeRetries(retries: Array<string>) {
@@ -298,14 +372,20 @@ function describeRetries(retries: Array<string>) {
     return "no startup retries";
   }
 
-  return `startup retries absorbed by the getDb() policy: ${countBy(retries).map(([message, count]) => `${count}x ${message}`).join("; ")}`;
+  return `startup retries absorbed by the getDb() policy: ${countBy(retries)
+    .map(([message, count]) => `${count}x ${message}`)
+    .join("; ")}`;
 }
 
 function workerName(lane: string, runNumber: number) {
   return `${lane}-r${runNumber}`;
 }
 
-export async function runConcurrencyKillMixed(options: Options, run: RunDirectory, reproduce: string): Promise<ScenarioResult> {
+export async function runConcurrencyKillMixed(
+  options: Options,
+  run: RunDirectory,
+  reproduce: string,
+): Promise<ScenarioResult> {
   const name = "concurrency-kill-mixed";
   const result = createResult(name);
   const directory = run.create(name);
@@ -316,31 +396,56 @@ export async function runConcurrencyKillMixed(options: Options, run: RunDirector
   let keepDirectory = false;
   const fail = (kind: string, detail: string) => {
     keepDirectory = true;
-    result.failures.push({ scenario: name, kind, detail: `${detail}\n    reproduce: ${reproduce}`, keptDirectory: directory });
+    result.failures.push({
+      scenario: name,
+      kind,
+      detail: `${detail}\n    reproduce: ${reproduce}`,
+      keptDirectory: directory,
+    });
   };
 
   try {
-    const lanes: Array<Lane> = Array.from({ length: Math.max(2, options.processes) }, (_, index) => {
-      const runtime: "bun" | "node" = index % 2 === 0 ? "bun" : "node";
-      const laneName = `${runtime}-w${index}`;
-      // Each restart is a new worker identity, so a killed transaction's sequence number is never reused.
-      return {
-        name: laneName,
-        command: (runNumber) => [
-          ...runtimeCommand(runtime), WRAPPER_WORKER, "--mode", "contend", "--db", databasePath,
-          "--worker", workerName(laneName, runNumber),
-          "--seed", String(deriveSeed(options.seed, `${name}-${laneName}-${runNumber}`)),
-          "--log", join(directory, `${workerName(laneName, runNumber)}.log`),
-          "--transactions", String(unboundedTransactions), "--announce-lock",
-        ],
-      };
-    });
+    const lanes: Array<Lane> = Array.from(
+      { length: Math.max(2, options.processes) },
+      (_, index) => {
+        const runtime: "bun" | "node" = index % 2 === 0 ? "bun" : "node";
+        const laneName = `${runtime}-w${index}`;
+        // Each restart is a new worker identity, so a killed transaction's sequence number is never reused.
+        return {
+          name: laneName,
+          command: (runNumber) => [
+            ...runtimeCommand(runtime),
+            WRAPPER_WORKER,
+            "--mode",
+            "contend",
+            "--db",
+            databasePath,
+            "--worker",
+            workerName(laneName, runNumber),
+            "--seed",
+            String(deriveSeed(options.seed, `${name}-${laneName}-${runNumber}`)),
+            "--log",
+            join(directory, `${workerName(laneName, runNumber)}.log`),
+            "--transactions",
+            String(unboundedTransactions),
+            "--announce-lock",
+          ],
+        };
+      },
+    );
 
     run.assertIsolated(directory);
-    const { killEvents, acks, errors, retries, starts } = await runKillingLanes(lanes, directory, options.kills, random);
+    const { killEvents, acks, errors, retries, starts } = await runKillingLanes(
+      lanes,
+      directory,
+      options.kills,
+      random,
+    );
     result.iterations = killEvents.length;
 
-    const { problems, sequencesByWorker } = withDatabase(databasePath, (db) => checkWrapperDatabase(db));
+    const { problems, sequencesByWorker } = withDatabase(databasePath, (db) =>
+      checkWrapperDatabase(db),
+    );
     let committedUnacknowledged = 0;
     for (const start of starts) {
       const worker = workerName(start.lane, start.runNumber);
@@ -350,32 +455,51 @@ export async function runConcurrencyKillMixed(options: Options, run: RunDirector
       const neverBegun = [...present].filter((seq) => !begun.has(seq));
       committedUnacknowledged += [...present].filter((seq) => !acknowledged.has(seq)).length;
       if (lost.length > 0) {
-        problems.push(`${worker}: acknowledged transaction(s) missing: ${lost.slice(0, 5).join(", ")}`);
+        problems.push(
+          `${worker}: acknowledged transaction(s) missing: ${lost.slice(0, 5).join(", ")}`,
+        );
       }
       if (neverBegun.length > 0) {
-        problems.push(`${worker}: transaction(s) present that were never begun: ${neverBegun.slice(0, 5).join(", ")}`);
+        problems.push(
+          `${worker}: transaction(s) present that were never begun: ${neverBegun.slice(0, 5).join(", ")}`,
+        );
       }
     }
     const killedPresent = killEvents.filter(
-      (kill) => sequencesByWorker.get(workerName(kill.lane, kill.runNumber))?.has(kill.seq) === true,
+      (kill) =>
+        sequencesByWorker.get(workerName(kill.lane, kill.runNumber))?.has(kill.seq) === true,
     ).length;
 
     const recovery = describeRecovery(killEvents, acks);
     result.notes.push(
       `${killEvents.length} kills while holding the write lock; ${killedPresent} of the killed transactions were present afterwards; ${committedUnacknowledged} unacknowledged transactions present in total`,
     );
-    result.notes.push(`${acks.length} commits; commit latency ${describeLatencies(acks.map((ack) => ack.latencyMs))}`);
+    result.notes.push(
+      `${acks.length} commits; commit latency ${describeLatencies(acks.map((ack) => ack.latencyMs))}`,
+    );
     result.notes.push(describeRetries(retries));
     result.notes.push(recovery.text);
 
     if (killEvents.length < options.kills) {
-      fail("not enough kills", `only ${killEvents.length} of ${options.kills} kills happened before the deadline`);
+      fail(
+        "not enough kills",
+        `only ${killEvents.length} of ${options.kills} kills happened before the deadline`,
+      );
     }
     if (recovery.neverRecovered > 0) {
-      fail("writers did not recover", `${recovery.neverRecovered} kill(s) were not followed by any commit from another writer`);
+      fail(
+        "writers did not recover",
+        `${recovery.neverRecovered} kill(s) were not followed by any commit from another writer`,
+      );
     }
     if (errors.length > 0) {
-      fail("errors reached a writer", countBy(errors).map(([message, count]) => `${count}x ${message}`).slice(0, 10).join("\n    "));
+      fail(
+        "errors reached a writer",
+        countBy(errors)
+          .map(([message, count]) => `${count}x ${message}`)
+          .slice(0, 10)
+          .join("\n    "),
+      );
     }
     if (problems.length > 0) {
       fail("lost writes or invariants violated", problems.slice(0, 10).join("\n    "));

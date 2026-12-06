@@ -15,7 +15,9 @@ const storedComment = () => getDb().query<{ text: string }, []>("SELECT text FRO
 
 const storedProject = () =>
   getDb()
-    .query<{ name: string; description: string | null }, []>("SELECT name, description FROM project")
+    .query<{ name: string; description: string | null }, []>(
+      "SELECT name, description FROM project",
+    )
     .get()!;
 
 const storedLabel = () =>
@@ -60,8 +62,16 @@ function expectValueChanged(
 }
 
 const commentConflict = { entity: "comment" as const, key: "APP-1#1", changedFields: ["text"] };
-const projectConflict = (changedFields: Array<string>) => ({ entity: "project" as const, key: "APP", changedFields });
-const labelConflict = (changedFields: Array<string>) => ({ entity: "label" as const, key: "bug", changedFields });
+const projectConflict = (changedFields: Array<string>) => ({
+  entity: "project" as const,
+  key: "APP",
+  changedFields,
+});
+const labelConflict = (changedFields: Array<string>) => ({
+  entity: "label" as const,
+  key: "bug",
+  changedFields,
+});
 
 test("comment edits: a stale expected text refuses the edit, also when the stored text equals the new one", () => {
   withTestStore(() => {
@@ -69,11 +79,19 @@ test("comment edits: a stale expected text refuses the edit, also when the store
     comment.edit({ commentKey: "APP-1#1", text: "Text C" }, human);
 
     expectValueChanged(
-      () => comment.edit({ commentKey: "APP-1#1", text: "Text B", expected: { text: "Text A" } }, human),
+      () =>
+        comment.edit(
+          { commentKey: "APP-1#1", text: "Text B", expected: { text: "Text A" } },
+          human,
+        ),
       commentConflict,
     );
     expectValueChanged(
-      () => comment.edit({ commentKey: "APP-1#1", text: "Text C", expected: { text: "Text A" } }, human),
+      () =>
+        comment.edit(
+          { commentKey: "APP-1#1", text: "Text C", expected: { text: "Text A" } },
+          human,
+        ),
       commentConflict,
     );
     expect(storedComment().text).toBe("Text C");
@@ -83,7 +101,10 @@ test("comment edits: a stale expected text refuses the edit, also when the store
 test("comment edits: a matching expected text lets the edit through", () => {
   withTestStore(() => {
     seed();
-    const result = comment.edit({ commentKey: "APP-1#1", text: "Text B", expected: { text: "Text A" } }, human);
+    const result = comment.edit(
+      { commentKey: "APP-1#1", text: "Text B", expected: { text: "Text A" } },
+      human,
+    );
 
     expect(result.changed).toBe(true);
     expect(storedComment().text).toBe("Text B");
@@ -96,22 +117,37 @@ test("comment edits: --append and --replacing are guarded by the whole stored te
     comment.edit({ commentKey: "APP-1#1", text: "Text C" }, human);
 
     expectValueChanged(
-      () => comment.edit({ commentKey: "APP-1#1", text: { append: "More" }, expected: { text: "Text A" } }, human),
+      () =>
+        comment.edit(
+          { commentKey: "APP-1#1", text: { append: "More" }, expected: { text: "Text A" } },
+          human,
+        ),
       commentConflict,
     );
     // ? "missing" matches nothing, so without the guard this would fail with text_match_count.
     expectValueChanged(
       () =>
         comment.edit(
-          { commentKey: "APP-1#1", text: { find: "missing", replace: "x" }, expected: { text: "Text A" } },
+          {
+            commentKey: "APP-1#1",
+            text: { find: "missing", replace: "x" },
+            expected: { text: "Text A" },
+          },
           human,
         ),
       commentConflict,
     );
 
-    comment.edit({ commentKey: "APP-1#1", text: { append: "More" }, expected: { text: "Text C" } }, human);
     comment.edit(
-      { commentKey: "APP-1#1", text: { find: "More", replace: "Less" }, expected: { text: "Text C\n\nMore" } },
+      { commentKey: "APP-1#1", text: { append: "More" }, expected: { text: "Text C" } },
+      human,
+    );
+    comment.edit(
+      {
+        commentKey: "APP-1#1",
+        text: { find: "More", replace: "Less" },
+        expected: { text: "Text C\n\nMore" },
+      },
       human,
     );
     expect(storedComment().text).toBe("Text C\n\nLess");
@@ -121,9 +157,9 @@ test("comment edits: --append and --replacing are guarded by the whole stored te
 test("comment edits: a blank expected text is invalid", () => {
   withTestStore(() => {
     seed();
-    expect(() => comment.edit({ commentKey: "APP-1#1", text: "Text B", expected: { text: " " } }, human)).toThrow(
-      InputValidationError,
-    );
+    expect(() =>
+      comment.edit({ commentKey: "APP-1#1", text: "Text B", expected: { text: " " } }, human),
+    ).toThrow(InputValidationError);
     expect(storedComment().text).toBe("Text A");
   });
 });
@@ -146,7 +182,11 @@ test("project edits: a stale expected value refuses the edit, also when the stor
     expectValueChanged(
       () =>
         project.edit(
-          { projectKey: "APP", description: "Description B", expected: { description: "Description A" } },
+          {
+            projectKey: "APP",
+            description: "Description B",
+            expected: { description: "Description A" },
+          },
           human,
         ),
       projectConflict(["description"]),
@@ -154,7 +194,11 @@ test("project edits: a stale expected value refuses the edit, also when the stor
     expectValueChanged(
       () =>
         project.edit(
-          { projectKey: "app", description: "Description C", expected: { description: "Description A" } },
+          {
+            projectKey: "app",
+            description: "Description C",
+            expected: { description: "Description A" },
+          },
           human,
         ),
       projectConflict(["description"]),
@@ -168,7 +212,10 @@ test("project edits: matching expected values let the edit through, and an ungua
     seed();
     project.edit({ projectKey: "APP", description: "Description C" }, human);
 
-    const result = project.edit({ projectKey: "APP", name: "Name B", expected: { name: "Name A" } }, human);
+    const result = project.edit(
+      { projectKey: "APP", name: "Name B", expected: { name: "Name A" } },
+      human,
+    );
     expect(result.changed).toBe(true);
     expect(storedProject()).toEqual({ name: "Name B", description: "Description C" });
   });
@@ -212,13 +259,19 @@ test("project edits: an expected empty description matches no description and re
   withTestStore(() => {
     seed();
     expectValueChanged(
-      () => project.edit({ projectKey: "APP", name: "Name B", expected: { description: "" } }, human),
+      () =>
+        project.edit({ projectKey: "APP", name: "Name B", expected: { description: "" } }, human),
       projectConflict(["description"]),
     );
 
     project.edit({ projectKey: "APP", description: "" }, human);
     for (const description of [null, "", " \n"]) {
-      expect(project.edit({ projectKey: "APP", name: `Name ${activityCount()}`, expected: { description } }, human).changed).toBe(true);
+      expect(
+        project.edit(
+          { projectKey: "APP", name: `Name ${activityCount()}`, expected: { description } },
+          human,
+        ).changed,
+      ).toBe(true);
     }
   });
 });
@@ -231,7 +284,11 @@ test("project edits: --append and --replacing are guarded by the whole stored de
     expectValueChanged(
       () =>
         project.edit(
-          { projectKey: "APP", description: { append: "More" }, expected: { description: "Description A" } },
+          {
+            projectKey: "APP",
+            description: { append: "More" },
+            expected: { description: "Description A" },
+          },
           human,
         ),
       projectConflict(["description"]),
@@ -250,7 +307,11 @@ test("project edits: --append and --replacing are guarded by the whole stored de
     );
 
     project.edit(
-      { projectKey: "APP", description: { find: "C", replace: "D" }, expected: { description: "Description C" } },
+      {
+        projectKey: "APP",
+        description: { find: "C", replace: "D" },
+        expected: { description: "Description C" },
+      },
       human,
     );
     expect(storedProject().description).toBe("Description D");
@@ -359,8 +420,14 @@ test("label edits: an expected empty description matches no description and refu
     );
 
     label.edit({ labelName: "bug", description: "" }, human);
-    for (const [description, color] of [[null, "blue"], ["", "green"], [" \n", "yellow"]] as const) {
-      expect(label.edit({ labelName: "bug", color, expected: { description } }, human).changed).toBe(true);
+    for (const [description, color] of [
+      [null, "blue"],
+      ["", "green"],
+      [" \n", "yellow"],
+    ] as const) {
+      expect(
+        label.edit({ labelName: "bug", color, expected: { description } }, human).changed,
+      ).toBe(true);
     }
   });
 });
@@ -373,7 +440,11 @@ test("label edits: --append and --replacing are guarded by the whole stored desc
     expectValueChanged(
       () =>
         label.edit(
-          { labelName: "bug", description: { append: "More" }, expected: { description: "Description A" } },
+          {
+            labelName: "bug",
+            description: { append: "More" },
+            expected: { description: "Description A" },
+          },
           human,
         ),
       labelConflict(["description"]),
@@ -392,7 +463,11 @@ test("label edits: --append and --replacing are guarded by the whole stored desc
     );
 
     label.edit(
-      { labelName: "bug", description: { find: "C", replace: "D" }, expected: { description: "Description C" } },
+      {
+        labelName: "bug",
+        description: { find: "C", replace: "D" },
+        expected: { description: "Description C" },
+      },
       human,
     );
     expect(storedLabel().description).toBe("Description D");
@@ -403,7 +478,9 @@ test("label edits: expected values alone are not an edit, and an unguarded edit 
   withTestStore(() => {
     seed();
     const before = activityCount();
-    expect(() => label.edit({ labelName: "bug", expected: { color: "red" } }, human)).toThrow(InputValidationError);
+    expect(() => label.edit({ labelName: "bug", expected: { color: "red" } }, human)).toThrow(
+      InputValidationError,
+    );
     expect(activityCount()).toBe(before);
 
     label.edit({ labelName: "bug", color: "blue" }, human);

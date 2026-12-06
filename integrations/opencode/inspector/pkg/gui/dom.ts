@@ -33,9 +33,7 @@ const dom = globalThis as unknown as {
   addEventListener(type: string, listener: Listener, options?: ListenerOptions): void;
   removeEventListener(type: string, listener: Listener, options?: ListenerOptions): void;
   getComputedStyle(element: unknown): { backgroundColor: string };
-  ResizeObserver: new (
-    callback: (entries: Array<{ contentRect: { width: number } }>) => void,
-  ) => {
+  ResizeObserver: new (callback: (entries: Array<{ contentRect: { width: number } }>) => void) => {
     observe(element: unknown): void;
     disconnect(): void;
   };
@@ -46,9 +44,7 @@ export const viewportWidth = (): number => dom.innerWidth;
 export const viewportHeight = (): number => dom.innerHeight;
 
 export const isTransparent = (color: string): boolean =>
-  color === "" ||
-  color === "transparent" ||
-  /rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(color);
+  color === "" || color === "transparent" || /rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(color);
 
 /** The first opaque background on the node's ancestor chain, or `transparent`. */
 export const surfaceColor = (node: unknown): string => {
@@ -65,10 +61,7 @@ export const surfaceColor = (node: unknown): string => {
   return "transparent";
 };
 
-export const observeWidth = (
-  node: unknown,
-  callback: (width: number) => void,
-): (() => void) => {
+export const observeWidth = (node: unknown, callback: (width: number) => void): (() => void) => {
   const observer = new dom.ResizeObserver((entries) => {
     const entry = entries[0];
     if (entry !== undefined) {

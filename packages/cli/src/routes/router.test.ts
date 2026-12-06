@@ -40,10 +40,14 @@ test("aliases preserve root and namespace help", async () => {
   const router = createRouter(parsedRoutes);
   const canonicalRouter = createRouter(parsedRoutes.map((route) => ({ ...route, aliases: [] })));
   expect(router.help).toBe(canonicalRouter.help);
-  const namespaces = new Set(parsedRoutes.flatMap(({ command }) => {
-    const words = command.split(" ");
-    return words.slice(1).map((_, index) => words.slice(0, index + 1));
-  }).map((path) => path.join(" ")));
+  const namespaces = new Set(
+    parsedRoutes
+      .flatMap(({ command }) => {
+        const words = command.split(" ");
+        return words.slice(1).map((_, index) => words.slice(0, index + 1));
+      })
+      .map((path) => path.join(" ")),
+  );
   const info = spyOn(console, "info").mockImplementation(() => {});
   try {
     for (const namespace of namespaces) {
@@ -60,7 +64,9 @@ test("aliases preserve root and namespace help", async () => {
 test("beforeRun receives the matched route and completes once before the handler", async () => {
   const events: string[] = [];
   const completion = Promise.withResolvers<void>();
-  const run = mock(() => { events.push("run"); });
+  const run = mock(() => {
+    events.push("run");
+  });
   const beforeRun = mock(async (command: ParsedRoute) => {
     expect(command.command).toBe("foo bar");
     events.push("beforeRun");
@@ -83,7 +89,10 @@ test("help skips beforeRun", async () => {
   const run = mock(() => {});
   const info = spyOn(console, "info").mockImplementation(() => {});
   try {
-    await createRouter({ foo: { ...commandMetadata, run, help: "" } }, beforeRun).route(["foo", "--help"]);
+    await createRouter({ foo: { ...commandMetadata, run, help: "" } }, beforeRun).route([
+      "foo",
+      "--help",
+    ]);
     expect(beforeRun).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
   } finally {
@@ -117,10 +126,16 @@ test("command nesting is properly parsed", () => {
 test("router waits for an asynchronous handler to finish", async () => {
   const completion = Promise.withResolvers<void>();
   let finished = false;
-  const router = createRouter({ example: { ...commandMetadata, help: "", run: async () => {
-    await completion.promise;
-    finished = true;
-  } } });
+  const router = createRouter({
+    example: {
+      ...commandMetadata,
+      help: "",
+      run: async () => {
+        await completion.promise;
+        finished = true;
+      },
+    },
+  });
 
   const routed = router.route(["example"]);
   expect(finished).toBe(false);
@@ -133,7 +148,11 @@ test("asynchronous handler failures use the router's JSON error boundary", () =>
   for (const errorType of ["Error", "UsageError"]) {
     const routerPath = new URL("./router.ts", import.meta.url).pathname;
     const libPath = new URL("../lib.ts", import.meta.url).pathname;
-    const result = Bun.spawnSync([process.execPath, "--eval", `
+    const result = Bun.spawnSync(
+      [
+        process.execPath,
+        "--eval",
+        `
       import { createRouter } from ${JSON.stringify(routerPath)};
       import { UsageError } from ${JSON.stringify(libPath)};
       const router = createRouter({ example: {
@@ -142,7 +161,10 @@ test("asynchronous handler failures use the router's JSON error boundary", () =>
         run: async () => { await Promise.resolve(); throw new ${errorType}("<value>"); },
       } });
       await router.route(["example", "--json"]);
-    `], { env: TEST_ENVIRONMENT });
+    `,
+      ],
+      { env: TEST_ENVIRONMENT },
+    );
     expect(result.exitCode).toBe(1);
     expect(result.stdout.toString()).toBe("");
     const { error } = JSON.parse(result.stderr.toString());

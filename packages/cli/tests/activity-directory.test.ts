@@ -20,16 +20,26 @@ test("CLI writes record the directory they ran in, and telemetry records leave i
 
     await runIn(nested, ["project", "create", "APP"]);
     await runIn(nested, ["task", "create", "APP", "--title", "One"]);
-    const events = resultSchemas.ActivityList.parse(JSON.parse((await runZinn(["activity", "list", "--json"], directory)).stdout));
+    const events = resultSchemas.ActivityList.parse(
+      JSON.parse((await runZinn(["activity", "list", "--json"], directory)).stdout),
+    );
     expect(events.map((event) => event.actor_directory)).toEqual(events.map(() => expected));
-    const identity = resultSchemas.Actor.parse(JSON.parse((await runIn(nested, ["whoami", "--json"])).stdout));
+    const identity = resultSchemas.Actor.parse(
+      JSON.parse((await runIn(nested, ["whoami", "--json"])).stdout),
+    );
     expect(identity.actor_directory).toBe(expected);
-    const blame = JSON.parse((await runZinn(["task", "blame", "APP-1", "--json"], directory)).stdout);
+    const blame = JSON.parse(
+      (await runZinn(["task", "blame", "APP-1", "--json"], directory)).stdout,
+    );
     expect(blame.fields.title.attribution.actor_directory).toBe(expected);
-    expect((await runZinn(["activity", "view", events[0]!.id], directory)).stdout).toContain(expected);
+    expect((await runZinn(["activity", "view", events[0]!.id], directory)).stdout).toContain(
+      expected,
+    );
 
     const telemetry = join(directory, "telemetry");
-    const records = readdirSync(telemetry).map((name) => readFileSync(join(telemetry, name), "utf8").replaceAll("\0", ""));
+    const records = readdirSync(telemetry).map((name) =>
+      readFileSync(join(telemetry, name), "utf8").replaceAll("\0", ""),
+    );
     expect(records.join("")).toContain('"route"');
     for (const record of records) {
       expect(record).not.toContain(expected);

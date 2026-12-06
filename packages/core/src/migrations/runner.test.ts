@@ -8,7 +8,16 @@ import { createBaseline } from "./baseline";
 import type { Migration } from "./registry";
 import { assertMigrationOrder, latestVersion, MIGRATIONS } from "./registry";
 import { createSchema, readSchemaVersion, upgradeSchema } from "./runner";
-import { count, foreignKeys, rebuildTask, schemaObjects, seedBaseline, snapshot, withDatabase, withDirectory } from "./testing";
+import {
+  count,
+  foreignKeys,
+  rebuildTask,
+  schemaObjects,
+  seedBaseline,
+  snapshot,
+  withDatabase,
+  withDirectory,
+} from "./testing";
 
 type Suppressing = { suppressed?: unknown };
 
@@ -79,9 +88,11 @@ test("rebuilding a parent table keeps every child row and link", () => {
     expect(foreignKeys(db)).toBe(1);
     expect(db.inTransaction).toBe(false);
     expect(rebuild.calls.count).toBe(1);
-    expect(CHILD_TABLES.map((table) =>
-      db.query("SELECT * FROM pragma_foreign_key_list($table)").all({ $table: table }),
-    )).toEqual(targetsBefore);
+    expect(
+      CHILD_TABLES.map((table) =>
+        db.query("SELECT * FROM pragma_foreign_key_list($table)").all({ $table: table }),
+      ),
+    ).toEqual(targetsBefore);
 
     // The child tables still reference task and enforce it.
     expect(() => db.exec("DELETE FROM task WHERE id = 't1'")).not.toThrow();
@@ -115,11 +126,15 @@ test("a failing migration leaves schema, version and data unchanged and keeps it
     seedBaseline(db);
     const before = snapshot(db);
     const failure = new Error("planned migration failure");
-    const addColumn = migration(2, (db) => {
-      db.exec("ALTER TABLE project ADD COLUMN extra TEXT");
-      db.exec("UPDATE project SET name = 'Changed', extra = 'x'");
-      rebuildTask(db);
-    }, ["task"]);
+    const addColumn = migration(
+      2,
+      (db) => {
+        db.exec("ALTER TABLE project ADD COLUMN extra TEXT");
+        db.exec("UPDATE project SET name = 'Changed', extra = 'x'");
+        rebuildTask(db);
+      },
+      ["task"],
+    );
     const failing = migration(3, () => {
       throw failure;
     });
@@ -221,10 +236,14 @@ test("when ROLLBACK and restoring foreign keys also fail, the original error kee
     let thrown: unknown;
     try {
       upgradeSchema(db, [
-        migration(2, (db) => {
-          rebuildTask(db);
-          throw failure;
-        }, ["task"]),
+        migration(
+          2,
+          (db) => {
+            rebuildTask(db);
+            throw failure;
+          },
+          ["task"],
+        ),
       ]);
     } catch (error) {
       thrown = error;
@@ -258,7 +277,9 @@ test("rows whose foreign keys point to missing rows abort the upgrade", () => {
     });
 
     expect(() => upgradeSchema(db, [orphaning])).toThrow(
-      expect.objectContaining({ message: expect.stringMatching(/(?=.*\b1\b)(?=.*\bcomment\b)(?=.*\btask\b)/s) }),
+      expect.objectContaining({
+        message: expect.stringMatching(/(?=.*\b1\b)(?=.*\bcomment\b)(?=.*\btask\b)/s),
+      }),
     );
     expect(snapshot(db)).toEqual(before);
     expect(foreignKeys(db)).toBe(1);
@@ -275,8 +296,10 @@ test.each([true, false])(
         db.exec("DELETE FROM task_label");
       }
       const before = snapshot(db);
-      const unsafeRebuild = migration(2, (db) => {
-        db.exec(`
+      const unsafeRebuild = migration(
+        2,
+        (db) => {
+          db.exec(`
           ALTER TABLE label RENAME TO label_old;
           CREATE TABLE label (
             id TEXT PRIMARY KEY,
@@ -286,7 +309,9 @@ test.each([true, false])(
           INSERT INTO label SELECT * FROM label_old;
           DROP TABLE label_old;
         `);
-      }, ["label"]);
+        },
+        ["label"],
+      );
 
       let thrown: unknown;
       try {
@@ -329,8 +354,10 @@ test("a rebuild that changes its table's row count aborts the upgrade", () => {
   withDatabase((db) => {
     seedBaseline(db);
     const before = snapshot(db);
-    const losingRow = migration(2, (db) => {
-      db.exec(`
+    const losingRow = migration(
+      2,
+      (db) => {
+        db.exec(`
         CREATE TABLE new_label (
           id TEXT PRIMARY KEY,
           name TEXT NOT NULL UNIQUE,
@@ -340,10 +367,14 @@ test("a rebuild that changes its table's row count aborts the upgrade", () => {
         DROP TABLE label;
         ALTER TABLE new_label RENAME TO label;
       `);
-    }, ["label"]);
+      },
+      ["label"],
+    );
 
     expect(() => upgradeSchema(db, [losingRow])).toThrow(
-      expect.objectContaining({ message: expect.stringMatching(/(?=.*\b1\b)(?=.*\b2\b)(?=.*\blabel\b)/s) }),
+      expect.objectContaining({
+        message: expect.stringMatching(/(?=.*\b1\b)(?=.*\b2\b)(?=.*\blabel\b)/s),
+      }),
     );
     expect(snapshot(db)).toEqual(before);
     expect(foreignKeys(db)).toBe(1);
@@ -399,12 +430,28 @@ test("an unmarked or newer database is refused unchanged", () => {
     const step = migration(2, (db) => db.exec("ALTER TABLE project ADD COLUMN extra TEXT"));
 
     expect(() => upgradeSchema(db, [step])).toThrow(
-      expect.objectContaining({ kind: "conflict", facts: expect.objectContaining({ schemaVersion: 0, supportedSchemaVersion: 2, reason: "unmarked_database" }) }),
+      expect.objectContaining({
+        kind: "conflict",
+        facts: expect.objectContaining({
+          schemaVersion: 0,
+          supportedSchemaVersion: 2,
+          reason: "unmarked_database",
+        }),
+      }),
     );
     expect(snapshot(db)).toEqual(unmarked);
 
     db.exec("PRAGMA user_version = 3");
-    expect(() => upgradeSchema(db, [step])).toThrow(expect.objectContaining({ kind: "conflict", facts: expect.objectContaining({ schemaVersion: 3, supportedSchemaVersion: 2, reason: "newer_database" }) }));
+    expect(() => upgradeSchema(db, [step])).toThrow(
+      expect.objectContaining({
+        kind: "conflict",
+        facts: expect.objectContaining({
+          schemaVersion: 3,
+          supportedSchemaVersion: 2,
+          reason: "newer_database",
+        }),
+      }),
+    );
     expect(readSchemaVersion(db)).toBe(3);
     expect(step.calls.count).toBe(0);
     expect(foreignKeys(db)).toBe(1);
@@ -425,13 +472,17 @@ test("an upgrade cannot start inside a transaction", () => {
 });
 
 test("migration versions must follow the baseline one by one", () => {
-  const noop = () => { };
+  const noop = () => {};
 
   expect(() => assertMigrationOrder(MIGRATIONS)).not.toThrow();
   expect(() => assertMigrationOrder([migration(2, noop), migration(3, noop)])).not.toThrow();
   for (const versions of [[3], [2, 2], [2, 4], [3, 2], [1]]) {
     expect(() => assertMigrationOrder(versions.map((version) => migration(version, noop)))).toThrow(
-      expect.objectContaining({ message: expect.stringContaining(String(versions.find((version, index) => version !== index + 2))) }),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          String(versions.find((version, index) => version !== index + 2)),
+        ),
+      }),
     );
   }
 
@@ -440,7 +491,9 @@ test("migration versions must follow the baseline one by one", () => {
     const before = snapshot(db);
     const step = migration(3, noop);
 
-    expect(() => upgradeSchema(db, [step])).toThrow(expect.objectContaining({ message: expect.stringContaining(String(step.version)) }));
+    expect(() => upgradeSchema(db, [step])).toThrow(
+      expect.objectContaining({ message: expect.stringContaining(String(step.version)) }),
+    );
     expect(step.calls.count).toBe(0);
     expect(snapshot(db)).toEqual(before);
   });
@@ -456,8 +509,15 @@ test("a fresh database gets the baseline and every migration, ending at the late
     expect(readSchemaVersion(db)).toBe(3);
     const tables = schemaObjects(db).map(({ name }) => name);
     const baselineTables = [
-      "project", "project_column", "task", "task_relations", "label", "task_label", "comment",
-      "task_search", "activity",
+      "project",
+      "project_column",
+      "task",
+      "task_relations",
+      "label",
+      "task_label",
+      "comment",
+      "task_search",
+      "activity",
     ];
     for (const table of [...baselineTables, "extra"]) {
       expect(tables).toContain(table);
@@ -515,7 +575,12 @@ test("fresh creation refuses a database that already has a schema or a version",
   withDatabase((db) => {
     db.exec("PRAGMA user_version = 1");
 
-    expect(() => createSchema(db, [])).toThrow(expect.objectContaining({ name: "SchemaNotEmptyError", message: expect.stringMatching(/(?=.*\b0\b)(?=.*\b1\b)/s) }));
+    expect(() => createSchema(db, [])).toThrow(
+      expect.objectContaining({
+        name: "SchemaNotEmptyError",
+        message: expect.stringMatching(/(?=.*\b0\b)(?=.*\b1\b)/s),
+      }),
+    );
     expect(schemaObjects(db)).toEqual([]);
   });
 });

@@ -11,8 +11,7 @@ const key = (name: string, at: string): SessionKey => ({
   pinned: false,
   at,
 });
-const secondsAgo = (seconds: number) =>
-  ageOf(new Date(NOW - seconds * 1_000).toISOString(), NOW);
+const secondsAgo = (seconds: number) => ageOf(new Date(NOW - seconds * 1_000).toISOString(), NOW);
 
 describe("oldestFirst", () => {
   test("orders by at, oldest first", () => {

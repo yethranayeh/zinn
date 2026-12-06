@@ -43,17 +43,28 @@ test("task move, archive and unarchive change nothing when any task fails", asyn
 
     const move = await runZinn(["--json", "task", "move", "ATOM-1", "ATOM-2", "Done"], testDir);
     expect(move.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(move.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "archived", entity: "task", key: "ATOM-2" } });
+    expect(errorDocumentSchema.parse(JSON.parse(move.stderr)).error).toMatchObject({
+      code: "conflict",
+      details: { reason: "archived", entity: "task", key: "ATOM-2" },
+    });
 
     const archive = await runZinn(["--json", "task", "archive", "ATOM-1", "ATOM-404"], testDir);
     expect(archive.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(archive.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "task", key: "ATOM-404" } });
+    expect(errorDocumentSchema.parse(JSON.parse(archive.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "task", key: "ATOM-404" },
+    });
 
     const unarchive = await runZinn(["--json", "task", "unarchive", "ATOM-2", "nope"], testDir);
     expect(unarchive.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(unarchive.stderr)).error).toMatchObject({ code: "invalid_input", details: { field: ["taskKey"] } });
+    expect(errorDocumentSchema.parse(JSON.parse(unarchive.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { field: ["taskKey"] },
+    });
 
-    expect((await runZinn(["task", "list", "ATOM", "--all", "--json"], testDir)).stdout).toBe(before);
+    expect((await runZinn(["task", "list", "ATOM", "--all", "--json"], testDir)).stdout).toBe(
+      before,
+    );
   });
 });
 
@@ -63,7 +74,9 @@ test("task move, archive and unarchive print an object for one task and an array
     await runZinn(["task", "create", "SHAPE", "--title", "one"], testDir);
     await runZinn(["task", "create", "SHAPE", "--title", "two"], testDir);
 
-    const moveOne = JSON.parse((await runZinn(["task", "move", "SHAPE-1", "Done", "--json"], testDir)).stdout);
+    const moveOne = JSON.parse(
+      (await runZinn(["task", "move", "SHAPE-1", "Done", "--json"], testDir)).stdout,
+    );
     expect(moveOne).toMatchObject({ key: "SHAPE-1", column: "Done", changed: true });
 
     const moveUnchanged = JSON.parse(
@@ -72,7 +85,8 @@ test("task move, archive and unarchive print an object for one task and an array
     expect(moveUnchanged).toMatchObject({ key: "SHAPE-1", column: "Done", changed: false });
 
     const archiveMany = JSON.parse(
-      (await runZinn(["task", "archive", "SHAPE-1", "SHAPE-2", "SHAPE-1", "--json"], testDir)).stdout,
+      (await runZinn(["task", "archive", "SHAPE-1", "SHAPE-2", "SHAPE-1", "--json"], testDir))
+        .stdout,
     );
     expect(archiveMany).toMatchObject([
       { key: "SHAPE-1", status: "Archived", changed: true },

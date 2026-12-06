@@ -57,7 +57,15 @@ const targets = {
     requiredFiles: ["index.html"],
 
     async build(directory: string) {
-      await run(["--bun", "astro", "build", "--config", "foundry.config.mjs", "--outDir", directory]);
+      await run([
+        "--bun",
+        "astro",
+        "build",
+        "--config",
+        "foundry.config.mjs",
+        "--outDir",
+        directory,
+      ]);
     },
 
     async test(directory: string) {

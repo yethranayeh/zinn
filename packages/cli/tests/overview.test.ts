@@ -21,7 +21,7 @@ test("every command and flag named in the help overview exists in the route tabl
 });
 
 test("the root help names every command and flag in the overview", async () => {
-  await withIsolatedZinnDir(async directory => {
+  await withIsolatedZinnDir(async (directory) => {
     const { code, stdout } = await runZinn(["--help"], directory);
     expect(code).toBe(0);
 

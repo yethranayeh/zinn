@@ -16,13 +16,16 @@ function seed() {
 
 const stored = () =>
   getDb()
-    .query<{ title: string; description: string | null; priority: string | null; due_at: number | null }, []>(
-      "SELECT title, description, priority, due_at FROM task",
-    )
+    .query<
+      { title: string; description: string | null; priority: string | null; due_at: number | null },
+      []
+    >("SELECT title, description, priority, due_at FROM task")
     .get()!;
 
 const editCount = () =>
-  getDb().query<{ count: number }, []>("SELECT COUNT(*) AS count FROM activity WHERE action = 'edit'").get()!.count;
+  getDb()
+    .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM activity WHERE action = 'edit'")
+    .get()!.count;
 
 function expectValueChanged(edit: () => unknown, changedFields: Array<string>) {
   const before = { task: stored(), edits: editCount() };
@@ -36,7 +39,12 @@ function expectValueChanged(edit: () => unknown, changedFields: Array<string>) {
   expect(thrown).toBeInstanceOf(CoreError);
   const error = thrown as CoreError;
   expect(error.kind).toBe("conflict");
-  expect(error.facts).toEqual({ entity: "task", key: "APP-1", reason: "value_changed", changedFields });
+  expect(error.facts).toEqual({
+    entity: "task",
+    key: "APP-1",
+    reason: "value_changed",
+    changedFields,
+  });
   expect({ task: stored(), edits: editCount() }).toEqual(before);
 }
 
@@ -48,7 +56,11 @@ test("an expected value that differs from the stored one refuses the edit and wr
     expectValueChanged(
       () =>
         task.edit(
-          { taskKey: "APP-1", description: "Description B", expected: { description: "Description A" } },
+          {
+            taskKey: "APP-1",
+            description: "Description B",
+            expected: { description: "Description A" },
+          },
           human,
         ),
       ["description"],
@@ -82,7 +94,11 @@ test("a change to an unguarded field does not refuse the edit and keeps its valu
     task.edit({ taskKey: "APP-1", title: "Title C" }, human);
 
     task.edit(
-      { taskKey: "APP-1", description: "Description B", expected: { description: "Description A" } },
+      {
+        taskKey: "APP-1",
+        description: "Description B",
+        expected: { description: "Description A" },
+      },
       human,
     );
 
@@ -98,7 +114,11 @@ test("a stored value equal to the new value but not to the expected value refuse
     expectValueChanged(
       () =>
         task.edit(
-          { taskKey: "APP-1", description: "Description B", expected: { description: "Description A" } },
+          {
+            taskKey: "APP-1",
+            description: "Description B",
+            expected: { description: "Description A" },
+          },
           human,
         ),
       ["description"],
@@ -132,7 +152,12 @@ test("one mismatch among guarded fields refuses every field, and every mismatch 
           {
             taskKey: "APP-1",
             title: "Title B",
-            expected: { due_at: null, priority: "low", description: "Description C", title: "Title A" },
+            expected: {
+              due_at: null,
+              priority: "low",
+              description: "Description C",
+              title: "Title A",
+            },
           },
           human,
         ),
@@ -145,10 +170,18 @@ test("expected empty values match empty fields and refuse set ones", () => {
   withTestStore(() => {
     seed();
     task.edit({ taskKey: "APP-1", description: null }, human);
-    const emptyExpectations = [{ description: null }, { description: "" }, { description: " \n" }, { priority: null }, { due_at: null }];
+    const emptyExpectations = [
+      { description: null },
+      { description: "" },
+      { description: " \n" },
+      { priority: null },
+      { due_at: null },
+    ];
 
     for (const expected of emptyExpectations) {
-      expect(task.edit({ taskKey: "APP-1", title: `Title ${editCount()}`, expected }, human).changed).toBe(true);
+      expect(
+        task.edit({ taskKey: "APP-1", title: `Title ${editCount()}`, expected }, human).changed,
+      ).toBe(true);
     }
 
     task.edit({ taskKey: "APP-1", description: "Set", priority: "high", due_at: DUE }, human);
@@ -157,7 +190,10 @@ test("expected empty values match empty fields and refuse set ones", () => {
       [{ priority: null }, "priority"],
       [{ due_at: null }, "due_at"],
     ] as const) {
-      expectValueChanged(() => task.edit({ taskKey: "APP-1", title: "Other", expected }, human), [field]);
+      expectValueChanged(
+        () => task.edit({ taskKey: "APP-1", title: "Other", expected }, human),
+        [field],
+      );
     }
   });
 });
@@ -170,7 +206,11 @@ test("partial description edits are guarded by the whole stored text, before the
     expectValueChanged(
       () =>
         task.edit(
-          { taskKey: "APP-1", description: { append: "More" }, expected: { description: "Description A" } },
+          {
+            taskKey: "APP-1",
+            description: { append: "More" },
+            expected: { description: "Description A" },
+          },
           human,
         ),
       ["description"],
@@ -190,7 +230,11 @@ test("partial description edits are guarded by the whole stored text, before the
     );
 
     task.edit(
-      { taskKey: "APP-1", description: { find: "C", replace: "D" }, expected: { description: "Description C" } },
+      {
+        taskKey: "APP-1",
+        description: { find: "C", replace: "D" },
+        expected: { description: "Description C" },
+      },
       human,
     );
     expect(stored().description).toBe("Description D");
@@ -203,10 +247,17 @@ test("an expected value may guard a field the edit does not change", () => {
     task.edit({ taskKey: "APP-1", description: "Description C" }, human);
 
     expectValueChanged(
-      () => task.edit({ taskKey: "APP-1", title: "Title B", expected: { description: "Description A" } }, human),
+      () =>
+        task.edit(
+          { taskKey: "APP-1", title: "Title B", expected: { description: "Description A" } },
+          human,
+        ),
       ["description"],
     );
-    task.edit({ taskKey: "APP-1", title: "Title B", expected: { description: "Description C" } }, human);
+    task.edit(
+      { taskKey: "APP-1", title: "Title B", expected: { description: "Description C" } },
+      human,
+    );
     expect(stored()).toMatchObject({ title: "Title B", description: "Description C" });
   });
 });
@@ -214,7 +265,9 @@ test("an expected value may guard a field the edit does not change", () => {
 test("expected values alone are not an edit", () => {
   withTestStore(() => {
     seed();
-    expect(() => task.edit({ taskKey: "APP-1", expected: { title: "Title A" } }, human)).toThrow(InputValidationError);
+    expect(() => task.edit({ taskKey: "APP-1", expected: { title: "Title A" } }, human)).toThrow(
+      InputValidationError,
+    );
     expect(editCount()).toBe(0);
   });
 });

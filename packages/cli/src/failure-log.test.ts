@@ -51,7 +51,10 @@ function runEnvironment(store: string, env: Record<string, string | undefined> =
 }
 
 /** Runs a command and keeps its process ID, which a failure log records. */
-async function runKeepingPid(command: Array<string>, options: { cwd: string; env: Record<string, string | undefined> }) {
+async function runKeepingPid(
+  command: Array<string>,
+  options: { cwd: string; env: Record<string, string | undefined> },
+) {
   const proc = Bun.spawn(command, { ...options, stdout: "pipe", stderr: "pipe" });
   const [, stdout, stderr] = await Promise.all([
     proc.exited,
@@ -143,7 +146,9 @@ test("invalid input, missing items, conflicts and successful commands write no l
   ];
 
   for (const { args, code } of cases) {
-    expect(parseFailure(await run(store, [...args, "--json"])), args.join(" ")).toMatchObject({ code });
+    expect(parseFailure(await run(store, [...args, "--json"])), args.join(" ")).toMatchObject({
+      code,
+    });
     expect((await run(store, args)).code, args.join(" ")).toBe(1);
   }
   expect((await run(store, ["task", "list", "APP"])).code).toBe(0);
@@ -201,7 +206,15 @@ test("the manifest lists logPath among the error details", async () => {
 
 test("the log holds the error chain, the run, the store, the arguments typed and the notices", async () => {
   const store = corruptStore();
-  const args = ["task", "create", "APP", "--title", "Title", "--description", "two words\nand a line break"];
+  const args = [
+    "task",
+    "create",
+    "APP",
+    "--title",
+    "Title",
+    "--description",
+    "two words\nand a line break",
+  ];
   const result = await run(store, [...args, "--json"]);
   const error = parseFailure(result);
   const log = readFileSync(logPaths(store)[0]!, "utf8");
@@ -234,7 +247,9 @@ test("the log of a healthy store names its schema version, and keeps notices, ca
   expect(log).toContain("notice before the failure");
   expect(log).toContain(String(result.pid));
   expect(log).toContain(store);
-  expect(lines(log).find((line) => /schema version/i.test(line))).toContain(String(CURRENT_SCHEMA_VERSION));
+  expect(lines(log).find((line) => /schema version/i.test(line))).toContain(
+    String(CURRENT_SCHEMA_VERSION),
+  );
 });
 
 test("a dangling backups link leaves healthy commands working, and a failed backup's log names the schema version", async () => {
@@ -252,7 +267,9 @@ test("a dangling backups link leaves healthy commands working, and a failed back
   });
   expect(error.message).toContain(join(store, "backups"));
   expect(error.message).not.toContain("Cannot resolve the database path");
-  expect(lines(log).find((line) => /schema version/i.test(line))).toContain(String(CURRENT_SCHEMA_VERSION));
+  expect(lines(log).find((line) => /schema version/i.test(line))).toContain(
+    String(CURRENT_SCHEMA_VERSION),
+  );
   expect(existsSync(join(store, "nowhere"))).toBe(false);
 });
 
@@ -260,7 +277,8 @@ test("the log prints a thrown string and stops at an error chain that repeats", 
   const cases = [
     { expression: "'a thrown string'", fact: "a thrown string" },
     {
-      expression: "(() => { const error = new Error('loops back'); error.cause = error; return error; })()",
+      expression:
+        "(() => { const error = new Error('loops back'); error.cause = error; return error; })()",
       fact: "loops back",
     },
   ];
@@ -339,10 +357,14 @@ test("a failing run keeps the newest ten logs and leaves other files alone", asy
   }
 
   const error = parseFailure(await run(store, ["project", "list", "--json"]));
-  const remaining = logNames(store).filter((name) => readOutputFileName(name, LOG_EXTENSION) !== null);
+  const remaining = logNames(store).filter(
+    (name) => readOutputFileName(name, LOG_EXTENSION) !== null,
+  );
 
   expect(remaining).toHaveLength(KEPT_LOG_COUNT);
-  expect(remaining.slice(0, KEPT_LOG_COUNT - 1)).toEqual(oldNames.slice(OLD_LOG_COUNT - (KEPT_LOG_COUNT - 1)));
+  expect(remaining.slice(0, KEPT_LOG_COUNT - 1)).toEqual(
+    oldNames.slice(OLD_LOG_COUNT - (KEPT_LOG_COUNT - 1)),
+  );
   expect(error.details?.logPath).toBe(join(logs, remaining.at(-1)!));
   expect(existsSync(error.details!.logPath!)).toBe(true);
   for (const [name, content] of Object.entries(otherFiles)) {
@@ -421,59 +443,77 @@ test("a logs path that is a file leaves the original error and exit code unchang
 const isRoot = process.getuid?.() === 0;
 const canRestrictFolders = process.platform !== "win32" && !isRoot;
 
-test.skipIf(!canRestrictFolders)("a read-only logs folder leaves the original error and exit code unchanged", async () => {
-  const store = corruptStore();
-  const logs = join(store, "logs");
-  mkdirSync(logs);
-  chmodSync(logs, 0o555);
+test.skipIf(!canRestrictFolders)(
+  "a read-only logs folder leaves the original error and exit code unchanged",
+  async () => {
+    const store = corruptStore();
+    const logs = join(store, "logs");
+    mkdirSync(logs);
+    chmodSync(logs, 0o555);
 
-  try {
-    const text = await run(store, ["project", "list"]);
-    const error = parseFailure(await run(store, ["project", "list", "--json"]));
+    try {
+      const text = await run(store, ["project", "list"]);
+      const error = parseFailure(await run(store, ["project", "list", "--json"]));
+
+      expect(text.code).toBe(1);
+      expect(lines(text.stderr)).toEqual(await textFailureWithoutLogLine());
+      expect(error).toMatchObject({ code: "storage", details: { reason: "not_database" } });
+      expect(error.details?.logPath).toBeUndefined();
+      expect(readdirSync(logs)).toEqual([]);
+    } finally {
+      chmodSync(logs, 0o755);
+    }
+  },
+);
+
+test.skipIf(!canRestrictFolders)(
+  "a text file that cannot be read keeps its cause in the log",
+  async () => {
+    const store = await healthyStore();
+    const path = join(store, "unreadable.md");
+    writeFileSync(path, "text");
+    chmodSync(path, 0o000);
+
+    const error = parseFailure(
+      await run(store, [
+        "task",
+        "create",
+        "APP",
+        "--title",
+        "Title",
+        "--description-file",
+        path,
+        "--json",
+      ]),
+    );
+
+    expect(error.details?.cause?.code).toBe("EACCES");
+    expect(readFileSync(error.details!.logPath!, "utf8")).toContain("EACCES");
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "a dangling logs link leaves the original error, and healthy commands succeed",
+  async () => {
+    const broken = corruptStore();
+    symlinkSync(join(broken, "nowhere"), join(broken, "logs"));
+    const text = await run(broken, ["project", "list"]);
+    const error = parseFailure(await run(broken, ["project", "list", "--json"]));
 
     expect(text.code).toBe(1);
     expect(lines(text.stderr)).toEqual(await textFailureWithoutLogLine());
     expect(error).toMatchObject({ code: "storage", details: { reason: "not_database" } });
     expect(error.details?.logPath).toBeUndefined();
-    expect(readdirSync(logs)).toEqual([]);
-  } finally {
-    chmodSync(logs, 0o755);
-  }
-});
+    expect(existsSync(join(broken, "nowhere"))).toBe(false);
 
-test.skipIf(!canRestrictFolders)("a text file that cannot be read keeps its cause in the log", async () => {
-  const store = await healthyStore();
-  const path = join(store, "unreadable.md");
-  writeFileSync(path, "text");
-  chmodSync(path, 0o000);
+    const healthy = await healthyStore();
+    symlinkSync(join(healthy, "nowhere"), join(healthy, "logs"));
+    const listed = await run(healthy, ["project", "list", "--json"]);
 
-  const error = parseFailure(
-    await run(store, ["task", "create", "APP", "--title", "Title", "--description-file", path, "--json"]),
-  );
-
-  expect(error.details?.cause?.code).toBe("EACCES");
-  expect(readFileSync(error.details!.logPath!, "utf8")).toContain("EACCES");
-});
-
-test.skipIf(process.platform === "win32")("a dangling logs link leaves the original error, and healthy commands succeed", async () => {
-  const broken = corruptStore();
-  symlinkSync(join(broken, "nowhere"), join(broken, "logs"));
-  const text = await run(broken, ["project", "list"]);
-  const error = parseFailure(await run(broken, ["project", "list", "--json"]));
-
-  expect(text.code).toBe(1);
-  expect(lines(text.stderr)).toEqual(await textFailureWithoutLogLine());
-  expect(error).toMatchObject({ code: "storage", details: { reason: "not_database" } });
-  expect(error.details?.logPath).toBeUndefined();
-  expect(existsSync(join(broken, "nowhere"))).toBe(false);
-
-  const healthy = await healthyStore();
-  symlinkSync(join(healthy, "nowhere"), join(healthy, "logs"));
-  const listed = await run(healthy, ["project", "list", "--json"]);
-
-  expect(listed.code, listed.stderr).toBe(0);
-  expect(JSON.parse(listed.stdout)[0].key).toBe("APP");
-});
+    expect(listed.code, listed.stderr).toBe(0);
+    expect(JSON.parse(listed.stdout)[0].key).toBe("APP");
+  },
+);
 
 test("a store folder that does not exist gets no log and is not created", async () => {
   const parent = newStore();
@@ -496,12 +536,18 @@ test("a data path that cannot be resolved still writes a log in the store's fold
 
   expect(error.code).toBe("storage");
   expect(logPaths(store)).toEqual([error.details!.logPath!]);
-  expect(readFileSync(error.details!.logPath!, "utf8")).toContain(join(store, "data", "zinn.sqlite"));
+  expect(readFileSync(error.details!.logPath!, "utf8")).toContain(
+    join(store, "data", "zinn.sqlite"),
+  );
 });
 
 test("a missing default store is not created to hold a log", async () => {
   const home = newStore();
-  const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: home, USERPROFILE: home };
+  const env: Record<string, string | undefined> = {
+    ...TEST_ENVIRONMENT,
+    HOME: home,
+    USERPROFILE: home,
+  };
   delete env.ZINN_DIR;
   const result = await runRendering(INTERNAL_FAILURE, { cwd: home, env });
   const json = await runRendering(INTERNAL_FAILURE, { cwd: home, env, json: true });

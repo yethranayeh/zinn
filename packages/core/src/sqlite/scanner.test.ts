@@ -35,7 +35,7 @@ const SQL_SAMPLES = [
   "SELECT :a",
   "SELECT @a",
   "SELECT ?1",
-  "SELECT $a -- \"x\"\n, ?",
+  'SELECT $a -- "x"\n, ?',
 ];
 
 test.each(SQL_SAMPLES)("scanner agrees with SQLite or refuses: %s", (sql) => {

@@ -90,7 +90,10 @@ test("inline input stays unchanged and conflicting sources fail before reading",
 
 test("file and real pipe input preserve literal UTF-8 and remove only trailing line breaks", async () => {
   const cases = [
-    ['  - "quotes" {"json":true} \\path $(touch sentinel) `command`\n\t😀 日本語  \n\n', '  - "quotes" {"json":true} \\path $(touch sentinel) `command`\n\t😀 日本語  '],
+    [
+      '  - "quotes" {"json":true} \\path $(touch sentinel) `command`\n\t😀 日本語  \n\n',
+      '  - "quotes" {"json":true} \\path $(touch sentinel) `command`\n\t😀 日本語  ',
+    ],
     ["one\r\ntwo\r\n\r\n", "one\r\ntwo"],
     ["one\n\r\n\n", "one"],
     ["one\r", "one\r"],
@@ -122,7 +125,9 @@ test("native absolute and relative paths accept spaces, Unicode and leading hyph
       const path = join(directory, name);
       writeFileSync(path, "literal text");
       expect(await resolveTextInput(undefined, path, "--text")).toBe("literal text");
-      expect(await resolveTextInput(undefined, relative(process.cwd(), path), "--text")).toBe("literal text");
+      expect(await resolveTextInput(undefined, relative(process.cwd(), path), "--text")).toBe(
+        "literal text",
+      );
       const result = runReader(directory, name);
       expect(result.code, result.stderr).toBe(0);
       expect(JSON.parse(result.stdout)).toBe("literal text");
@@ -142,7 +147,11 @@ test("invalid encodings, NUL and blank input fail identically through files and 
   const blankInput = ["", "\n\r\n", " \t\r\n", "\uFEFF", "\uFEFF\n", "\u2003\u00A0"];
   await withDirectory(async (directory) => {
     const path = join(directory, "input.md");
-    for (const source of [...invalidEncoding, ...nulInput, ...blankInput.map((text) => Buffer.from(text))]) {
+    for (const source of [
+      ...invalidEncoding,
+      ...nulInput,
+      ...blankInput.map((text) => Buffer.from(text)),
+    ]) {
       writeFileSync(path, source);
       const failedFile = runReader(directory, path);
       const failedPipe = runReader(directory, "-", source);
@@ -150,7 +159,10 @@ test("invalid encodings, NUL and blank input fail identically through files and 
         expect(result.code).toBe(1);
         expect(result.stdout).toBe("");
         const failure = errorDocumentSchema.parse(JSON.parse(result.stderr)).error;
-        expect(failure).toMatchObject({ code: "invalid_input", details: { argument: "--description-file" } });
+        expect(failure).toMatchObject({
+          code: "invalid_input",
+          details: { argument: "--description-file" },
+        });
         if (invalidEncoding.includes(source)) {
           expect(failure.message).toContain("UTF-8");
         }
@@ -196,7 +208,10 @@ test("the raw-byte cap includes BOM, whitespace and trailing line breaks before 
 test("long runs of trailing line breaks are removed completely within the byte cap", async () => {
   await withDirectory(async (directory) => {
     const path = join(directory, "input.md");
-    for (const text of ["x" + "\n".repeat(MAX_TEXT_BYTES - 1), "x" + "\r\n".repeat((MAX_TEXT_BYTES - 2) / 2)]) {
+    for (const text of [
+      "x" + "\n".repeat(MAX_TEXT_BYTES - 1),
+      "x" + "\r\n".repeat((MAX_TEXT_BYTES - 2) / 2),
+    ]) {
       writeFileSync(path, text);
       expect(await resolveTextInput(undefined, path, "--description")).toBe("x");
       const result = runReader(directory, "-", Buffer.from(text));
@@ -210,11 +225,14 @@ test("stdin decodes multi-chunk emoji only after collecting all bytes", async ()
   const text = "😀 quote \\ 日本語\n".repeat(8_000);
   const bytes = Buffer.from(text);
   const splitInsideEmoji = 3;
-  const input = Readable.from((async function* () {
-    for (let offset = 0; offset < bytes.length; offset += splitInsideEmoji) {
-      yield bytes.subarray(offset, offset + splitInsideEmoji);
-    }
-  })(), { objectMode: false });
+  const input = Readable.from(
+    (async function* () {
+      for (let offset = 0; offset < bytes.length; offset += splitInsideEmoji) {
+        yield bytes.subarray(offset, offset + splitInsideEmoji);
+      }
+    })(),
+    { objectMode: false },
+  );
   await withStdin(input, async () => {
     expect(await resolveTextInput(undefined, "-", "--text")).toBe(text.replace(/\n$/, ""));
   });
@@ -242,7 +260,14 @@ test("oversized stdin is refused without waiting for EOF", async () => {
 
 test("terminal stdin fails before requesting any input", async () => {
   let wasRead = false;
-  const input = Object.assign(new Readable({ read() { wasRead = true; } }), { isTTY: true });
+  const input = Object.assign(
+    new Readable({
+      read() {
+        wasRead = true;
+      },
+    }),
+    { isTTY: true },
+  );
   await withStdin(input, async () => {
     await expect(resolveTextInput(undefined, "-", "--description")).rejects.toMatchObject({
       code: "invalid_input",
@@ -265,7 +290,11 @@ test("stdin read failures and premature close never return partial text", async 
       details: { argument: "--text-file", path: "-", reason: "io", cause: { code: "EIO" } },
     });
   });
-  const closed = new Readable({ read() { this.destroy(); } });
+  const closed = new Readable({
+    read() {
+      this.destroy();
+    },
+  });
   await withStdin(closed, async () => {
     await expect(resolveTextInput(undefined, "-", "--text")).rejects.toMatchObject({
       code: "storage",
@@ -296,89 +325,112 @@ test("missing files and directories fail with source facts", async () => {
   });
 });
 
-test.skipIf(!isPosix)("overlong filenames and symlink loops report storage failures with OS causes", async () => {
-  await withDirectory(async (directory) => {
-    const filenameBeyondComponentLimit = "a".repeat(330);
-    const loopingPath = join(directory, "loop");
-    symlinkSync(loopingPath, loopingPath);
-    for (const [path, code] of [[join(directory, filenameBeyondComponentLimit), "ENAMETOOLONG"], [loopingPath, "ELOOP"]]) {
-      const result = runReader(directory, path!);
-      expect(result.code).toBe(1);
-      expect(result.stdout).toBe("");
-      const failure = errorDocumentSchema.parse(JSON.parse(result.stderr)).error;
-      expect(failure).toMatchObject({
-        code: "storage",
-        details: { argument: "--description-file", path, reason: "io", cause: { code } },
-      });
-      expect(failure.details?.cause?.message).toContain(path!);
-    }
-  });
-});
-
-test.skipIf(!isPosix || process.getuid?.() === 0)("unreadable files retain the OS permission cause", async () => {
-  await withDirectory(async (directory) => {
-    const path = join(directory, "unreadable.md");
-    writeFileSync(path, "kept");
-    chmodSync(path, 0);
-    try {
-      await expect(resolveTextInput(undefined, path, "--description")).rejects.toMatchObject({
-        code: "storage",
-        details: { path, reason: "permission_denied", cause: { code: "EACCES" } },
-      });
-    } finally {
-      chmodSync(path, 0o600);
-    }
-    expect(readFileSync(path, "utf8")).toBe("kept");
-  });
-});
-
-test.skipIf(!isPosix)("FIFOs, devices, sockets and aliases of stdin are refused without reading", async () => {
-  await withDirectory(async (directory) => {
-    const fifo = join(directory, "input.fifo");
-    const madeFifo = Bun.spawnSync(["mkfifo", fifo]);
-    expect(madeFifo.exitCode).toBe(0);
-    const socket = join(directory, "input.sock");
-    const server = createServer();
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(socket, resolve);
-    });
-    try {
-      for (const path of [fifo, socket, "/dev/null", "/dev/stdin"]) {
-        const result = runReader(directory, path);
+test.skipIf(!isPosix)(
+  "overlong filenames and symlink loops report storage failures with OS causes",
+  async () => {
+    await withDirectory(async (directory) => {
+      const filenameBeyondComponentLimit = "a".repeat(330);
+      const loopingPath = join(directory, "loop");
+      symlinkSync(loopingPath, loopingPath);
+      for (const [path, code] of [
+        [join(directory, filenameBeyondComponentLimit), "ENAMETOOLONG"],
+        [loopingPath, "ELOOP"],
+      ]) {
+        const result = runReader(directory, path!);
         expect(result.code).toBe(1);
         expect(result.stdout).toBe("");
         const failure = errorDocumentSchema.parse(JSON.parse(result.stderr)).error;
-        expect(failure).toMatchObject({ code: "invalid_input", details: { path } });
-        expect(failure.message).toContain('"-"');
+        expect(failure).toMatchObject({
+          code: "storage",
+          details: { argument: "--description-file", path, reason: "io", cause: { code } },
+        });
+        expect(failure.details?.cause?.message).toContain(path!);
       }
-      const alias = join(directory, "alias.md");
-      symlinkSync(fifo, alias);
-      await expect(resolveTextInput(undefined, alias, "--text")).rejects.toMatchObject({ code: "invalid_input" });
-      rmSync(alias);
-      const regular = join(directory, "regular.md");
-      writeFileSync(regular, "regular text");
-      symlinkSync(regular, alias);
-      expect(await resolveTextInput(undefined, alias, "--text")).toBe("regular text");
-    } finally {
-      await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    }
-  });
-});
+    });
+  },
+);
+
+test.skipIf(!isPosix || process.getuid?.() === 0)(
+  "unreadable files retain the OS permission cause",
+  async () => {
+    await withDirectory(async (directory) => {
+      const path = join(directory, "unreadable.md");
+      writeFileSync(path, "kept");
+      chmodSync(path, 0);
+      try {
+        await expect(resolveTextInput(undefined, path, "--description")).rejects.toMatchObject({
+          code: "storage",
+          details: { path, reason: "permission_denied", cause: { code: "EACCES" } },
+        });
+      } finally {
+        chmodSync(path, 0o600);
+      }
+      expect(readFileSync(path, "utf8")).toBe("kept");
+    });
+  },
+);
+
+test.skipIf(!isPosix)(
+  "FIFOs, devices, sockets and aliases of stdin are refused without reading",
+  async () => {
+    await withDirectory(async (directory) => {
+      const fifo = join(directory, "input.fifo");
+      const madeFifo = Bun.spawnSync(["mkfifo", fifo]);
+      expect(madeFifo.exitCode).toBe(0);
+      const socket = join(directory, "input.sock");
+      const server = createServer();
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(socket, resolve);
+      });
+      try {
+        for (const path of [fifo, socket, "/dev/null", "/dev/stdin"]) {
+          const result = runReader(directory, path);
+          expect(result.code).toBe(1);
+          expect(result.stdout).toBe("");
+          const failure = errorDocumentSchema.parse(JSON.parse(result.stderr)).error;
+          expect(failure).toMatchObject({ code: "invalid_input", details: { path } });
+          expect(failure.message).toContain('"-"');
+        }
+        const alias = join(directory, "alias.md");
+        symlinkSync(fifo, alias);
+        await expect(resolveTextInput(undefined, alias, "--text")).rejects.toMatchObject({
+          code: "invalid_input",
+        });
+        rmSync(alias);
+        const regular = join(directory, "regular.md");
+        writeFileSync(regular, "regular text");
+        symlinkSync(regular, alias);
+        expect(await resolveTextInput(undefined, alias, "--text")).toBe("regular text");
+      } finally {
+        await new Promise<void>((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve())),
+        );
+      }
+    });
+  },
+);
 
 test("a file disappearing or growing after stat cannot return unchecked text", async () => {
   await withDirectory(async (directory) => {
     const path = join(directory, "changing.md");
-    for (const change of [() => rmSync(path), () => writeFileSync(path, "a".repeat(MAX_TEXT_BYTES + 1))]) {
+    for (const change of [
+      () => rmSync(path),
+      () => writeFileSync(path, "a".repeat(MAX_TEXT_BYTES + 1)),
+    ]) {
       writeFileSync(path, "original");
       const originalStat = fs.stat.bind(fs);
-      const stat = spyOn(fs, "stat").mockImplementationOnce((async (...args: Parameters<typeof fs.stat>) => {
+      const stat = spyOn(fs, "stat").mockImplementationOnce((async (
+        ...args: Parameters<typeof fs.stat>
+      ) => {
         const result = await originalStat(...args);
         change();
         return result;
       }) as typeof fs.stat);
       try {
-        await expect(resolveTextInput(undefined, path, "--description")).rejects.toBeInstanceOf(CliError);
+        await expect(resolveTextInput(undefined, path, "--description")).rejects.toBeInstanceOf(
+          CliError,
+        );
       } finally {
         stat.mockRestore();
       }
@@ -400,7 +452,9 @@ test("growth after the handle check is bounded and read failures close the file"
       }) as typeof file.stat);
       const open = spyOn(fs, "open").mockResolvedValueOnce(file);
       const read = failsDuringRead
-        ? spyOn(file, "read").mockRejectedValueOnce(Object.assign(new Error("read failed"), { code: "EIO" }))
+        ? spyOn(file, "read").mockRejectedValueOnce(
+            Object.assign(new Error("read failed"), { code: "EIO" }),
+          )
         : undefined;
       try {
         await expect(resolveTextInput(undefined, path, "--description")).rejects.toMatchObject({
@@ -423,14 +477,18 @@ test.skipIf(!isPosix)("a file replaced with a FIFO after stat does not block ope
     const path = join(directory, "changing.md");
     writeFileSync(path, "original");
     const originalStat = fs.stat.bind(fs);
-    const stat = spyOn(fs, "stat").mockImplementationOnce((async (...args: Parameters<typeof fs.stat>) => {
+    const stat = spyOn(fs, "stat").mockImplementationOnce((async (
+      ...args: Parameters<typeof fs.stat>
+    ) => {
       const result = await originalStat(...args);
       rmSync(path);
       expect(Bun.spawnSync(["mkfifo", path]).exitCode).toBe(0);
       return result;
     }) as typeof fs.stat);
     try {
-      await expect(resolveTextInput(undefined, path, "--description")).rejects.toMatchObject({ code: "invalid_input" });
+      await expect(resolveTextInput(undefined, path, "--description")).rejects.toMatchObject({
+        code: "invalid_input",
+      });
     } finally {
       stat.mockRestore();
     }

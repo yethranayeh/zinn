@@ -28,19 +28,22 @@ test("a full disk during the activity copy preserves SQLITE_FULL and the origina
     db.exec(`PRAGMA max_page_count = ${pageCount + REBUILD_HEADROOM_PAGES}`);
 
     assert.throws(
-      () => upgradeSchema(db, [{
-        ...actorIdentityMigration,
-        apply(connection) {
-          try {
-            actorIdentityMigration.apply(connection);
-          } catch (error) {
-            // The table was created, but the copy failed before dropping the original.
-            assert.equal(count(connection, "new_activity"), 0);
-            assert.equal(count(connection, "activity"), before.rows.activity!.length);
-            throw error;
-          }
-        },
-      }]),
+      () =>
+        upgradeSchema(db, [
+          {
+            ...actorIdentityMigration,
+            apply(connection) {
+              try {
+                actorIdentityMigration.apply(connection);
+              } catch (error) {
+                // The table was created, but the copy failed before dropping the original.
+                assert.equal(count(connection, "new_activity"), 0);
+                assert.equal(count(connection, "activity"), before.rows.activity!.length);
+                throw error;
+              }
+            },
+          },
+        ]),
       (error) => error instanceof SqliteError && error.code === "SQLITE_FULL",
     );
     assert.deepEqual(snapshot(db), before);

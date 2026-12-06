@@ -17,7 +17,10 @@ test("task archive and unarchive take several tasks and note no-ops", async () =
     );
     expect(archived.stderr).toContain("SHELF-2");
 
-    const unarchived = await runZinn(["task", "unarchive", "SHELF-2", "SHELF-3", "SHELF-1"], testDir);
+    const unarchived = await runZinn(
+      ["task", "unarchive", "SHELF-2", "SHELF-3", "SHELF-1"],
+      testDir,
+    );
     expect(unarchived.code).toBe(0);
     expect(unarchived.stderr).toContain("SHELF-3");
     expect((await runZinn(["task", "list", "SHELF"], testDir)).stdout).toMatch(
@@ -32,7 +35,19 @@ test("task archive and unarchive print the same row with status for one task and
     await runZinn(["project", "create", "ROW"], testDir);
     await runZinn(["task", "create", "ROW", "--title", "one"], testDir);
     await runZinn(
-      ["task", "create", "ROW", "--title", "two", "--description", "Not in rows", "--priority", "high", "--label", "urgent"],
+      [
+        "task",
+        "create",
+        "ROW",
+        "--title",
+        "two",
+        "--description",
+        "Not in rows",
+        "--priority",
+        "high",
+        "--label",
+        "urgent",
+      ],
       testDir,
     );
 
@@ -46,20 +61,27 @@ test("task archive and unarchive print the same row with status for one task and
     expect(archivedSeveral.stdout).toBe(
       "ROW-1 | Archived | Backlog | - | one\nROW-2 | Archived | Backlog | H | two | urgent\n",
     );
-    expect(archivedSeveral.stdout).toBe((await runZinn(["task", "list", "ROW", "--all"], testDir)).stdout);
+    expect(archivedSeveral.stdout).toBe(
+      (await runZinn(["task", "list", "ROW", "--all"], testDir)).stdout,
+    );
 
     const unarchivedSeveral = await runZinn(["task", "unarchive", "ROW-1", "ROW-2"], testDir);
     expect(unarchivedSeveral.stdout).toBe(
       "ROW-1 | Active | Backlog | - | one\nROW-2 | Active | Backlog | H | two | urgent\n",
     );
-    expect(unarchivedSeveral.stdout).toBe((await runZinn(["task", "list", "ROW", "--all"], testDir)).stdout);
+    expect(unarchivedSeveral.stdout).toBe(
+      (await runZinn(["task", "list", "ROW", "--all"], testDir)).stdout,
+    );
   });
 });
 
 test("task archive hides a task from active lists without deleting it", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     await runZinn(["project", "create", "ARCH", "--name", "Archive"], testDir);
-    await runZinn(["task", "create", "ARCH", "--title", "kept task", "--description", "kept description"], testDir);
+    await runZinn(
+      ["task", "create", "ARCH", "--title", "kept task", "--description", "kept description"],
+      testDir,
+    );
     await runZinn(["task", "move", "ARCH-1", "Doing"], testDir);
 
     const before = withTestDb(testDir, (db) =>
@@ -85,15 +107,16 @@ test("task archive hides a task from active lists without deleting it", async ()
     expect((await runZinn(["task", "list", "ARCH", "--archived"], testDir)).stdout).toContain(
       "ARCH-1 | Doing | - | kept task",
     );
-    expect((await runZinn(["task", "list", "--all", "ARCH"], testDir)).stdout).toContain("kept task");
+    expect((await runZinn(["task", "list", "--all", "ARCH"], testDir)).stdout).toContain(
+      "kept task",
+    );
     expect((await runZinn(["task", "view", "ARCH-1"], testDir)).stdout).toContain("kept task");
 
     withTestDb(testDir, (db) => {
       const after = db
-        .query<
-          typeof before & { archived_at: number },
-          { $id: string }
-        >("SELECT * FROM task WHERE id = $id")
+        .query<typeof before & { archived_at: number }, { $id: string }>(
+          "SELECT * FROM task WHERE id = $id",
+        )
         .get({ $id: before.id })!;
 
       expect(after.archived_at).toBeGreaterThan(0);
@@ -193,7 +216,9 @@ test("task archive is idempotent and unarchive restores active listing", async (
 
     expect((await runZinn(["task", "archive", "RESTORE-1"], testDir)).code).toBe(0);
     expect((await runZinn(["task", "unarchive", "RESTORE-1"], testDir)).code).toBe(0);
-    expect((await runZinn(["task", "list", "RESTORE"], testDir)).stdout).toContain("restorable task");
+    expect((await runZinn(["task", "list", "RESTORE"], testDir)).stdout).toContain(
+      "restorable task",
+    );
     expect((await runZinn(["task", "list", "RESTORE", "--archived"], testDir)).stdout).toBe("");
 
     expect((await runZinn(["task", "unarchive", "RESTORE-1"], testDir)).code).toBe(0);
@@ -203,9 +228,25 @@ test("task archive is idempotent and unarchive restores active listing", async (
 test("task archive and unarchive require a valid existing task key", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     createEmptyDatabase(testDir);
-    expect((await runZinn(["task", "archive"], testDir)).stderr).toContain("Usage: zinn task archive");
-    expect((await runZinn(["task", "unarchive"], testDir)).stderr).toContain("Usage: zinn task unarchive");
-    expect(errorDocumentSchema.parse(JSON.parse((await runZinn(["--json", "task", "archive", "INVALID"], testDir)).stderr)).error).toMatchObject({ code: "invalid_input", message: expect.stringContaining("INVALID"), details: { field: ["taskKey"] } });
-    expect(errorDocumentSchema.parse(JSON.parse((await runZinn(["--json", "task", "unarchive", "NOPE-1"], testDir)).stderr)).error).toMatchObject({ code: "not_found", details: { entity: "project", key: "NOPE" } });
+    expect((await runZinn(["task", "archive"], testDir)).stderr).toContain(
+      "Usage: zinn task archive",
+    );
+    expect((await runZinn(["task", "unarchive"], testDir)).stderr).toContain(
+      "Usage: zinn task unarchive",
+    );
+    expect(
+      errorDocumentSchema.parse(
+        JSON.parse((await runZinn(["--json", "task", "archive", "INVALID"], testDir)).stderr),
+      ).error,
+    ).toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining("INVALID"),
+      details: { field: ["taskKey"] },
+    });
+    expect(
+      errorDocumentSchema.parse(
+        JSON.parse((await runZinn(["--json", "task", "unarchive", "NOPE-1"], testDir)).stderr),
+      ).error,
+    ).toMatchObject({ code: "not_found", details: { entity: "project", key: "NOPE" } });
   });
 });

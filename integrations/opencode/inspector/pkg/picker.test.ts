@@ -15,9 +15,7 @@ const summary = (over: Partial<TaskSummary> = {}): TaskSummary => ({
 });
 test("shows a known task as key, glyph, priority and title", () => {
   const options = pickerOptions(["ZTP-1"], new Map([["ZTP-1", summary()]]), false);
-  expect(options).toEqual([
-    { title: "ZTP-1 | ◐ H | Fix the calibration", value: "ZTP-1" },
-  ]);
+  expect(options).toEqual([{ title: "ZTP-1 | ◐ H | Fix the calibration", value: "ZTP-1" }]);
 
   const title = options[0]?.title ?? "";
   const glyphAt = title.indexOf("◐");
@@ -59,7 +57,12 @@ test("the column category decides the glyph before the name", () => {
     ["ZTP-1", summary({ key: "ZTP-1", column: "Doing", columnCategory: "in_progress" })],
     [
       "ZTP-2",
-      summary({ key: "ZTP-2", column: "Shipped", columnCategory: "done", title: "Ship the release" }),
+      summary({
+        key: "ZTP-2",
+        column: "Shipped",
+        columnCategory: "done",
+        title: "Ship the release",
+      }),
     ],
   ]);
   const options = pickerOptions(["ZTP-1", "ZTP-2"], tasks, false);

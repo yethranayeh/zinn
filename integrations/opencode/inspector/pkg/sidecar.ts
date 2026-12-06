@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
@@ -218,7 +225,7 @@ function splitSegments(command: string): string[][] {
         if (
           command[index] === "\\" &&
           index + 1 < command.length &&
-          "\"\\$`\n".includes(command[index + 1]!)
+          '"\\$`\n'.includes(command[index + 1]!)
         ) {
           word += command[index + 1];
           index += 2;
@@ -635,11 +642,7 @@ export function parseSidecar(raw: string, sessionID: string): SessionSidecar | n
       const sources: ObservedSource[] = [];
       if (Array.isArray(item["sources"])) {
         for (const source of item["sources"]) {
-          if (
-            typeof source === "string" &&
-            isObservedSource(source) &&
-            !sources.includes(source)
-          ) {
+          if (typeof source === "string" && isObservedSource(source) && !sources.includes(source)) {
             sources.push(source);
           }
         }
@@ -647,9 +650,7 @@ export function parseSidecar(raw: string, sessionID: string): SessionSidecar | n
 
       const storedSource = item["source"];
       const source: SidecarSource =
-        typeof storedSource === "string" && isSidecarSource(storedSource)
-          ? storedSource
-          : "prompt";
+        typeof storedSource === "string" && isSidecarSource(storedSource) ? storedSource : "prompt";
 
       touched.push({
         key,
@@ -658,8 +659,7 @@ export function parseSidecar(raw: string, sessionID: string): SessionSidecar | n
         pinned: item["pinned"] === true,
         first_at: typeof item["first_at"] === "string" ? item["first_at"] : "",
         last_at: typeof item["last_at"] === "string" ? item["last_at"] : "",
-        hits:
-          typeof item["hits"] === "number" && Number.isFinite(item["hits"]) ? item["hits"] : 0,
+        hits: typeof item["hits"] === "number" && Number.isFinite(item["hits"]) ? item["hits"] : 0,
       });
     }
 

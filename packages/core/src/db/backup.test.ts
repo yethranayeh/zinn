@@ -18,7 +18,15 @@ type Outcome = {
 };
 type Scenario = {
   action?: "backup" | "upgrade" | "restore";
-  failure?: "open" | "sync" | "close" | "sync-and-close" | "parent" | "rename" | "rename-and-cleanup" | "source-removed";
+  failure?:
+    | "open"
+    | "sync"
+    | "close"
+    | "sync-and-close"
+    | "parent"
+    | "rename"
+    | "rename-and-cleanup"
+    | "source-removed";
   windows?: boolean;
 };
 
@@ -29,7 +37,11 @@ const DIRECTORY_SYNC_SUPPORTED = process.platform !== "win32";
 
 /** Each child owns its filesystem mocks, so the suite's other tests use the real module. */
 async function runScenario(directory: string, backupDirectory: string, scenario: Scenario) {
-  const child = Bun.spawn([process.execPath, "--eval", `
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      "--eval",
+      `
     import { mock } from "bun:test";
     import * as fs from "node:fs";
     import { dirname, join, resolve } from "node:path";
@@ -195,12 +207,20 @@ async function runScenario(directory: string, backupDirectory: string, scenario:
       db.close();
     }
     console.log(JSON.stringify({ events, error, errorBackupPath, sourceExists, suppressed, openDescriptors: descriptors.size, before, after, changed }));
-  `], {
-    cwd: dirname(backupModule),
-    env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, ZINN_DIR: directory, NODE_ENV: "test" },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  `,
+    ],
+    {
+      cwd: dirname(backupModule),
+      env: {
+        PATH: process.env.PATH,
+        TMPDIR: process.env.TMPDIR,
+        ZINN_DIR: directory,
+        NODE_ENV: "test",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
   const [exitCode, stdout, stderr] = await Promise.all([
     child.exited,
     new Response(child.stdout).text(),
@@ -216,9 +236,10 @@ async function withScenario(
   existing = false,
 ) {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), "zinn-backup-durability-")));
-  const backupDirectory = scenario.failure === "source-removed"
-    ? join(directory, "backups")
-    : join(directory, "nested", "backups");
+  const backupDirectory =
+    scenario.failure === "source-removed"
+      ? join(directory, "backups")
+      : join(directory, "nested", "backups");
   try {
     if (existing) {
       mkdirSync(backupDirectory, { recursive: true });
@@ -236,13 +257,21 @@ function expectSynced(outcome: Outcome, backupDirectory: string) {
   const rename = outcome.events.findIndex((event) => event.operation === "rename");
   expect(rename).toBeGreaterThan(0);
   const path = outcome.events[rename]!.path;
-  expect(outcome.events.slice(0, rename)).toContainEqual({ operation: "sync", path: path + ".partial" });
+  expect(outcome.events.slice(0, rename)).toContainEqual({
+    operation: "sync",
+    path: path + ".partial",
+  });
   const returned = outcome.events.findIndex((event) => event.operation === "return");
-  const directorySync = outcome.events.findIndex((event, index) =>
-    index > rename && event.operation === "sync" && event.path === backupDirectory);
+  const directorySync = outcome.events.findIndex(
+    (event, index) =>
+      index > rename && event.operation === "sync" && event.path === backupDirectory,
+  );
   expect(directorySync).toBeGreaterThan(rename);
   expect(directorySync).toBeLessThan(returned);
-  expect(outcome.events.slice(directorySync + 1, returned)).toContainEqual({ operation: "close", path: backupDirectory });
+  expect(outcome.events.slice(directorySync + 1, returned)).toContainEqual({
+    operation: "close",
+    path: backupDirectory,
+  });
   let parent = dirname(backupDirectory);
   for (;;) {
     expect(outcome.events.slice(0, returned)).toContainEqual({ operation: "sync", path: parent });
@@ -254,13 +283,19 @@ function expectSynced(outcome: Outcome, backupDirectory: string) {
   }
 }
 
-test.skipIf(!DIRECTORY_SYNC_SUPPORTED)("backup syncs the file before rename and its directory before returning, including new parent entries", async () => {
-  await withScenario({}, expectSynced);
-});
+test.skipIf(!DIRECTORY_SYNC_SUPPORTED)(
+  "backup syncs the file before rename and its directory before returning, including new parent entries",
+  async () => {
+    await withScenario({}, expectSynced);
+  },
+);
 
-test.skipIf(!DIRECTORY_SYNC_SUPPORTED)("backup syncs existing parent entries left by other attempts", async () => {
-  await withScenario({}, expectSynced, true);
-});
+test.skipIf(!DIRECTORY_SYNC_SUPPORTED)(
+  "backup syncs existing parent entries left by other attempts",
+  async () => {
+    await withScenario({}, expectSynced, true);
+  },
+);
 
 test("backup fails without recreating a source removed after classification", async () => {
   await withScenario({ failure: "source-removed" }, (outcome, directory) => {
@@ -287,47 +322,56 @@ test("a failed partial cleanup is suppressed on the rename error", async () => {
 });
 
 for (const failure of ["open", "sync", "close", "sync-and-close"] as const) {
-  test.skipIf(!DIRECTORY_SYNC_SUPPORTED)(`a directory ${failure} failure retains the completed backup and closes its descriptor`, async () => {
-    await withScenario({ failure }, (outcome, directory) => {
-      expect(outcome.error).toBe(failure === "close" ? "close" : "sync");
-      expect(outcome.suppressed).toEqual(failure === "sync-and-close" ? ["close"] : []);
-      expect(outcome.openDescriptors).toBe(0);
-      expect(outcome.events.some((event) => event.operation === "return")).toBe(false);
-      const saved = readdirSync(directory);
-      expect(saved).toHaveLength(1);
-      expect(saved[0]!.endsWith(".sqlite")).toBe(true);
-      expect(outcome.errorBackupPath).toBe(join(directory, saved[0]!));
-      expect(outcome.after).toEqual(outcome.before);
-    });
-  });
+  test.skipIf(!DIRECTORY_SYNC_SUPPORTED)(
+    `a directory ${failure} failure retains the completed backup and closes its descriptor`,
+    async () => {
+      await withScenario({ failure }, (outcome, directory) => {
+        expect(outcome.error).toBe(failure === "close" ? "close" : "sync");
+        expect(outcome.suppressed).toEqual(failure === "sync-and-close" ? ["close"] : []);
+        expect(outcome.openDescriptors).toBe(0);
+        expect(outcome.events.some((event) => event.operation === "return")).toBe(false);
+        const saved = readdirSync(directory);
+        expect(saved).toHaveLength(1);
+        expect(saved[0]!.endsWith(".sqlite")).toBe(true);
+        expect(outcome.errorBackupPath).toBe(join(directory, saved[0]!));
+        expect(outcome.after).toEqual(outcome.before);
+      });
+    },
+  );
 }
 
 for (const action of ["upgrade", "restore"] as const) {
-  test.skipIf(!DIRECTORY_SYNC_SUPPORTED)(`${action} syncs a newly created backup directory before changing the database`, async () => {
-    await withScenario({ action }, (outcome, directory) => {
-      expectSynced(outcome, directory);
-      expect(outcome.changed).toBe(true);
-      expect(outcome.after).not.toEqual(outcome.before);
-    });
-  });
+  test.skipIf(!DIRECTORY_SYNC_SUPPORTED)(
+    `${action} syncs a newly created backup directory before changing the database`,
+    async () => {
+      await withScenario({ action }, (outcome, directory) => {
+        expectSynced(outcome, directory);
+        expect(outcome.changed).toBe(true);
+        expect(outcome.after).not.toEqual(outcome.before);
+      });
+    },
+  );
 
   for (const failure of ["sync", "parent"] as const) {
-    test.skipIf(!DIRECTORY_SYNC_SUPPORTED)(`${action} leaves the database unchanged on a ${failure} sync failure`, async () => {
-      await withScenario({ action, failure }, (outcome, directory) => {
-        expect(outcome.error).toBe("sync");
-        expect(outcome.openDescriptors).toBe(0);
-        expect(outcome.changed).toBe(false);
-        expect(outcome.after).toEqual(outcome.before);
-        if (failure === "parent") {
-          expect(readdirSync(directory)).toEqual([]);
-          expect(outcome.errorBackupPath).toBeNull();
-        } else {
-          const files = readdirSync(directory);
-          expect(files).toEqual([expect.stringMatching(/\.sqlite$/)]);
-          expect(outcome.errorBackupPath).toBe(join(directory, files[0]!));
-        }
-      });
-    });
+    test.skipIf(!DIRECTORY_SYNC_SUPPORTED)(
+      `${action} leaves the database unchanged on a ${failure} sync failure`,
+      async () => {
+        await withScenario({ action, failure }, (outcome, directory) => {
+          expect(outcome.error).toBe("sync");
+          expect(outcome.openDescriptors).toBe(0);
+          expect(outcome.changed).toBe(false);
+          expect(outcome.after).toEqual(outcome.before);
+          if (failure === "parent") {
+            expect(readdirSync(directory)).toEqual([]);
+            expect(outcome.errorBackupPath).toBeNull();
+          } else {
+            const files = readdirSync(directory);
+            expect(files).toEqual([expect.stringMatching(/\.sqlite$/)]);
+            expect(outcome.errorBackupPath).toBe(join(directory, files[0]!));
+          }
+        });
+      },
+    );
   }
 }
 

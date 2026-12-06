@@ -1,5 +1,16 @@
 import { expect, test } from "bun:test";
-import { MAX_LIST_LIMIT, activity, project, label, task, comment, taskListSchema, taskSearchSchema, activityListSchema, parseTaskKey } from "../index";
+import {
+  MAX_LIST_LIMIT,
+  activity,
+  project,
+  label,
+  task,
+  comment,
+  taskListSchema,
+  taskSearchSchema,
+  activityListSchema,
+  parseTaskKey,
+} from "../index";
 import { withTestStore } from "./testing";
 
 test("list schemas share limits from 1 through the largest safe integer without widening readable keys", () => {
@@ -18,7 +29,9 @@ test("list schemas share limits from 1 through the largest safe integer without 
   }
   expect(parseTaskKey("APP-999999999999999")).not.toBeNull();
   expect(parseTaskKey("APP-1000000000000000")).toBeNull();
-  expect(() => comment.getByKey("APP-1#1000000000000000")).toThrow(expect.objectContaining({ kind: "input" }));
+  expect(() => comment.getByKey("APP-1#1000000000000000")).toThrow(
+    expect.objectContaining({ kind: "input" }),
+  );
 });
 
 test("task limits follow all filters and preserve global and project order", () => {
@@ -30,9 +43,14 @@ test("task limits follow all filters and preserve global and project order", () 
     for (const key of ["APP", "OTHER"]) {
       const app = project.create({ key }, actor);
       for (let index = 0; index < 6; index++) {
-        const created = task.create({
-          project_id: app.id, title: "needle", labelNames: index === 0 ? [] : ["bug", "cli"],
-        }, actor);
+        const created = task.create(
+          {
+            project_id: app.id,
+            title: "needle",
+            labelNames: index === 0 ? [] : ["bug", "cli"],
+          },
+          actor,
+        );
         if (index > 0) {
           task.move({ taskKey: created.key, targetColumn: "Done" }, actor);
         }
@@ -54,12 +72,20 @@ test("task limits follow all filters and preserve global and project order", () 
         }
       }
     }
-    const selected = task.getAll({ projectKey: "APP", columnName: "Done", labelNames: ["bug", "cli"], limit: 2 });
-    expect(selected.map(value => value.key)).toEqual(["APP-4", "APP-2"]);
+    const selected = task.getAll({
+      projectKey: "APP",
+      columnName: "Done",
+      labelNames: ["bug", "cli"],
+      limit: 2,
+    });
+    expect(selected.map((value) => value.key)).toEqual(["APP-4", "APP-2"]);
     const search = task.search({ query: "needle" });
     expect(search.tasks).toHaveLength(8);
     expect(search.hiddenArchivedCount).toBe(4);
-    expect(task.search({ query: "needle", limit: 1 })).toEqual({ tasks: search.tasks.slice(0, 1), hiddenArchivedCount: 4 });
+    expect(task.search({ query: "needle", limit: 1 })).toEqual({
+      tasks: search.tasks.slice(0, 1),
+      hiddenArchivedCount: 4,
+    });
     const events = activity.getAll().events;
     expect(activity.getAll({ limit: MAX_LIST_LIMIT }).events).toEqual(events);
   });

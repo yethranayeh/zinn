@@ -37,11 +37,13 @@ test("root help supports -h and --help and lists commands", async () => {
 
     expect(longHelp.code).toBe(0);
     expect(longHelp.stdout).toContain("Usage: zinn <command>");
-    expect(longHelp.stdout).toContain(`project column {${Object.keys(routes.project.column).join("|")}}`);
+    expect(longHelp.stdout).toContain(
+      `project column {${Object.keys(routes.project.column).join("|")}}`,
+    );
     expect(longHelp.stdout).toContain("project {create|list|view|edit|delete}");
     const taskCommands = parseRoutes(routes)
-      .filter(route => route.command.startsWith("task ") && route.command.split(" ").length === 2)
-      .map(route => route.command.split(" ")[1]);
+      .filter((route) => route.command.startsWith("task ") && route.command.split(" ").length === 2)
+      .map((route) => route.command.split(" ")[1]);
     expect(longHelp.stdout).toContain(`task {${taskCommands.join("|")}}`);
     expect(longHelp.stdout).toContain("task comment {create|list|view|edit|delete}");
     for (const command of Object.keys(routes)) {
@@ -59,7 +61,10 @@ test("an unrecognized command exits nonzero", async () => {
     const result = await runZinn(["--json", "task", "destroy", "WIP"], testDir);
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "invalid_input", details: { argument: "command" } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { argument: "command" },
+    });
   });
 });
 
@@ -86,7 +91,10 @@ test("ZINN-299: ZINN_DEBUG=1 prints routing detail on stderr and leaves stdout u
     expect(debugged.stdout).toBe(plain.stdout);
     expect(debugged.stderr).toContain("project list");
 
-    const ignoredEnvironments: Array<Record<string, string>> = [{ DEBUG: "1" }, { ZINN_DEBUG: "true" }];
+    const ignoredEnvironments: Array<Record<string, string>> = [
+      { DEBUG: "1" },
+      { ZINN_DEBUG: "true" },
+    ];
     for (const env of ignoredEnvironments) {
       const ignored = await runZinn(["project", "list", "--json"], dir, env);
       expect(ignored.stdout).toBe(plain.stdout);
@@ -105,7 +113,9 @@ test("namespace help describes every descendant command in route order without r
       expect(result.stdout).toContain(`Usage: zinn ${namespace} <command>`);
 
       const commandLines = result.stdout.split("\n").filter((line) => line.startsWith("  "));
-      const namespaceRoutes = parsedRoutes.filter(({ command }) => command.startsWith(`${namespace} `));
+      const namespaceRoutes = parsedRoutes.filter(({ command }) =>
+        command.startsWith(`${namespace} `),
+      );
       expect(commandLines).toHaveLength(namespaceRoutes.length);
       namespaceRoutes.forEach(({ command, summary }, index) => {
         const relativeCommand = command.slice(namespace.length + 1);
@@ -132,18 +142,22 @@ const routeNamespaces = [
 
 const ROOT_USAGE = "Usage: zinn <command>";
 
-test.each(routeCommands)("%s help exits cleanly instead of running the command", async (command) => {
-  await withIsolatedZinnDir(async (dir) => {
-    // ? ZINN-67: arguments before and after the flag do not change which help prints.
-    // ? The router handles the flag the same for every command, so each command spells it one way and the commands alternate.
-    const flag = HELP_FLAGS[routeCommands.indexOf(command) % HELP_FLAGS.length]!;
-    const result = await runZinn([...command.split(" "), "APP-1", flag, "APP-2", "--json"], dir);
-    expect(result.code).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toContain(`Usage: zinn ${command}`);
-    expect(existsSync(join(dir, "data"))).toBe(false);
-  });
-}, 30_000);
+test.each(routeCommands)(
+  "%s help exits cleanly instead of running the command",
+  async (command) => {
+    await withIsolatedZinnDir(async (dir) => {
+      // ? ZINN-67: arguments before and after the flag do not change which help prints.
+      // ? The router handles the flag the same for every command, so each command spells it one way and the commands alternate.
+      const flag = HELP_FLAGS[routeCommands.indexOf(command) % HELP_FLAGS.length]!;
+      const result = await runZinn([...command.split(" "), "APP-1", flag, "APP-2", "--json"], dir);
+      expect(result.code).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(result.stdout).toContain(`Usage: zinn ${command}`);
+      expect(existsSync(join(dir, "data"))).toBe(false);
+    });
+  },
+  30_000,
+);
 
 test("every namespace help exits cleanly instead of running a command", async () => {
   await withIsolatedZinnDir(async (dir) => {
@@ -215,9 +229,8 @@ test("an unknown command with a help flag fails with the nearest namespace help 
     ];
 
     for (const { args, namespace } of cases) {
-      const usage = namespace.length === 0
-        ? ROOT_USAGE
-        : `Usage: zinn ${namespace.join(" ")} <command>`;
+      const usage =
+        namespace.length === 0 ? ROOT_USAGE : `Usage: zinn ${namespace.join(" ")} <command>`;
       const help = await runZinn([...namespace, "--help"], dir);
       const text = await runZinn(args, dir);
       expect(text.code).toBe(1);
@@ -263,7 +276,8 @@ test("an unknown command without a help flag points to the nearest namespace hel
 test("a help flag after command arguments saves nothing", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["project", "create", "APP"], dir);
-    const columns = () => withTestDb(dir, (db) => db.query("SELECT * FROM project_column ORDER BY id").all());
+    const columns = () =>
+      withTestDb(dir, (db) => db.query("SELECT * FROM project_column ORDER BY id").all());
     const before = columns();
 
     const result = await runZinn(["project", "column", "create", "APP", "--help"], dir);
@@ -278,7 +292,9 @@ test("root help and activity namespace help list the activity commands", async (
   await withIsolatedZinnDir(async (directory) => {
     expect((await runZinn(["--help"], directory)).stdout).toContain("activity {list|wait|view}");
     const activityHelp = await runZinn(["activity", "--help"], directory);
-    for (const { command } of parseRoutes(routes).filter(({ command }) => command.startsWith("activity "))) {
+    for (const { command } of parseRoutes(routes).filter(({ command }) =>
+      command.startsWith("activity "),
+    )) {
       expect(activityHelp.stdout).toContain(command.slice("activity ".length));
     }
   });

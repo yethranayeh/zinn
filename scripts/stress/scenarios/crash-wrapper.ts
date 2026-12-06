@@ -38,7 +38,12 @@ function copyCrashImage(databasePath: string, destination: string) {
   return target;
 }
 
-async function runForRuntime(runtime: "bun" | "node", options: Options, run: RunDirectory, reproduce: string) {
+async function runForRuntime(
+  runtime: "bun" | "node",
+  options: Options,
+  run: RunDirectory,
+  reproduce: string,
+) {
   const result = createResult(`${SCENARIO}-${runtime}`);
   const directory = run.create(result.name);
   const databasePath = join(directory, "wrapper.sqlite");
@@ -51,15 +56,30 @@ async function runForRuntime(runtime: "bun" | "node", options: Options, run: Run
   let keepDirectory = false;
   const fail = (kind: string, detail: string) => {
     keepDirectory = true;
-    result.failures.push({ scenario: result.name, kind, detail: `${detail}\n    reproduce: ${reproduce}`, keptDirectory: directory });
+    result.failures.push({
+      scenario: result.name,
+      kind,
+      detail: `${detail}\n    reproduce: ${reproduce}`,
+      keptDirectory: directory,
+    });
   };
 
   try {
     for (let iteration = 0; iteration < options.kills; iteration++) {
       run.checkDisk();
       const command = [
-        ...runtimeCommand(runtime), WRAPPER_WORKER, "--mode", "crash", "--db", databasePath, "--worker", worker,
-        "--seed", String(deriveSeed(options.seed, `${result.name}-${iteration}`)), "--log", logPath,
+        ...runtimeCommand(runtime),
+        WRAPPER_WORKER,
+        "--mode",
+        "crash",
+        "--db",
+        databasePath,
+        "--worker",
+        worker,
+        "--seed",
+        String(deriveSeed(options.seed, `${result.name}-${iteration}`)),
+        "--log",
+        logPath,
       ];
       run.assertIsolated(directory);
       const child = new Child(command, directory, WORKER_TIMEOUT_MS);
@@ -72,7 +92,10 @@ async function runForRuntime(runtime: "bun" | "node", options: Options, run: Run
         if (ready == null) {
           child.kill();
           await child.exited;
-          fail("worker failed to start after a crash", `run ${iteration}: exit ${child.process.exitCode}, stderr: ${child.stderr.trim().slice(0, 2000)}`);
+          fail(
+            "worker failed to start after a crash",
+            `run ${iteration}: exit ${child.process.exitCode}, stderr: ${child.stderr.trim().slice(0, 2000)}`,
+          );
           break;
         }
         await sleep(random.integer(0, MAX_KILL_DELAY_MS));
@@ -83,7 +106,10 @@ async function runForRuntime(runtime: "bun" | "node", options: Options, run: Run
       result.iterations++;
 
       if (!child.wasKilled) {
-        fail("worker exited before the kill", `run ${iteration}: exit ${child.process.exitCode}, stderr: ${child.stderr.trim().slice(0, 2000)}`);
+        fail(
+          "worker exited before the kill",
+          `run ${iteration}: exit ${child.process.exitCode}, stderr: ${child.stderr.trim().slice(0, 2000)}`,
+        );
         break;
       }
       if (!existsSync(databasePath)) {
@@ -92,31 +118,47 @@ async function runForRuntime(runtime: "bun" | "node", options: Options, run: Run
 
       const imageDirectory = join(directory, `image-${iteration}`);
       const imagePath = copyCrashImage(databasePath, imageDirectory);
-      const { problems, sequencesByWorker } = withDatabase(imagePath, (db) => checkWrapperDatabase(db));
+      const { problems, sequencesByWorker } = withDatabase(imagePath, (db) =>
+        checkWrapperDatabase(db),
+      );
       const { acknowledged } = readWorkerLog(logPath);
       const present = sequencesByWorker.get(worker) ?? new Set<number>();
       const highest = [...present].reduce((maximum, seq) => Math.max(maximum, seq), 0);
 
       const lost = [...acknowledged].filter((seq) => !present.has(seq));
       if (lost.length > 0) {
-        problems.push(`${lost.length} acknowledged transaction(s) missing, e.g. ${lost.slice(0, 5).join(", ")}`);
+        problems.push(
+          `${lost.length} acknowledged transaction(s) missing, e.g. ${lost.slice(0, 5).join(", ")}`,
+        );
       }
       for (let seq = 1; seq <= highest; seq++) {
         if (!present.has(seq)) {
-          problems.push(`transaction ${seq} is missing below the highest stored transaction ${highest}`);
+          problems.push(
+            `transaction ${seq} is missing below the highest stored transaction ${highest}`,
+          );
           break;
         }
       }
-      const newUnacknowledged = [...present].filter((seq) => !acknowledged.has(seq) && !committedUnacknowledged.has(seq));
-      if (newUnacknowledged.length > 1 || (newUnacknowledged.length === 1 && newUnacknowledged[0] !== highest)) {
-        problems.push(`unacknowledged transactions other than the in-flight one: ${newUnacknowledged.join(", ")}`);
+      const newUnacknowledged = [...present].filter(
+        (seq) => !acknowledged.has(seq) && !committedUnacknowledged.has(seq),
+      );
+      if (
+        newUnacknowledged.length > 1 ||
+        (newUnacknowledged.length === 1 && newUnacknowledged[0] !== highest)
+      ) {
+        problems.push(
+          `unacknowledged transactions other than the in-flight one: ${newUnacknowledged.join(", ")}`,
+        );
       }
       for (const seq of newUnacknowledged) {
         committedUnacknowledged.add(seq);
       }
 
       if (problems.length > 0) {
-        fail("crash image violates acknowledged state or invariants", `run ${iteration} (crash image kept at ${imageDirectory}):\n    ${problems.slice(0, 10).join("\n    ")}`);
+        fail(
+          "crash image violates acknowledged state or invariants",
+          `run ${iteration} (crash image kept at ${imageDirectory}):\n    ${problems.slice(0, 10).join("\n    ")}`,
+        );
         break;
       }
       run.remove(imageDirectory);

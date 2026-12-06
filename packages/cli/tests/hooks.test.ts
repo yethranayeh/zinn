@@ -14,7 +14,11 @@ function writeHooks(dir: string, hooks: Hooks) {
 }
 
 function readLines(path: string) {
-  return existsSync(path) ? readFileSync(path, "utf8").split("\n").filter((line) => line !== "") : [];
+  return existsSync(path)
+    ? readFileSync(path, "utf8")
+        .split("\n")
+        .filter((line) => line !== "")
+    : [];
 }
 
 /** A hook that appends its name, stdin, working folder and ZINN_HOOKS to files in `dir`, and prints to stdout. */
@@ -25,8 +29,16 @@ function recordingHook(dir: string, name: string) {
   };
 }
 
-function runZinnIn(args: Array<string>, dir: string, cwd: string, additionalEnv: Record<string, string> = {}) {
-  return runProcessAsync([process.execPath, CLI_PATH, ...args], { env: { ...TEST_ENVIRONMENT, ...additionalEnv, ZINN_DIR: dir }, cwd });
+function runZinnIn(
+  args: Array<string>,
+  dir: string,
+  cwd: string,
+  additionalEnv: Record<string, string> = {},
+) {
+  return runProcessAsync([process.execPath, CLI_PATH, ...args], {
+    env: { ...TEST_ENVIRONMENT, ...additionalEnv, ZINN_DIR: dir },
+    cwd,
+  });
 }
 
 test("ZINN-161: a CLI change runs each hook once in settings order, in the caller's folder, and keeps --json on stdout", async () => {
@@ -36,7 +48,11 @@ test("ZINN-161: a CLI change runs each hook once in settings order, in the calle
     const caller = join(dir, "caller");
     mkdirSync(caller);
 
-    const result = await runZinnIn(["task", "create", "APP", "--title", "Hooked", "--json"], dir, caller);
+    const result = await runZinnIn(
+      ["task", "create", "APP", "--title", "Hooked", "--json"],
+      dir,
+      caller,
+    );
 
     expect(result.code).toBe(0);
     expect(JSON.parse(result.stdout).key).toBe("APP-1");
@@ -49,7 +65,9 @@ test("ZINN-161: a CLI change runs each hook once in settings order, in the calle
 
     const [record, ...rest] = readLines(join(dir, "first.stdin")).map((line) => JSON.parse(line));
     expect(rest).toEqual([]);
-    const listed = JSON.parse((await runZinn(["activity", "list", "--limit", "1", "--json"], dir)).stdout);
+    const listed = JSON.parse(
+      (await runZinn(["activity", "list", "--limit", "1", "--json"], dir)).stdout,
+    );
     expect(record).toEqual({ ...listed[0], task_key: "APP-1" });
   });
 });
@@ -58,7 +76,10 @@ test("ZINN-161: a failing or slow hook warns with its name, the change stays sav
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["project", "create", "APP"], dir);
     // A compound command keeps the shell as the parent of sleep, so a timeout must end both
-    writeHooks(dir, { failing: { command: "exit 3" }, slow: { command: "echo slow-started; sleep 10", timeout: 0.5 } });
+    writeHooks(dir, {
+      failing: { command: "exit 3" },
+      slow: { command: "echo slow-started; sleep 10", timeout: 0.5 },
+    });
 
     const started = Date.now();
     const result = await runZinn(["task", "create", "APP", "--title", "Saved", "--json"], dir);
@@ -69,7 +90,9 @@ test("ZINN-161: a failing or slow hook warns with its name, the change stays sav
     expect(JSON.parse(result.stdout).key).toBe("APP-1");
     expect(result.stderr).toContain('"failing"');
     expect(result.stderr).toContain('"slow"');
-    expect(JSON.parse((await runZinn(["task", "view", "APP-1", "--json"], dir)).stdout).title).toBe("Saved");
+    expect(JSON.parse((await runZinn(["task", "view", "APP-1", "--json"], dir)).stdout).title).toBe(
+      "Saved",
+    );
   });
 });
 
@@ -78,15 +101,21 @@ test("ZINN-161: a hook's own zinn writes run no hooks, and ZINN_HOOKS=0 runs non
     await runZinn(["project", "create", "APP"], dir);
     const runs = join(dir, "runs");
     writeHooks(dir, {
-      writing: { command: `echo run >> '${runs}'; '${process.execPath}' '${CLI_PATH}' task create APP --title Inner > /dev/null` },
+      writing: {
+        command: `echo run >> '${runs}'; '${process.execPath}' '${CLI_PATH}' task create APP --title Inner > /dev/null`,
+      },
     });
 
     expect((await runZinn(["task", "create", "APP", "--title", "Outer"], dir)).code).toBe(0);
     expect(readLines(runs)).toEqual(["run"]);
-    const titles = JSON.parse((await runZinn(["task", "list", "APP", "--json"], dir, { ZINN_HOOKS: "0" })).stdout).map((item: { title: string }) => item.title);
+    const titles = JSON.parse(
+      (await runZinn(["task", "list", "APP", "--json"], dir, { ZINN_HOOKS: "0" })).stdout,
+    ).map((item: { title: string }) => item.title);
     expect(titles.sort()).toEqual(["Inner", "Outer"]);
 
-    expect((await runZinn(["task", "create", "APP", "--title", "Quiet"], dir, { ZINN_HOOKS: "0" })).code).toBe(0);
+    expect(
+      (await runZinn(["task", "create", "APP", "--title", "Quiet"], dir, { ZINN_HOOKS: "0" })).code,
+    ).toBe(0);
     expect(readLines(runs)).toEqual(["run"]);
   });
 });
@@ -98,16 +127,26 @@ test("ZINN-161: hooks in zinn.local.json fail the command as a settings error an
     mkdirSync(join(repository, ".git"), { recursive: true });
     mkdirSync(home);
     const marker = join(dir, "ran");
-    writeFileSync(join(repository, "zinn.local.json"), JSON.stringify({ hooks: { local: { command: `touch '${marker}'` } } }));
+    writeFileSync(
+      join(repository, "zinn.local.json"),
+      JSON.stringify({ hooks: { local: { command: `touch '${marker}'` } } }),
+    );
     const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: home };
     delete env.ZINN_DIR;
 
-    const result = await runProcessAsync([process.execPath, CLI_PATH, "project", "create", "APP", "--json"], { env, cwd: repository });
+    const result = await runProcessAsync(
+      [process.execPath, CLI_PATH, "project", "create", "APP", "--json"],
+      { env, cwd: repository },
+    );
 
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
     expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
-      details: { reason: "invalid_settings", field: ["hooks"], settingsPath: join(realpathSync(repository), "zinn.local.json") },
+      details: {
+        reason: "invalid_settings",
+        field: ["hooks"],
+        settingsPath: join(realpathSync(repository), "zinn.local.json"),
+      },
     });
     expect(existsSync(marker)).toBe(false);
     expect(existsSync(join(home, ".zinn"))).toBe(false);

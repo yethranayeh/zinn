@@ -15,12 +15,7 @@ import { jsonResult } from "../results.js";
 import { reportLockWait } from "../database.js";
 import { confirmationDescription } from "../lib.js";
 import { generateCommandUsage } from "../input.js";
-import {
-  askConfirmation,
-  diagnostic,
-  output,
-  parseCommandArgs,
-} from "../lib.js";
+import { askConfirmation, diagnostic, output, parseCommandArgs } from "../lib.js";
 import packageJson from "../../package.json" with { type: "json" };
 
 const build = { client: "cli", version: packageJson.version };

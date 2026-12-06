@@ -349,7 +349,9 @@ export const actionSections: RexActionSection[] = [
         kind: "code",
         label: "Resume a recorded session from another Zinn database",
         language: "sh",
-        commands: ["rex do zinn_resume_session task=WEB-12 session=SESSION_ID dir=/home/me/other-zinn"],
+        commands: [
+          "rex do zinn_resume_session task=WEB-12 session=SESSION_ID dir=/home/me/other-zinn",
+        ],
         wraps: true,
       },
     ],

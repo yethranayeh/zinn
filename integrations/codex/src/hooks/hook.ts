@@ -45,14 +45,24 @@ try {
 
   if (payload) {
     try {
-      const renewal = await renewClaims(payload, settings, verificationDeadline, cancellation.signal);
+      const renewal = await renewClaims(
+        payload,
+        settings,
+        verificationDeadline,
+        cancellation.signal,
+      );
       output ??= renewal;
     } catch {
       // Renewal failures must leave the turn free to complete.
     }
 
     try {
-      const reminder = await remindPickup(payload, settings, verificationDeadline, cancellation.signal);
+      const reminder = await remindPickup(
+        payload,
+        settings,
+        verificationDeadline,
+        cancellation.signal,
+      );
       output ??= reminder;
     } catch {
       // Reminders are advisory when verification is unavailable.

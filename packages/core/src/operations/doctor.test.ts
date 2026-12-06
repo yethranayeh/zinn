@@ -1,7 +1,15 @@
 import type { Database } from "../sqlite/database.js";
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -74,7 +82,11 @@ function change(sql: string) {
 }
 
 function taskId(key: number) {
-  return withOpen((db) => db.query<{ id: string }>("SELECT id FROM task WHERE number = $number").get({ $number: key })!.id);
+  return withOpen(
+    (db) =>
+      db.query<{ id: string }>("SELECT id FROM task WHERE number = $number").get({ $number: key })!
+        .id,
+  );
 }
 
 /** Runs doctor and checks that the database's rows and schema are the same before and after. */
@@ -134,16 +146,34 @@ test("newer, older and unmarked databases", () => {
 
   change(`PRAGMA user_version = ${currentVersion + 1}`);
   const newer = checkUnchanged();
-  expect(statuses(newer)).toEqual({ settings: "ok", store_folder: "ok", database: "problem", integrity: "ok", foreign_keys: "ok" });
+  expect(statuses(newer)).toEqual({
+    settings: "ok",
+    store_folder: "ok",
+    database: "problem",
+    integrity: "ok",
+    foreign_keys: "ok",
+  });
 
   change(`PRAGMA user_version = ${currentVersion - 1}`);
   const older = checkUnchanged();
-  expect(statuses(older)).toEqual({ settings: "ok", store_folder: "ok", database: "ok", integrity: "ok", foreign_keys: "ok" });
+  expect(statuses(older)).toEqual({
+    settings: "ok",
+    store_folder: "ok",
+    database: "ok",
+    integrity: "ok",
+    foreign_keys: "ok",
+  });
   expect(older.find(({ id }) => id === "database")!.message).toContain("zinn migrate");
 
   change("PRAGMA user_version = 0");
   const unmarked = checkUnchanged();
-  expect(statuses(unmarked)).toEqual({ settings: "ok", store_folder: "ok", database: "problem", integrity: "ok", foreign_keys: "ok" });
+  expect(statuses(unmarked)).toEqual({
+    settings: "ok",
+    store_folder: "ok",
+    database: "problem",
+    integrity: "ok",
+    foreign_keys: "ok",
+  });
   expectRemedy(unmarked, "database", "zinn restore");
 });
 
@@ -160,7 +190,11 @@ test("a corrupted index is an integrity problem naming restore", () => {
   const { rootpage, pageSize } = withOpen((db) => {
     db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     return {
-      rootpage: db.query<{ rootpage: number }>("SELECT rootpage FROM sqlite_schema WHERE name = 'sqlite_autoindex_label_2'").get()!.rootpage,
+      rootpage: db
+        .query<{ rootpage: number }>(
+          "SELECT rootpage FROM sqlite_schema WHERE name = 'sqlite_autoindex_label_2'",
+        )
+        .get()!.rootpage,
       pageSize: db.query<{ page_size: number }>("PRAGMA page_size").get()!.page_size,
     };
   });
@@ -193,8 +227,17 @@ test("a missing parent table is a foreign key problem", () => {
 });
 
 for (const [name, staleChange] of [
-  ["a task missing from the index", () => change(`DELETE FROM task_search WHERE task_id = '${taskId(2)}'`)],
-  ["an entry for a deleted task", () => change("INSERT INTO task_search (task_id, title, description, comments) VALUES ('deleted', 'Gone', NULL, '')")],
+  [
+    "a task missing from the index",
+    () => change(`DELETE FROM task_search WHERE task_id = '${taskId(2)}'`),
+  ],
+  [
+    "an entry for a deleted task",
+    () =>
+      change(
+        "INSERT INTO task_search (task_id, title, description, comments) VALUES ('deleted', 'Gone', NULL, '')",
+      ),
+  ],
   ["a changed title", () => change("UPDATE task SET title = 'Changed' WHERE number = 1")],
   ["a missing task_search table", () => change("DROP TABLE task_search")],
 ] as const) {

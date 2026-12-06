@@ -22,7 +22,11 @@ const EXISTING_ACTIVITY_COLUMNS = [
 type ExistingActivityColumn = (typeof EXISTING_ACTIVITY_COLUMNS)[number];
 
 function activityColumnInfo(db: Database) {
-  return db.query<{ name: string; type: string; notnull: number; pk: number }>("PRAGMA table_info(activity)").all();
+  return db
+    .query<{ name: string; type: string; notnull: number; pk: number }>(
+      "PRAGMA table_info(activity)",
+    )
+    .all();
 }
 
 function existingActivityRows(db: Database) {
@@ -78,7 +82,9 @@ test("version 2 preserves every version 1 activity value and adds nullable ident
     expect(db.query("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
     expect(
       db
-        .query<Record<string, string | null>>("SELECT actor_source, actor_session_id, actor_thread_id, actor_agent, actor_model, actor_effort FROM activity")
+        .query<Record<string, string | null>>(
+          "SELECT actor_source, actor_session_id, actor_thread_id, actor_agent, actor_model, actor_effort FROM activity",
+        )
         .all()
         .every((row) => Object.values(row).every((value) => value === null)),
     ).toBe(true);
@@ -124,7 +130,9 @@ test("a failed version 2 migration rolls back its schema, rows and version", () 
     expect(snapshot(db)).toEqual(before);
     expect(db.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
     expect(() =>
-      db.exec("INSERT INTO task_label (task_id, label_id) VALUES ('missing-task', 'missing-label')"),
+      db.exec(
+        "INSERT INTO task_label (task_id, label_id) VALUES ('missing-task', 'missing-label')",
+      ),
     ).toThrow();
   });
 });
@@ -139,7 +147,9 @@ test("the rebuilt activity table accepts a null actor name", () => {
       VALUES ('unnamed-agent', 20, NULL, NULL, 'agent', 'task', 't1', 'edit')
     `).run();
 
-    expect(db.query("SELECT actor_name, actor_kind FROM activity WHERE id = 'unnamed-agent'").get()).toEqual({
+    expect(
+      db.query("SELECT actor_name, actor_kind FROM activity WHERE id = 'unnamed-agent'").get(),
+    ).toEqual({
       actor_name: null,
       actor_kind: "agent",
     });

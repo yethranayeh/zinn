@@ -26,14 +26,7 @@ import { openWith, SqliteError } from "../sqlite/database";
 import { createBaseline } from "./baseline";
 import { readSchemaVersion } from "./runner";
 import { readDatabaseFile } from "./space";
-import {
-  count,
-  foreignKeys,
-  rebuildTask,
-  seedBaseline,
-  snapshot,
-  withDatabase,
-} from "./testing";
+import { count, foreignKeys, rebuildTask, seedBaseline, snapshot, withDatabase } from "./testing";
 import { getFailedUpgradeBackupPath, upgradeDatabase, withMigrationLock } from "./upgrade";
 
 type Suppressing = { suppressed?: unknown };
@@ -193,7 +186,10 @@ function withControlledExec(check: (db: Database, control: ExecControl) => void)
     },
   };
 
-  withDatabase((db) => check(db, control), (path) => openWith(driver, path));
+  withDatabase(
+    (db) => check(db, control),
+    (path) => openWith(driver, path),
+  );
 }
 
 function catchError(action: () => unknown) {
@@ -279,7 +275,12 @@ test("an unmarked database is refused before any backup", () => {
   withDatabase((db) => {
     createBaseline(db);
 
-    expect(() => upgradeDatabase(db, options(db))).toThrow(expect.objectContaining({ kind: "conflict", facts: expect.objectContaining({ schemaVersion: 0, reason: "unmarked_database" }) }));
+    expect(() => upgradeDatabase(db, options(db))).toThrow(
+      expect.objectContaining({
+        kind: "conflict",
+        facts: expect.objectContaining({ schemaVersion: 0, reason: "unmarked_database" }),
+      }),
+    );
     expect(readSchemaVersion(db)).toBe(0);
     expect(existsSync(backupDirectory(db))).toBe(false);
     expect(foreignKeys(db)).toBe(1);
@@ -300,7 +301,11 @@ test("an older database is backed up, including writes still in the WAL, then up
     const result = upgradeDatabase(
       db,
       // The real free-space reader, on this small temporary database.
-      options(db, { migrations: [step], onWait: (wait) => waits.push(wait), readFreeSpace: undefined }),
+      options(db, {
+        migrations: [step],
+        onWait: (wait) => waits.push(wait),
+        readFreeSpace: undefined,
+      }),
     );
 
     expect(result).toMatchObject({
@@ -368,7 +373,12 @@ test("unknown free space stops the upgrade before the backup", () => {
 
     expect(() =>
       upgradeDatabase(db, options(db, { migrations: [step], readFreeSpace: () => null })),
-    ).toThrow(expect.objectContaining({ kind: "storage", facts: expect.objectContaining({ path: dirname(databasePath(db)) }) }));
+    ).toThrow(
+      expect.objectContaining({
+        kind: "storage",
+        facts: expect.objectContaining({ path: dirname(databasePath(db)) }),
+      }),
+    );
     expect(backups(db)).toEqual([]);
     expect(step.calls.count).toBe(0);
     expect(snapshot(db)).toEqual(before);
@@ -388,7 +398,10 @@ test("too little space for the remaining work stops the upgrade after the backup
     };
 
     expect(() => upgradeDatabase(db, options(db, { migrations: [step], readFreeSpace }))).toThrow(
-      expect.objectContaining({ kind: "storage", facts: expect.objectContaining({ reason: "disk_full" }) }),
+      expect.objectContaining({
+        kind: "storage",
+        facts: expect.objectContaining({ reason: "disk_full" }),
+      }),
     );
     expect(reads).toBe(2 * SPACE_READS_PER_CHECK);
     expect(step.calls.count).toBe(0);
@@ -402,8 +415,9 @@ test("too little space for the remaining work stops the upgrade after the backup
 test("an automatic upgrade can retry after a failure before the snapshot", () => {
   withDatabase((db) => {
     seedBaseline(db);
-    expect(() => upgradeDatabase(db, options(db, { automatic: true, readFreeSpace: () => NO_SPACE })))
-      .toThrow(expect.objectContaining({ facts: expect.objectContaining({ reason: "disk_full" }) }));
+    expect(() =>
+      upgradeDatabase(db, options(db, { automatic: true, readFreeSpace: () => NO_SPACE })),
+    ).toThrow(expect.objectContaining({ facts: expect.objectContaining({ reason: "disk_full" }) }));
     expect(backups(db)).toHaveLength(0);
 
     expect(upgradeDatabase(db, options(db, { automatic: true })).status).toBe("upgraded");
@@ -418,16 +432,21 @@ test("a post-snapshot space failure pauses automatic upgrades to the same or a h
     const before = snapshot(db);
     const step = migration(2);
     let reads = 0;
-    const readFreeSpace = () => reads++ < SPACE_READS_PER_CHECK ? PLENTY_OF_SPACE : NO_SPACE;
-    expect(() => upgradeDatabase(db, options(db, { automatic: true, migrations: [step], readFreeSpace })))
-      .toThrow(expect.objectContaining({ facts: expect.objectContaining({ reason: "disk_full" }) }));
+    const readFreeSpace = () => (reads++ < SPACE_READS_PER_CHECK ? PLENTY_OF_SPACE : NO_SPACE);
+    expect(() =>
+      upgradeDatabase(db, options(db, { automatic: true, migrations: [step], readFreeSpace })),
+    ).toThrow(expect.objectContaining({ facts: expect.objectContaining({ reason: "disk_full" }) }));
     expect(backups(db)).toHaveLength(1);
 
     for (const migrations of [[step], [step, migration(3)]]) {
-      expect(() => upgradeDatabase(db, options(db, { automatic: true, migrations })))
-        .toThrow(expect.objectContaining({
-          facts: expect.objectContaining({ reason: "migration_paused", supportedSchemaVersion: migrations.length + 1 }),
-        }));
+      expect(() => upgradeDatabase(db, options(db, { automatic: true, migrations }))).toThrow(
+        expect.objectContaining({
+          facts: expect.objectContaining({
+            reason: "migration_paused",
+            supportedSchemaVersion: migrations.length + 1,
+          }),
+        }),
+      );
     }
     expect(backups(db)).toHaveLength(1);
     expect(snapshot(db)).toEqual(before);
@@ -438,12 +457,18 @@ test("a post-snapshot space failure pauses automatic upgrades to the same or a h
 /** Fails an automatic upgrade after its backup, which pauses later automatic attempts at version 1. */
 function pauseAfterSnapshot(db: Database) {
   let reads = 0;
-  const readFreeSpace = () => reads++ < SPACE_READS_PER_CHECK ? PLENTY_OF_SPACE : NO_SPACE;
-  expect(() => upgradeDatabase(db, options(db, { automatic: true, migrations: [migration(2)], readFreeSpace })))
-    .toThrow(expect.objectContaining({ facts: expect.objectContaining({ reason: "disk_full" }) }));
+  const readFreeSpace = () => (reads++ < SPACE_READS_PER_CHECK ? PLENTY_OF_SPACE : NO_SPACE);
+  expect(() =>
+    upgradeDatabase(
+      db,
+      options(db, { automatic: true, migrations: [migration(2)], readFreeSpace }),
+    ),
+  ).toThrow(expect.objectContaining({ facts: expect.objectContaining({ reason: "disk_full" }) }));
 }
 
-const PAUSED = expect.objectContaining({ facts: expect.objectContaining({ reason: "migration_paused" }) });
+const PAUSED = expect.objectContaining({
+  facts: expect.objectContaining({ reason: "migration_paused" }),
+});
 
 test("a committed schema change at the paused version permits a fresh automatic attempt", () => {
   withDatabase((db) => {
@@ -456,7 +481,9 @@ test("a committed schema change at the paused version permits a fresh automatic 
     db.exec("DROP TABLE replaced");
     expect(readFileSync(`${databasePath(db)}.migration.json`, "utf8")).toBe(record);
 
-    expect(upgradeDatabase(db, options(db, { automatic: true, migrations: [migration(2)] })).status).toBe("upgraded");
+    expect(
+      upgradeDatabase(db, options(db, { automatic: true, migrations: [migration(2)] })).status,
+    ).toBe("upgraded");
     expect(backups(db)).toHaveLength(2);
     expect(existsSync(`${databasePath(db)}.migration.json`)).toBe(false);
   });
@@ -478,7 +505,10 @@ test("a record the upgrade cannot remove after commit neither fails it nor pause
     }
     expect(existsSync(`${databasePath(db)}.migration.json`)).toBe(true);
 
-    const next = upgradeDatabase(db, options(db, { automatic: true, migrations: [migration(2), migration(3)] }));
+    const next = upgradeDatabase(
+      db,
+      options(db, { automatic: true, migrations: [migration(2), migration(3)] }),
+    );
     expect(next).toMatchObject({ status: "upgraded", previousVersion: 2, finalVersion: 3 });
   });
 });
@@ -494,7 +524,9 @@ test.each([
     occupy(path);
 
     expect(() => upgradeDatabase(db, options(db, { automatic: true }))).toThrow(
-      expect.objectContaining({ facts: expect.objectContaining({ reason: "migration_paused", path }) }),
+      expect.objectContaining({
+        facts: expect.objectContaining({ reason: "migration_paused", path }),
+      }),
     );
     expect(backups(db)).toHaveLength(0);
     expect(snapshot(db)).toEqual(before);
@@ -512,23 +544,31 @@ test("an interrupted record write leaves one partial file, which the next write 
     pauseAfterSnapshot(db);
 
     expect(existsSync(partial)).toBe(false);
-    expect(() => upgradeDatabase(db, options(db, { automatic: true, migrations: [migration(2)] }))).toThrow(PAUSED);
+    expect(() =>
+      upgradeDatabase(db, options(db, { automatic: true, migrations: [migration(2)] })),
+    ).toThrow(PAUSED);
   });
 });
 
 test("upgrade errors identify the snapshot only after it was saved", () => {
   withDatabase((db) => {
     seedBaseline(db);
-    const early = catchError(() => upgradeDatabase(db, options(db, { automatic: true, readFreeSpace: () => NO_SPACE })));
+    const early = catchError(() =>
+      upgradeDatabase(db, options(db, { automatic: true, readFreeSpace: () => NO_SPACE })),
+    );
     expect(getFailedUpgradeBackupPath(early)).toBeUndefined();
 
     let reads = 0;
-    const readFreeSpace = () => reads++ < SPACE_READS_PER_CHECK ? PLENTY_OF_SPACE : NO_SPACE;
-    const late = catchError(() => upgradeDatabase(db, options(db, { automatic: true, readFreeSpace })));
+    const readFreeSpace = () => (reads++ < SPACE_READS_PER_CHECK ? PLENTY_OF_SPACE : NO_SPACE);
+    const late = catchError(() =>
+      upgradeDatabase(db, options(db, { automatic: true, readFreeSpace })),
+    );
     const [backup] = backups(db);
     expect(getFailedUpgradeBackupPath(late)).toBe(join(backupDirectory(db), backup!));
 
-    const manual = catchError(() => upgradeDatabase(db, options(db, { readFreeSpace: () => NO_SPACE })));
+    const manual = catchError(() =>
+      upgradeDatabase(db, options(db, { readFreeSpace: () => NO_SPACE })),
+    );
     expect(getFailedUpgradeBackupPath(manual)).toBeUndefined();
   });
 });
@@ -583,10 +623,14 @@ const FAILURE_CASES: Array<FailureCase> = [
   {
     stage: "a migration write that throws",
     arrange: () =>
-      migration(2, (db) => {
-        rebuildTask(db);
-        throw PLANNED_FAILURE;
-      }, ["task"]),
+      migration(
+        2,
+        (db) => {
+          rebuildTask(db);
+          throw PLANNED_FAILURE;
+        },
+        ["task"],
+      ),
     expectError: (error) => expect(error).toBe(PLANNED_FAILURE),
   },
   {
@@ -620,8 +664,10 @@ const FAILURE_CASES: Array<FailureCase> = [
   {
     stage: "the row count check",
     arrange: () =>
-      migration(2, (db) => {
-        db.exec(`
+      migration(
+        2,
+        (db) => {
+          db.exec(`
           CREATE TABLE new_label (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL UNIQUE,
@@ -631,7 +677,9 @@ const FAILURE_CASES: Array<FailureCase> = [
           DROP TABLE label;
           ALTER TABLE new_label RENAME TO label;
         `);
-      }, ["label"]),
+        },
+        ["label"],
+      ),
     expectError: (error) =>
       expect((error as Error).message).toMatch(/(?=.*\b1\b)(?=.*\b2\b)(?=.*\blabel\b)/s),
   },
@@ -705,7 +753,10 @@ test("the lock wait times out with the path and elapsed time, and this caller ch
       expect(thrown).toBeInstanceOf(Error);
       const message = (thrown as Error).message;
       expect(message).toContain(databasePath(db));
-      expect(thrown).toMatchObject({ kind: "storage", facts: { reason: "busy", databasePath: databasePath(db) } });
+      expect(thrown).toMatchObject({
+        kind: "storage",
+        facts: { reason: "busy", databasePath: databasePath(db) },
+      });
       expect((thrown as Error).cause).toBeInstanceOf(SqliteError);
       expect(elapsed).toBeGreaterThanOrEqual(SHORT_BUDGET_MS);
       expect(elapsed).toBeLessThan(SHORT_BUDGET_MS + TIMING_SLACK_MS);
@@ -733,7 +784,12 @@ test("retries after busy results share one budget instead of each waiting it in 
         db,
         options(db, { budgetMs: SHORT_BUDGET_MS, onWait: (wait) => waits.push(wait) }),
       ),
-    ).toThrow(expect.objectContaining({ kind: "storage", facts: expect.objectContaining({ reason: "busy", databasePath: databasePath(db) }) }));
+    ).toThrow(
+      expect.objectContaining({
+        kind: "storage",
+        facts: expect.objectContaining({ reason: "busy", databasePath: databasePath(db) }),
+      }),
+    );
 
     const elapsed = performance.now() - began;
     expect(elapsed).toBeGreaterThanOrEqual(SHORT_BUDGET_MS);
@@ -782,15 +838,23 @@ test("waiting is reported once however many attempts it takes", () => {
 test.each([261, 517, (100 << 8) | 5])("lock acquisition waits for BUSY subtype %s", (errcode) => {
   withControlledExec((db, control) => {
     seedBaseline(db);
-    const failure = Object.assign(new Error("database is locked"), { name: "SQLiteError", errno: errcode });
+    const failure = Object.assign(new Error("database is locked"), {
+      name: "SQLiteError",
+      errno: errcode,
+    });
     control.failures.set("BEGIN IMMEDIATE", failure);
     const waits: Array<LockWait> = [];
     let calls = 0;
 
-    const result = withMigrationLock(db, databasePath(db), { onWait: (wait) => waits.push(wait) }, () => {
-      calls++;
-      return "locked";
-    });
+    const result = withMigrationLock(
+      db,
+      databasePath(db),
+      { onWait: (wait) => waits.push(wait) },
+      () => {
+        calls++;
+        return "locked";
+      },
+    );
 
     expect(result).toBe("locked");
     expect(calls).toBe(1);
@@ -838,9 +902,11 @@ async function withDatabaseAsync(check: (db: Database) => Promise<void>) {
   }
 }
 
-test.each([false, true])("a waiting upgrader honors the pause only if the killed process published its backup (%p)", async (published) => {
-  const module = (name: string) => JSON.stringify(new URL(name, import.meta.url).pathname);
-  const script = `
+test.each([false, true])(
+  "a waiting upgrader honors the pause only if the killed process published its backup (%p)",
+  async (published) => {
+    const module = (name: string) => JSON.stringify(new URL(name, import.meta.url).pathname);
+    const script = `
     import { mock } from "bun:test";
     import * as fs from "node:fs";
     const original = { ...fs };
@@ -869,51 +935,62 @@ test.each([false, true])("a waiting upgrader honors the pause only if the killed
     db.close();
   `;
 
-  await withDatabaseAsync(async (db) => {
-    seedBaseline(db);
-    const before = snapshot(db);
-    const child = Bun.spawn([process.execPath, "--eval", script], {
-      env: {
-        ZINN_DIR: dirname(databasePath(db)),
-        TEST_DB_PATH: databasePath(db),
-        TEST_BACKUP_DIR: backupDirectory(db),
-        TEST_PUBLISH_BACKUP: String(published),
-      },
-      stdout: "pipe",
-      stderr: "inherit",
-    });
-    const reader = child.stdout.getReader();
-
-    try {
-      expect(new TextDecoder().decode((await reader.read()).value)).toContain("at snapshot publication");
-      const waits: Array<LockWait> = [];
-      const step = migration(2);
-      const retry = () => upgradeDatabase(db, options(db, {
-        automatic: true,
-        migrations: [step],
-        onWait(wait) {
-          waits.push(wait);
-          child.kill("SIGKILL");
+    await withDatabaseAsync(async (db) => {
+      seedBaseline(db);
+      const before = snapshot(db);
+      const child = Bun.spawn([process.execPath, "--eval", script], {
+        env: {
+          ZINN_DIR: dirname(databasePath(db)),
+          TEST_DB_PATH: databasePath(db),
+          TEST_BACKUP_DIR: backupDirectory(db),
+          TEST_PUBLISH_BACKUP: String(published),
         },
-      }));
-      if (published) {
-        expect(retry).toThrow(expect.objectContaining({ facts: expect.objectContaining({ reason: "migration_paused" }) }));
-        expect(snapshot(db)).toEqual(before);
-      } else {
-        expect(retry().status).toBe("upgraded");
-        expect(readSchemaVersion(db)).toBe(2);
+        stdout: "pipe",
+        stderr: "inherit",
+      });
+      const reader = child.stdout.getReader();
+
+      try {
+        expect(new TextDecoder().decode((await reader.read()).value)).toContain(
+          "at snapshot publication",
+        );
+        const waits: Array<LockWait> = [];
+        const step = migration(2);
+        const retry = () =>
+          upgradeDatabase(
+            db,
+            options(db, {
+              automatic: true,
+              migrations: [step],
+              onWait(wait) {
+                waits.push(wait);
+                child.kill("SIGKILL");
+              },
+            }),
+          );
+        if (published) {
+          expect(retry).toThrow(
+            expect.objectContaining({
+              facts: expect.objectContaining({ reason: "migration_paused" }),
+            }),
+          );
+          expect(snapshot(db)).toEqual(before);
+        } else {
+          expect(retry().status).toBe("upgraded");
+          expect(readSchemaVersion(db)).toBe(2);
+        }
+        expect(waits).toHaveLength(1);
+        const completed = backups(db).filter((file) => file.endsWith(".sqlite"));
+        expect(completed).toHaveLength(1);
+        expectBackupHolds(join(backupDirectory(db), completed[0]!), before);
+      } finally {
+        reader.releaseLock();
+        child.kill("SIGKILL");
+        await child.exited;
       }
-      expect(waits).toHaveLength(1);
-      const completed = backups(db).filter((file) => file.endsWith(".sqlite"));
-      expect(completed).toHaveLength(1);
-      expectBackupHolds(join(backupDirectory(db), completed[0]!), before);
-    } finally {
-      reader.releaseLock();
-      child.kill("SIGKILL");
-      await child.exited;
-    }
-  });
-});
+    });
+  },
+);
 
 test("a caller that waited for another process's upgrade rechecks the version and makes no backup", async () => {
   // Another process holds the lock, finishes an upgrade to version 2, then commits.

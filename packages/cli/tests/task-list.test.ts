@@ -2,7 +2,12 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { errorDocumentSchema } from "../src/errors";
-import { createEmptyDatabase, runZinn, taskViewContent, withIsolatedZinnDir } from "../test-helpers";
+import {
+  createEmptyDatabase,
+  runZinn,
+  taskViewContent,
+  withIsolatedZinnDir,
+} from "../test-helpers";
 
 test("task list on an empty database exits cleanly without output", async () => {
   await withIsolatedZinnDir(async (testDir) => {
@@ -28,19 +33,90 @@ test("task list --column filters project and global results with labels and arch
     expect((await run("project", "create", "BBB")).code).toBe(0);
     expect((await run("label", "create", "CLI")).code).toBe(0);
     expect((await run("label", "create", "Groom")).code).toBe(0);
-    expect((await run("task", "create", "AAA", "--title", "Both", "--column", "Doing", "--label", "CLI", "--label", "Groom")).code).toBe(0);
-    expect((await run("task", "create", "AAA", "--title", "CLI only", "--column", "Doing", "--label", "CLI")).code).toBe(0);
-    expect((await run("task", "create", "AAA", "--title", "Elsewhere", "--label", "CLI", "--label", "Groom")).code).toBe(0);
-    expect((await run("task", "create", "BBB", "--title", "Archived", "--column", "Doing", "--label", "CLI", "--label", "Groom")).code).toBe(0);
+    expect(
+      (
+        await run(
+          "task",
+          "create",
+          "AAA",
+          "--title",
+          "Both",
+          "--column",
+          "Doing",
+          "--label",
+          "CLI",
+          "--label",
+          "Groom",
+        )
+      ).code,
+    ).toBe(0);
+    expect(
+      (
+        await run(
+          "task",
+          "create",
+          "AAA",
+          "--title",
+          "CLI only",
+          "--column",
+          "Doing",
+          "--label",
+          "CLI",
+        )
+      ).code,
+    ).toBe(0);
+    expect(
+      (
+        await run(
+          "task",
+          "create",
+          "AAA",
+          "--title",
+          "Elsewhere",
+          "--label",
+          "CLI",
+          "--label",
+          "Groom",
+        )
+      ).code,
+    ).toBe(0);
+    expect(
+      (
+        await run(
+          "task",
+          "create",
+          "BBB",
+          "--title",
+          "Archived",
+          "--column",
+          "Doing",
+          "--label",
+          "CLI",
+          "--label",
+          "Groom",
+        )
+      ).code,
+    ).toBe(0);
     expect((await run("task", "archive", "BBB-1")).code).toBe(0);
 
     expect(await keys("--column", "DOING")).toEqual(["AAA-1", "AAA-2"]);
-    expect(await keys("AAA", "--column", "doing", "--label", "cli", "--label", "GROOM")).toEqual(["AAA-1"]);
-    expect(await keys("--column", "Doing", "--archived", "--label", "CLI", "--label", "Groom")).toEqual(["BBB-1"]);
-    expect(await keys("--column", "Doing", "--all", "--label", "CLI", "--label", "Groom")).toEqual(["AAA-1", "BBB-1"]);
+    expect(await keys("AAA", "--column", "doing", "--label", "cli", "--label", "GROOM")).toEqual([
+      "AAA-1",
+    ]);
+    expect(
+      await keys("--column", "Doing", "--archived", "--label", "CLI", "--label", "Groom"),
+    ).toEqual(["BBB-1"]);
+    expect(await keys("--column", "Doing", "--all", "--label", "CLI", "--label", "Groom")).toEqual([
+      "AAA-1",
+      "BBB-1",
+    ]);
     const unfiltered = JSON.parse((await run("task", "list", "--all", "--json")).stdout);
-    const filtered = JSON.parse((await run("task", "list", "--column", "Doing", "--all", "--json")).stdout);
-    expect(filtered).toEqual(unfiltered.filter((row: { column: string }) => row.column === "Doing"));
+    const filtered = JSON.parse(
+      (await run("task", "list", "--column", "Doing", "--all", "--json")).stdout,
+    );
+    expect(filtered).toEqual(
+      unfiltered.filter((row: { column: string }) => row.column === "Doing"),
+    );
     const text = await run("task", "list", "AAA", "--column", "Doing");
     expect(text.code).toBe(0);
     expect(text.stdout).toContain("AAA-1");
@@ -48,7 +124,11 @@ test("task list --column filters project and global results with labels and arch
     expect(text.stdout).not.toContain("AAA-3");
 
     expect(await keys("AAA", "--column", "Review")).toEqual([]);
-    expect(await run("task", "list", "AAA", "--column", "Review")).toEqual({ stdout: "", stderr: "", code: 0 });
+    expect(await run("task", "list", "AAA", "--column", "Review")).toEqual({
+      stdout: "",
+      stderr: "",
+      code: 0,
+    });
     const rejected = await run("task", "list", "AAA", "--column", "Nowhere", "--limit", "1");
     expect(rejected).toMatchObject({ code: 1, stdout: "" });
     expect(rejected.stderr).toMatch(/AAA.*"Nowhere".*"Backlog".*"TODO".*"Done"/);
@@ -61,7 +141,10 @@ test("task list --column filters project and global results with labels and arch
     });
     const repeated = await run("--json", "task", "list", "--column", "Review", "--column", "Done");
     expect(repeated.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(repeated.stderr)).error).toMatchObject({ code: "invalid_input", details: { argument: "--column" } });
+    expect(errorDocumentSchema.parse(JSON.parse(repeated.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { argument: "--column" },
+    });
     expect((await run("task", "list", "--help")).stdout).toContain("[--column <name>]");
   });
 });
@@ -71,8 +154,22 @@ test("task list column lookup follows the default project and --all-projects", a
     const run = (...args: Array<string>) => runZinn(args, testDir);
     expect((await run("project", "create", "APP")).code).toBe(0);
     expect((await run("project", "create", "OTHER")).code).toBe(0);
-    expect((await run("project", "column", "create", "--category", "todo", "OTHER", "Working")).code).toBe(0);
-    expect((await run("task", "create", "OTHER", "--title", "Available elsewhere", "--column", "Working")).code).toBe(0);
+    expect(
+      (await run("project", "column", "create", "--category", "todo", "OTHER", "Working")).code,
+    ).toBe(0);
+    expect(
+      (
+        await run(
+          "task",
+          "create",
+          "OTHER",
+          "--title",
+          "Available elsewhere",
+          "--column",
+          "Working",
+        )
+      ).code,
+    ).toBe(0);
     await Bun.write(join(testDir, "settings.json"), JSON.stringify({ defaultProject: "APP" }));
 
     const scoped = await run("task", "list", "--column", "working", "--json");
@@ -92,8 +189,14 @@ test("task list renders every project's tasks once and aligns unequal key widths
   await withIsolatedZinnDir(async (testDir) => {
     await runZinn(["project", "create", "a", "--name", "Short"], testDir);
     await runZinn(["project", "create", "LONGKEY", "--name", "Long"], testDir);
-    await runZinn(["task", "create", "A", "--title", "short task", "--description", "short description"], testDir);
-    await runZinn(["task", "create", "LONGKEY", "--title", "long task", "--description", "long description"], testDir);
+    await runZinn(
+      ["task", "create", "A", "--title", "short task", "--description", "short description"],
+      testDir,
+    );
+    await runZinn(
+      ["task", "create", "LONGKEY", "--title", "long task", "--description", "long description"],
+      testDir,
+    );
 
     const result = await runZinn(["task", "list"], testDir);
     const lines = result.stdout.trimEnd().split("\n");
@@ -102,9 +205,7 @@ test("task list renders every project's tasks once and aligns unequal key widths
     expect(result.stderr).toBe("");
     expect(lines).toHaveLength(2);
     expect(lines).toContain(`A-1       | Backlog | - | short task`);
-    expect(lines).toContain(
-      `LONGKEY-1 | Backlog | - | long task`,
-    );
+    expect(lines).toContain(`LONGKEY-1 | Backlog | - | long task`);
   });
 });
 
@@ -165,9 +266,15 @@ test("task rows in lists and bulk archive output leave descriptions out, while J
     }
 
     const listedJson = JSON.parse((await run("task", "list", "ROWS", "--json")).stdout);
-    const archivedJson = JSON.parse((await run("task", "archive", "ROWS-1", "ROWS-2", "--json")).stdout);
-    expect(listedJson.map((entry: { description: string }) => entry.description)).toEqual(descriptions);
-    expect(archivedJson.map((entry: { description: string }) => entry.description)).toEqual(descriptions);
+    const archivedJson = JSON.parse(
+      (await run("task", "archive", "ROWS-1", "ROWS-2", "--json")).stdout,
+    );
+    expect(listedJson.map((entry: { description: string }) => entry.description)).toEqual(
+      descriptions,
+    );
+    expect(archivedJson.map((entry: { description: string }) => entry.description)).toEqual(
+      descriptions,
+    );
   });
 });
 
@@ -208,7 +315,10 @@ test("task list rejects an unknown project", async () => {
 
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "project", key: "NOSUCH" } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "project", key: "NOSUCH" },
+    });
   });
 });
 
@@ -218,7 +328,17 @@ test("task list and search filter by every repeated label", async () => {
     await run("project", "create", "FILTER");
     await run("label", "create", "CLI");
     await run("label", "create", "Groom");
-    await run("task", "create", "FILTER", "--title", "Both labels", "--label", "CLI", "--label", "Groom");
+    await run(
+      "task",
+      "create",
+      "FILTER",
+      "--title",
+      "Both labels",
+      "--label",
+      "CLI",
+      "--label",
+      "Groom",
+    );
     await run("task", "create", "FILTER", "--title", "CLI only", "--label", "CLI");
     await run("task", "create", "FILTER", "--title", "Groom only", "--label", "Groom");
     await run("task", "archive", "FILTER-3");
@@ -244,7 +364,11 @@ test("task list and search filter by every repeated label", async () => {
 
     const archived = await run("task", "list", "FILTER", "--archived", "--label", "groom");
     expect(archived.stdout).toContain("FILTER-3");
-    expect(errorDocumentSchema.parse(JSON.parse((await run("--json", "task", "list", "--label", "missing")).stderr)).error).toMatchObject({ code: "not_found", details: { entity: "label", key: "missing" } });
+    expect(
+      errorDocumentSchema.parse(
+        JSON.parse((await run("--json", "task", "list", "--label", "missing")).stderr),
+      ).error,
+    ).toMatchObject({ code: "not_found", details: { entity: "label", key: "missing" } });
     expect((await run("task", "search", "labels", "--label", "missing")).code).toBe(1);
   });
 });
@@ -275,7 +399,19 @@ test("task list prints labels after the title, and a task without labels ends at
     await run("label", "create", "docs");
     await run("task", "create", "TAGS", "--title", "No labels");
     await run("task", "create", "TAGS", "--title", "One label", "--label", "bug");
-    await run("task", "create", "TAGS", "--title", "Several labels", "--label", "bug", "--label", "cli", "--label", "docs");
+    await run(
+      "task",
+      "create",
+      "TAGS",
+      "--title",
+      "Several labels",
+      "--label",
+      "bug",
+      "--label",
+      "cli",
+      "--label",
+      "docs",
+    );
 
     const result = await run("task", "list", "TAGS");
 
@@ -303,7 +439,9 @@ test("task list shows every state by default and --state filters by state", asyn
     };
     expect((await run("project", "create", "APP")).code).toBe(0);
     for (const column of ["Backlog", "Doing", "Done", "Cancelled", "Done"]) {
-      expect((await run("task", "create", "APP", "--title", column, "--column", column)).code).toBe(0);
+      expect((await run("task", "create", "APP", "--title", column, "--column", column)).code).toBe(
+        0,
+      );
     }
     expect((await run("task", "archive", "APP-5")).code).toBe(0);
 

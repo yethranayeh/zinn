@@ -11,12 +11,7 @@ import { calls } from "../shared/calls";
 import { argvKeys, keyCandidates, projectOf } from "../shared/keys";
 import { persist } from "../shared/feed";
 
-export const EVENTS = [
-  "PreToolUse",
-  "PostToolUse",
-  "SubagentStop",
-  "Stop",
-] as const;
+export const EVENTS = ["PreToolUse", "PostToolUse", "SubagentStop", "Stop"] as const;
 
 const MAX_TEXT_KEYS = 32;
 const MAX_CALLS = 16;

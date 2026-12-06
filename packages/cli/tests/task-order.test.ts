@@ -83,9 +83,15 @@ test("task order requires a task key and an ordering instruction", async () => {
 
 test("task order validates direction and target arguments", async () => {
   await withIsolatedZinnDir(async (testDir) => {
-    const unknownDirection = await runZinn(["--json", "task", "order", "ORDER-1", "sideways"], testDir);
+    const unknownDirection = await runZinn(
+      ["--json", "task", "order", "ORDER-1", "sideways"],
+      testDir,
+    );
     expect(unknownDirection.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(unknownDirection.stderr)).error).toMatchObject({ code: "invalid_input", details: { argument: "direction" } });
+    expect(errorDocumentSchema.parse(JSON.parse(unknownDirection.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { argument: "direction" },
+    });
 
     const missingTarget = await runZinn(["task", "order", "ORDER-1", "before"], testDir);
     expect(missingTarget.code).toBe(1);
@@ -131,10 +137,16 @@ test("task order rejects an unknown target task", async () => {
     await runZinn(["project", "create", "TARGET", "--name", "Targeted"], testDir);
     await runZinn(["task", "create", "TARGET", "--title", "existing task"], testDir);
 
-    const result = await runZinn(["--json", "task", "order", "TARGET-1", "before", "TARGET-99"], testDir);
+    const result = await runZinn(
+      ["--json", "task", "order", "TARGET-1", "before", "TARGET-99"],
+      testDir,
+    );
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "task", key: "TARGET-99" } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "task", key: "TARGET-99" },
+    });
   });
 });
 
@@ -145,10 +157,16 @@ test("task order rejects a target in another column", async () => {
     await runZinn(["task", "create", "SCOPE", "--title", "progress task"], testDir);
     await runZinn(["task", "move", "SCOPE-2", "Doing"], testDir);
 
-    const result = await runZinn(["--json", "task", "order", "SCOPE-1", "before", "SCOPE-2"], testDir);
+    const result = await runZinn(
+      ["--json", "task", "order", "SCOPE-1", "before", "SCOPE-2"],
+      testDir,
+    );
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "different_column" } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "conflict",
+      details: { reason: "different_column" },
+    });
   });
 });
 
@@ -172,12 +190,19 @@ test("task order leaves already-satisfied placements unchanged", async () => {
 
     for (const json of [false, true]) {
       for (const [key, ...placement] of [
-        ["SATISFIED-1", "top"], ["SATISFIED-1", "up"],
-        ["SATISFIED-3", "bottom"], ["SATISFIED-3", "down"],
-        ["SATISFIED-2", "before", "SATISFIED-3"], ["SATISFIED-2", "after", "SATISFIED-1"],
-        ["SATISFIED-2", "before", "SATISFIED-2"], ["SATISFIED-2", "after", "SATISFIED-2"],
+        ["SATISFIED-1", "top"],
+        ["SATISFIED-1", "up"],
+        ["SATISFIED-3", "bottom"],
+        ["SATISFIED-3", "down"],
+        ["SATISFIED-2", "before", "SATISFIED-3"],
+        ["SATISFIED-2", "after", "SATISFIED-1"],
+        ["SATISFIED-2", "before", "SATISFIED-2"],
+        ["SATISFIED-2", "after", "SATISFIED-2"],
       ]) {
-        const result = await runZinn(["task", "order", key!.toLowerCase(), ...placement, ...(json ? ["--json"] : [])], testDir);
+        const result = await runZinn(
+          ["task", "order", key!.toLowerCase(), ...placement, ...(json ? ["--json"] : [])],
+          testDir,
+        );
         expect(result.code).toBe(0);
         expect(result.stderr).toContain(key!);
         expect(result.stderr.trim().split("\n")).toHaveLength(1);
@@ -198,10 +223,16 @@ test("task order rejects a target in another project", async () => {
     await runZinn(["task", "create", "FIRST", "--title", "first project task"], testDir);
     await runZinn(["task", "create", "SECOND", "--title", "second project task"], testDir);
 
-    const result = await runZinn(["--json", "task", "order", "FIRST-1", "before", "SECOND-1"], testDir);
+    const result = await runZinn(
+      ["--json", "task", "order", "FIRST-1", "before", "SECOND-1"],
+      testDir,
+    );
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "different_project" } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "conflict",
+      details: { reason: "different_project" },
+    });
   });
 });
 
@@ -212,13 +243,25 @@ test("task order rejects archived source and target tasks", async () => {
     await runZinn(["task", "create", "ARCHORDER", "--title", "archived task"], testDir);
     await runZinn(["task", "archive", "ARCHORDER-2"], testDir);
 
-    const archivedSource = await runZinn(["--json", "task", "order", "ARCHORDER-2", "top"], testDir);
+    const archivedSource = await runZinn(
+      ["--json", "task", "order", "ARCHORDER-2", "top"],
+      testDir,
+    );
     expect(archivedSource.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(archivedSource.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "archived", key: "ARCHORDER-2" } });
+    expect(errorDocumentSchema.parse(JSON.parse(archivedSource.stderr)).error).toMatchObject({
+      code: "conflict",
+      details: { reason: "archived", key: "ARCHORDER-2" },
+    });
 
-    const archivedTarget = await runZinn(["--json", "task", "order", "ARCHORDER-1", "before", "ARCHORDER-2"], testDir);
+    const archivedTarget = await runZinn(
+      ["--json", "task", "order", "ARCHORDER-1", "before", "ARCHORDER-2"],
+      testDir,
+    );
     expect(archivedTarget.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(archivedTarget.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "archived", key: "ARCHORDER-2" } });
+    expect(errorDocumentSchema.parse(JSON.parse(archivedTarget.stderr)).error).toMatchObject({
+      code: "conflict",
+      details: { reason: "archived", key: "ARCHORDER-2" },
+    });
   });
 });
 

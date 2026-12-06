@@ -156,7 +156,10 @@ function seedLive(db: Database) {
 
 /** A backup of a fresh database made by `prepare`, named the way the backup command names it. */
 function backupOf(directory: string, prepare: (db: Database) => void) {
-  const source = makeDatabase(join(directory, `source-${readdirSync(directory).length}.sqlite`), prepare);
+  const source = makeDatabase(
+    join(directory, `source-${readdirSync(directory).length}.sqlite`),
+    prepare,
+  );
   return dbBackup.create(source, join(directory, "made"), MAKER).path;
 }
 
@@ -193,8 +196,12 @@ test("a backup at the same version replaces the database, keeping rows, rowids, 
       backupPath: expect.any(String),
     });
     expect(readDatabaseState(live)).toEqual(backupState);
-    expect(backupState.rows.task).toContainEqual(expect.objectContaining({ id: "t3", archived_at: 11 }));
-    expect(backupState.rows.project).toEqual([expect.objectContaining({ key: "SRC", task_count: 3 })]);
+    expect(backupState.rows.task).toContainEqual(
+      expect.objectContaining({ id: "t3", archived_at: 11 }),
+    );
+    expect(backupState.rows.project).toEqual([
+      expect.objectContaining({ key: "SRC", task_count: 3 }),
+    ]);
     withOpen(live, (db) => {
       expectHealthy(db);
       expect(searchIds(db, "three")).toEqual(["t2"]);
@@ -379,7 +386,13 @@ test("a backup whose columns are in another order is restored, as SQLite stored 
 
     const restored = readDatabaseState(live);
     expect(restored).toEqual(readDatabaseState(backupPath));
-    expect(Object.keys(restored.rows.label![0]!)).toEqual(["rowid", "color", "description", "name", "id"]);
+    expect(Object.keys(restored.rows.label![0]!)).toEqual([
+      "rowid",
+      "color",
+      "description",
+      "name",
+      "id",
+    ]);
     expect(restored.rows.label).toHaveLength(2);
     withOpen(live, expectHealthy);
   });
@@ -428,12 +441,26 @@ test("a backup that cannot be restored is refused, and the database and backups 
     const cases = [
       { path: join(directory, "missing.sqlite"), kind: "missing", facts: { entity: "backup" } },
       { path: textFile, kind: "storage", facts: { reason: "not_database" } },
-      { path: brokenIndex, kind: "storage", facts: { reason: "corrupt" }, messageFacts: ["sqlite_autoindex_label_2", "2"] },
+      {
+        path: brokenIndex,
+        kind: "storage",
+        facts: { reason: "corrupt" },
+        messageFacts: ["sqlite_autoindex_label_2", "2"],
+      },
       { path: otherApp, kind: "conflict", facts: { reason: "invalid_backup" } },
       { path: emptyFile, kind: "conflict", facts: { reason: "invalid_backup", schemaVersion: 0 } },
       { path: unmarked, kind: "conflict", facts: { reason: "invalid_backup", schemaVersion: 0 } },
-      { path: newer, kind: "conflict", facts: { reason: "newer_database", schemaVersion: 2, supportedSchemaVersion: 1 }, messageFacts: ["test", "1.2.3", "cli", "0.40.0"] },
-      { path: newerUnnamed, kind: "conflict", facts: { reason: "newer_database", schemaVersion: 2, supportedSchemaVersion: 1 } },
+      {
+        path: newer,
+        kind: "conflict",
+        facts: { reason: "newer_database", schemaVersion: 2, supportedSchemaVersion: 1 },
+        messageFacts: ["test", "1.2.3", "cli", "0.40.0"],
+      },
+      {
+        path: newerUnnamed,
+        kind: "conflict",
+        facts: { reason: "newer_database", schemaVersion: 2, supportedSchemaVersion: 1 },
+      },
     ];
 
     for (const { path, kind, facts, messageFacts = [] } of cases) {
@@ -474,9 +501,9 @@ test("a refused restore onto a missing database creates nothing", () => {
   withDirectory((directory) => {
     const live = resolveDatabasePath(join(directory, "store", "data", "zinn.sqlite"));
 
-    expect(() => restoreDatabase(live, join(directory, "missing.sqlite"), options(directory))).toThrow(
-      RestoreRefusedError,
-    );
+    expect(() =>
+      restoreDatabase(live, join(directory, "missing.sqlite"), options(directory)),
+    ).toThrow(RestoreRefusedError);
     expect(existsSync(join(directory, "store"))).toBe(false);
   });
 });
@@ -546,7 +573,9 @@ test("a backup whose rows point to missing rows is rolled back before committing
     });
 
     expect(() => restoreDatabase(live, backupPath, options(directory))).toThrow(
-      expect.objectContaining({ message: expect.stringMatching(/(?=.*\b1\b)(?=.*\bcomment\b)(?=.*\btask\b)/s) }),
+      expect.objectContaining({
+        message: expect.stringMatching(/(?=.*\b1\b)(?=.*\bcomment\b)(?=.*\btask\b)/s),
+      }),
     );
     expect(readDatabaseState(live)).toEqual(before);
     expect(savedBackups(directory)).toHaveLength(1);
@@ -661,7 +690,10 @@ test("a backup replaced after its check is refused, and the database is left as 
       );
 
       expect(error).toBeInstanceOf(RestoreRefusedError);
-      expect(error).toMatchObject({ kind: "conflict", facts: { reason: "invalid_backup", backupPath } });
+      expect(error).toMatchObject({
+        kind: "conflict",
+        facts: { reason: "invalid_backup", backupPath },
+      });
     }
 
     expect(readDatabaseState(live)).toEqual(before);
@@ -698,7 +730,10 @@ test("a backup overwritten while the restore waits for the lock is refused, and 
       });
 
       expect(error).toBeInstanceOf(RestoreRefusedError);
-      expect(error).toMatchObject({ kind: "conflict", facts: { reason: "invalid_backup", backupPath } });
+      expect(error).toMatchObject({
+        kind: "conflict",
+        facts: { reason: "invalid_backup", backupPath },
+      });
     }
 
     expect(readDatabaseState(live)).toEqual(before);
@@ -716,7 +751,11 @@ test("a backup path that leads to the database itself is refused without waiting
 
     for (const backupPath of [live, hardLink]) {
       const error = catchError(() =>
-        restoreDatabase(live, backupPath, options(directory, { onWait: (wait) => waits.push(wait) })),
+        restoreDatabase(
+          live,
+          backupPath,
+          options(directory, { onWait: (wait) => waits.push(wait) }),
+        ),
       );
 
       expect(error).toBeInstanceOf(RestoreRefusedError);
@@ -782,7 +821,10 @@ test("a restore that cannot get the write lock in time stops before changing or 
             options(directory, { budgetMs: SHORT_BUDGET_MS, onWait: (wait) => waits.push(wait) }),
           ),
         ).toThrow(
-          expect.objectContaining({ kind: "storage", facts: expect.objectContaining({ reason: "busy", databasePath: realpathSync(live) }) }),
+          expect.objectContaining({
+            kind: "storage",
+            facts: expect.objectContaining({ reason: "busy", databasePath: realpathSync(live) }),
+          }),
         );
       } finally {
         other.exec("ROLLBACK");
@@ -796,14 +838,18 @@ test("a restore that cannot get the write lock in time stops before changing or 
 });
 
 test("backup file names give the client and version that made them", () => {
-  expect(dbBackup.readBackupFileName("/b/2026-10-06T12-30-05Z-cli-0.40.0-1a2b3c4d.sqlite")).toEqual({
-    client: "cli",
-    version: "0.40.0",
-  });
+  expect(dbBackup.readBackupFileName("/b/2026-10-06T12-30-05Z-cli-0.40.0-1a2b3c4d.sqlite")).toEqual(
+    {
+      client: "cli",
+      version: "0.40.0",
+    },
+  );
   expect(
     dbBackup.readBackupFileName("2026-10-06T12-30-05Z-zinn-tui-1.0.0-beta.2-1a2b3c4d.sqlite"),
   ).toEqual({ client: "zinn-tui", version: "1.0.0-beta.2" });
-  expect(dbBackup.readBackupFileName("2026-10-06T12-30-05Z-test-unknown-1a2b3c4d.sqlite")).toBeNull();
+  expect(
+    dbBackup.readBackupFileName("2026-10-06T12-30-05Z-test-unknown-1a2b3c4d.sqlite"),
+  ).toBeNull();
   expect(dbBackup.readBackupFileName("database.sqlite")).toBeNull();
 });
 
@@ -812,7 +858,11 @@ test("the backup a restore saves is named like any other backup", () => {
     mkdirSync(join(directory, "backups"));
     const live = makeDatabase(join(directory, "zinn.sqlite"), seedLive);
 
-    const { backupPath } = restoreDatabase(live, backupOf(directory, seedSource), options(directory));
+    const { backupPath } = restoreDatabase(
+      live,
+      backupOf(directory, seedSource),
+      options(directory),
+    );
 
     expect(dbBackup.readBackupFileName(backupPath!)).toEqual(BUILD);
   });

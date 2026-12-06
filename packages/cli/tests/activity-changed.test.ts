@@ -9,7 +9,7 @@ import { resultSchemas } from "../src/result-schemas";
 import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 test("action flags select recorded actions and combine with field and identity filters", async () => {
-  await withIsolatedZinnDir(async directory => {
+  await withIsolatedZinnDir(async (directory) => {
     const run = async (...args: string[]) => {
       const result = await runZinn(args, directory);
       expect(result.code, result.stderr).toBe(0);
@@ -20,7 +20,8 @@ test("action flags select recorded actions and combine with field and identity f
       }
       return result.stdout;
     };
-    const list = async (...flags: string[]): Promise<Activity[]> => JSON.parse(await run("activity", "list", ...flags, "--json"));
+    const list = async (...flags: string[]): Promise<Activity[]> =>
+      JSON.parse(await run("activity", "list", ...flags, "--json"));
     await run("project", "create", "APP");
     await run("task", "create", "APP", "--title", "Item");
     await run("task", "edit", "APP-1", "--priority", "high");
@@ -29,20 +30,27 @@ test("action flags select recorded actions and combine with field and identity f
     await run("task", "comment", "delete", "APP-1#1", "--yes");
     const before = await list();
     for (const action of activityActionSchema.options) {
-      expect(await list("--action", action)).toEqual(before.filter(event => event.action === action));
+      expect(await list("--action", action)).toEqual(
+        before.filter((event) => event.action === action),
+      );
     }
-    const selected = before.filter(event => event.action === "edit" || event.action === "comment_create");
+    const selected = before.filter(
+      (event) => event.action === "edit" || event.action === "comment_create",
+    );
     expect(await list("--action", "edit", "--action", "comment_create")).toEqual(selected);
-    expect(await list("--action", "edit", "--action", "comment_create", "--limit", "1")).toEqual(selected.slice(0, 1));
-    expect(await list("--action", "edit", "--task", "APP-1", "--changed", "priority=high"))
-      .toEqual(before.filter(event => event.action === "edit"));
+    expect(await list("--action", "edit", "--action", "comment_create", "--limit", "1")).toEqual(
+      selected.slice(0, 1),
+    );
+    expect(await list("--action", "edit", "--task", "APP-1", "--changed", "priority=high")).toEqual(
+      before.filter((event) => event.action === "edit"),
+    );
     expect(await list()).toEqual(before);
     expect(await run("activity", "list", "--action", "comment_create")).toContain("APP-1");
   });
 });
 
 test("invalid actions fail before opening storage", async () => {
-  await withIsolatedZinnDir(async directory => {
+  await withIsolatedZinnDir(async (directory) => {
     for (const action of ["", "unknown", "EDIT"]) {
       const result = await runZinn(["activity", "list", "--action", action, "--json"], directory);
       expect(result.code).toBe(1);
@@ -59,9 +67,12 @@ test("invalid actions fail before opening storage", async () => {
 });
 
 test("activity changed flags match new values and added labels with repeated and combined filters", async () => {
-  await withIsolatedZinnDir(async directory => {
+  await withIsolatedZinnDir(async (directory) => {
     const run = async (...args: string[]) => {
-      const result = await runZinn(args, directory, { ZINN_SESSION_ID: "Session", ZINN_THREAD_ID: "Thread" });
+      const result = await runZinn(args, directory, {
+        ZINN_SESSION_ID: "Session",
+        ZINN_THREAD_ID: "Thread",
+      });
       expect(result.code, result.stderr).toBe(0);
       if (args.includes("--limit")) {
         expect(result.stderr).toContain("--starting-after");
@@ -78,7 +89,19 @@ test("activity changed flags match new values and added labels with repeated and
     await run("project", "create", "APP");
     await run("label", "create", "bug");
     await run("label", "create", "needs=review");
-    await run("task", "create", "APP", "--title", "Initial", "--column", "Review", "--priority", "high", "--label", "bug");
+    await run(
+      "task",
+      "create",
+      "APP",
+      "--title",
+      "Initial",
+      "--column",
+      "Review",
+      "--priority",
+      "high",
+      "--label",
+      "bug",
+    );
     const created = (await list("--task", "APP-1"))[0]!;
     await run("task", "edit", "APP-1", "--title", "Keeps label", "--add-label", "bug");
     await run("task", "edit", "APP-1", "--priority", "low");
@@ -91,47 +114,99 @@ test("activity changed flags match new values and added labels with repeated and
     const removed = (await list("--task", "APP-1"))[0]!;
     await run("task", "comment", "create", "APP-1", "--text", "priority=high labels=bug");
     await run("task", "create", "APP", "--title", "Unrelated", "--priority", "urgent");
-    const before = withTestDb(directory, db => db.query("SELECT * FROM activity ORDER BY id").all());
+    const before = withTestDb(directory, (db) =>
+      db.query("SELECT * FROM activity ORDER BY id").all(),
+    );
 
     expect(await list("--changed", "priority=HIGH")).toEqual([combined, created]);
     expect(await list("--changed", "column=review")).toEqual([created]);
     expect(await list("--changed", "labels=BUG")).toEqual([created]);
     expect(await list("--changed", "labels")).toEqual([removed, combined, created]);
-    expect(await list("--changed", "labels", "--changed", "labels=missing")).toEqual([removed, combined, created]);
-    expect(await list("--action", "edit", "--changed", "labels", "--changed", "priority=high")).toEqual([combined]);
+    expect(await list("--changed", "labels", "--changed", "labels=missing")).toEqual([
+      removed,
+      combined,
+      created,
+    ]);
+    expect(
+      await list("--action", "edit", "--changed", "labels", "--changed", "priority=high"),
+    ).toEqual([combined]);
     expect(await list("--changed=labels=needs=review")).toEqual([combined]);
-    expect(await list("--changed", "priority=high", "--changed", "priority=low")).toEqual([combined, lowered, created]);
-    expect(await list("--changed", "column=Review", "--changed", "column=Done")).toEqual([moved, created]);
-    expect(await list("--changed", "labels=bug", "--changed", "labels=needs=review")).toEqual([combined, created]);
-    expect(await list("--changed", "priority=high", "--changed", "labels=needs=review")).toEqual([combined]);
+    expect(await list("--changed", "priority=high", "--changed", "priority=low")).toEqual([
+      combined,
+      lowered,
+      created,
+    ]);
+    expect(await list("--changed", "column=Review", "--changed", "column=Done")).toEqual([
+      moved,
+      created,
+    ]);
+    expect(await list("--changed", "labels=bug", "--changed", "labels=needs=review")).toEqual([
+      combined,
+      created,
+    ]);
+    expect(await list("--changed", "priority=high", "--changed", "labels=needs=review")).toEqual([
+      combined,
+    ]);
     expect(await list("--changed", "priority=high", "--changed", "labels=bug")).toEqual([created]);
-    expect(await list("--task", "APP-1", "--session", "Session", "--thread", "Thread", "--changed", "priority=high", "--limit", "1")).toEqual([combined]);
-    expect(await list("--project", "APP", "--changed", "priority=high", "--limit", "1")).toEqual([combined]);
-    expect(await list("--task-id", created.entity_id, "--changed", "column=Review")).toEqual([created]);
-    expect(await list("--task", "APP-1", "--thread", "thread", "--changed", "priority=high")).toEqual([]);
+    expect(
+      await list(
+        "--task",
+        "APP-1",
+        "--session",
+        "Session",
+        "--thread",
+        "Thread",
+        "--changed",
+        "priority=high",
+        "--limit",
+        "1",
+      ),
+    ).toEqual([combined]);
+    expect(await list("--project", "APP", "--changed", "priority=high", "--limit", "1")).toEqual([
+      combined,
+    ]);
+    expect(await list("--task-id", created.entity_id, "--changed", "column=Review")).toEqual([
+      created,
+    ]);
+    expect(
+      await list("--task", "APP-1", "--thread", "thread", "--changed", "priority=high"),
+    ).toEqual([]);
     expect(await list("--changed", "labels=missing")).toEqual([]);
     expect(await run("activity", "list", "--changed", "labels=missing")).toBe("");
     const text = await run("activity", "list", "--changed", "column=Review");
     expect(text).toContain("APP-1");
     expect(text).toContain("Review");
     expect(text).not.toContain("APP-2");
-    expect(withTestDb(directory, db => db.query("SELECT * FROM activity ORDER BY id").all())).toEqual(before);
+    expect(
+      withTestDb(directory, (db) => db.query("SELECT * FROM activity ORDER BY id").all()),
+    ).toEqual(before);
   });
 });
 
 test("priority=none matches clearing and creation while column and label none remain names", async () => {
-  await withIsolatedZinnDir(async directory => {
+  await withIsolatedZinnDir(async (directory) => {
     const run = async (...args: string[]) => {
       const result = await runZinn(args, directory);
       expect(result.code, result.stderr).toBe(0);
       expect(result.stderr).toBe("");
       return result.stdout;
     };
-    const list = async (...flags: string[]): Promise<Activity[]> => JSON.parse(await run("activity", "list", ...flags, "--json"));
+    const list = async (...flags: string[]): Promise<Activity[]> =>
+      JSON.parse(await run("activity", "list", ...flags, "--json"));
     await run("project", "create", "APP");
     await run("project", "column", "create", "--category", "todo", "APP", "none");
     await run("label", "create", "none");
-    await run("task", "create", "APP", "--title", "Unassigned", "--column", "none", "--label", "none");
+    await run(
+      "task",
+      "create",
+      "APP",
+      "--title",
+      "Unassigned",
+      "--column",
+      "none",
+      "--label",
+      "none",
+    );
     const created = (await list("--task", "APP-1"))[0]!;
     await run("task", "edit", "APP-1", "--priority", "high");
     const prioritized = (await list("--task", "APP-1"))[0]!;
@@ -147,17 +222,47 @@ test("priority=none matches clearing and creation while column and label none re
     expect(await list("--changed", "priority=NoNe")).toEqual([cleared, created]);
     expect(await list("--changed", "priority")).toEqual([cleared, prioritized, created]);
     expect(await list("--changed", "title")).toEqual([renamed, created]);
-    expect(await list("--changed", "description")).toEqual([descriptionCleared, described, created]);
-    expect(await list("--action", "edit", "--changed", "description")).toEqual([descriptionCleared, described]);
-    expect(await list("--action", "edit", "--changed", "title", "--changed", "description")).toEqual([]);
-    expect(await list("--changed", "priority=none", "--changed", "priority=HIGH")).toEqual([cleared, prioritized, created]);
-    expect(await list("--changed", "column=NONE", "--changed", "labels=none", "--changed", "priority=none")).toEqual([created]);
+    expect(await list("--changed", "description")).toEqual([
+      descriptionCleared,
+      described,
+      created,
+    ]);
+    expect(await list("--action", "edit", "--changed", "description")).toEqual([
+      descriptionCleared,
+      described,
+    ]);
+    expect(
+      await list("--action", "edit", "--changed", "title", "--changed", "description"),
+    ).toEqual([]);
+    expect(await list("--changed", "priority=none", "--changed", "priority=HIGH")).toEqual([
+      cleared,
+      prioritized,
+      created,
+    ]);
+    expect(
+      await list(
+        "--changed",
+        "column=NONE",
+        "--changed",
+        "labels=none",
+        "--changed",
+        "priority=none",
+      ),
+    ).toEqual([created]);
   });
 });
 
 test("changed flag errors identify the flag and accepted fields before opening storage", async () => {
-  await withIsolatedZinnDir(async directory => {
-    for (const value of ["title=value", "description=text", "unknown=value", "Column=Review", "column=", "=Review", ""]) {
+  await withIsolatedZinnDir(async (directory) => {
+    for (const value of [
+      "title=value",
+      "description=text",
+      "unknown=value",
+      "Column=Review",
+      "column=",
+      "=Review",
+      "",
+    ]) {
       const result = await runZinn(["activity", "list", "--changed", value, "--json"], directory);
       expect(result.code).toBe(1);
       expect(result.stdout).toBe("");
@@ -181,7 +286,7 @@ test("changed flag errors identify the flag and accepted fields before opening s
 });
 
 test("activity help names the accepted changed fields without opening storage", async () => {
-  await withIsolatedZinnDir(async directory => {
+  await withIsolatedZinnDir(async (directory) => {
     const result = await runZinn(["activity", "list", "--help"], directory);
     expect(result.code).toBe(0);
     expect(result.stderr).toBe("");
@@ -194,7 +299,7 @@ test("activity help names the accepted changed fields without opening storage", 
 });
 
 test("the capabilities pattern and CLI agree on changed filter syntax", async () => {
-  await withIsolatedZinnDir(async directory => {
+  await withIsolatedZinnDir(async (directory) => {
     const discovery = await runZinn(["capabilities", "--json"], directory);
     expect(discovery.code, discovery.stderr).toBe(0);
     const manifest: Capabilities = JSON.parse(discovery.stdout);
@@ -205,8 +310,12 @@ test("the capabilities pattern and CLI agree on changed filter syntax", async ()
 
     const setup = await runZinn(["project", "create", "APP"], directory);
     expect(setup.code, setup.stderr).toBe(0);
-    const inputs = activityChangedFieldSchema.options.flatMap(field => [
-      field, field + "=value", field + "=", field + "=a=b", field + "=a\nb",
+    const inputs = activityChangedFieldSchema.options.flatMap((field) => [
+      field,
+      field + "=value",
+      field + "=",
+      field + "=a=b",
+      field + "=a\nb",
     ]);
     inputs.push("", "=value", "unknown", "Column=Review", "priority=NoNe");
 

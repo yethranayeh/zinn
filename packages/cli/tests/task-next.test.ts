@@ -6,14 +6,24 @@ import { errorDocumentSchema } from "../src/errors";
 import { resultSchemas } from "../src/result-schemas";
 import { TASK_CLAIM_VERSION } from "../../core/src/migrations/task-claim";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
-import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import {
+  CLI_PATH,
+  runProcessAsync,
+  runZinn,
+  withIsolatedZinnDir,
+  withTestDb,
+} from "../test-helpers";
 
 const MINUTE_MS = 60_000;
 const SESSION_A = { AI_AGENT: "worker", ZINN_SESSION_ID: "session-a" };
 const SESSION_B = { AI_AGENT: "worker", ZINN_SESSION_ID: "session-b" };
 
 /** Moves the given claim times of every claim into the past by `milliseconds`. */
-function backdateClaims(dir: string, fields: Array<"renewed_at" | "worked_at">, milliseconds: number) {
+function backdateClaims(
+  dir: string,
+  fields: Array<"renewed_at" | "worked_at">,
+  milliseconds: number,
+) {
   const assignments = fields.map((field) => `${field} = ${field} - ?1`).join(", ");
   withTestDb(dir, (db) => db.run(`UPDATE task_claim SET ${assignments}`, [milliseconds]));
 }
@@ -68,7 +78,10 @@ test("task next prints the ready task as a task row and JSON task", async () => 
     await runZinn(["project", "create", "APP"], testDir);
     await runZinn(["task", "create", "APP", "--title", "Blocked", "--priority", "urgent"], testDir);
     await runZinn(["task", "create", "APP", "--title", "Ready", "--column", "TODO"], testDir);
-    await runZinn(["task", "relation", "create", "APP-1", "APP-2", "--type", "dependency"], testDir);
+    await runZinn(
+      ["task", "relation", "create", "APP-1", "APP-2", "--type", "dependency"],
+      testDir,
+    );
 
     const text = await runZinn(["task", "next", "APP"], testDir);
     const json = await runZinn(["--json", "task", "next", "APP", "--column", "todo"], testDir);
@@ -89,7 +102,10 @@ test("task next uses defaultProject unless --all-projects is given", async () =>
     await runZinn(["project", "create", "APP"], testDir);
     await runZinn(["project", "create", "OTHER"], testDir);
     await runZinn(["task", "create", "APP", "--title", "App task", "--priority", "low"], testDir);
-    await runZinn(["task", "create", "OTHER", "--title", "Other task", "--priority", "high"], testDir);
+    await runZinn(
+      ["task", "create", "OTHER", "--title", "Other task", "--priority", "high"],
+      testDir,
+    );
     await Bun.write(join(testDir, "settings.json"), JSON.stringify({ defaultProject: "APP" }));
 
     const nextKey = async (args: Array<string>) => {
@@ -195,7 +211,10 @@ test("ZINN-586: task next answers on a database from before claims, opened read-
     mkdirSync(join(dir, "home"));
     mkdirSync(store);
     // A store chosen by a settings file is protected, so a source build opens its older database read-only.
-    writeFileSync(join(repository, "zinn.local.json"), JSON.stringify({ storage: { directory: "../store" } }));
+    writeFileSync(
+      join(repository, "zinn.local.json"),
+      JSON.stringify({ storage: { directory: "../store" } }),
+    );
     await runZinn(["project", "create", "APP"], store);
     await runZinn(["task", "create", "APP", "--title", "Kept"], store);
     await claim(store, "APP-1", SESSION_A);
@@ -203,13 +222,20 @@ test("ZINN-586: task next answers on a database from before claims, opened read-
       db.run("DROP TABLE task_claim");
       db.run(`PRAGMA user_version = ${TASK_CLAIM_VERSION - 1}`);
     });
-    const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: join(dir, "home"), ...SESSION_A };
+    const env: Record<string, string | undefined> = {
+      ...TEST_ENVIRONMENT,
+      HOME: join(dir, "home"),
+      ...SESSION_A,
+    };
     delete env.ZINN_DIR;
 
-    const next = await runProcessAsync([process.execPath, CLI_PATH, "task", "next", "APP", "--json"], {
-      cwd: repository,
-      env,
-    });
+    const next = await runProcessAsync(
+      [process.execPath, CLI_PATH, "task", "next", "APP", "--json"],
+      {
+        cwd: repository,
+        env,
+      },
+    );
 
     expect(next.code).toBe(0);
     expect(JSON.parse(next.stdout)).toMatchObject({ key: "APP-1", claim: null });

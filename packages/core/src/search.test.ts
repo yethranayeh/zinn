@@ -10,7 +10,8 @@ function fixtures() {
   const app = project.create({ key: "APP" }, human);
   const create = (title: string, description: string | null = null, projectId = app.id) =>
     task.create({ project_id: projectId, title, description }, human);
-  const keys = (query: string, options: Omit<Parameters<typeof task.search>[0], "query"> = {}) => task.search({ query, ...options }).tasks.map((entry) => entry.key);
+  const keys = (query: string, options: Omit<Parameters<typeof task.search>[0], "query"> = {}) =>
+    task.search({ query, ...options }).tasks.map((entry) => entry.key);
   return { human, app, create, keys };
 }
 
@@ -53,7 +54,10 @@ test("search evidence identifies the full spans and the original comment keys", 
   runSearchCheck(({ human, create }) => {
     const created = create("Refinement on terminal", "📋  xterm\n\tclipboard");
     comment.create({ taskKey: created.key, text: "Literal separator:\n\uE000\n here." }, human);
-    const removed = comment.create({ taskKey: created.key, text: "xterm in a deleted comment" }, human);
+    const removed = comment.create(
+      { taskKey: created.key, text: "xterm in a deleted comment" },
+      human,
+    );
     comment.delete({ commentKey: removed.key }, human);
     const first = comment.create({ taskKey: created.key, text: "xterm message" }, human);
     const second = comment.create({ taskKey: created.key, text: "clipboard and clipboard" }, human);
@@ -65,9 +69,24 @@ test("search evidence identifies the full spans and the original comment keys", 
     assert.deepEqual(enriched.tasks, ordinary.tasks);
     assert.deepEqual(enriched.matchesByTaskId?.get(created.id), [
       { field: "title", snippet: "Refinement on terminal", highlights: [[0, 10]] },
-      { field: "description", snippet: "📋 xterm clipboard", highlights: [[2, 7], [8, 17]] },
+      {
+        field: "description",
+        snippet: "📋 xterm clipboard",
+        highlights: [
+          [2, 7],
+          [8, 17],
+        ],
+      },
       { field: "comment", comment_key: first.key, snippet: "xterm message", highlights: [[0, 5]] },
-      { field: "comment", comment_key: second.key, snippet: "clipboard and clipboard", highlights: [[0, 9], [14, 23]] },
+      {
+        field: "comment",
+        comment_key: second.key,
+        snippet: "clipboard and clipboard",
+        highlights: [
+          [0, 9],
+          [14, 23],
+        ],
+      },
     ]);
   });
 });
@@ -77,12 +96,16 @@ test("search omits comment excerpts from a stale index and restores them after r
     const created = create("Needle task");
     const first = comment.create({ taskKey: created.key, text: "short" }, human);
     const second = comment.create({ taskKey: created.key, text: "needle is here" }, human);
-    getDb().query("UPDATE comment SET text = ? WHERE id = ?")
+    getDb()
+      .query("UPDATE comment SET text = ? WHERE id = ?")
       .run("Changed text runs through that offset", first.id);
 
     const search = () => task.search({ query: "needle", includeMatches: true });
     const stale = search();
-    assert.deepEqual(stale.tasks.map((entry) => entry.key), [created.key]);
+    assert.deepEqual(
+      stale.tasks.map((entry) => entry.key),
+      [created.key],
+    );
     assert.deepEqual(stale.matchesByTaskId?.get(created.id), [
       { field: "title", snippet: "Needle task", highlights: [[0, 6]] },
     ]);
@@ -90,14 +113,22 @@ test("search omits comment excerpts from a stale index and restores them after r
     reindex.run();
     assert.deepEqual(search().matchesByTaskId?.get(created.id), [
       { field: "title", snippet: "Needle task", highlights: [[0, 6]] },
-      { field: "comment", comment_key: second.key, snippet: "needle is here", highlights: [[0, 6]] },
+      {
+        field: "comment",
+        comment_key: second.key,
+        snippet: "needle is here",
+        highlights: [[0, 6]],
+      },
     ]);
   });
 });
 
 test("search evidence centers the first hit and clips excerpts and ranges by code point", () => {
   runSearchCheck(({ human, create }) => {
-    const created = create("Unrelated", "🧪 before ".repeat(18) + "résumé " + "🧪 after ".repeat(18) + "résumé");
+    const created = create(
+      "Unrelated",
+      "🧪 before ".repeat(18) + "résumé " + "🧪 after ".repeat(18) + "résumé",
+    );
     const longWord = "word".repeat(45);
     comment.create({ taskKey: created.key, text: longWord }, human);
     const result = task.search({ query: "resume word", includeMatches: true, limit: 1 });
@@ -125,7 +156,10 @@ test("search excerpts preserve flag emoji and combining accents at both cuts", (
     assert.ok(excerpt.snippet.endsWith(`${accent}…`));
     const points = Array.from(excerpt.snippet);
     assert.ok(points.length <= 120);
-    assert.deepEqual(excerpt.highlights.map(([start, end]) => points.slice(start, end).join("")), ["marker"]);
+    assert.deepEqual(
+      excerpt.highlights.map(([start, end]) => points.slice(start, end).join("")),
+      ["marker"],
+    );
   });
 });
 
@@ -136,8 +170,17 @@ test("search highlights preserve offsets in text after an embedded NUL", () => {
     const later = comment.create({ taskKey: created.key, text: "sign into the dashboard" }, human);
     const result = task.search({ query: "sign-in", includeMatches: true });
     assert.deepEqual(result.matchesByTaskId?.get(created.id), [
-      { field: "description", snippet: "Stop\0then sign\0into the account", highlights: [[10, 19]] },
-      { field: "comment", comment_key: later.key, snippet: "sign into the dashboard", highlights: [[0, 9]] },
+      {
+        field: "description",
+        snippet: "Stop\0then sign\0into the account",
+        highlights: [[10, 19]],
+      },
+      {
+        field: "comment",
+        comment_key: later.key,
+        snippet: "sign into the dashboard",
+        highlights: [[0, 9]],
+      },
     ]);
   });
 });
@@ -167,8 +210,13 @@ test("a phrase does not match across two comments", () => {
     assert.deepEqual(keys("sign-in"), ["APP-2"]);
     assert.deepEqual(keys("sign morning"), ["APP-1"], "words still match in separate comments");
     for (const query of ["\uE000", "sign-\uE000-in"]) {
-      assert.throws(() => keys(query), (error) =>
-        error instanceof CoreError && error.kind === "input" && error.facts.field?.[0] === "query");
+      assert.throws(
+        () => keys(query),
+        (error) =>
+          error instanceof CoreError &&
+          error.kind === "input" &&
+          error.facts.field?.[0] === "query",
+      );
     }
   });
 });
@@ -178,7 +226,27 @@ test("FTS syntax characters in the query are searched as text and never throw", 
     create("Fix sign-in: retry (again)", 'Quote "this" AND NOT that*');
     create("Other task", "plain text");
 
-    for (const query of ['-', '"', ':', '(', ')', '*', 'AND', 'NOT', 'OR', 'NEAR(a b)', '"unterminated', 'title:fix', '-fix', 'fix*', '^fix', '+', '{a b}', '\\', "'"]) {
+    for (const query of [
+      "-",
+      '"',
+      ":",
+      "(",
+      ")",
+      "*",
+      "AND",
+      "NOT",
+      "OR",
+      "NEAR(a b)",
+      '"unterminated',
+      "title:fix",
+      "-fix",
+      "fix*",
+      "^fix",
+      "+",
+      "{a b}",
+      "\\",
+      "'",
+    ]) {
       assert.doesNotThrow(() => task.search({ query }), query);
     }
 
@@ -188,7 +256,11 @@ test("FTS syntax characters in the query are searched as text and never throw", 
     assert.deepEqual(keys('"this"'), ["APP-1"]);
     assert.deepEqual(keys("AND NOT"), ["APP-1"], "operators are ordinary words");
     assert.deepEqual(keys("description:plain"), [], "column filters are not exposed");
-    assert.deepEqual(keys("plain -"), ["APP-2"], "words without letters or digits do not narrow results");
+    assert.deepEqual(
+      keys("plain -"),
+      ["APP-2"],
+      "words without letters or digits do not narrow results",
+    );
     assert.deepEqual(keys("*"), []);
   });
 });
@@ -206,11 +278,18 @@ test("an exact task key is pinned first, followed by text matches", () => {
     assert.deepEqual(keys("APP-99"), [], "an unknown key is only text");
     assert.deepEqual(keys("NOPE-1"), []);
     assert.deepEqual(keys("parser"), ["APP-1"]);
-    assert.deepEqual(task.search({ query: "app-1", limit: 1, includeMatches: true }).matchesByTaskId,
-      new Map([[pinnedTask.id, [
-        { field: "key", snippet: "APP-1", highlights: [[0, 5]] },
-        { field: "description", snippet: "Self-reference APP-1", highlights: [[15, 20]] },
-      ]]]));
+    assert.deepEqual(
+      task.search({ query: "app-1", limit: 1, includeMatches: true }).matchesByTaskId,
+      new Map([
+        [
+          pinnedTask.id,
+          [
+            { field: "key", snippet: "APP-1", highlights: [[0, 5]] },
+            { field: "description", snippet: "Self-reference APP-1", highlights: [[15, 20]] },
+          ],
+        ],
+      ]),
+    );
   });
 });
 
@@ -236,7 +315,10 @@ test("archived matches are hidden by default and counted", () => {
     task.archive("APP-3", human);
 
     const active = task.search({ query: "widget" });
-    assert.deepEqual(active.tasks.map((entry) => entry.key), ["APP-1"]);
+    assert.deepEqual(
+      active.tasks.map((entry) => entry.key),
+      ["APP-1"],
+    );
     assert.equal(active.hiddenArchivedCount, 2);
 
     const archived = task.search({ query: "widget", archive: "archived" });
@@ -262,12 +344,27 @@ test("project filter, limit, and result shape", () => {
     create("Shared term elsewhere", null, other.id);
 
     assert.deepEqual(keys("shared", { projectKey: "other" }), ["OTHER-1"]);
-    assert.deepEqual(keys("OTHER-1", { projectKey: "APP" }), [], "a pinned key outside the project is left out");
-    assert.throws(() => task.search({ query: "shared", projectKey: "MISSING" }), (error) => error instanceof CoreError && error.kind === "missing" && error.facts.entity === "project" && error.facts.key === "MISSING");
+    assert.deepEqual(
+      keys("OTHER-1", { projectKey: "APP" }),
+      [],
+      "a pinned key outside the project is left out",
+    );
+    assert.throws(
+      () => task.search({ query: "shared", projectKey: "MISSING" }),
+      (error) =>
+        error instanceof CoreError &&
+        error.kind === "missing" &&
+        error.facts.entity === "project" &&
+        error.facts.key === "MISSING",
+    );
 
     assert.equal(keys("shared").length, 3);
     assert.equal(keys("shared", { limit: 2 }).length, 2);
-    assert.deepEqual(keys("app-2", { limit: 1 }), ["APP-2"], "the pinned key counts toward the limit");
+    assert.deepEqual(
+      keys("app-2", { limit: 1 }),
+      ["APP-2"],
+      "the pinned key counts toward the limit",
+    );
 
     const [result] = task.search({ query: "one" }).tasks;
     assert.deepEqual(result, { ...task.getByKey("APP-1") });
@@ -289,15 +386,28 @@ test("label filters apply before archive counting and limits", () => {
     task.archive(second.key, human);
 
     const bugMatches = task.search({ query: "widget", labelNames: ["BUG"] });
-    assert.deepEqual(bugMatches.tasks.map((entry) => entry.key), ["APP-1"]);
+    assert.deepEqual(
+      bugMatches.tasks.map((entry) => entry.key),
+      ["APP-1"],
+    );
     assert.equal(bugMatches.hiddenArchivedCount, 1);
 
     const bothMatches = task.search({ query: "widget", labelNames: ["bug", "groom", "BUG"] });
-    assert.deepEqual(bothMatches.tasks.map((entry) => entry.key), ["APP-1"]);
+    assert.deepEqual(
+      bothMatches.tasks.map((entry) => entry.key),
+      ["APP-1"],
+    );
     assert.equal(bothMatches.hiddenArchivedCount, 0);
     assert.deepEqual(keys("APP-3", { labelNames: ["bug"] }), []);
     assert.deepEqual(keys("widget", { labelNames: ["later"], limit: 1 }), ["APP-3"]);
-    assert.throws(() => task.search({ query: "widget", labelNames: ["missing"] }), (error) => error instanceof CoreError && error.kind === "missing" && error.facts.entity === "label" && error.facts.key === "missing");
+    assert.throws(
+      () => task.search({ query: "widget", labelNames: ["missing"] }),
+      (error) =>
+        error instanceof CoreError &&
+        error.kind === "missing" &&
+        error.facts.entity === "label" &&
+        error.facts.key === "missing",
+    );
   });
 });
 
@@ -318,28 +428,55 @@ test("column filters match an exact column name across projects", () => {
     assert.deepEqual(keys("nomatches", { projectKey: "APP", columnName: "Review" }), []);
     assert.deepEqual(keys("checklist", { columnName: "Backlog", limit: 1 }), ["APP-1"]);
     assert.throws(() => keys("nomatches", { columnName: "Nope" }), {
-      kind: "missing", facts: { entity: "column", key: "Nope" },
+      kind: "missing",
+      facts: { entity: "column", key: "Nope" },
     });
     assert.throws(() => keys("nomatches", { projectKey: "APP", columnName: "Working" }), {
-      kind: "missing", facts: { entity: "column", key: "Working" },
+      kind: "missing",
+      facts: { entity: "column", key: "Working" },
     });
     assert.throws(() => keys("nomatches", { columnName: "Nope", labelNames: ["missing"] }), {
-      kind: "missing", facts: { entity: "label", key: "missing" },
+      kind: "missing",
+      facts: { entity: "label", key: "missing" },
     });
-    assert.throws(() => keys("nomatches", { projectKey: "NOPE", columnName: "Nope", labelNames: ["missing"] }), {
-      kind: "missing", facts: { entity: "project", key: "NOPE" },
-    });
+    assert.throws(
+      () => keys("nomatches", { projectKey: "NOPE", columnName: "Nope", labelNames: ["missing"] }),
+      {
+        kind: "missing",
+        facts: { entity: "project", key: "NOPE" },
+      },
+    );
   });
 });
 
 test("search input is validated", () => {
   runSearchCheck(({ create }) => {
     create("Anything", null);
-    assert.throws(() => task.search({ query: "" }), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "query");
-    assert.throws(() => task.search({ query: " \t\n" }), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "query");
-    assert.throws(() => task.search({ query: "a", limit: 0 }), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "limit");
-    assert.throws(() => task.search({ query: "a", limit: 1.5 }), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "limit");
-    assert.throws(() => task.search({ query: "a", limit: Number.NaN }), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "limit");
+    assert.throws(
+      () => task.search({ query: "" }),
+      (error) =>
+        error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "query",
+    );
+    assert.throws(
+      () => task.search({ query: " \t\n" }),
+      (error) =>
+        error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "query",
+    );
+    assert.throws(
+      () => task.search({ query: "a", limit: 0 }),
+      (error) =>
+        error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "limit",
+    );
+    assert.throws(
+      () => task.search({ query: "a", limit: 1.5 }),
+      (error) =>
+        error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "limit",
+    );
+    assert.throws(
+      () => task.search({ query: "a", limit: Number.NaN }),
+      (error) =>
+        error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "limit",
+    );
     // @ts-expect-error Exercise runtime validation of invalid input.
     assert.throws(() => task.search({ query: "a", archive: "done" }));
     // @ts-expect-error Exercise runtime validation of invalid input.
@@ -350,7 +487,8 @@ test("search input is validated", () => {
 test("the index follows task and comment edits and deletions", () => {
   runSearchCheck(({ human, create, keys }) => {
     const db = getDb();
-    const indexRows = () => db.query<{ count: number }>("SELECT COUNT(*) AS count FROM task_search").get()!.count;
+    const indexRows = () =>
+      db.query<{ count: number }>("SELECT COUNT(*) AS count FROM task_search").get()!.count;
 
     create("Original title", "original body");
     create("Neighbour", null);

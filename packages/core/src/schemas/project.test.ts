@@ -19,7 +19,8 @@ test("project creation and editing share name validation and trim supplied text"
     expect(projectEditSchema.safeParse({ projectKey: "TEST", name }).success).toBe(false);
   }
   expect(projectEditSchema.parse({ projectKey: "test", name: " Name " })).toEqual({
-    projectKey: "test", name: "Name",
+    projectKey: "test",
+    name: "Name",
   });
 });
 
@@ -35,11 +36,12 @@ test("project edits require a field and reject unsupported fields", () => {
   }
 });
 
-
 test("project descriptions preserve multiline text and accept null", () => {
   for (const description of ["Line one\nLine two", null]) {
     expect(projectCreateSchema.parse({ key: "APP", description }).description).toBe(description);
-    expect(projectEditSchema.parse({ projectKey: "APP", description }).description).toBe(description);
+    expect(projectEditSchema.parse({ projectKey: "APP", description }).description).toBe(
+      description,
+    );
   }
   expect(projectEditSchema.safeParse({ projectKey: "APP", description: 42 }).success).toBe(false);
 });

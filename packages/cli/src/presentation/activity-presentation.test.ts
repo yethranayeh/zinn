@@ -18,14 +18,32 @@ test("activity abbreviations are shortest unique canonical prefixes across all s
 
 test("activity text keeps full task identities when a long reused key needs disambiguation", () => {
   const event: Activity = {
-    id: "019abcdf-1234-7000-8000-123456abcde1", created_at: 1,
-    actor_name: "Test", actor_email: null, actor_kind: "human",
-    actor_source: null, actor_session_id: null, actor_thread_id: null, actor_agent: null, actor_model: null, actor_effort: null, actor_client: null, actor_directory: null,
-    entity_type: "task", entity_id: "019abcdf-1234-7000-8000-123456abcde2",
-    action: "archive", changes: null,
+    id: "019abcdf-1234-7000-8000-123456abcde1",
+    created_at: 1,
+    actor_name: "Test",
+    actor_email: null,
+    actor_kind: "human",
+    actor_source: null,
+    actor_session_id: null,
+    actor_thread_id: null,
+    actor_agent: null,
+    actor_model: null,
+    actor_effort: null,
+    actor_client: null,
+    actor_directory: null,
+    entity_type: "task",
+    entity_id: "019abcdf-1234-7000-8000-123456abcde2",
+    action: "archive",
+    changes: null,
   };
-  const text = formatActivityList([{ event, displayId: "019abcdf", removedTasks: [],
-    navigation: { name: `${"A".repeat(100)}-1`, status: "deleted", distinguishesTaskId: true } }]);
+  const text = formatActivityList([
+    {
+      event,
+      displayId: "019abcdf",
+      removedTasks: [],
+      navigation: { name: `${"A".repeat(100)}-1`, status: "deleted", distinguishesTaskId: true },
+    },
+  ]);
   const [row, fullKey, taskId] = text.split("\n");
   const entityColumn = row!.indexOf("A".repeat(23));
   expect(entityColumn).toBeGreaterThan(0);
@@ -36,30 +54,59 @@ test("activity text keeps full task identities when a long reused key needs disa
 
 test("activity details keep explicit empty containers distinct from null changes", () => {
   const event: Activity = {
-    id: "019abcdf-1234-7000-8000-123456abcde1", created_at: 1,
-    actor_name: "Test", actor_email: null, actor_kind: "human",
-    actor_source: null, actor_session_id: null, actor_thread_id: null, actor_agent: null, actor_model: null, actor_effort: null, actor_client: null, actor_directory: null,
-    entity_type: "task", entity_id: "019abcdf-1234-7000-8000-123456abcde2",
-    action: "create", changes: { labels: [], column: {} },
+    id: "019abcdf-1234-7000-8000-123456abcde1",
+    created_at: 1,
+    actor_name: "Test",
+    actor_email: null,
+    actor_kind: "human",
+    actor_source: null,
+    actor_session_id: null,
+    actor_thread_id: null,
+    actor_agent: null,
+    actor_model: null,
+    actor_effort: null,
+    actor_client: null,
+    actor_directory: null,
+    entity_type: "task",
+    entity_id: "019abcdf-1234-7000-8000-123456abcde2",
+    action: "create",
+    changes: { labels: [], column: {} },
   };
-  const entry = { event, displayId: event.id, removedTasks: [],
-    navigation: { name: "APP-1", status: "current" as const } };
+  const entry = {
+    event,
+    displayId: event.id,
+    removedTasks: [],
+    navigation: { name: "APP-1", status: "current" as const },
+  };
   const text = formatActivityList([entry], { showsDetails: true });
   expect(text).toContain("labels:\n[]");
   expect(text).toContain("column:\n{}");
-  const withoutChanges = formatActivityList(
-    [{ ...entry, event: { ...event, changes: null } }], { showsDetails: true },
-  );
+  const withoutChanges = formatActivityList([{ ...entry, event: { ...event, changes: null } }], {
+    showsDetails: true,
+  });
   expect(withoutChanges.split("\n")[0]).toEndWith(" | create | -");
   expect(withoutChanges).toContain("Changes:\nnull");
 });
 
 test("task rows for a shared key mark only deleted tasks and keep every task ID", () => {
   const event: Activity = {
-    id: "019abcdf-1234-7000-8000-123456abcde1", created_at: 1,
-    actor_name: "Test", actor_email: null, actor_kind: "human",
-    actor_source: null, actor_session_id: null, actor_thread_id: null, actor_agent: null, actor_model: null, actor_effort: null, actor_client: null, actor_directory: null,
-    entity_type: "task", entity_id: "current-task", action: "edit", changes: null,
+    id: "019abcdf-1234-7000-8000-123456abcde1",
+    created_at: 1,
+    actor_name: "Test",
+    actor_email: null,
+    actor_kind: "human",
+    actor_source: null,
+    actor_session_id: null,
+    actor_thread_id: null,
+    actor_agent: null,
+    actor_model: null,
+    actor_effort: null,
+    actor_client: null,
+    actor_directory: null,
+    entity_type: "task",
+    entity_id: "current-task",
+    action: "edit",
+    changes: null,
   };
   const identities = [
     { id: "current-task", status: "current" as const },
@@ -69,7 +116,9 @@ test("task rows for a shared key mark only deleted tasks and keep every task ID"
   ];
   for (const identity of identities) {
     const entry = {
-      event: { ...event, entity_id: identity.id }, displayId: event.id, removedTasks: [],
+      event: { ...event, entity_id: identity.id },
+      displayId: event.id,
+      removedTasks: [],
       navigation: { name: "APP-1", status: identity.status, distinguishesTaskId: true },
     };
     const text = formatActivityList([entry]);
@@ -80,17 +129,32 @@ test("task rows for a shared key mark only deleted tasks and keep every task ID"
 
 test("project deletion keeps its project and removed-task identities visible", () => {
   const event: Activity = {
-    id: "019abcdf-1234-7000-8000-123456abcde1", created_at: 1,
-    actor_name: "Test", actor_email: null, actor_kind: "human",
-    actor_source: null, actor_session_id: null, actor_thread_id: null, actor_agent: null, actor_model: null, actor_effort: null, actor_client: null, actor_directory: null,
-    entity_type: "project", entity_id: "old-project", action: "delete",
+    id: "019abcdf-1234-7000-8000-123456abcde1",
+    created_at: 1,
+    actor_name: "Test",
+    actor_email: null,
+    actor_kind: "human",
+    actor_source: null,
+    actor_session_id: null,
+    actor_thread_id: null,
+    actor_agent: null,
+    actor_model: null,
+    actor_effort: null,
+    actor_client: null,
+    actor_directory: null,
+    entity_type: "project",
+    entity_id: "old-project",
+    action: "delete",
     changes: { key: "APP", tasks: [{ id: "old-task", key: "APP-1", title: "Old task" }] },
   };
-  const text = formatActivityList([{
-    event, displayId: event.id,
-    navigation: { name: "APP", status: "deleted" },
-    removedTasks: [{ id: "old-task", key: "APP-1", title: "Old task", status: "deleted" }],
-  }]);
+  const text = formatActivityList([
+    {
+      event,
+      displayId: event.id,
+      navigation: { name: "APP", status: "deleted" },
+      removedTasks: [{ id: "old-task", key: "APP-1", title: "Old task", status: "deleted" }],
+    },
+  ]);
   const [row, removedTask] = text.split("\n");
   expect(row).toContain(" | project APP [deleted] | ");
   expect(removedTask!.indexOf("removed APP-1 (old-task)")).toBe(row!.indexOf("project APP"));
@@ -98,18 +162,43 @@ test("project deletion keeps its project and removed-task identities visible", (
 
 test("long entity identities do not pad neighboring activity descriptions", () => {
   const event: Activity = {
-    id: "019abcdf-1234-7000-8000-123456abcde1", created_at: 1,
-    actor_name: "Test", actor_email: null, actor_kind: "human",
-    actor_source: null, actor_session_id: null, actor_thread_id: null, actor_agent: null, actor_model: null, actor_effort: null, actor_client: null, actor_directory: null,
-    entity_type: "task", entity_id: "task-id", action: "archive", changes: null,
+    id: "019abcdf-1234-7000-8000-123456abcde1",
+    created_at: 1,
+    actor_name: "Test",
+    actor_email: null,
+    actor_kind: "human",
+    actor_source: null,
+    actor_session_id: null,
+    actor_thread_id: null,
+    actor_agent: null,
+    actor_model: null,
+    actor_effort: null,
+    actor_client: null,
+    actor_directory: null,
+    entity_type: "task",
+    entity_id: "task-id",
+    action: "archive",
+    changes: null,
   };
-  const short = { event, displayId: "019abcdf", removedTasks: [],
-    navigation: { name: "APP-1", status: "archived" as const } };
+  const short = {
+    event,
+    displayId: "019abcdf",
+    removedTasks: [],
+    navigation: { name: "APP-1", status: "archived" as const },
+  };
   const longKey = "PB137E58A84AC41B5A704693239312DF2";
-  const outlier = { ...short, displayId: "019abcda",
-    event: { ...event, id: "019abcda-1234-7000-8000-123456abcde1", entity_type: "project" as const,
-      action: "delete" as const, changes: { key: longKey, name: "Active ordering tail" } },
-    navigation: { name: longKey, status: "deleted" as const } };
+  const outlier = {
+    ...short,
+    displayId: "019abcda",
+    event: {
+      ...event,
+      id: "019abcda-1234-7000-8000-123456abcde1",
+      entity_type: "project" as const,
+      action: "delete" as const,
+      changes: { key: longKey, name: "Active ordering tail" },
+    },
+    navigation: { name: longKey, status: "deleted" as const },
+  };
   const alone = formatActivityList([short]);
   const together = formatActivityList([short, outlier]);
   expect(together.split("\n")[0]).toBe(alone);
@@ -117,21 +206,39 @@ test("long entity identities do not pad neighboring activity descriptions", () =
   expect(alone).not.toContain("[archived]");
   expect(together).toContain(`Full project key: ${longKey}`);
   const contentColumn = alone.indexOf("APP-1");
-  expect(together.split("\n").find((line) => line.includes("Full project key:"))!.indexOf("Full project key:"))
-    .toBe(contentColumn);
+  expect(
+    together
+      .split("\n")
+      .find((line) => line.includes("Full project key:"))!
+      .indexOf("Full project key:"),
+  ).toBe(contentColumn);
   expect(together.split("\n")[1]).not.toContain(longKey);
 });
 
 test("activity entity previews use the 24-cell budget", () => {
   const name = `${"界".repeat(12)}z`;
   const event: Activity = {
-    id: "019abcdf-1234-7000-8000-123456abcde1", created_at: 1,
-    actor_name: "Test", actor_email: null, actor_kind: "human",
-    actor_source: null, actor_session_id: null, actor_thread_id: null, actor_agent: null, actor_model: null, actor_effort: null, actor_client: null, actor_directory: null,
-    entity_type: "label", entity_id: "label-id", action: "create", changes: null,
+    id: "019abcdf-1234-7000-8000-123456abcde1",
+    created_at: 1,
+    actor_name: "Test",
+    actor_email: null,
+    actor_kind: "human",
+    actor_source: null,
+    actor_session_id: null,
+    actor_thread_id: null,
+    actor_agent: null,
+    actor_model: null,
+    actor_effort: null,
+    actor_client: null,
+    actor_directory: null,
+    entity_type: "label",
+    entity_id: "label-id",
+    action: "create",
+    changes: null,
   };
-  const text = formatActivityList([{ event, displayId: "019abcdf", removedTasks: [],
-    navigation: { name, status: "current" } }]);
+  const text = formatActivityList([
+    { event, displayId: "019abcdf", removedTasks: [], navigation: { name, status: "current" } },
+  ]);
   expect(text).toContain(`${"界".repeat(11)}…`);
   expect(text).toContain(name);
 });

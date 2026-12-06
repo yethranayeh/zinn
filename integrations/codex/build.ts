@@ -96,7 +96,8 @@ export async function build(output = join(root, "dist")) {
     },
   });
   json(join(plugin, "hooks/hooks.json"), {
-    description: "Observe task references, supply execution identity and renew this chat's due Zinn claims.",
+    description:
+      "Observe task references, supply execution identity and renew this chat's due Zinn claims.",
     hooks: Object.fromEntries(
       EVENTS.map((event) => [
         event,

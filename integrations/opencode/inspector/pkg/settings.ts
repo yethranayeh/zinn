@@ -67,10 +67,7 @@ export function effectiveOptions(config: unknown, stored: StoredSettings): Inspe
 export function hasStoredSettings(stored: StoredSettings): boolean {
   return Object.keys(cleanStoredSettings(stored)).length > 0;
 }
-export function settingsOptions(
-  options: InspectorOptions,
-  overridden: boolean,
-): SettingChoice[] {
+export function settingsOptions(options: InspectorOptions, overridden: boolean): SettingChoice[] {
   const choices: SettingChoice[] = [
     {
       title: "Sidepanel rows",

@@ -7,7 +7,10 @@ import { join } from "node:path";
 import { z } from "zod";
 import { createCliReader, MINIMUM_CLI_VERSION, type CliResult } from "../shared/cli";
 
-export type InspectorCapabilities = Pick<Capabilities, "cli" | "manifestVersion" | "commands" | "views">;
+export type InspectorCapabilities = Pick<
+  Capabilities,
+  "cli" | "manifestVersion" | "commands" | "views"
+>;
 
 const viewItem = z.object({
   role: z.string(),
@@ -27,14 +30,18 @@ const viewsSchema = z.object({
   version: z.string(),
   taskDetail: z.object({ sections: z.array(viewSection) }),
   words: z.object({
-    relations: z.record(z.string(), z.union([
+    relations: z.record(
       z.string(),
-      z.object({ outgoing: z.string(), incoming: z.string() }),
-    ])),
+      z.union([z.string(), z.object({ outgoing: z.string(), incoming: z.string() })]),
+    ),
     priorities: z.record(z.string(), z.object({ word: z.string(), initial: z.string() })),
   }),
   glyphs: z.object({
-    claimHolder: z.object({ thisSession: claimMark, otherHolder: claimMark, unknownOwnership: claimMark }),
+    claimHolder: z.object({
+      thisSession: claimMark,
+      otherHolder: claimMark,
+      unknownOwnership: claimMark,
+    }),
   }),
 });
 
@@ -47,11 +54,17 @@ export function readTaskViews(result: CliResult<InspectorCapabilities>): CliResu
   }
   const views = result.value?.views;
   if (views === undefined || views === null) {
-    return { ok: false, error: `Update Zinn CLI to ${MINIMUM_CLI_VERSION} or newer with task views.` };
+    return {
+      ok: false,
+      error: `Update Zinn CLI to ${MINIMUM_CLI_VERSION} or newer with task views.`,
+    };
   }
   const version = /^([0-9]+)\.[0-9]+$/.exec(views.version);
   if (version && version[1] !== "1") {
-    return { ok: false, error: `Update the Zinn Codex plugin to read task views ${views.version}.` };
+    return {
+      ok: false,
+      error: `Update the Zinn Codex plugin to read task views ${views.version}.`,
+    };
   }
   const parsed = viewsSchema.safeParse(views);
   if (!version || !parsed.success) {
@@ -90,12 +103,18 @@ export function createCapabilitiesReader(
     if (release && result.ok && result.value?.cli?.version === version.value) {
       const { cli, manifestVersion, views, commands } = result.value;
       const taskEdit = Array.isArray(commands)
-        ? commands.filter((command) => Array.isArray(command?.path) && command.path.join(" ") === "task edit")
+        ? commands.filter(
+            (command) => Array.isArray(command?.path) && command.path.join(" ") === "task edit",
+          )
         : [];
       const temporary = join(cacheDirectory, `${randomUUID()}.tmp`);
       try {
         await mkdir(cacheDirectory, { recursive: true, mode: 0o700 });
-        await writeFile(temporary, JSON.stringify({ cli, manifestVersion, views, commands: taskEdit }), { mode: 0o600 });
+        await writeFile(
+          temporary,
+          JSON.stringify({ cli, manifestVersion, views, commands: taskEdit }),
+          { mode: 0o600 },
+        );
         await rename(temporary, cache);
       } catch {
         await rm(temporary, { force: true }).catch(() => undefined);

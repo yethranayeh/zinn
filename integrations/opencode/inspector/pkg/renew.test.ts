@@ -37,10 +37,7 @@ function toolTurn(idleID: string): Array<{
     {
       id: "a1",
       type: "assistant",
-      content: [
-        { type: "text" },
-        { type: "tool" },
-      ],
+      content: [{ type: "text" }, { type: "tool" }],
     },
     { id: idleID, type: "idle" },
   ];
@@ -191,9 +188,7 @@ test("a successful heartbeat records the local renewal time", async () => {
 for (const reason of ["claimed", "claim_limit", "not_claimed"] as const) {
   test(`a ${reason} refusal toasts once and stops the key`, async () => {
     const { ctx, toasts } = fakeContext();
-    const { calls, run } = fakeRunner([
-      { ok: false, error: "refused", code: "conflict", reason },
-    ]);
+    const { calls, run } = fakeRunner([{ ok: false, error: "refused", code: "conflict", reason }]);
     const localRenewals = new Map<string, number>();
     const stopped = new Set<string>();
     const input = {

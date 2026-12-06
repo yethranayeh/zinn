@@ -10,7 +10,11 @@ const packageNames = SOURCE_IDENTITY_MODULES.map((identity) => identity.name);
 const additionalPackage = "additional-client";
 const cases = [
   { name: "a clean source checkout", published: [], startedByScript: true },
-  ...packageNames.map((name) => ({ name: `published ${name} source`, published: [name], startedByScript: true })),
+  ...packageNames.map((name) => ({
+    name: `published ${name} source`,
+    published: [name],
+    startedByScript: true,
+  })),
   { name: "all published sources", published: packageNames, startedByScript: true },
   { name: "an additional published client", published: [additionalPackage], startedByScript: true },
   { name: "a run not started by bun run test", published: [], startedByScript: false },
@@ -22,17 +26,31 @@ test.each(cases)("test preload with $name", ({ published, startedByScript }) => 
   try {
     mkdirSync(join(directory, "scripts"));
     mkdirSync(join(directory, "temp"));
-    copyFileSync(join(REPOSITORY_DIRECTORY, "scripts/test-isolation.ts"), join(directory, "scripts/test-isolation.ts"));
+    copyFileSync(
+      join(REPOSITORY_DIRECTORY, "scripts/test-isolation.ts"),
+      join(directory, "scripts/test-isolation.ts"),
+    );
     for (const name of [...packageNames, additionalPackage]) {
       const sourceDirectory = join(directory, "packages", name, "src");
       const outputDirectory = join(directory, "packages", name, "dist", "src");
       mkdirSync(sourceDirectory, { recursive: true });
       mkdirSync(outputDirectory, { recursive: true });
-      writeFileSync(join(sourceDirectory, "release-identity.ts"), `export const RELEASE_MODE = "${published.includes(name) ? "published" : "source"}";\n`);
-      writeFileSync(join(outputDirectory, "release-identity.js"), 'export const RELEASE_MODE = "published";\n');
+      writeFileSync(
+        join(sourceDirectory, "release-identity.ts"),
+        `export const RELEASE_MODE = "${published.includes(name) ? "published" : "source"}";\n`,
+      );
+      writeFileSync(
+        join(outputDirectory, "release-identity.js"),
+        'export const RELEASE_MODE = "published";\n',
+      );
     }
-    writeFileSync(join(directory, "bunfig.toml"), '[test]\npreload = ["./scripts/test-isolation.ts"]\n');
-    writeFileSync(join(directory, "probe.test.ts"), `
+    writeFileSync(
+      join(directory, "bunfig.toml"),
+      '[test]\npreload = ["./scripts/test-isolation.ts"]\n',
+    );
+    writeFileSync(
+      join(directory, "probe.test.ts"),
+      `
       import { expect, test } from "bun:test";
       import { writeFileSync } from "node:fs";
       import { tmpdir } from "node:os";
@@ -55,15 +73,25 @@ test.each(cases)("test preload with $name", ({ published, startedByScript }) => 
         }
         writeFileSync("test-ran", process.env.ZINN_DIR!);
       });
-    `);
+    `,
+    );
 
     const result = Bun.spawnSync([process.execPath, "test", "./probe.test.ts"], {
       cwd: directory,
       env: {
-        ...process.env, TMPDIR: join(directory, "temp"), ZINN_DIR: join(directory, "inherited-store"),
-        HOME: directory, TZ: "Pacific/Honolulu", LANG: "tr_TR.UTF-8", LC_ALL: "tr_TR.UTF-8",
-        GIT_CONFIG_GLOBAL: join(directory, "foreign-gitconfig"), GIT_DIR: directory,
-        XDG_CONFIG_HOME: directory, NO_COLOR: "1", FORCE_COLOR: "1", AI_AGENT: "inherited-agent",
+        ...process.env,
+        TMPDIR: join(directory, "temp"),
+        ZINN_DIR: join(directory, "inherited-store"),
+        HOME: directory,
+        TZ: "Pacific/Honolulu",
+        LANG: "tr_TR.UTF-8",
+        LC_ALL: "tr_TR.UTF-8",
+        GIT_CONFIG_GLOBAL: join(directory, "foreign-gitconfig"),
+        GIT_DIR: directory,
+        XDG_CONFIG_HOME: directory,
+        NO_COLOR: "1",
+        FORCE_COLOR: "1",
+        AI_AGENT: "inherited-agent",
         ZINN_TEST_RUNNER: startedByScript ? "1" : undefined,
       },
     });
@@ -74,7 +102,9 @@ test.each(cases)("test preload with $name", ({ published, startedByScript }) => 
     } else {
       expect(result.exitCode).not.toBe(0);
       expect(existsSync(join(directory, "test-ran"))).toBe(false);
-      expect(result.stderr.toString()).toContain(startedByScript ? "release-identity.ts" : "bun run test");
+      expect(result.stderr.toString()).toContain(
+        startedByScript ? "release-identity.ts" : "bun run test",
+      );
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });

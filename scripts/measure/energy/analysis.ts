@@ -351,7 +351,12 @@ function summarize(
   return workloads;
 }
 
-function describe(values: readonly number[]): { median: number; min: number; max: number; spread: number } {
+function describe(values: readonly number[]): {
+  median: number;
+  min: number;
+  max: number;
+  spread: number;
+} {
   const middle = median(values);
   const min = Math.min(...values);
   const max = Math.max(...values);

@@ -65,7 +65,9 @@ export async function runProcessAsync(
     // Bun's own timeout only ends the direct child, so POSIX uses the group timer below.
     timeout: killsGroupOnTimeout ? undefined : options.timeoutMs,
   });
-  const timer = killsGroupOnTimeout ? setTimeout(() => killGroup(proc.pid), options.timeoutMs) : undefined;
+  const timer = killsGroupOnTimeout
+    ? setTimeout(() => killGroup(proc.pid), options.timeoutMs)
+    : undefined;
 
   try {
     const [, stdout, stderr] = await Promise.all([

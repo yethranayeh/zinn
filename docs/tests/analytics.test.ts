@@ -6,7 +6,7 @@ import {
   isWebsiteEvent,
   parseSiteEventData,
   resolveEvent,
-  websiteEvents
+  websiteEvents,
 } from "../src/scripts/site-events";
 
 test("the event guard accepts every named event and rejects other names", () => {
@@ -19,7 +19,12 @@ test("the event guard accepts every named event and rejects other names", () => 
 });
 
 test("the Tier B interaction events are in the named event list", () => {
-  for (const name of ["gallery-scene", "performance-flow", "performance-trace", "pricing-calculator"]) {
+  for (const name of [
+    "gallery-scene",
+    "performance-flow",
+    "performance-trace",
+    "pricing-calculator",
+  ]) {
     expect(websiteEvents).toContain(name);
     expect(isWebsiteEvent(name)).toBe(true);
   }
@@ -35,7 +40,7 @@ test("task counts map to the five fixed bucket labels at their boundaries", () =
     [999, "100-999"],
     [1000, "1000-9999"],
     [9999, "1000-9999"],
-    [10000, "10000+"]
+    [10000, "10000+"],
   ] as const;
   for (const [tasks, bucket] of boundaries) {
     expect(tasksBucket(tasks)).toBe(bucket);
@@ -47,7 +52,9 @@ test("a data-site-event-target attribute becomes a data key", () => {
 });
 
 test("a multiword key becomes camelCase", () => {
-  expect(parseSiteEventData([["data-site-event-download-size", "1234"]])).toEqual({ downloadSize: "1234" });
+  expect(parseSiteEventData([["data-site-event-download-size", "1234"]])).toEqual({
+    downloadSize: "1234",
+  });
 });
 
 test("the event name attribute is not a data key", () => {
@@ -76,11 +83,11 @@ test("each mapped host resolves to its event and fixed target", () => {
   expect(hostMapping("superlogical.com")).toEqual({ event: "outbound-click", target: "rex-docs" });
   expect(hostMapping("addons.mozilla.org")).toEqual({
     event: "outbound-click",
-    target: "mozilla-addons"
+    target: "mozilla-addons",
   });
   expect(hostMapping("raw.githubusercontent.com")).toEqual({
     event: "outbound-click",
-    target: "license"
+    target: "license",
   });
 });
 
@@ -94,13 +101,13 @@ const plainLink = {
   origin,
   hasDownload: false,
   explicitEvent: null,
-  explicitData: {}
+  explicitData: {},
 };
 
 test("an unknown external host uses the external target", () => {
   expect(resolveEvent({ ...plainLink, href: "https://example.com/page" })).toEqual({
     event: "outbound-click",
-    data: { target: "external" }
+    data: { target: "external" },
   });
 });
 
@@ -110,8 +117,8 @@ test("an explicit event wins over the host map and an explicit target wins over 
       ...plainLink,
       href: "https://addons.mozilla.org/foo",
       explicitEvent: "outbound-click",
-      explicitData: { target: "mozilla-addons-halftone" }
-    })
+      explicitData: { target: "mozilla-addons-halftone" },
+    }),
   ).toEqual({ event: "outbound-click", data: { target: "mozilla-addons-halftone" } });
 });
 
@@ -121,14 +128,14 @@ test("an explicit event without a link carries its own data", () => {
       ...plainLink,
       href: "",
       explicitEvent: "theme-download",
-      explicitData: { theme: "rex-dark" }
-    })
+      explicitData: { theme: "rex-dark" },
+    }),
   ).toEqual({ event: "theme-download", data: { theme: "rex-dark" } });
 });
 
 test("a plain external GitHub link fires github-click once", () => {
   expect(resolveEvent({ ...plainLink, href: "https://gist.github.com/user/1" })).toEqual({
-    event: "github-click"
+    event: "github-click",
   });
 });
 
@@ -137,8 +144,10 @@ test("same-origin, mailto, tel, download and ignore links do not fire", () => {
   expect(resolveEvent({ ...plainLink, href: "https://zinn.sh/docs" })).toBeNull();
   expect(resolveEvent({ ...plainLink, href: "mailto:hello@zinn.sh" })).toBeNull();
   expect(resolveEvent({ ...plainLink, href: "tel:+123" })).toBeNull();
-  expect(resolveEvent({ ...plainLink, href: "https://github.com/zinn", hasDownload: true })).toBeNull();
   expect(
-    resolveEvent({ ...plainLink, href: "https://github.com/zinn", explicitEvent: "ignore" })
+    resolveEvent({ ...plainLink, href: "https://github.com/zinn", hasDownload: true }),
+  ).toBeNull();
+  expect(
+    resolveEvent({ ...plainLink, href: "https://github.com/zinn", explicitEvent: "ignore" }),
   ).toBeNull();
 });

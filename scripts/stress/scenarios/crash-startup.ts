@@ -12,12 +12,31 @@
  */
 import type { Options, ScenarioResult } from "../harness.ts";
 
-import { existsSync, mkdirSync, copyFileSync, openSync, readSync, closeSync, readdirSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  copyFileSync,
+  openSync,
+  readSync,
+  closeSync,
+  readdirSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { openDatabase } from "../../../packages/core/src/sqlite/bun.ts";
 import { SqliteError } from "../../../packages/core/src/sqlite/database.ts";
-import { Child, CORE_WORKER, cliCommand, countBy, createResult, formatBytes, RunDirectory, runToCompletion, sleep } from "../harness.ts";
+import {
+  Child,
+  CORE_WORKER,
+  cliCommand,
+  countBy,
+  createResult,
+  formatBytes,
+  RunDirectory,
+  runToCompletion,
+  sleep,
+} from "../harness.ts";
 import { createRandom, deriveSeed } from "../random.ts";
 import { checkZinnInvariants, withDatabase, ZINN_TABLES } from "../zinn-checks.ts";
 
@@ -77,7 +96,10 @@ function describeInitLeftovers(zinnDirectory: string, imageDirectory: string) {
   try {
     return withDatabase(imagePath, (db) => {
       const tables = new Set(
-        db.query<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name),
+        db
+          .query<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")
+          .all()
+          .map((row) => row.name),
       );
       const present = ZINN_TABLES.filter((table) => tables.has(table)).length;
       const projects = tables.has("project")
@@ -90,16 +112,29 @@ function describeInitLeftovers(zinnDirectory: string, imageDirectory: string) {
   }
 }
 
-export async function runCrashInit(options: Options, run: RunDirectory, reproduce: string): Promise<ScenarioResult> {
+export async function runCrashInit(
+  options: Options,
+  run: RunDirectory,
+  reproduce: string,
+): Promise<ScenarioResult> {
   const result = createResult("crash-init");
   const random = createRandom(deriveSeed(options.seed, "crash-init"));
   const leftovers: Array<string> = [];
   const fail = (kind: string, detail: string, keptDirectory: string) => {
-    result.failures.push({ scenario: result.name, kind, detail: `${detail}\n    reproduce: ${reproduce}`, keptDirectory });
+    result.failures.push({
+      scenario: result.name,
+      kind,
+      detail: `${detail}\n    reproduce: ${reproduce}`,
+      keptDirectory,
+    });
   };
 
   const calibrationDirectory = run.create("crash-init-calibration");
-  const calibration = await runToCompletion(cliCommand(["project", "create", INIT_PROJECT_KEY, "--json"]), calibrationDirectory, CLI_TIMEOUT_MS);
+  const calibration = await runToCompletion(
+    cliCommand(["project", "create", INIT_PROJECT_KEY, "--json"]),
+    calibrationDirectory,
+    CLI_TIMEOUT_MS,
+  );
   run.remove(calibrationDirectory);
   if (calibration.exitCode !== 0) {
     fail("first command failed without a kill", calibration.stderr, calibrationDirectory);
@@ -107,7 +142,9 @@ export async function runCrashInit(options: Options, run: RunDirectory, reproduc
   }
   const windowStart = Math.round(calibration.durationMs * INIT_KILL_WINDOW_START);
   const windowEnd = Math.round(calibration.durationMs * KILL_WINDOW_MARGIN);
-  result.notes.push(`uncontested first command took ${Math.round(calibration.durationMs)} ms; kills spread over ${windowStart}-${windowEnd} ms`);
+  result.notes.push(
+    `uncontested first command took ${Math.round(calibration.durationMs)} ms; kills spread over ${windowStart}-${windowEnd} ms`,
+  );
 
   for (let iteration = 0; iteration < options.kills; iteration++) {
     run.checkDisk();
@@ -115,7 +152,11 @@ export async function runCrashInit(options: Options, run: RunDirectory, reproduc
     let keepDirectory = false;
 
     try {
-      const child = new Child(cliCommand(["project", "create", INIT_PROJECT_KEY, "--json"]), zinnDirectory, CLI_TIMEOUT_MS);
+      const child = new Child(
+        cliCommand(["project", "create", INIT_PROJECT_KEY, "--json"]),
+        zinnDirectory,
+        CLI_TIMEOUT_MS,
+      );
       await sleep(random.integer(windowStart, windowEnd));
       child.kill();
       await child.exited;
@@ -129,18 +170,34 @@ export async function runCrashInit(options: Options, run: RunDirectory, reproduc
       }
 
       // The next commands, as a user would run them after the interrupted one.
-      const retry = await runToCompletion(cliCommand(["project", "create", INIT_PROJECT_KEY, "--json"]), zinnDirectory, CLI_TIMEOUT_MS);
+      const retry = await runToCompletion(
+        cliCommand(["project", "create", INIT_PROJECT_KEY, "--json"]),
+        zinnDirectory,
+        CLI_TIMEOUT_MS,
+      );
       const retryAlreadyExists = retry.exitCode === 1 && retry.stderr.includes("already exists");
       if (retry.exitCode !== 0 && !retryAlreadyExists) {
         keepDirectory = true;
-        fail("command after an interrupted first command failed", `iteration ${iteration} (${leftover}): ${retry.stderr.trim()}`, zinnDirectory);
+        fail(
+          "command after an interrupted first command failed",
+          `iteration ${iteration} (${leftover}): ${retry.stderr.trim()}`,
+          zinnDirectory,
+        );
         continue;
       }
 
-      const created = await runToCompletion(cliCommand(["task", "create", INIT_PROJECT_KEY, "--title", "after crash", "--json"]), zinnDirectory, CLI_TIMEOUT_MS);
+      const created = await runToCompletion(
+        cliCommand(["task", "create", INIT_PROJECT_KEY, "--title", "after crash", "--json"]),
+        zinnDirectory,
+        CLI_TIMEOUT_MS,
+      );
       if (created.exitCode !== 0) {
         keepDirectory = true;
-        fail("task create after an interrupted first command failed", `iteration ${iteration} (${leftover}): ${created.stderr.trim()}`, zinnDirectory);
+        fail(
+          "task create after an interrupted first command failed",
+          `iteration ${iteration} (${leftover}): ${created.stderr.trim()}`,
+          zinnDirectory,
+        );
         continue;
       }
 
@@ -150,12 +207,18 @@ export async function runCrashInit(options: Options, run: RunDirectory, reproduc
       if (header == null || header.toString("latin1", 0, 16) !== SQLITE_HEADER) {
         problems.push("database header is not a SQLite header");
       } else if (header[WRITE_VERSION_OFFSET] !== WAL_WRITE_VERSION) {
-        problems.push(`database is not in WAL mode (write version ${header[WRITE_VERSION_OFFSET]})`);
+        problems.push(
+          `database is not in WAL mode (write version ${header[WRITE_VERSION_OFFSET]})`,
+        );
       }
 
       if (problems.length > 0) {
         keepDirectory = true;
-        fail("state after an interrupted first command", `iteration ${iteration} (${leftover}):\n    ${problems.join("\n    ")}`, zinnDirectory);
+        fail(
+          "state after an interrupted first command",
+          `iteration ${iteration} (${leftover}):\n    ${problems.join("\n    ")}`,
+          zinnDirectory,
+        );
       }
     } finally {
       if (!keepDirectory && !options.keep) {
@@ -164,7 +227,11 @@ export async function runCrashInit(options: Options, run: RunDirectory, reproduc
     }
   }
 
-  result.notes.push(`left behind by the kill: ${countBy(leftovers).map(([state, count]) => `${count}x ${state}`).join("; ")}`);
+  result.notes.push(
+    `left behind by the kill: ${countBy(leftovers)
+      .map(([state, count]) => `${count}x ${state}`)
+      .join("; ")}`,
+  );
   return result;
 }
 
@@ -184,7 +251,11 @@ function inspectBackups(backupDirectory: string, sourceTaskCount: number): Array
       if (name.endsWith(`${PARTIAL_BACKUP_SUFFIX}-journal`)) {
         return { name, size, state: "unfinished .partial-journal" };
       }
-      return { name, size, state: name.endsWith(PARTIAL_BACKUP_SUFFIX) ? "unfinished .partial" : "unexpected file" };
+      return {
+        name,
+        size,
+        state: name.endsWith(PARTIAL_BACKUP_SUFFIX) ? "unfinished .partial" : "unexpected file",
+      };
     }
 
     const header = size >= 100 ? readHeader(path) : null;
@@ -195,12 +266,24 @@ function inspectBackups(backupDirectory: string, sourceTaskCount: number): Array
     try {
       const db = openDatabase(path, { readonly: true });
       try {
-        const integrity = db.query<{ integrity_check: string }>("PRAGMA integrity_check").all().map((row) => row.integrity_check);
+        const integrity = db
+          .query<{ integrity_check: string }>("PRAGMA integrity_check")
+          .all()
+          .map((row) => row.integrity_check);
         if (integrity.length !== 1 || integrity[0] !== "ok") {
           return { name, size, state: `integrity_check failed: ${integrity[0]}` };
         }
-        const taskCount = db.query<{ count: number }>("SELECT COUNT(*) AS count FROM task").get()!.count;
-        return { name, size, state: taskCount === sourceTaskCount ? "complete" : `opens, but ${taskCount}/${sourceTaskCount} tasks` };
+        const taskCount = db
+          .query<{ count: number }>("SELECT COUNT(*) AS count FROM task")
+          .get()!.count;
+        return {
+          name,
+          size,
+          state:
+            taskCount === sourceTaskCount
+              ? "complete"
+              : `opens, but ${taskCount}/${sourceTaskCount} tasks`,
+        };
       } finally {
         db.close();
       }
@@ -210,7 +293,11 @@ function inspectBackups(backupDirectory: string, sourceTaskCount: number): Array
   });
 }
 
-export async function runCrashBackup(options: Options, run: RunDirectory, reproduce: string): Promise<ScenarioResult> {
+export async function runCrashBackup(
+  options: Options,
+  run: RunDirectory,
+  reproduce: string,
+): Promise<ScenarioResult> {
   const result = createResult("crash-backup");
   const random = createRandom(deriveSeed(options.seed, "crash-backup"));
   const zinnDirectory = run.create("crash-backup");
@@ -221,7 +308,12 @@ export async function runCrashBackup(options: Options, run: RunDirectory, reprod
   let keepDirectory = false;
   const fail = (kind: string, detail: string) => {
     keepDirectory = true;
-    result.failures.push({ scenario: result.name, kind, detail: `${detail}\n    reproduce: ${reproduce}`, keptDirectory: zinnDirectory });
+    result.failures.push({
+      scenario: result.name,
+      kind,
+      detail: `${detail}\n    reproduce: ${reproduce}`,
+      keptDirectory: zinnDirectory,
+    });
   };
   const clearBackups = () => {
     for (const name of existsSync(backupDirectory) ? readdirSync(backupDirectory) : []) {
@@ -231,7 +323,16 @@ export async function runCrashBackup(options: Options, run: RunDirectory, reprod
 
   try {
     const seeded = await runToCompletion(
-      ["bun", CORE_WORKER, "--mode", "seed", "--tasks", String(options.seedTasks), "--seed", String(deriveSeed(options.seed, "seed"))],
+      [
+        "bun",
+        CORE_WORKER,
+        "--mode",
+        "seed",
+        "--tasks",
+        String(options.seedTasks),
+        "--seed",
+        String(deriveSeed(options.seed, "seed")),
+      ],
       zinnDirectory,
       SEED_TIMEOUT_MS,
     );
@@ -240,11 +341,25 @@ export async function runCrashBackup(options: Options, run: RunDirectory, reprod
       return result;
     }
 
-    const sourceTaskCount = withDatabase(databasePath, (db) => db.query<{ count: number }>("SELECT COUNT(*) AS count FROM task").get()!.count);
-    const calibration = await runToCompletion(cliCommand(["backup", "--json"]), zinnDirectory, CLI_TIMEOUT_MS);
+    const sourceTaskCount = withDatabase(
+      databasePath,
+      (db) => db.query<{ count: number }>("SELECT COUNT(*) AS count FROM task").get()!.count,
+    );
+    const calibration = await runToCompletion(
+      cliCommand(["backup", "--json"]),
+      zinnDirectory,
+      CLI_TIMEOUT_MS,
+    );
     const calibrationFiles = inspectBackups(backupDirectory, sourceTaskCount);
-    if (calibration.exitCode !== 0 || calibrationFiles.length !== 1 || calibrationFiles[0]!.state !== "complete") {
-      fail("uncontested backup failed", `${calibration.stderr} ${JSON.stringify(calibrationFiles)}`);
+    if (
+      calibration.exitCode !== 0 ||
+      calibrationFiles.length !== 1 ||
+      calibrationFiles[0]!.state !== "complete"
+    ) {
+      fail(
+        "uncontested backup failed",
+        `${calibration.stderr} ${JSON.stringify(calibrationFiles)}`,
+      );
       return result;
     }
     const backupSize = calibrationFiles[0]!.size;
@@ -266,27 +381,43 @@ export async function runCrashBackup(options: Options, run: RunDirectory, reprod
       const files = inspectBackups(backupDirectory, sourceTaskCount);
       const leftover = files.length === 0 ? "nothing" : files.map((file) => file.state).join(" + ");
       leftovers.push(child.wasKilled ? leftover : `finished before the kill: ${leftover}`);
-      partialAtFinalName += files.filter((file) => file.name.endsWith(".sqlite") && file.state !== "complete").length;
+      partialAtFinalName += files.filter(
+        (file) => file.name.endsWith(".sqlite") && file.state !== "complete",
+      ).length;
 
       // The source must be untouched, and the next backup must work.
       const sourceProblems = withDatabase(databasePath, (db) => {
         const problems = checkZinnInvariants(db);
-        const taskCount = db.query<{ count: number }>("SELECT COUNT(*) AS count FROM task").get()!.count;
+        const taskCount = db
+          .query<{ count: number }>("SELECT COUNT(*) AS count FROM task")
+          .get()!.count;
         if (taskCount !== sourceTaskCount) {
           problems.push(`source holds ${taskCount} tasks, expected ${sourceTaskCount}`);
         }
         return problems;
       });
       if (sourceProblems.length > 0) {
-        fail("source damaged by an interrupted backup", `iteration ${iteration}: ${sourceProblems.join("; ")}`);
+        fail(
+          "source damaged by an interrupted backup",
+          `iteration ${iteration}: ${sourceProblems.join("; ")}`,
+        );
         break;
       }
 
       const before = new Set(files.map((file) => file.name));
-      const next = await runToCompletion(cliCommand(["backup", "--json"]), zinnDirectory, CLI_TIMEOUT_MS);
-      const nextFile = inspectBackups(backupDirectory, sourceTaskCount).find((file) => !before.has(file.name));
+      const next = await runToCompletion(
+        cliCommand(["backup", "--json"]),
+        zinnDirectory,
+        CLI_TIMEOUT_MS,
+      );
+      const nextFile = inspectBackups(backupDirectory, sourceTaskCount).find(
+        (file) => !before.has(file.name),
+      );
       if (next.exitCode !== 0 || nextFile?.state !== "complete") {
-        fail("backup after an interrupted backup failed", `iteration ${iteration}: exit ${next.exitCode} ${next.stderr.trim()} ${JSON.stringify(nextFile)}`);
+        fail(
+          "backup after an interrupted backup failed",
+          `iteration ${iteration}: exit ${next.exitCode} ${next.stderr.trim()} ${JSON.stringify(nextFile)}`,
+        );
         break;
       }
 
@@ -298,7 +429,11 @@ export async function runCrashBackup(options: Options, run: RunDirectory, reprod
     }
   }
 
-  result.notes.push(`left in backups/ by the kill: ${countBy(leftovers).map(([state, count]) => `${count}x ${state}`).join("; ")}`);
+  result.notes.push(
+    `left in backups/ by the kill: ${countBy(leftovers)
+      .map(([state, count]) => `${count}x ${state}`)
+      .join("; ")}`,
+  );
   if (partialAtFinalName > 0) {
     result.failures.push({
       scenario: result.name,

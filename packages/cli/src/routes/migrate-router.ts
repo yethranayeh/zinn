@@ -35,9 +35,9 @@ export const migrateCommand = {
           : `The database is already at schema version ${r.finalVersion}`,
       );
     } catch (error) {
-      if (
-        !(error instanceof MigrationRefusedError || error instanceof DatabaseChangeAppliedError)
-      ) {
+      if (!(
+        error instanceof MigrationRefusedError || error instanceof DatabaseChangeAppliedError
+      )) {
         diagnostic("The database is unchanged.");
       }
 

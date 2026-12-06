@@ -320,16 +320,14 @@ async function checkRuntime(
     env,
     expected: sourceContract,
   });
-  await checkCapabilityConsumer(
-    capabilities,
-    (args) =>
-      runCli(args, {
-        runtime: runtime.executable,
-        cliPath: join(installedCli, manifest.bin.zinn),
-        cwd: consumer,
-        timeoutMs: COMMAND_TIMEOUT_MS,
-        env: { ...env, ZINN_DIR: join(directory, "capability-consumer") },
-      }),
+  await checkCapabilityConsumer(capabilities, (args) =>
+    runCli(args, {
+      runtime: runtime.executable,
+      cliPath: join(installedCli, manifest.bin.zinn),
+      cwd: consumer,
+      timeoutMs: COMMAND_TIMEOUT_MS,
+      env: { ...env, ZINN_DIR: join(directory, "capability-consumer") },
+    }),
   );
   console.log(
     `${prefix} PASS CLI capabilities, source/build/installed contract, local schemas and manifest-driven consumer`,

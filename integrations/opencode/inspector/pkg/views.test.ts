@@ -3,7 +3,8 @@ import { expect, test } from "bun:test";
 import { views as cliViews } from "../../../../packages/cli/src/views.ts";
 import { FIRST_VIEWS_CLI_VERSION, parseViews, priorityWord, relationWord } from "./views.ts";
 
-const manifest = (views: unknown, version = "0.47.0") => JSON.stringify({ manifestVersion: 1, cli: { version }, views });
+const manifest = (views: unknown, version = "0.47.0") =>
+  JSON.stringify({ manifestVersion: 1, cli: { version }, views });
 
 function readyViews() {
   const state = parseViews(manifest(cliViews));

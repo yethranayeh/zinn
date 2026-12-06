@@ -12,7 +12,11 @@ test.each([null, "", " \n\t\r\u00a0 "])("an empty client chain %j has no tokens"
 });
 
 test("client parsing preserves token order, case, versions and repeated clients across whitespace", () => {
-  expect(parseClientChain("  zinn-cli/0.44.0\trex/0.9\nzinn-opencode:panel/0.3.0\u00a0Custom/2  rex/0.9 ")).toEqual([
+  expect(
+    parseClientChain(
+      "  zinn-cli/0.44.0\trex/0.9\nzinn-opencode:panel/0.3.0\u00a0Custom/2  rex/0.9 ",
+    ),
+  ).toEqual([
     { name: "zinn-cli", version: "0.44.0" },
     { name: "rex", version: "0.9" },
     { name: "zinn-opencode:panel", version: "0.3.0" },
@@ -55,7 +59,10 @@ test("client declarations preserve arbitrary strings and allow null or omission"
 
 test("actor declarations accept opaque text and null, trim edges, and reject blanks or nonstrings", () => {
   for (const field of declarationFields) {
-    expect(actorSchema.parse({ ...namedAgent, [field]: "  Custom/Value  " })).toHaveProperty(field, "Custom/Value");
+    expect(actorSchema.parse({ ...namedAgent, [field]: "  Custom/Value  " })).toHaveProperty(
+      field,
+      "Custom/Value",
+    );
     expect(actorSchema.parse({ ...namedAgent, [field]: "1" })).toHaveProperty(field, "1");
     expect(actorSchema.parse({ ...namedAgent, [field]: null })).toHaveProperty(field, null);
     expect(actorSchema.parse(namedAgent)).not.toHaveProperty(field);

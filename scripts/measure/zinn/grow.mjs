@@ -62,8 +62,7 @@ function text(length, seed) {
       const separator = built ? " " : "";
       if (remaining <= MAX_FINAL_WORD_LENGTH && BY_LENGTH.has(remaining)) {
         const candidates = BY_LENGTH.get(remaining);
-        const finished =
-          built + separator + candidates[Math.floor(random() * candidates.length)];
+        const finished = built + separator + candidates[Math.floor(random() * candidates.length)];
         if (finished.length === length) {
           return finished;
         }
@@ -82,7 +81,12 @@ export { text };
 
 const core = await import(pathToFileURL(coreIndexArg).href);
 const { configureDatabase, project, task, comment } = core;
-const actor = { name: "Alper Halil", email: "contact@aktasalper.com", kind: "human", source: "git-config" };
+const actor = {
+  name: "Alper Halil",
+  email: "contact@aktasalper.com",
+  kind: "human",
+  source: "git-config",
+};
 configureDatabase({
   client: "bench",
   version: "0.0.0",

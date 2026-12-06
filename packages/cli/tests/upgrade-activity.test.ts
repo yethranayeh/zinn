@@ -20,7 +20,10 @@ function createOlderDatabase(store: string) {
   const db = openDatabase(databasePath);
   try {
     seedBaseline(db);
-    upgradeSchema(db, MIGRATIONS.filter(({ version }) => version <= PREVIOUS_VERSION));
+    upgradeSchema(
+      db,
+      MIGRATIONS.filter(({ version }) => version <= PREVIOUS_VERSION),
+    );
   } finally {
     db.close();
   }
@@ -29,7 +32,11 @@ function createOlderDatabase(store: string) {
 
 function readDatabaseEvents(store: string) {
   return withTestDb(store, (db) =>
-    db.query<{ id: string; action: string }, []>("SELECT id, action FROM activity WHERE entity_type = 'database'").all(),
+    db
+      .query<{ id: string; action: string }, []>(
+        "SELECT id, action FROM activity WHERE entity_type = 'database'",
+      )
+      .all(),
   );
 }
 
@@ -68,17 +75,39 @@ test("ZINN-662: an automatic upgrade records one event that unscoped and action 
     const upgrades = await listActivity(store, ["--action", "upgrade"]);
     expect(upgrades).toEqual([expectedUpgradeEvent(store)]);
     const event = upgrades[0]!;
-    expect((await listActivity(store)).filter((item) => item.entity_type === "database")).toEqual([event]);
-    expect((await listActivity(store, ["--project", "APP"])).some((item) => item.entity_type === "database")).toBe(false);
-    expect((await listActivity(store, ["--task", "APP-1"])).some((item) => item.entity_type === "database")).toBe(false);
+    expect((await listActivity(store)).filter((item) => item.entity_type === "database")).toEqual([
+      event,
+    ]);
+    expect(
+      (await listActivity(store, ["--project", "APP"])).some(
+        (item) => item.entity_type === "database",
+      ),
+    ).toBe(false);
+    expect(
+      (await listActivity(store, ["--task", "APP-1"])).some(
+        (item) => item.entity_type === "database",
+      ),
+    ).toBe(false);
 
     const text = await runZinn(["activity", "list", "--action", "upgrade"], store);
     expect(text.code, text.stderr).toBe(0);
-    expect(text.stdout).toMatch(new RegExp(`database[\\s|]+upgraded[\\s|]+schema ${PREVIOUS_VERSION} to ${CURRENT_VERSION}\\n`));
+    expect(text.stdout).toMatch(
+      new RegExp(
+        `database[\\s|]+upgraded[\\s|]+schema ${PREVIOUS_VERSION} to ${CURRENT_VERSION}\\n`,
+      ),
+    );
 
     const view = await runZinn(["activity", "view", String(event.id)], store);
     expect(view.code, view.stderr).toBe(0);
-    for (const fact of ["previous_version", "version", "zinn_version", packageJson.version, "backup", backupFiles(store)[0]!, "upgrade-agent"]) {
+    for (const fact of [
+      "previous_version",
+      "version",
+      "zinn_version",
+      packageJson.version,
+      "backup",
+      backupFiles(store)[0]!,
+      "upgrade-agent",
+    ]) {
       expect(view.stdout).toContain(fact);
     }
   });
@@ -93,7 +122,9 @@ test("ZINN-662: zinn migrate records one event, and a second run on the current 
 
     expect(migrated.code, migrated.stderr).toBe(0);
     expect(again.code, again.stderr).toBe(0);
-    expect(await listActivity(store, ["--action", "upgrade"])).toEqual([expectedUpgradeEvent(store)]);
+    expect(await listActivity(store, ["--action", "upgrade"])).toEqual([
+      expectedUpgradeEvent(store),
+    ]);
   });
 });
 
@@ -119,15 +150,23 @@ test("ZINN-662: configured hooks do not receive the upgrade event of the write t
   await withIsolatedZinnDir(async (store) => {
     createOlderDatabase(store);
     const received = join(store, "received");
-    writeFileSync(join(store, "settings.json"), JSON.stringify({ hooks: { record: { command: `cat >> '${received}'` } } }));
+    writeFileSync(
+      join(store, "settings.json"),
+      JSON.stringify({ hooks: { record: { command: `cat >> '${received}'` } } }),
+    );
 
     const created = await runZinnAs(["project", "create", "NEW"], store, UPGRADER);
 
     expect(created.code, created.stderr).toBe(0);
     expect(readDatabaseEvents(store)).toHaveLength(1);
     const records = existsSync(received)
-      ? readFileSync(received, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line))
+      ? readFileSync(received, "utf8")
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => JSON.parse(line))
       : [];
-    expect(records.map(({ entity_type, action }) => ({ entity_type, action }))).toEqual([{ entity_type: "project", action: "create" }]);
+    expect(records.map(({ entity_type, action }) => ({ entity_type, action }))).toEqual([
+      { entity_type: "project", action: "create" },
+    ]);
   });
 });

@@ -18,8 +18,9 @@ test("visual previews preserve complete graphemes within the cell budget", () =>
     expect(preview).toBe(expected);
     expect(displayWidth(preview)).toBeLessThanOrEqual(maxLength);
   }
-  expect(formatDescriptionPreview("x".repeat(22) + "😀z", { maxLength: 24 }))
-    .toBe("x".repeat(22) + "…");
+  expect(formatDescriptionPreview("x".repeat(22) + "😀z", { maxLength: 24 })).toBe(
+    "x".repeat(22) + "…",
+  );
 });
 
 test("first-line previews mark omitted lines and preserve normalized whitespace", () => {

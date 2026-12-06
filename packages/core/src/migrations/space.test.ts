@@ -125,7 +125,11 @@ test("measurements match the database, with separators counted from comment rows
         .map((suffix) => structureBytes(db, `task_search_${suffix}`))
         .reduce((total, bytes) => total + bytes, 0),
     );
-    expect(measured.walBytes).toBe(statSync(`${db.query<{ file: string }>("SELECT file FROM pragma_database_list").get()!.file}-wal`).size);
+    expect(measured.walBytes).toBe(
+      statSync(
+        `${db.query<{ file: string }>("SELECT file FROM pragma_database_list").get()!.file}-wal`,
+      ).size,
+    );
     expect(measured.shmBytes).toBeGreaterThan(0);
     expect(measured.rebuildsTables).toBe(true);
     expect(measured.regeneratesSearch).toBe(true);
@@ -178,26 +182,42 @@ const space = (availableBytes: number, device: number): FreeSpace => ({
 
 test("each filesystem is checked on its own and shared ones combine their allowances", () => {
   const separate = { "/db": space(1024, 1), "/backup": space(512, 2), "/tmp": space(512, 3) };
-  expect(() => assertFreeSpace(PATHS, REQUIRED, (path) => separate[path as keyof typeof separate]!)).not.toThrow();
+  expect(() =>
+    assertFreeSpace(PATHS, REQUIRED, (path) => separate[path as keyof typeof separate]!),
+  ).not.toThrow();
 
   // Backup and temporary share a device: 800 rounds up to 1024, more than the 512 available.
   const shared = { "/db": space(1024, 1), "/backup": space(512, 2), "/tmp": space(512, 2) };
-  expect(() => assertFreeSpace(PATHS, REQUIRED, (path) => shared[path as keyof typeof shared]!)).toThrow(
-    expect.objectContaining({ kind: "storage", facts: expect.objectContaining({ reason: "disk_full" }), message: expect.stringMatching(/(?=.*\/backup)(?=.*\/tmp)(?=.*\b1024\b)(?=.*\b512\b)/s) }),
+  expect(() =>
+    assertFreeSpace(PATHS, REQUIRED, (path) => shared[path as keyof typeof shared]!),
+  ).toThrow(
+    expect.objectContaining({
+      kind: "storage",
+      facts: expect.objectContaining({ reason: "disk_full" }),
+      message: expect.stringMatching(/(?=.*\/backup)(?=.*\/tmp)(?=.*\b1024\b)(?=.*\b512\b)/s),
+    }),
   );
 });
 
 test("insufficient space names the path, the required and the available bytes", () => {
   const read = (path: string) => (path === "/db" ? space(1000, 1) : space(10000, 2));
   expect(() => assertFreeSpace(PATHS, REQUIRED, read)).toThrow(
-    expect.objectContaining({ kind: "storage", facts: expect.objectContaining({ reason: "disk_full", path: "/db" }), message: expect.stringMatching(/(?=.*\b1024\b)(?=.*\b1000\b)/s) }),
+    expect.objectContaining({
+      kind: "storage",
+      facts: expect.objectContaining({ reason: "disk_full", path: "/db" }),
+      message: expect.stringMatching(/(?=.*\b1024\b)(?=.*\b1000\b)/s),
+    }),
   );
 });
 
 test("unknown free space names the path and the required bytes", () => {
   const read = (path: string) => (path === "/backup" ? null : space(10000, 1));
   expect(() => assertFreeSpace(PATHS, REQUIRED, read)).toThrow(
-    expect.objectContaining({ kind: "storage", facts: expect.objectContaining({ path: "/backup" }), message: expect.stringContaining("500") }),
+    expect.objectContaining({
+      kind: "storage",
+      facts: expect.objectContaining({ path: "/backup" }),
+      message: expect.stringContaining("500"),
+    }),
   );
 });
 
@@ -211,7 +231,11 @@ test("work that saves no backup reads no backup directory", () => {
 
   // 1000 + 300 rounds up to 1536.
   expect(() => assertFreeSpace(withoutBackup, { ...REQUIRED, backup: 0 }, read)).toThrow(
-    expect.objectContaining({ kind: "storage", facts: expect.objectContaining({ reason: "disk_full" }), message: expect.stringMatching(/(?=.*\/db)(?=.*\/tmp)(?=.*\b1536\b)(?=.*\b512\b)/s) }),
+    expect.objectContaining({
+      kind: "storage",
+      facts: expect.objectContaining({ reason: "disk_full" }),
+      message: expect.stringMatching(/(?=.*\/db)(?=.*\/tmp)(?=.*\b1536\b)(?=.*\b512\b)/s),
+    }),
   );
   expect(readPaths).toEqual(["/db", "/tmp"]);
 });

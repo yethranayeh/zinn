@@ -1,4 +1,4 @@
 {
-	"extends": "../../tsconfig.json",
-	"compilerOptions": { "lib": ["ESNext", "DOM", "DOM.Iterable"] }
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "lib": ["ESNext", "DOM", "DOM.Iterable"] }
 }

@@ -390,8 +390,7 @@ export async function runSession(options: SessionOptions): Promise<SessionOutcom
             log,
             status,
             now,
-            extraEnv:
-              sampler === undefined ? undefined : { [SESSION_SAMPLES_ENV]: samplesPath },
+            extraEnv: sampler === undefined ? undefined : { [SESSION_SAMPLES_ENV]: samplesPath },
             onProcess: (handle) => {
               currentJob = handle;
             },
@@ -809,18 +808,16 @@ function buildState(options: SessionOptions, changes: readonly PlannedChange[]):
     version: 1,
     sessionId: options.sessionId,
     createdAt: options.startedAt.toISOString(),
-    changes: changes.map(
-      (change): RestoreEntry => ({
-        id: change.id,
-        kind: change.kind,
-        label: change.label,
-        priorState: change.priorState,
-        undo: change.undo,
-        undoCommand: change.undoCommand,
-        applied: change.applied,
-        appliedExitCode: change.appliedExitCode,
-      }),
-    ),
+    changes: changes.map((change): RestoreEntry => ({
+      id: change.id,
+      kind: change.kind,
+      label: change.label,
+      priorState: change.priorState,
+      undo: change.undo,
+      undoCommand: change.undoCommand,
+      applied: change.applied,
+      appliedExitCode: change.appliedExitCode,
+    })),
   };
 }
 

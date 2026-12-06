@@ -59,7 +59,11 @@ export function formatProjectDetail(
 
   if (presentedProject.description != null) {
     sections.push(
-      formatSection("Description", replaceControlCharacters(presentedProject.description), terminal),
+      formatSection(
+        "Description",
+        replaceControlCharacters(presentedProject.description),
+        terminal,
+      ),
     );
   }
 

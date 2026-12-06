@@ -15,10 +15,12 @@ test("task comments can be created, listed, edited, viewed, and deleted", async 
     expect(first.stdout).toBe("NOTE-1#1 | First comment\n");
 
     const second = JSON.parse(
-      (await runZinn(
-        ["task", "comment", "create", "note-1", "--text", "Second comment", "--json"],
-        testDir,
-      )).stdout,
+      (
+        await runZinn(
+          ["task", "comment", "create", "note-1", "--text", "Second comment", "--json"],
+          testDir,
+        )
+      ).stdout,
     );
     expect(second).toEqual({
       id: expect.any(String),
@@ -32,28 +34,24 @@ test("task comments can be created, listed, edited, viewed, and deleted", async 
     expect(second.updated_at).toBe(second.created_at);
 
     withTestDb(testDir, (db) => {
-      db.run("UPDATE comment SET created_at = ? WHERE number = 1", [
-        Date.UTC(2026, 8, 24, 9, 5),
-      ]);
-      db.run("UPDATE comment SET created_at = ? WHERE number = 2", [
-        Date.UTC(2026, 8, 25, 17, 42),
-      ]);
+      db.run("UPDATE comment SET created_at = ? WHERE number = 1", [Date.UTC(2026, 8, 24, 9, 5)]);
+      db.run("UPDATE comment SET created_at = ? WHERE number = 2", [Date.UTC(2026, 8, 25, 17, 42)]);
     });
 
     expect(
-      (await runZinn(["task", "comment", "list", "NOTE-1"], testDir, {
-        TZ: "Europe/Berlin",
-      })).stdout,
+      (
+        await runZinn(["task", "comment", "list", "NOTE-1"], testDir, {
+          TZ: "Europe/Berlin",
+        })
+      ).stdout,
     ).toBe(
       "NOTE-1#1 | 2026-09-24 11:05 +02:00 | First comment\n" +
         "NOTE-1#2 | 2026-09-25 19:42 +02:00 | Second comment\n",
     );
 
     expect(
-      (await runZinn(
-        ["task", "comment", "edit", second.key, "--text", "Edited second"],
-        testDir,
-      )).stdout,
+      (await runZinn(["task", "comment", "edit", second.key, "--text", "Edited second"], testDir))
+        .stdout,
     ).toBe("NOTE-1#2 | Edited second\n");
 
     const viewed = await runZinn(["task", "view", "NOTE-1"], testDir, {
@@ -83,21 +81,25 @@ test("task comments can be created, listed, edited, viewed, and deleted", async 
     ).toBe("NOTE-1#3 | Third comment\n");
 
     expect(
-      (await runZinn(["task", "comment", "create", "NOTE-1", "--text", "Line one\nLine two"], testDir))
-        .stdout,
+      (
+        await runZinn(
+          ["task", "comment", "create", "NOTE-1", "--text", "Line one\nLine two"],
+          testDir,
+        )
+      ).stdout,
     ).toBe("NOTE-1#4 | Line one…\n");
 
     withTestDb(testDir, (db) => {
-      db.run("UPDATE comment SET created_at = ? WHERE number = 4", [
-        Date.UTC(2026, 8, 25, 18, 7),
-      ]);
+      db.run("UPDATE comment SET created_at = ? WHERE number = 4", [Date.UTC(2026, 8, 25, 18, 7)]);
     });
 
     const multilinePrefix = "NOTE-1#4 | 2026-09-25 20:07 +02:00 | ";
     expect(
-      (await runZinn(["task", "comment", "list", "NOTE-1"], testDir, {
-        TZ: "Europe/Berlin",
-      })).stdout,
+      (
+        await runZinn(["task", "comment", "list", "NOTE-1"], testDir, {
+          TZ: "Europe/Berlin",
+        })
+      ).stdout,
     ).toContain(`${multilinePrefix}Line one\n${" ".repeat(multilinePrefix.length)}Line two\n`);
   });
 });
@@ -158,7 +160,12 @@ test("comment create and edit cap human echoes while reads and JSON retain the f
       const { changed, ...comment } = JSON.parse(editedJson.stdout);
       expect(changed).toBe(true);
       expect(comment).toEqual({
-        id: expect.any(String), task_id: expect.any(String), key, text: storedText, created_at: expect.any(Number), updated_at: expect.any(Number),
+        id: expect.any(String),
+        task_id: expect.any(String),
+        key,
+        text: storedText,
+        created_at: expect.any(Number),
+        updated_at: expect.any(Number),
       });
       const viewed = await run("task", "comment", "view", key, "--json");
       expect(viewed.code).toBe(0);
@@ -186,18 +193,23 @@ test("task comment view reads only the requested current comment, including on a
     const run = (...args: Array<string>) => runZinn(args, directory);
     expect((await run("project", "create", "NOTE")).code).toBe(0);
     expect((await run("task", "create", "NOTE", "--title", "Commented task")).code).toBe(0);
-    expect((await run("task", "comment", "create", "NOTE-1", "--text", "Sibling comment")).code).toBe(0);
-    expect((await run("task", "comment", "create", "NOTE-1", "--text", "Original text")).code).toBe(0);
+    expect(
+      (await run("task", "comment", "create", "NOTE-1", "--text", "Sibling comment")).code,
+    ).toBe(0);
+    expect((await run("task", "comment", "create", "NOTE-1", "--text", "Original text")).code).toBe(
+      0,
+    );
     const text = "  Current first line\n\tSecond line\n" + "Full comment text. ".repeat(40) + "\n";
     const edited = await run("task", "comment", "edit", "NOTE-1#2", "--text", text, "--json");
     expect(edited.code).toBe(0);
     const { changed, ...expected } = JSON.parse(edited.stdout);
     expect(changed).toBe(true);
-    const snapshot = () => withTestDb(directory, (db) => ({
-      comments: db.query("SELECT * FROM comment ORDER BY id").all(),
-      tasks: db.query("SELECT * FROM task ORDER BY id").all(),
-      activity: db.query("SELECT * FROM activity ORDER BY id").all(),
-    }));
+    const snapshot = () =>
+      withTestDb(directory, (db) => ({
+        comments: db.query("SELECT * FROM comment ORDER BY id").all(),
+        tasks: db.query("SELECT * FROM task ORDER BY id").all(),
+        activity: db.query("SELECT * FROM activity ORDER BY id").all(),
+      }));
 
     for (const archived of [false, true]) {
       if (archived) {
@@ -219,7 +231,12 @@ test("task comment view reads only the requested current comment, including on a
       expect(viewedJson.stderr).toBe("");
       const data = JSON.parse(viewedJson.stdout);
       expect(data).toEqual({
-        id: expected.id, task_id: expected.task_id, key: "NOTE-1#2", text, created_at: expected.created_at, updated_at: expected.updated_at,
+        id: expected.id,
+        task_id: expected.task_id,
+        key: "NOTE-1#2",
+        text,
+        created_at: expected.created_at,
+        updated_at: expected.updated_at,
       });
       expect(snapshot()).toEqual(before);
     }
@@ -231,7 +248,9 @@ test("task comment view rejects malformed, missing and deleted comments with str
     const run = (...args: Array<string>) => runZinn(args, directory);
     expect((await run("project", "create", "NOTE")).code).toBe(0);
     expect((await run("task", "create", "NOTE", "--title", "Commented task")).code).toBe(0);
-    expect((await run("task", "comment", "create", "NOTE-1", "--text", "Deleted text")).code).toBe(0);
+    expect((await run("task", "comment", "create", "NOTE-1", "--text", "Deleted text")).code).toBe(
+      0,
+    );
     expect((await run("task", "comment", "delete", "NOTE-1#1", "--yes")).code).toBe(0);
 
     const cases = [
@@ -248,7 +267,10 @@ test("task comment view rejects malformed, missing and deleted comments with str
         expect(result.stdout).toBe("");
         expect(result.stderr).not.toBe("");
         if (json) {
-          expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code, details });
+          expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+            code,
+            details,
+          });
         }
       }
     }
@@ -280,7 +302,9 @@ test("comment lists pad the key so #1 lines up with #10 and keep continuation li
     const timestamp = "2026-09-25 20:07 +02:00";
     // Later lines start under the text of the first line, after the padded key.
     const textIndent = " ".repeat(`PAD-1#10 | ${timestamp} | `.length);
-    const listed = (await runZinn(["task", "comment", "list", "PAD-1"], testDir, { TZ: "Europe/Berlin" })).stdout;
+    const listed = (
+      await runZinn(["task", "comment", "list", "PAD-1"], testDir, { TZ: "Europe/Berlin" })
+    ).stdout;
     expect(listed).toBe(
       [
         `PAD-1#1  | ${timestamp} | Comment 1`,
@@ -299,7 +323,8 @@ test("comment lists pad the key so #1 lines up with #10 and keep continuation li
       ].join("\n"),
     );
 
-    const viewed = (await runZinn(["task", "view", "PAD-1"], testDir, { TZ: "Europe/Berlin" })).stdout;
+    const viewed = (await runZinn(["task", "view", "PAD-1"], testDir, { TZ: "Europe/Berlin" }))
+      .stdout;
     expect(viewed).toContain(`\n\nComments:\n${listed}`);
   });
 });
@@ -310,13 +335,31 @@ test("task comment commands validate their inputs without partial writes", async
     await runZinn(["task", "create", "NOTE", "--title", "Commented task"], testDir);
 
     const cases = [
-      [["task", "comment", "create", "NOTE-1"], { code: "invalid_input", details: { argument: "--text" } }],
-      [["task", "comment", "create", "NOTE-1", "--text", "   "], { code: "invalid_input", details: { field: ["text"] } }],
-      [["task", "comment", "create", "NOTE-1", "--text", "one", "--text", "two"], { code: "invalid_input", details: { argument: "--text" } }],
+      [
+        ["task", "comment", "create", "NOTE-1"],
+        { code: "invalid_input", details: { argument: "--text" } },
+      ],
+      [
+        ["task", "comment", "create", "NOTE-1", "--text", "   "],
+        { code: "invalid_input", details: { field: ["text"] } },
+      ],
+      [
+        ["task", "comment", "create", "NOTE-1", "--text", "one", "--text", "two"],
+        { code: "invalid_input", details: { argument: "--text" } },
+      ],
       [["task", "comment", "list"], { code: "invalid_input", details: { argument: "task-key" } }],
-      [["task", "comment", "edit", "NOTE-1#1"], { code: "invalid_input", details: { argument: "--text" } }],
-      [["task", "comment", "edit", "019dbfc3-f513-7000-8000-000000000000", "--text", "No"], { code: "invalid_input", details: { field: ["commentKey"] } }],
-      [["task", "comment", "delete"], { code: "invalid_input", details: { argument: "comment-key" } }],
+      [
+        ["task", "comment", "edit", "NOTE-1#1"],
+        { code: "invalid_input", details: { argument: "--text" } },
+      ],
+      [
+        ["task", "comment", "edit", "019dbfc3-f513-7000-8000-000000000000", "--text", "No"],
+        { code: "invalid_input", details: { field: ["commentKey"] } },
+      ],
+      [
+        ["task", "comment", "delete"],
+        { code: "invalid_input", details: { argument: "comment-key" } },
+      ],
     ] as const;
     for (const [args, expected] of cases) {
       const result = await runZinn([...args, "--json"], testDir);

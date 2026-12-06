@@ -6,7 +6,10 @@ import { CLI_PATH, runProcessAsync, withIsolatedZinnDir, withTestDb } from "../t
 
 // ? Runs the bin from cwd with ZINN_DIR unset and a temporary HOME inside testDir, so the settings files choose the store.
 async function runZinnFrom(args: Array<string>, testDir: string, cwd: string) {
-  const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: join(testDir, "home") };
+  const env: Record<string, string | undefined> = {
+    ...TEST_ENVIRONMENT,
+    HOME: join(testDir, "home"),
+  };
   delete env.ZINN_DIR;
   return runProcessAsync([process.execPath, CLI_PATH, ...args], { cwd, env });
 }
@@ -23,14 +26,21 @@ function repositoryWithSettings(testDir: string, content: string) {
 
 test("storage.directory in zinn.local.json chooses the store, from any folder of the repository", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const repository = repositoryWithSettings(dir, JSON.stringify({ storage: { directory: "../store" } }));
+    const repository = repositoryWithSettings(
+      dir,
+      JSON.stringify({ storage: { directory: "../store" } }),
+    );
     mkdirSync(join(dir, "store"));
     const nested = join(repository, "src");
     mkdirSync(nested);
 
     expect((await runZinnFrom(["project", "create", "SET"], dir, repository)).code).toBe(0);
-    expect((await runZinnFrom(["project", "list", "--json"], dir, nested)).stdout).toContain('"key": "SET"');
-    expect(withTestDb(join(dir, "store"), (db) => db.query("SELECT key FROM project").all())).toEqual([{ key: "SET" }]);
+    expect((await runZinnFrom(["project", "list", "--json"], dir, nested)).stdout).toContain(
+      '"key": "SET"',
+    );
+    expect(
+      withTestDb(join(dir, "store"), (db) => db.query("SELECT key FROM project").all()),
+    ).toEqual([{ key: "SET" }]);
     expect(existsSync(join(dir, "home", ".zinn"))).toBe(false);
   });
 });

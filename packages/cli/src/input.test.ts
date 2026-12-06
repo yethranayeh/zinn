@@ -37,8 +37,9 @@ test("every runnable route declares its inputs, effects, confirmation and genera
         const references =
           constraint.kind === "requires"
             ? [constraint.input, constraint.requires]
-            : constraint.kind === "requiresAny" ? [constraint.input, ...constraint.members]
-            : constraint.members;
+            : constraint.kind === "requiresAny"
+              ? [constraint.input, ...constraint.members]
+              : constraint.members;
         for (const reference of references) {
           expect(inputs.has(reference), `${command.command}: ${reference}`).toBe(true);
         }
@@ -81,13 +82,17 @@ test("activity list usage excludes --limit from --follow and lets either take --
   expect(forms[0]).toContain("[--follow|--limit <n>] [--starting-after <id>]");
 
   const followingWithLimit = getOptionInputs({ follow: true, limit: "1" });
-  expect(input.constraints.some((constraint) => violatesConstraint(constraint, followingWithLimit))).toBe(true);
+  expect(
+    input.constraints.some((constraint) => violatesConstraint(constraint, followingWithLimit)),
+  ).toBe(true);
   // ZINN-679
   for (const supplied of [
     getOptionInputs({ limit: "1", "starting-after": "value" }),
     getOptionInputs({ follow: true, "starting-after": "value" }),
   ]) {
-    expect(input.constraints.some((constraint) => violatesConstraint(constraint, supplied))).toBe(false);
+    expect(input.constraints.some((constraint) => violatesConstraint(constraint, supplied))).toBe(
+      false,
+    );
   }
 });
 
@@ -133,9 +138,12 @@ test("every positional form rejects missing and excess words before storage acce
           scenarios.push([...words, "excess"]);
         }
         for (const positionals of scenarios) {
-          const result = await runCli([...command.command.split(" "), "--json", "--", ...positionals], {
-            env,
-          });
+          const result = await runCli(
+            [...command.command.split(" "), "--json", "--", ...positionals],
+            {
+              env,
+            },
+          );
           expect(result.code, `${command.command}: ${form.id}`).toBe(1);
           expect(result.stdout).toBe("");
           expect(JSON.parse(result.stderr).error.code).toBe("invalid_input");
@@ -158,12 +166,18 @@ test("structural presence retains empty text and treats false flags as absent", 
   expect(violatesConstraint(all, getOptionInputs({ all: false }))).toBe(false);
   expect(violatesConstraint(all, getOptionInputs({ all: true }))).toBe(true);
   expect(violatesConstraint(all, getOptionInputs({ all: true, replacing: "" }))).toBe(false);
-  const deleted = routes.activity.list.input.constraints.find(constraint => constraint.kind === "requiresAny")!;
+  const deleted = routes.activity.list.input.constraints.find(
+    (constraint) => constraint.kind === "requiresAny",
+  )!;
   expect(violatesConstraint(deleted, getOptionInputs({}))).toBe(false);
   expect(violatesConstraint(deleted, getOptionInputs({ "show-deleted": true }))).toBe(true);
-  expect(violatesConstraint(deleted, getOptionInputs({ "show-deleted": true, "project-id": "id" }))).toBe(true);
+  expect(
+    violatesConstraint(deleted, getOptionInputs({ "show-deleted": true, "project-id": "id" })),
+  ).toBe(true);
   for (const name of ["project", "task"]) {
-    expect(violatesConstraint(deleted, getOptionInputs({ "show-deleted": true, [name]: "key" }))).toBe(false);
+    expect(
+      violatesConstraint(deleted, getOptionInputs({ "show-deleted": true, [name]: "key" })),
+    ).toBe(false);
   }
 });
 
@@ -229,7 +243,9 @@ test("declared forms construct list, history, repeated-key move and both order i
     expect(await invoke("task list", { "project-key": "DECL" })).toHaveLength(2);
     expect(await invoke("task view", { "task-key": first.key })).not.toHaveProperty("activity");
     expect(
-      Array.isArray((await invoke("task view", { "task-key": first.key }, { history: true })).activity),
+      Array.isArray(
+        (await invoke("task view", { "task-key": first.key }, { history: true })).activity,
+      ),
     ).toBe(true);
     const moved = await invoke("task move", {
       "task-key": [first.key, first.key],
@@ -238,34 +254,39 @@ test("declared forms construct list, history, repeated-key move and both order i
     expect(moved).toHaveLength(2);
     expect(moved.map((entry: { key: string }) => entry.key)).toEqual([first.key, first.key]);
     expect(
-      (await invoke("task move", { "task-key": first.key, "target-column": columns[1].name })).changed,
+      (await invoke("task move", { "task-key": first.key, "target-column": columns[1].name }))
+        .changed,
     ).toBe(false);
     await invoke("task move", { "task-key": second.key, "target-column": columns[1].name });
     const orderForms = routes.task.order.input.forms;
     const absolute = orderForms[0];
     const relative = orderForms[1];
     expect(
-      (await invoke(
-        "task order",
-        {
-          "task-key": first.key,
-          direction: absolute.positionals[1].value.choices[0],
-        },
-        {},
-        absolute.id,
-      )).key,
+      (
+        await invoke(
+          "task order",
+          {
+            "task-key": first.key,
+            direction: absolute.positionals[1].value.choices[0],
+          },
+          {},
+          absolute.id,
+        )
+      ).key,
     ).toBe(first.key);
     expect(
-      (await invoke(
-        "task order",
-        {
-          "task-key": second.key,
-          direction: relative.positionals[1].value.choices[0],
-          "target-task-key": first.key,
-        },
-        {},
-        relative.id,
-      )).key,
+      (
+        await invoke(
+          "task order",
+          {
+            "task-key": second.key,
+            direction: relative.positionals[1].value.choices[0],
+            "target-task-key": first.key,
+          },
+          {},
+          relative.id,
+        )
+      ).key,
     ).toBe(second.key);
   });
 });
@@ -277,9 +298,12 @@ test("project resolution and order errors retain their validation precedence", a
     expect(JSON.parse(project.stderr).error.details.argument).toBe("project-key");
     for (const path of ["task order", "project column order"]) {
       const positionals = path === "task order" ? ["DECL-1"] : ["DECL", "TODO"];
-      const result = await runCli([...path.split(" "), ...positionals, "sideways", "extra", "--json"], {
-        env,
-      });
+      const result = await runCli(
+        [...path.split(" "), ...positionals, "sideways", "extra", "--json"],
+        {
+          env,
+        },
+      );
       expect(result.code).toBe(1);
       expect(JSON.parse(result.stderr).error).toMatchObject({
         code: "invalid_input",

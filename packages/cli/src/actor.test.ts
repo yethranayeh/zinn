@@ -28,9 +28,9 @@ function agent(
 }
 
 test("AI_AGENT is recorded as given, ahead of tool markers", () => {
-  expect(
-    detectAgent({ AI_AGENT: "claude-code_2-1-280_agent", CLAUDECODE: "1" }),
-  ).toEqual(agent("claude-code_2-1-280_agent", "env:AI_AGENT"));
+  expect(detectAgent({ AI_AGENT: "claude-code_2-1-280_agent", CLAUDECODE: "1" })).toEqual(
+    agent("claude-code_2-1-280_agent", "env:AI_AGENT"),
+  );
   expect(detectAgent({ AI_AGENT: "hermes" })).toEqual(agent("hermes", "env:AI_AGENT"));
 });
 
@@ -138,7 +138,12 @@ test("the selected session and thread always come from one declarer", () => {
 
   expect(
     detectAgent({ CODEX_SESSION_ID: "parent-session", CODEX_THREAD_ID: "child-thread" }),
-  ).toEqual(agent("codex", "env:CODEX_THREAD_ID", { sessionId: "parent-session", threadId: "child-thread" }));
+  ).toEqual(
+    agent("codex", "env:CODEX_THREAD_ID", {
+      sessionId: "parent-session",
+      threadId: "child-thread",
+    }),
+  );
 });
 
 test("a partial ZINN pair wins as a pair instead of borrowing a native value", () => {
@@ -154,13 +159,20 @@ test("a partial ZINN pair wins as a pair instead of borrowing a native value", (
   ).toEqual(agent("claude-code", "env:CLAUDECODE", { sessionId: "zinn-session" }));
 
   expect(
-    detectAgent({ OPENCODE: "1", ZINN_THREAD_ID: "zinn-thread", CODEX_SESSION_ID: "codex-session" }),
+    detectAgent({
+      OPENCODE: "1",
+      ZINN_THREAD_ID: "zinn-thread",
+      CODEX_SESSION_ID: "codex-session",
+    }),
   ).toEqual(agent("opencode", "env:OPENCODE", { threadId: "zinn-thread" }));
 
   expect(
     detectAgent({
-      CLAUDECODE: "1", ZINN_SESSION_ID: " ", ZINN_THREAD_ID: "\t",
-      CLAUDE_CODE_SESSION_ID: "claude-session", CODEX_THREAD_ID: "outer-thread",
+      CLAUDECODE: "1",
+      ZINN_SESSION_ID: " ",
+      ZINN_THREAD_ID: "\t",
+      CLAUDE_CODE_SESSION_ID: "claude-session",
+      CODEX_THREAD_ID: "outer-thread",
     }),
   ).toEqual(agent("claude-code", "env:CLAUDECODE", { sessionId: "claude-session" }));
 });
@@ -181,17 +193,29 @@ test("OPENCODE_SESSION_ID is a thread without a session, after the other declare
     agent("opencode", "env:OPENCODE", { threadId: "ses_root" }),
   );
   expect(
-    detectAgent({ OPENCODE: "1", OPENCODE_SESSION_ID: "ses_child", ZINN_SESSION_ID: "plugin-root" }),
+    detectAgent({
+      OPENCODE: "1",
+      OPENCODE_SESSION_ID: "ses_child",
+      ZINN_SESSION_ID: "plugin-root",
+    }),
   ).toEqual(agent("opencode", "env:OPENCODE", { sessionId: "plugin-root" }));
   expect(
-    detectAgent({ CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "claude-root", OPENCODE_SESSION_ID: "ses_inner" }),
+    detectAgent({
+      CLAUDECODE: "1",
+      CLAUDE_CODE_SESSION_ID: "claude-root",
+      OPENCODE_SESSION_ID: "ses_inner",
+    }),
   ).toEqual(agent("claude-code", "env:CLAUDECODE", { sessionId: "claude-root" }));
 });
 
 // ZINN-320: CLAUDE_EFFORT reports a value even for models that take no effort.
 test("CLAUDE_EFFORT is not read as the effort", () => {
-  expect(detectAgent({ CLAUDECODE: "1", CLAUDE_EFFORT: "high" })).toEqual(agent("claude-code", "env:CLAUDECODE"));
-  expect(detectAgent({ CLAUDECODE: "1", CLAUDE_EFFORT: "high", ZINN_EFFORT: "low" })?.effort).toBe("low");
+  expect(detectAgent({ CLAUDECODE: "1", CLAUDE_EFFORT: "high" })).toEqual(
+    agent("claude-code", "env:CLAUDECODE"),
+  );
+  expect(detectAgent({ CLAUDECODE: "1", CLAUDE_EFFORT: "high", ZINN_EFFORT: "low" })?.effort).toBe(
+    "low",
+  );
 });
 
 test("empty or unrelated variables are not agents", () => {
@@ -231,7 +255,12 @@ test("human fallback keeps explicit null identity fields and accepts declared me
 test("every CLI actor supplies its version and preserves the trimmed client declaration", () => {
   const ownClient = `zinn-cli/${packageJson.version}`;
   for (const env of [{}, { OPENCODE: "1" }, { AGENT: "1" }]) {
-    for (const declared of [undefined, "", " \n\t ", "  rex/0.9  zinn-opencode:panel/0.3.0\t(custom ui)  "]) {
+    for (const declared of [
+      undefined,
+      "",
+      " \n\t ",
+      "  rex/0.9  zinn-opencode:panel/0.3.0\t(custom ui)  ",
+    ]) {
       const client = resolveActor({ ...env, ZINN_CLIENT: declared }).client;
       expect(client).toBe(declared?.trim() ? `${ownClient} ${declared.trim()}` : ownClient);
     }

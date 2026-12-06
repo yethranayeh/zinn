@@ -9,15 +9,22 @@ if (!baseUrl) {
   throw new Error("Run bun run --cwd docs test to start the local Cloudflare server.");
 }
 const directory = join(import.meta.dir, "../src/content");
-const entries = await Promise.all((await readdir(directory, { recursive: true }))
-  .filter((file) => file.endsWith(".mdx"))
-  .map(async (file) => ({
-    path: `/${file.replace(/\.mdx$/, "").replace(/\/index$/, "")}`,
-    body: await Bun.file(join(directory, file)).text(),
-  })));
-const hubs = new Map(entries.filter(({ body }) => body.includes("<TopicIndex"))
-  .map(({ path }) => [path, entries.filter((entry) => entry.path.startsWith(`${path}/`))
-    .map((entry) => entry.path)]));
+const entries = await Promise.all(
+  (await readdir(directory, { recursive: true }))
+    .filter((file) => file.endsWith(".mdx"))
+    .map(async (file) => ({
+      path: `/${file.replace(/\.mdx$/, "").replace(/\/index$/, "")}`,
+      body: await Bun.file(join(directory, file)).text(),
+    })),
+);
+const hubs = new Map(
+  entries
+    .filter(({ body }) => body.includes("<TopicIndex"))
+    .map(({ path }) => [
+      path,
+      entries.filter((entry) => entry.path.startsWith(`${path}/`)).map((entry) => entry.path),
+    ]),
+);
 const entryPaths = new Set(entries.map(({ path }) => path));
 const pages = entries.filter(({ body }) => /^toc: true$/m.test(body)).map(({ path }) => path);
 const responses = new Map<string, Promise<string>>();
@@ -54,41 +61,44 @@ test.each(pages)("%s links every section from both contents controls", async (pa
   expect(links).toEqual([...sections, ...sections]);
 });
 
-test.each([...hubs.keys()])("%s indexes its current topic pages and sections in HTML and Markdown", async (path) => {
-  const hub = await htmlAt(path);
-  const index = hub.match(/<details\b[^>]*data-topic-index[^>]*>([\s\S]*?)<\/details>/)![1]!;
-  const label = index.match(/<summary\b[^>]*>([^<]+)<\/summary>/)![1]!.trim();
-  const entries = await Promise.all(
-    hubs.get(path)!.map(async (path) => {
-      const html = await htmlAt(path);
-      const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/)![1]!;
-      const title = article.match(/<h1\b[^>]*>([^<]+)<\/h1>/)![1]!.trim();
-      const headings = [...article.matchAll(/<h2\b[^>]*id="([^"]+)"[^>]*>([^<]+)<\/h2>/g)];
-      return {
-        title,
-        links: [
-          { title, path },
-          ...headings.map((match) => ({ title: match[2]!.trim(), path: `${path}#${match[1]}` })),
-        ],
-      };
-    }),
-  );
-  entries.sort((first, second) => first.title.localeCompare(second.title));
-  const expected = entries.flatMap(({ links }) => links);
-  const visible = [...index.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(
-    (match) => ({ title: match[2]!.trim(), path: match[1]! }),
-  );
-  expect(visible).toEqual(expected);
+test.each([...hubs.keys()])(
+  "%s indexes its current topic pages and sections in HTML and Markdown",
+  async (path) => {
+    const hub = await htmlAt(path);
+    const index = hub.match(/<details\b[^>]*data-topic-index[^>]*>([\s\S]*?)<\/details>/)![1]!;
+    const label = index.match(/<summary\b[^>]*>([^<]+)<\/summary>/)![1]!.trim();
+    const entries = await Promise.all(
+      hubs.get(path)!.map(async (path) => {
+        const html = await htmlAt(path);
+        const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/)![1]!;
+        const title = article.match(/<h1\b[^>]*>([^<]+)<\/h1>/)![1]!.trim();
+        const headings = [...article.matchAll(/<h2\b[^>]*id="([^"]+)"[^>]*>([^<]+)<\/h2>/g)];
+        return {
+          title,
+          links: [
+            { title, path },
+            ...headings.map((match) => ({ title: match[2]!.trim(), path: `${path}#${match[1]}` })),
+          ],
+        };
+      }),
+    );
+    entries.sort((first, second) => first.title.localeCompare(second.title));
+    const expected = entries.flatMap(({ links }) => links);
+    const visible = [...index.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(
+      (match) => ({ title: match[2]!.trim(), path: match[1]! }),
+    );
+    expect(visible).toEqual(expected);
 
-  const markdown = await (await fetch(new URL(`${path}.md`, baseUrl))).text();
-  const markdownIndex = markdown.split(`## ${label}\n`)[1]!;
-  const markdownLinks = [...markdownIndex.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map((match) => ({
-    title: match[1]!,
-    path: match[2]!.replace(/\.md(?=#|$)/, ""),
-  }));
-  expect(markdownLinks).toEqual(expected);
-  expect(markdown).not.toContain("<TopicIndex");
-});
+    const markdown = await (await fetch(new URL(`${path}.md`, baseUrl))).text();
+    const markdownIndex = markdown.split(`## ${label}\n`)[1]!;
+    const markdownLinks = [...markdownIndex.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map((match) => ({
+      title: match[1]!,
+      path: match[2]!.replace(/\.md(?=#|$)/, ""),
+    }));
+    expect(markdownLinks).toEqual(expected);
+    expect(markdown).not.toContain("<TopicIndex");
+  },
+);
 
 test.each(pages)("%s has working documentation links in its Markdown twin", async (path) => {
   const response = await fetch(new URL(`${path}.md`, baseUrl));
@@ -120,6 +130,8 @@ test("the blame page and its Markdown twin print every TaskAttribution property"
 
 test("the capabilities page prints the views that zinn capabilities publishes", async () => {
   const markdown = await (await fetch(new URL("/docs/scripting/capabilities.md", baseUrl))).text();
-  const block = markdown.match(/```json title="views in zinn capabilities --json"\n([\s\S]*?)\n```/)![1]!;
+  const block = markdown.match(
+    /```json title="views in zinn capabilities --json"\n([\s\S]*?)\n```/,
+  )![1]!;
   expect(JSON.parse(block)).toEqual(generateCapabilities().views);
 });

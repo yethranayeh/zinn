@@ -3,7 +3,12 @@ import { settingsSchema } from "./settings";
 
 test("settings accept an empty file, a $schema and a storage directory", () => {
   expect(settingsSchema.parse({})).toEqual({});
-  expect(settingsSchema.parse({ $schema: "https://example.com/schema.json", storage: { directory: "store" } })).toEqual({
+  expect(
+    settingsSchema.parse({
+      $schema: "https://example.com/schema.json",
+      storage: { directory: "store" },
+    }),
+  ).toEqual({
     $schema: "https://example.com/schema.json",
     storage: { directory: "store" },
   });

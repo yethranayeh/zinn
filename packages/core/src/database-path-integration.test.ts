@@ -1,5 +1,13 @@
 import { expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 
 import { backup, configureDatabase, info, project, reindex } from "../index";
@@ -29,14 +37,18 @@ test("relative storage selection keeps its original working-directory base", () 
     const other = join(root, "other");
     mkdirSync(store);
     mkdirSync(other);
-    withEnvironment({ ZINN_DIR: "store" }, () => {
-      const before = getStorage();
-      process.chdir(other);
-      expect(getStorage().databasePath).toBe(before.databasePath);
-      project.create({ key: "BASE" }, actor);
-      expect(existsSync(join(store, "data", "zinn.sqlite"))).toBe(true);
-      expect(readdirSync(other)).toEqual([]);
-    }, root);
+    withEnvironment(
+      { ZINN_DIR: "store" },
+      () => {
+        const before = getStorage();
+        process.chdir(other);
+        expect(getStorage().databasePath).toBe(before.databasePath);
+        project.create({ key: "BASE" }, actor);
+        expect(existsSync(join(store, "data", "zinn.sqlite"))).toBe(true);
+        expect(readdirSync(other)).toEqual([]);
+      },
+      root,
+    );
   });
 });
 
@@ -55,7 +67,12 @@ test("opening carries one captured target through preparation", () => {
     symlinkSync(first, link, "dir");
 
     withStore(link, () => {
-      configureDatabase({ ...build, executable: "path-test", release: "source", actor: { name: "Test Human", email: null, kind: "human" as const } });
+      configureDatabase({
+        ...build,
+        executable: "path-test",
+        release: "source",
+        actor: { name: "Test Human", email: null, kind: "human" as const },
+      });
       const connect = driver.connect;
       const open = spyOn(driver, "connect").mockImplementation((destination, options) => {
         const connection = connect(destination, options);
@@ -120,13 +137,20 @@ test("read-only facts retain the connection target after the configured alias ch
       getDb();
       retarget(link, second);
       expect(getStorage().databasePath).not.toBe(realpathSync(path));
-      expect(() => assertWritable()).toThrow(expect.objectContaining({
-        kind: "conflict",
-        facts: expect.objectContaining({ databasePath: realpathSync(path), reason: "newer_database" }),
-      }));
-      expect(() => reindex.run()).toThrow(expect.objectContaining({
-        facts: expect.objectContaining({ databasePath: realpathSync(path) }),
-      }));
+      expect(() => assertWritable()).toThrow(
+        expect.objectContaining({
+          kind: "conflict",
+          facts: expect.objectContaining({
+            databasePath: realpathSync(path),
+            reason: "newer_database",
+          }),
+        }),
+      );
+      expect(() => reindex.run()).toThrow(
+        expect.objectContaining({
+          facts: expect.objectContaining({ databasePath: realpathSync(path) }),
+        }),
+      );
       expect(readdirSync(second)).toEqual([]);
     });
   });
@@ -146,9 +170,17 @@ test("migration reports one destination for a relative alias on upgrade and repe
       backup: { ...build, directory: join(root, "backups") },
       actor: { name: "Test Human", email: null, kind: "human" as const },
       // The upgrade's activity event needs the shipped schema, so the check step follows it.
-      migrations: [...MIGRATIONS, { version: latestVersion(MIGRATIONS) + 1, name: "path check", rebuilds: [], apply(connection: typeof db) {
-        connection.exec("CREATE TABLE path_check (value TEXT)");
-      } }],
+      migrations: [
+        ...MIGRATIONS,
+        {
+          version: latestVersion(MIGRATIONS) + 1,
+          name: "path check",
+          rebuilds: [],
+          apply(connection: typeof db) {
+            connection.exec("CREATE TABLE path_check (value TEXT)");
+          },
+        },
+      ],
       readFreeSpace: () => PLENTY_OF_SPACE,
     };
     const requested = relative(process.cwd(), join(link, "zinn.sqlite"));
@@ -226,10 +258,12 @@ test("info reports resolved destinations and preserves requested paths when reso
     expect(refused.database.state).toBe("unavailable");
     expect(refused.database.error).toBeString();
     withStore(link, () => {
-      expect(() => getStorage()).toThrow(expect.objectContaining({
-        kind: "storage",
-        facts: { entity: "database", databasePath: join(link, "data", "zinn.sqlite") },
-      } satisfies Partial<CoreError>));
+      expect(() => getStorage()).toThrow(
+        expect.objectContaining({
+          kind: "storage",
+          facts: { entity: "database", databasePath: join(link, "data", "zinn.sqlite") },
+        } satisfies Partial<CoreError>),
+      );
     });
   });
 });

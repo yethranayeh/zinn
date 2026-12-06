@@ -47,7 +47,9 @@ export function resolveChat(metadata?: Record<string, unknown>) {
 }
 
 export function chatStoreScope(session: string, store: string) {
-  return createHash("sha256").update(JSON.stringify([session, store])).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify([session, store]))
+    .digest("hex");
 }
 
 export async function readRecent(
@@ -57,7 +59,13 @@ export async function readRecent(
   signal?: AbortSignal,
   watchedTaskIds: string[] = [],
 ): Promise<RecentRead> {
-  const empty = { store: settings.store, references: [], held: [], incomplete: 0, atCapacity: false };
+  const empty = {
+    store: settings.store,
+    references: [],
+    held: [],
+    incomplete: 0,
+    atCapacity: false,
+  };
   const binding = resolveChat(metadata);
 
   if (binding.session === undefined) {

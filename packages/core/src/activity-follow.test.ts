@@ -48,14 +48,23 @@ test("a follower returns what other connections commit after it starts, in commi
     expect(follower.poll()).toEqual({ events: [] });
 
     // The later commit carries the earlier timestamp, as when a writer waited for the write lock.
-    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000002", 2_000));
-    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000001", 1_000, "move"));
+    withOtherConnection(directory, (db) =>
+      insertEvent(db, "00000000-0000-7000-8000-000000000002", 2_000),
+    );
+    withOtherConnection(directory, (db) =>
+      insertEvent(db, "00000000-0000-7000-8000-000000000001", 1_000, "move"),
+    );
 
-    expect(polledIds(follower)).toEqual(["00000000-0000-7000-8000-000000000002", "00000000-0000-7000-8000-000000000001"]);
+    expect(polledIds(follower)).toEqual([
+      "00000000-0000-7000-8000-000000000002",
+      "00000000-0000-7000-8000-000000000001",
+    ]);
     expect(polledIds(follower)).toEqual([]);
     expect(polledIds(moves)).toEqual(["00000000-0000-7000-8000-000000000001"]);
 
-    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000003", 3_000));
+    withOtherConnection(directory, (db) =>
+      insertEvent(db, "00000000-0000-7000-8000-000000000003", 3_000),
+    );
     expect(polledIds(follower)).toEqual(["00000000-0000-7000-8000-000000000003"]);
     expect(polledIds(moves)).toEqual([]);
   });
@@ -69,15 +78,27 @@ test("a follower of a project includes a task created after it started and refus
     expect(() => activity.follow({ projectKey: "NONE" })).toThrow();
 
     // The task rows and their events arrive from another connection, as a second process writes them.
-    const created = task.create({ project_id: app.id, title: "Created after the follower started" }, actor);
+    const created = task.create(
+      { project_id: app.id, title: "Created after the follower started" },
+      actor,
+    );
     const elsewhere = task.create({ project_id: other.id, title: "Other project" }, actor);
     withOtherConnection(directory, (db) => {
-      db.run("INSERT INTO activity (id, created_at, actor_name, actor_kind, entity_type, entity_id, action) VALUES ('00000000-0000-7000-8000-00000000000a', 1, 'Other process', 'agent', 'task', ?, 'edit')", [created.id]);
-      db.run("INSERT INTO activity (id, created_at, actor_name, actor_kind, entity_type, entity_id, action) VALUES ('00000000-0000-7000-8000-00000000000b', 2, 'Other process', 'agent', 'task', ?, 'edit')", [elsewhere.id]);
+      db.run(
+        "INSERT INTO activity (id, created_at, actor_name, actor_kind, entity_type, entity_id, action) VALUES ('00000000-0000-7000-8000-00000000000a', 1, 'Other process', 'agent', 'task', ?, 'edit')",
+        [created.id],
+      );
+      db.run(
+        "INSERT INTO activity (id, created_at, actor_name, actor_kind, entity_type, entity_id, action) VALUES ('00000000-0000-7000-8000-00000000000b', 2, 'Other process', 'agent', 'task', ?, 'edit')",
+        [elsewhere.id],
+      );
     });
 
     const polled = follower.poll();
-    expect("events" in polled && polled.events.map((event) => event.entity_id)).toEqual([created.id, created.id]);
+    expect("events" in polled && polled.events.map((event) => event.entity_id)).toEqual([
+      created.id,
+      created.id,
+    ]);
   });
 });
 
@@ -115,7 +136,9 @@ test("JavaScript callers cannot limit a follower and its selection validation st
       { projectKey: "APP", taskKey: "APP-1" },
       { showDeleted: true },
     ]) {
-      expect(() => Reflect.apply(activity.follow, undefined, [input])).toThrow(InputValidationError);
+      expect(() => Reflect.apply(activity.follow, undefined, [input])).toThrow(
+        InputValidationError,
+      );
     }
     expect(activity.getAll({ limit: 1, startingAfter: event.id }).events).toEqual([]);
   });
@@ -127,14 +150,26 @@ test("a follower started after an event reads what was committed after it in com
     const app = project.create({ key: "APP" }, actor);
     const cursor = activity.getAll().events[0]!;
     // Committed after the cursor, with timestamps before it, as when writers wait for the write lock.
-    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000002", 2_000, "move"));
-    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000001", 1_000));
+    withOtherConnection(directory, (db) =>
+      insertEvent(db, "00000000-0000-7000-8000-000000000002", 2_000, "move"),
+    );
+    withOtherConnection(directory, (db) =>
+      insertEvent(db, "00000000-0000-7000-8000-000000000001", 1_000),
+    );
     task.create({ project_id: app.id, title: "Committed by this connection" }, actor);
-    const newest = activity.getAll().events.find((event) => event.entity_type === "task" && event.action === "create")!;
+    const newest = activity
+      .getAll()
+      .events.find((event) => event.entity_type === "task" && event.action === "create")!;
 
-    const follower = activity.follow({ startingAfter: cursor.id.replaceAll("-", "").toUpperCase() });
+    const follower = activity.follow({
+      startingAfter: cursor.id.replaceAll("-", "").toUpperCase(),
+    });
     const moves = activity.follow({ startingAfter: cursor.id, actions: ["move"] });
-    expect(polledIds(follower)).toEqual(["00000000-0000-7000-8000-000000000002", "00000000-0000-7000-8000-000000000001", newest.id]);
+    expect(polledIds(follower)).toEqual([
+      "00000000-0000-7000-8000-000000000002",
+      "00000000-0000-7000-8000-000000000001",
+      newest.id,
+    ]);
     expect(follower.readLastId()).toBe(newest.id);
     expect(polledIds(follower)).toEqual([]);
     expect(polledIds(moves)).toEqual(["00000000-0000-7000-8000-000000000002"]);
@@ -143,7 +178,9 @@ test("a follower started after an event reads what was committed after it in com
     // A follower started at the newest event has read up to it before its first poll.
     const fromNow = activity.follow();
     expect(fromNow.readLastId()).toBe(newest.id);
-    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000003", 3_000));
+    withOtherConnection(directory, (db) =>
+      insertEvent(db, "00000000-0000-7000-8000-000000000003", 3_000),
+    );
     expect(fromNow.readLastId()).toBe(newest.id);
     expect(polledIds(fromNow)).toEqual(["00000000-0000-7000-8000-000000000003"]);
     expect(fromNow.readLastId()).toBe("00000000-0000-7000-8000-000000000003");
@@ -161,13 +198,17 @@ test("a follower stops when another connection changes the schema version or rep
       project.create({ key: "APP" }, actor);
       const follower = activity.follow();
 
-      withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000001", 1));
+      withOtherConnection(directory, (db) =>
+        insertEvent(db, "00000000-0000-7000-8000-000000000001", 1),
+      );
       expect(polledIds(follower)).toHaveLength(1);
 
       withOtherConnection(directory, (db) => db.run(change));
       const stopped = follower.poll();
       expect(stopped).toMatchObject({ stopped: "schema_changed" });
-      expect("databasePath" in stopped && stopped.databasePath).toEndWith(join("data", "zinn.sqlite"));
+      expect("databasePath" in stopped && stopped.databasePath).toEndWith(
+        join("data", "zinn.sqlite"),
+      );
     });
   }
 });
@@ -177,7 +218,9 @@ test("a follower still reports the event it read up to after a restore removed t
   withTestStore((directory) => {
     project.create({ key: "APP" }, actor);
     const follower = activity.follow();
-    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000001", 1));
+    withOtherConnection(directory, (db) =>
+      insertEvent(db, "00000000-0000-7000-8000-000000000001", 1),
+    );
     expect(polledIds(follower)).toEqual(["00000000-0000-7000-8000-000000000001"]);
 
     // Stands in for a restore of an older backup: rows go and the schema changes.
@@ -197,9 +240,14 @@ test("after a restore removed the last event read, a follower continues after th
     const follower = activity.follow();
     const startId = follower.readLastId()!;
     const readAt = Date.now() + 1_000;
-    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000001", readAt));
+    withOtherConnection(directory, (db) =>
+      insertEvent(db, "00000000-0000-7000-8000-000000000001", readAt),
+    );
     expect(polledIds(follower)).toEqual(["00000000-0000-7000-8000-000000000001"]);
-    expect(follower.readContinueAfter()).toEqual({ id: "00000000-0000-7000-8000-000000000001", isLastRead: true });
+    expect(follower.readContinueAfter()).toEqual({
+      id: "00000000-0000-7000-8000-000000000001",
+      isLastRead: true,
+    });
 
     // Stands in for a restore of an older backup, followed by a commit to the restored database.
     withOtherConnection(directory, (db) => {

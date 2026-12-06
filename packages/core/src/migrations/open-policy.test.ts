@@ -27,17 +27,71 @@ const NEWER_READ_ONLY = { action: "read-only", reason: "newer" } as const;
 
 const rows: Array<Row> = [
   { state: "absent", core: "source", client: "source", database: "default", expected: CREATE },
-  { state: "empty", core: "published", client: "published", database: "isolated", expected: CREATE },
+  {
+    state: "empty",
+    core: "published",
+    client: "published",
+    database: "isolated",
+    expected: CREATE,
+  },
   { state: "current", core: "source", client: "source", database: "default", expected: WRITE },
-  { state: "current", core: "published", client: "published", database: "isolated", expected: WRITE },
-  { state: "newer", core: "source", client: "source", database: "default", expected: NEWER_READ_ONLY },
-  { state: "newer", core: "published", client: "published", database: "isolated", expected: NEWER_READ_ONLY },
-  { state: "unmarked", core: "published", client: "published", database: "isolated", expected: REFUSE },
+  {
+    state: "current",
+    core: "published",
+    client: "published",
+    database: "isolated",
+    expected: WRITE,
+  },
+  {
+    state: "newer",
+    core: "source",
+    client: "source",
+    database: "default",
+    expected: NEWER_READ_ONLY,
+  },
+  {
+    state: "newer",
+    core: "published",
+    client: "published",
+    database: "isolated",
+    expected: NEWER_READ_ONLY,
+  },
+  {
+    state: "unmarked",
+    core: "published",
+    client: "published",
+    database: "isolated",
+    expected: REFUSE,
+  },
   { state: "unmarked", core: "source", client: "source", database: "default", expected: REFUSE },
-  { state: "older", core: "source", client: "source", database: "default", expected: OLDER_READ_ONLY },
-  { state: "older", core: "published", client: "source", database: "default", expected: OLDER_READ_ONLY },
-  { state: "older", core: "source", client: "published", database: "default", expected: OLDER_READ_ONLY },
-  { state: "older", core: "published", client: "published", database: "default", expected: UPGRADE },
+  {
+    state: "older",
+    core: "source",
+    client: "source",
+    database: "default",
+    expected: OLDER_READ_ONLY,
+  },
+  {
+    state: "older",
+    core: "published",
+    client: "source",
+    database: "default",
+    expected: OLDER_READ_ONLY,
+  },
+  {
+    state: "older",
+    core: "source",
+    client: "published",
+    database: "default",
+    expected: OLDER_READ_ONLY,
+  },
+  {
+    state: "older",
+    core: "published",
+    client: "published",
+    database: "default",
+    expected: UPGRADE,
+  },
   { state: "older", core: "source", client: "source", database: "isolated", expected: UPGRADE },
   { state: "older", core: "source", client: "published", database: "isolated", expected: UPGRADE },
 ];
@@ -116,7 +170,9 @@ test("a ZINN_DIR below a regular file counts as missing, so it does not hold the
 
     expect(code).toBe("ENOTDIR");
     expect(isDefaultDatabase(belowFile, defaultDir)).toBe(false);
-    expect(isProtectedStorage(resolveStorage({ cwd: home, env: { ZINN_DIR: belowFile }, home }))).toBe(false);
+    expect(
+      isProtectedStorage(resolveStorage({ cwd: home, env: { ZINN_DIR: belowFile }, home })),
+    ).toBe(false);
   });
 });
 
@@ -167,13 +223,19 @@ test("a store chosen by either settings file is protected, outside the default f
     const repository = join(root, "repository");
     mkdirSync(join(home, ".zinn"), { recursive: true });
     mkdirSync(join(repository, ".git"), { recursive: true });
-    writeFileSync(join(home, ".zinn", "settings.json"), JSON.stringify({ storage: { directory: join(root, "global-store") } }));
+    writeFileSync(
+      join(home, ".zinn", "settings.json"),
+      JSON.stringify({ storage: { directory: join(root, "global-store") } }),
+    );
 
     const globalStorage = resolveStorage({ cwd: repository, env: {}, home });
     expect(globalStorage.source).toBe("global");
     expect(isProtectedStorage(globalStorage)).toBe(true);
 
-    writeFileSync(join(repository, "zinn.local.json"), JSON.stringify({ storage: { directory: "local-store" } }));
+    writeFileSync(
+      join(repository, "zinn.local.json"),
+      JSON.stringify({ storage: { directory: "local-store" } }),
+    );
 
     const localStorage = resolveStorage({ cwd: repository, env: {}, home });
     expect(localStorage.source).toBe("local");

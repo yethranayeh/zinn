@@ -8,7 +8,11 @@ test("CLI writes, whoami, activity JSON and text carry the client chain and supp
   await withIsolatedZinnDir(async (directory) => {
     const ownClient = `zinn-cli/${packageJson.version}`;
     const run = async (args: string[], client?: string) => {
-      const result = await runZinn(args, directory, client === undefined ? {} : { ZINN_CLIENT: client });
+      const result = await runZinn(
+        args,
+        directory,
+        client === undefined ? {} : { ZINN_CLIENT: client },
+      );
       expect(result.code, result.stderr).toBe(0);
       return result;
     };
@@ -17,7 +21,13 @@ test("CLI writes, whoami, activity JSON and text carry the client chain and supp
       return resultSchemas.ActivityList.parse(JSON.parse(result.stdout));
     };
     await run(["project", "create", "APP"]);
-    const declarations = [undefined, "", " \t ", "  rex/0.9 zinn-opencode:panel/0.3.0  ", "zinn-opencode/0.4.0"];
+    const declarations = [
+      undefined,
+      "",
+      " \t ",
+      "  rex/0.9 zinn-opencode:panel/0.3.0  ",
+      "zinn-opencode/0.4.0",
+    ];
     for (const [index, declaration] of declarations.entries()) {
       const expected = declaration?.trim() ? `${ownClient} ${declaration.trim()}` : ownClient;
       await run(["task", "create", "APP", "--title", `Item ${index}`], declaration);
@@ -27,7 +37,11 @@ test("CLI writes, whoami, activity JSON and text carry the client chain and supp
       expect(resultSchemas.Actor.parse(JSON.parse(identity.stdout)).actor_client).toBe(expected);
       const detail = await run(["activity", "view", event!.id, "--json"]);
       expect(resultSchemas.Activity.parse(JSON.parse(detail.stdout))).toEqual(event!);
-      for (const args of [["whoami"], ["activity", "list", "--task", `APP-${index + 1}`], ["activity", "view", event!.id]]) {
+      for (const args of [
+        ["whoami"],
+        ["activity", "list", "--task", `APP-${index + 1}`],
+        ["activity", "view", event!.id],
+      ]) {
         expect((await run(args, declaration)).stdout).toContain(expected);
       }
     }
@@ -37,11 +51,27 @@ test("CLI writes, whoami, activity JSON and text carry the client chain and supp
     for (const name of ["zinn", "Zinn-opencode", "zinn-opencode/0.4.0"]) {
       expect(await list("--client", name)).toEqual([]);
     }
-    const firstPage = await run(["activity", "list", "--client", "zinn-opencode", "--limit", "1", "--json"]);
+    const firstPage = await run([
+      "activity",
+      "list",
+      "--client",
+      "zinn-opencode",
+      "--limit",
+      "1",
+      "--json",
+    ]);
     expect(JSON.parse(firstPage.stdout)).toEqual([matches[0]!]);
-    for (const fact of ["--client", "zinn-opencode", "--starting-after", matches[0]!.id, "--json"]) {
+    for (const fact of [
+      "--client",
+      "zinn-opencode",
+      "--starting-after",
+      matches[0]!.id,
+      "--json",
+    ]) {
       expect(firstPage.stderr).toContain(fact);
     }
-    expect(await list("--client", "zinn-opencode", "--limit", "1", "--starting-after", matches[0]!.id)).toEqual([matches[1]!]);
+    expect(
+      await list("--client", "zinn-opencode", "--limit", "1", "--starting-after", matches[0]!.id),
+    ).toEqual([matches[1]!]);
   });
 });

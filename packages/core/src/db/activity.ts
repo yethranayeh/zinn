@@ -190,11 +190,13 @@ export function readPosition(id: string) {
 
 /** The ID and time of the event at a position counted as `readLastPosition` counts */
 export function getEventAtPosition(position: number) {
-  return getDb()
-    .query<Pick<Activity, "id" | "created_at">, { $position: number }>(
-      `SELECT id, created_at FROM ${DB_TABLE.activity} WHERE rowid = $position`,
-    )
-    .get({ $position: position }) ?? undefined;
+  return (
+    getDb()
+      .query<Pick<Activity, "id" | "created_at">, { $position: number }>(
+        `SELECT id, created_at FROM ${DB_TABLE.activity} WHERE rowid = $position`,
+      )
+      .get({ $position: position }) ?? undefined
+  );
 }
 
 export function hasEvent(id: string) {

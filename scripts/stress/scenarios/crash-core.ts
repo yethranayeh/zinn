@@ -113,7 +113,11 @@ function expectationHolds(db: Database, expectation: Expectation) {
       return true;
     case "task-title": {
       if (expectation.taskId == null) {
-        return db.query<{ id: string }, [string]>("SELECT id FROM task WHERE title = ?").get(expectation.title) != null;
+        return (
+          db
+            .query<{ id: string }, [string]>("SELECT id FROM task WHERE title = ?")
+            .get(expectation.title) != null
+        );
       }
       return snapshotTask(db, expectation.taskId)?.title === expectation.title;
     }
@@ -124,20 +128,36 @@ function expectationHolds(db: Database, expectation: Expectation) {
     case "task-deleted":
       return snapshotTask(db, expectation.taskId) == null;
     case "comment-text":
-      return snapshotTask(db, expectation.taskId)?.comments.some(([, text]) => text === expectation.text) === true;
+      return (
+        snapshotTask(db, expectation.taskId)?.comments.some(
+          ([, text]) => text === expectation.text,
+        ) === true
+      );
     case "comment-deleted": {
       const snapshot = snapshotTask(db, expectation.taskId);
-      return snapshot == null || !snapshot.comments.some(([number]) => number === expectation.number);
+      return (
+        snapshot == null || !snapshot.comments.some(([number]) => number === expectation.number)
+      );
     }
     case "task-label":
-      return snapshotTask(db, expectation.taskId)?.labels.includes(expectation.labelId) === expectation.attached;
+      return (
+        snapshotTask(db, expectation.taskId)?.labels.includes(expectation.labelId) ===
+        expectation.attached
+      );
     case "relation": {
-      const sourceId = expectation.relation.slice(expectation.relation.indexOf(":") + 1, expectation.relation.indexOf(">"));
+      const sourceId = expectation.relation.slice(
+        expectation.relation.indexOf(":") + 1,
+        expectation.relation.indexOf(">"),
+      );
       const relations = snapshotTask(db, sourceId)?.relations ?? [];
       return relations.includes(expectation.relation) === expectation.exists;
     }
     case "label-name":
-      return db.query<{ id: string }, [string]>("SELECT id FROM label WHERE name = ?").get(expectation.name) != null;
+      return (
+        db
+          .query<{ id: string }, [string]>("SELECT id FROM label WHERE name = ?")
+          .get(expectation.name) != null
+      );
     case "label-deleted":
       return snapshotLabel(db, expectation.labelId) == null;
     case "project-description":
@@ -159,7 +179,9 @@ export function compareWithModel(db: Database, model: Model, inFlight: BeginEntr
   let outcome: KillOutcome = "between operations";
 
   if (inFlight == null && didCommit) {
-    problems.push(`${newActivity.length} activity row(s) after the last acknowledged operation, with none in flight`);
+    problems.push(
+      `${newActivity.length} activity row(s) after the last acknowledged operation, with none in flight`,
+    );
   }
   if (inFlight != null) {
     outcome = didCommit ? "committed" : "rolled back";
@@ -175,7 +197,9 @@ export function compareWithModel(db: Database, model: Model, inFlight: BeginEntr
     }
     const actual = snapshotTask(db, id);
     if (!sameSnapshot(actual, expected)) {
-      problems.push(`task ${id} differs from its last acknowledged state:\n      expected ${JSON.stringify(expected)}\n      actual   ${JSON.stringify(actual)}`);
+      problems.push(
+        `task ${id} differs from its last acknowledged state:\n      expected ${JSON.stringify(expected)}\n      actual   ${JSON.stringify(actual)}`,
+      );
     }
   }
 
@@ -185,14 +209,19 @@ export function compareWithModel(db: Database, model: Model, inFlight: BeginEntr
     }
     const actual = snapshotLabel(db, id);
     if (!sameSnapshot(actual, expected)) {
-      problems.push(`label ${id} differs from its last acknowledged state: expected ${JSON.stringify(expected)}, actual ${JSON.stringify(actual)}`);
+      problems.push(
+        `label ${id} differs from its last acknowledged state: expected ${JSON.stringify(expected)}, actual ${JSON.stringify(actual)}`,
+      );
     }
   }
 
   const project = snapshotProject(db, CRASH_PROJECT_KEY);
-  const projectMayChange = didCommit && (inFlight?.op === "create" || inFlight?.op === "projectEdit");
+  const projectMayChange =
+    didCommit && (inFlight?.op === "create" || inFlight?.op === "projectEdit");
   if (!projectMayChange && !sameSnapshot(project, model.project)) {
-    problems.push(`project differs from its last acknowledged state: expected ${JSON.stringify(model.project)}, actual ${JSON.stringify(project)}`);
+    problems.push(
+      `project differs from its last acknowledged state: expected ${JSON.stringify(model.project)}, actual ${JSON.stringify(project)}`,
+    );
   }
 
   const newTasks = db
@@ -201,7 +230,9 @@ export function compareWithModel(db: Database, model: Model, inFlight: BeginEntr
     .filter((row) => !model.tasks.has(row.id));
   const isTaskCreateInFlight = didCommit && inFlight?.op === "create";
   if (newTasks.length > (isTaskCreateInFlight ? 1 : 0)) {
-    problems.push(`unexpected task(s) not created by any acknowledged operation: ${newTasks.map((row) => row.title).join(", ")}`);
+    problems.push(
+      `unexpected task(s) not created by any acknowledged operation: ${newTasks.map((row) => row.title).join(", ")}`,
+    );
   }
 
   const newLabels = db
@@ -220,20 +251,26 @@ export function compareWithModel(db: Database, model: Model, inFlight: BeginEntr
       ...newTasks.map((row) => row.id),
       ...newLabels.map((row) => row.id),
     ]);
-    const projectId = db.query<{ id: string }, [string]>("SELECT id FROM project WHERE key = ?").get(CRASH_PROJECT_KEY)?.id;
+    const projectId = db
+      .query<{ id: string }, [string]>("SELECT id FROM project WHERE key = ?")
+      .get(CRASH_PROJECT_KEY)?.id;
     if (projectId != null) {
       allowedEntities.add(projectId);
     }
 
     for (const row of newActivity) {
       if (!allowedEntities.has(row.entity_id)) {
-        problems.push(`in-flight ${inFlight.op} wrote activity for an entity it does not touch: ${JSON.stringify(row)}`);
+        problems.push(
+          `in-flight ${inFlight.op} wrote activity for an entity it does not touch: ${JSON.stringify(row)}`,
+        );
       }
     }
 
     // Committed means the whole operation landed, not just its activity row.
     if (!expectationHolds(db, inFlight.expect)) {
-      problems.push(`in-flight ${inFlight.op} (${inFlight.marker}) committed activity but not its change: ${JSON.stringify(inFlight.expect)}`);
+      problems.push(
+        `in-flight ${inFlight.op} (${inFlight.marker}) committed activity but not its change: ${JSON.stringify(inFlight.expect)}`,
+      );
     }
   }
 
@@ -254,7 +291,11 @@ export function copyCrashImage(zinnDirectory: string, destination: string) {
   return target;
 }
 
-export async function runCrashCore(options: Options, run: RunDirectory, reproduce: string): Promise<ScenarioResult> {
+export async function runCrashCore(
+  options: Options,
+  run: RunDirectory,
+  reproduce: string,
+): Promise<ScenarioResult> {
   const result = createResult(SCENARIO);
   const zinnDirectory = run.create(SCENARIO);
   const random = createRandom(deriveSeed(options.seed, SCENARIO));
@@ -278,8 +319,16 @@ export async function runCrashCore(options: Options, run: RunDirectory, reproduc
       run.checkDisk();
       const logPath = join(zinnDirectory, `acks-${iteration}.log`);
       const command = [
-        "bun", CORE_WORKER, "--mode", "crash", "--run", String(iteration),
-        "--seed", String(deriveSeed(options.seed, `${SCENARIO}-${iteration}`)), "--log", logPath,
+        "bun",
+        CORE_WORKER,
+        "--mode",
+        "crash",
+        "--run",
+        String(iteration),
+        "--seed",
+        String(deriveSeed(options.seed, `${SCENARIO}-${iteration}`)),
+        "--log",
+        logPath,
       ];
       run.assertIsolated(zinnDirectory);
       const child = new Child(command, zinnDirectory, WORKER_TIMEOUT_MS);
@@ -293,7 +342,10 @@ export async function runCrashCore(options: Options, run: RunDirectory, reproduc
         if (ready == null) {
           child.kill();
           await child.exited;
-          fail("worker failed to start after a crash", `run ${iteration}: exit ${child.process.exitCode}, stderr: ${child.stderr.trim().slice(0, 2000)}`);
+          fail(
+            "worker failed to start after a crash",
+            `run ${iteration}: exit ${child.process.exitCode}, stderr: ${child.stderr.trim().slice(0, 2000)}`,
+          );
           break;
         }
         await sleep(random.integer(0, MAX_KILL_DELAY_MS));
@@ -304,7 +356,10 @@ export async function runCrashCore(options: Options, run: RunDirectory, reproduc
       result.iterations++;
 
       if (!child.wasKilled) {
-        fail("worker exited before the kill", `run ${iteration}: exit ${child.process.exitCode}, stderr: ${child.stderr.trim().slice(0, 2000)}`);
+        fail(
+          "worker exited before the kill",
+          `run ${iteration}: exit ${child.process.exitCode}, stderr: ${child.stderr.trim().slice(0, 2000)}`,
+        );
         break;
       }
 
@@ -335,7 +390,10 @@ export async function runCrashCore(options: Options, run: RunDirectory, reproduc
         const comparison = compareWithModel(db, model, inFlight);
         const invariantProblems = checkZinnInvariants(db);
         model.rebaseline(db);
-        return { problems: [...comparison.problems, ...invariantProblems], outcome: comparison.outcome };
+        return {
+          problems: [...comparison.problems, ...invariantProblems],
+          outcome: comparison.outcome,
+        };
       });
 
       if (killsEarly && outcome === "between operations") {
@@ -362,7 +420,10 @@ export async function runCrashCore(options: Options, run: RunDirectory, reproduc
         ...checkZinnInvariants(db),
       ]);
       if (finalProblems.length > 0) {
-        fail("live database differs after the last kill", finalProblems.slice(0, 10).join("\n    "));
+        fail(
+          "live database differs after the last kill",
+          finalProblems.slice(0, 10).join("\n    "),
+        );
       }
     }
   } finally {
@@ -371,7 +432,9 @@ export async function runCrashCore(options: Options, run: RunDirectory, reproduc
     }
   }
 
-  result.notes.push(`${model.acknowledged} acknowledged operations checked across ${result.iterations} kills`);
+  result.notes.push(
+    `${model.acknowledged} acknowledged operations checked across ${result.iterations} kills`,
+  );
   result.notes.push(
     `kill landed: ${outcomes.committed} with the in-flight operation committed, ${outcomes["rolled back"]} with it rolled back, ${outcomes["between operations"]} between operations, ${outcomes["before ready"]} during startup`,
   );

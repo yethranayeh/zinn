@@ -34,7 +34,11 @@ test("activity sorting follows task changes, comments and both relation endpoint
       expect(keys()).toEqual([first.key, third.key, second.key]);
       expect(task.getByKey(first.key).updated_at).toBe(firstUpdatedAt);
 
-      const link = { sourceTaskKey: first.key, targetTaskKey: second.key, relation_type: "related" as const };
+      const link = {
+        sourceTaskKey: first.key,
+        targetTaskKey: second.key,
+        relation_type: "related" as const,
+      };
       now++;
       relation.create(link, actor);
       expect(keys()).toEqual([second.key, first.key, third.key]);
@@ -72,8 +76,12 @@ test("activity sorting uses event timestamps and falls back only when task histo
     const third = task.create({ project_id: app.id, title: "Third" }, actor);
     comment.create({ taskKey: first.key, text: "Newer ID, older time" }, actor);
     const db = getDb();
-    db.query("UPDATE activity SET created_at = 50 WHERE entity_id = ? AND action = 'create'").run(first.id);
-    db.query("UPDATE activity SET created_at = 20 WHERE entity_id = ? AND action = 'comment_create'").run(first.id);
+    db.query("UPDATE activity SET created_at = 50 WHERE entity_id = ? AND action = 'create'").run(
+      first.id,
+    );
+    db.query(
+      "UPDATE activity SET created_at = 20 WHERE entity_id = ? AND action = 'comment_create'",
+    ).run(first.id);
     db.query("DELETE FROM activity WHERE entity_type = 'task' AND entity_id = ?").run(second.id);
     db.query("UPDATE task SET updated_at = 40 WHERE id = ?").run(second.id);
     db.query("UPDATE activity SET created_at = 0 WHERE entity_id = ?").run(third.id);
@@ -81,8 +89,15 @@ test("activity sorting uses event timestamps and falls back only when task histo
     dbActivity.create({ ...event, entity_type: "project", entity_id: third.id, created_at: 100 });
     dbActivity.create({ ...event, entity_id: "deleted-task", created_at: 200 });
 
-    expect(task.getAll({ sort: "activity" }).map(({ key }) => key)).toEqual([first.key, second.key, third.key]);
-    expect(task.getAll({ sort: "activity", limit: 2 }).map(({ key }) => key)).toEqual([first.key, second.key]);
+    expect(task.getAll({ sort: "activity" }).map(({ key }) => key)).toEqual([
+      first.key,
+      second.key,
+      third.key,
+    ]);
+    expect(task.getAll({ sort: "activity", limit: 2 }).map(({ key }) => key)).toEqual([
+      first.key,
+      second.key,
+    ]);
   });
 });
 
@@ -96,7 +111,10 @@ test("activity sorting composes with every task filter and keeps board order on 
       for (const key of ["OTHER", "APP"]) {
         const app = project.create({ key }, actor);
         for (let index = 0; index < 4; index++) {
-          const created = task.create({ project_id: app.id, title: "Task", labelNames: index === 0 ? [] : ["bug", "cli"] }, actor);
+          const created = task.create(
+            { project_id: app.id, title: "Task", labelNames: index === 0 ? [] : ["bug", "cli"] },
+            actor,
+          );
           if (index > 0) {
             task.move({ taskKey: created.key, targetColumn: "Done" }, actor);
           }
@@ -107,10 +125,24 @@ test("activity sorting composes with every task filter and keeps board order on 
         task.order({ taskKey: `${key}-3`, direction: "top" }, actor);
       }
       expect(task.getAll({ archive: "all" }).map(({ key }) => key)).toEqual([
-        "APP-1", "APP-3", "APP-2", "APP-4", "OTHER-1", "OTHER-3", "OTHER-2", "OTHER-4",
+        "APP-1",
+        "APP-3",
+        "APP-2",
+        "APP-4",
+        "OTHER-1",
+        "OTHER-3",
+        "OTHER-2",
+        "OTHER-4",
       ]);
       expect(task.getAll({ archive: "all", sort: "activity" }).map(({ key }) => key)).toEqual([
-        "APP-1", "APP-3", "APP-2", "APP-4", "OTHER-1", "OTHER-3", "OTHER-2", "OTHER-4",
+        "APP-1",
+        "APP-3",
+        "APP-2",
+        "APP-4",
+        "OTHER-1",
+        "OTHER-3",
+        "OTHER-2",
+        "OTHER-4",
       ]);
       for (const projectKey of [undefined, "app"]) {
         for (const archive of [undefined, "active", "archived", "all"] as const) {
@@ -119,7 +151,9 @@ test("activity sorting composes with every task filter and keeps board order on 
               const input = { projectKey, archive, columnName, labelNames };
               const boardOrder = task.getAll(input);
               expect(task.getAll({ ...input, sort: "activity" })).toEqual(boardOrder);
-              expect(task.getAll({ ...input, sort: "activity", limit: 2 })).toEqual(boardOrder.slice(0, 2));
+              expect(task.getAll({ ...input, sort: "activity", limit: 2 })).toEqual(
+                boardOrder.slice(0, 2),
+              );
             }
           }
         }

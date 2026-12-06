@@ -246,15 +246,20 @@ test("task next limits ready tasks to one column by name, ignoring case", () => 
     const other = project.create({ key: "OTHER" }, actor);
     createTask(app.id, "Backlog task", { priority: "urgent" });
     const todo = createTask(app.id, "TODO task", { columnName: "TODO" });
-    const otherTodo = createTask(other.id, "Other TODO task", { priority: "low", columnName: "TODO" });
+    const otherTodo = createTask(other.id, "Other TODO task", {
+      priority: "low",
+      columnName: "TODO",
+    });
     createTask(app.id, "Finished", { columnName: "Done" });
 
     expect(task.next({ columnName: "todo" })?.key).toBe(otherTodo.key);
     expect(task.next({ projectKey: app.key, columnName: "todo" })?.key).toBe(todo.key);
-    expect(() => task.next({ columnName: "Missing" })).toThrow(expect.objectContaining({
-      kind: "missing",
-      facts: { entity: "column", key: "Missing" },
-    }));
+    expect(() => task.next({ columnName: "Missing" })).toThrow(
+      expect.objectContaining({
+        kind: "missing",
+        facts: { entity: "column", key: "Missing" },
+      }),
+    );
     expect(task.next({ projectKey: app.key, columnName: "Review" })).toBeNull();
     expect(task.next({ columnName: "Done" })).toBeNull();
   });
@@ -335,7 +340,10 @@ test("ZINN-586: task next on an in-progress column returns only work with no liv
 
     at(START + 2 * LEASE_MS);
     task.claim({ taskKey: live.key, leaseMs: LEASE_MS }, holder);
-    expect(task.next(inProgress)).toMatchObject({ key: abandoned.key, claim: { state: "expired" } });
+    expect(task.next(inProgress)).toMatchObject({
+      key: abandoned.key,
+      claim: { state: "expired" },
+    });
 
     task.claim({ taskKey: abandoned.key, leaseMs: LEASE_MS }, actor);
     expect(task.next(inProgress)?.key).toBe(unclaimed.key);

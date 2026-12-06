@@ -38,7 +38,9 @@ test("full text is capped before CRLF or blank-description normalization", () =>
   for (const { schema, input, field } of inputs) {
     expect(schema.safeParse({ ...input, [field]: crlfText }).success).toBe(false);
     if (field === "description") {
-      expect(schema.safeParse({ ...input, [field]: " ".repeat(MAX_TEXT_BYTES + 1) }).success).toBe(false);
+      expect(schema.safeParse({ ...input, [field]: " ".repeat(MAX_TEXT_BYTES + 1) }).success).toBe(
+        false,
+      );
     }
   }
 });

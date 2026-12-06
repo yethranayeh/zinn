@@ -1,38 +1,38 @@
 {
-	"name": "@zinn-dev/tui",
-	"version": "0.0.1",
-	"description": "The TUI for zinn, a kanban workflow in the terminal. Experimental.",
-	"license": "MIT",
-	"homepage": "https://zinn.sh",
-	"bugs": {
-		"url": "https://github.com/yethranayeh/zinn/issues"
-	},
-	"author": {
-		"name": "Alper Halil",
-		"email": "contact@aktasalper.com",
-		"url": "https://aktasalper.com"
-	},
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/yethranayeh/zinn.git",
-		"directory": "packages/tui"
-	},
-	"type": "module",
-	"module": "index.ts",
-	"exports": {
-		".": {
-			"types": "./index.ts",
-			"import": "./index.ts"
-		}
-	},
-	"files": [
-		"index.ts",
-		"LICENSE"
-	],
-	"publishConfig": {
-		"access": "public"
-	},
-	"dependencies": {
-		"@opentui/core": "^0.4.5"
-	}
+  "name": "@zinn-dev/tui",
+  "version": "0.0.1",
+  "description": "The TUI for zinn, a kanban workflow in the terminal. Experimental.",
+  "homepage": "https://zinn.sh",
+  "bugs": {
+    "url": "https://github.com/yethranayeh/zinn/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Alper Halil",
+    "email": "contact@aktasalper.com",
+    "url": "https://aktasalper.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yethranayeh/zinn.git",
+    "directory": "packages/tui"
+  },
+  "files": [
+    "index.ts",
+    "LICENSE"
+  ],
+  "type": "module",
+  "module": "index.ts",
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "import": "./index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@opentui/core": "^0.4.5"
+  }
 }

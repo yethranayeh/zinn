@@ -47,24 +47,43 @@ test("the packed inspector ships without OpenTUI peers and installs independentl
   expect(manifest.peerDependencies["solid-js"]).toBe("^1.9.12");
   expect(existsSync(join(consumer.consumer, "node_modules/@opencode/plugin"))).toBe(false);
   expect(existsSync(join(consumer.consumer, "node_modules/@opentui"))).toBe(false);
-  expect(fixture.members.some((path) => /test|NOTES|AGENTS|install\.sh|tsconfig|bun\.lock/.test(path))).toBe(false);
+  expect(
+    fixture.members.some((path) => /test|NOTES|AGENTS|install\.sh|tsconfig|bun\.lock/.test(path)),
+  ).toBe(false);
 });
 
 for (const version of ["0.41.0", "current"]) {
   test(`the installed inspector reads session and native thread contracts from CLI ${version}`, () => {
-    const cli = version === "current" ? resolve(import.meta.dir, "../../../../packages/cli/index.ts") : consumer.releasedCLI;
+    const cli =
+      version === "current"
+        ? resolve(import.meta.dir, "../../../../packages/cli/index.ts")
+        : consumer.releasedCLI;
     consumer.useCLI(cli);
     const env = { ...consumer.env, ZINN_DIR: join(fixture.directory, `store-${version}`) };
     mkdirSync(env.ZINN_DIR);
-    const command = (args: string[], identity: Record<string, string> = {}) => JSON.parse(run([process.execPath, cli, ...args, "--json"], consumer.consumer, { ...env, ...identity }));
+    const command = (args: string[], identity: Record<string, string> = {}) =>
+      JSON.parse(
+        run([process.execPath, cli, ...args, "--json"], consumer.consumer, { ...env, ...identity }),
+      );
     command(["project", "create", "PKG"]);
-    const explicit = command(["task", "create", "PKG", "--title", "Explicit session"], { ZINN_SESSION_ID: "ses_root" });
-    const native = command(["task", "create", "PKG", "--title", "Native child"], { OPENCODE_SESSION_ID: "ses_child" });
-    const unrelated = command(["task", "create", "PKG", "--title", "Other conversation"], { OPENCODE_SESSION_ID: "ses_other" });
+    const explicit = command(["task", "create", "PKG", "--title", "Explicit session"], {
+      ZINN_SESSION_ID: "ses_root",
+    });
+    const native = command(["task", "create", "PKG", "--title", "Native child"], {
+      OPENCODE_SESSION_ID: "ses_child",
+    });
+    const unrelated = command(["task", "create", "PKG", "--title", "Other conversation"], {
+      OPENCODE_SESSION_ID: "ses_other",
+    });
     const probe = join(consumer.consumer, "contracts.ts");
-    writeFileSync(probe, `import {probeAnySession} from ${JSON.stringify(join(consumer.installed, "dist/session.js"))};\nconsole.log(JSON.stringify(await Promise.all(${JSON.stringify([explicit.key, native.key, unrelated.key])}.map(key => probeAnySession(["ses_root", "ses_child"], key)))));\n`);
+    writeFileSync(
+      probe,
+      `import {probeAnySession} from ${JSON.stringify(join(consumer.installed, "dist/session.js"))};\nconsole.log(JSON.stringify(await Promise.all(${JSON.stringify([explicit.key, native.key, unrelated.key])}.map(key => probeAnySession(["ses_root", "ses_child"], key)))));\n`,
+    );
     expect(JSON.parse(run([process.execPath, probe], consumer.consumer, env))).toEqual([
-      { at: expect.any(Number), unsupported: false }, { at: expect.any(Number), unsupported: false }, { at: null, unsupported: false },
+      { at: expect.any(Number), unsupported: false },
+      { at: expect.any(Number), unsupported: false },
+      { at: null, unsupported: false },
     ]);
   });
 }
@@ -72,9 +91,17 @@ for (const version of ["0.41.0", "current"]) {
 test("OpenCode 2.3.2 loads the extracted artifact, opens picker and detail, changes settings, and applies update and removal", async () => {
   const { verifyHost } = await import("./host-fixture.ts");
   consumer.useCLI(consumer.releasedCLI);
-  run([process.execPath, consumer.releasedCLI, "project", "create", "PKG", "--json"], consumer.consumer, consumer.env);
+  run(
+    [process.execPath, consumer.releasedCLI, "project", "create", "PKG", "--json"],
+    consumer.consumer,
+    consumer.env,
+  );
   for (const title of ["Package inspector detail", "Other conversation", "Completed task"]) {
-    run([process.execPath, consumer.releasedCLI, "task", "create", "PKG", "--title", title, "--json"], consumer.consumer, consumer.env);
+    run(
+      [process.execPath, consumer.releasedCLI, "task", "create", "PKG", "--title", title, "--json"],
+      consumer.consumer,
+      consumer.env,
+    );
   }
   const result = await verifyHost(fixture, consumer);
   expect(result.version).toBe("2.3.2");

@@ -610,7 +610,12 @@ export async function runMigrateLockTimeout(
       const backups = checkBackups(zinnDirectory, store.before);
       const upgraderCreated = upgraderArgs[0] === "task" ? 1 : 0;
       // The waiters changed nothing: the store holds the upgrader's own work and its one upgrade row.
-      const problems = checkUpgraded(zinnDirectory, store.before, upgraderCreated > 0, backups.names);
+      const problems = checkUpgraded(
+        zinnDirectory,
+        store.before,
+        upgraderCreated > 0,
+        backups.names,
+      );
       const taskCount = withDatabase(
         databasePathOf(zinnDirectory),
         (db) => db.query<{ count: number }>("SELECT COUNT(*) AS count FROM task").get()!.count,

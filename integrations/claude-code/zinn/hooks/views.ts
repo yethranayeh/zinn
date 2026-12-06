@@ -31,14 +31,20 @@ async function read($: EngineInterface): Promise<ViewsState> {
       env: await zinnEnv($, "views"),
     });
     if (r.exitCode !== 0 || r.isStdoutTruncated) {
-      return { state: "failed", message: `The Zinn CLI's task view description did not load (${failureReason(r)}).` };
+      return {
+        state: "failed",
+        message: `The Zinn CLI's task view description did not load (${failureReason(r)}).`,
+      };
     }
     const got = parseViews(r.stdout);
     return got.ok
       ? { state: "ready", views: got.views }
       : { state: "incompatible", outdated: got.outdated, message: got.message };
   } catch (err) {
-    return { state: "failed", message: `The Zinn CLI's task view description did not load (${errText(err)}).` };
+    return {
+      state: "failed",
+      message: `The Zinn CLI's task view description did not load (${errText(err)}).`,
+    };
   }
 }
 
@@ -64,12 +70,16 @@ export function viewsFor($: EngineInterface): Promise<ViewsState> {
   if (inFlight !== null) {
     return inFlight;
   }
-  return current.state === "failed" || current.state === "off" ? loadViews($) : Promise.resolve(current);
+  return current.state === "failed" || current.state === "off"
+    ? loadViews($)
+    : Promise.resolve(current);
 }
 
 /** Why a description cannot be used, for a toast or the pane. */
 export const unusableText = (s: ViewsState): string =>
-  s.state === "incompatible" || s.state === "failed" ? s.message : "The Zinn CLI's task view description is not loaded.";
+  s.state === "incompatible" || s.state === "failed"
+    ? s.message
+    : "The Zinn CLI's task view description is not loaded.";
 
 /** A fault for the footer label and the status line: the description is needed and cannot be used. Null otherwise. */
 export function viewsProblem(): string | null {

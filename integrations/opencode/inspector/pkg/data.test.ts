@@ -38,7 +38,10 @@ async function whoamiClient(): Promise<string> {
 }
 beforeAll(() => {
   mkdirSync(store);
-  const mock = spyOn(Bun, "spawn").mockImplementation(((cmd: string[], options: Parameters<typeof Bun.spawn>[1]) => {
+  const mock = spyOn(Bun, "spawn").mockImplementation(((
+    cmd: string[],
+    options: Parameters<typeof Bun.spawn>[1],
+  ) => {
     const runsZinn = cmd[0] === "zinn";
     if (runsZinn) {
       spawnEnvironments.push((options?.env ?? {}) as Record<string, string | undefined>);
@@ -146,7 +149,13 @@ test("task detail reads an empty stored priority as none and keeps each relation
       key: "APP-1",
       title: "Detail",
       priority: "",
-      relations: [{ type: "related", direction: null, task: { key: "APP-2", title: "Other", status: "Archived", column: "Done" } }],
+      relations: [
+        {
+          type: "related",
+          direction: null,
+          task: { key: "APP-2", title: "Other", status: "Archived", column: "Done" },
+        },
+      ],
       comments: [{ key: "APP-1#1", text: "Hello", created_at: 1 }],
     }),
   );
@@ -155,6 +164,9 @@ test("task detail reads an empty stored priority as none and keeps each relation
     return;
   }
   expect(parsed.value.priority).toBeNull();
-  expect(parsed.value.relations[0]).toMatchObject({ direction: null, task: { column: "Done", status: "Archived" } });
+  expect(parsed.value.relations[0]).toMatchObject({
+    direction: null,
+    task: { column: "Done", status: "Archived" },
+  });
   expect(parsed.value.comments.map((comment) => comment.key)).toEqual(["APP-1#1"]);
 });

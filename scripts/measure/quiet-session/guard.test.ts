@@ -50,14 +50,7 @@ function spawnGuard(input: {
 }) {
   const path = `${input.bin}:${SYSTEM_PATH}`;
   return Bun.spawn({
-    cmd: [
-      "/bin/sh",
-      GUARD,
-      input.logPath,
-      input.statePath,
-      input.statusPath,
-      input.outStatusPath,
-    ],
+    cmd: ["/bin/sh", GUARD, input.logPath, input.statePath, input.statusPath, input.outStatusPath],
     cwd: input.root,
     env: {
       ...process.env,
@@ -163,7 +156,10 @@ function createFixture(env: Record<string, string> = {}): Fixture {
       ]);
       return { exitCode, stderr };
     },
-    records: () => readFileSync(recordPath, "utf8").split("\n").filter((line) => line.length > 0),
+    records: () =>
+      readFileSync(recordPath, "utf8")
+        .split("\n")
+        .filter((line) => line.length > 0),
     cleanup: () => {
       rmSync(root, { recursive: true, force: true });
     },

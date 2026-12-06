@@ -54,7 +54,11 @@ registerAppTool(
     title: "Zinn task inspector",
     description:
       "Read task details from the selected local Zinn database. Open without a key to restore this chat and store's selection.",
-    inputSchema: { key: z.string().optional(), history: z.boolean().optional(), checkRex: z.boolean().optional() },
+    inputSchema: {
+      key: z.string().optional(),
+      history: z.boolean().optional(),
+      checkRex: z.boolean().optional(),
+    },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: {
       ui: { resourceUri, visibility: ["app"] },
@@ -67,16 +71,34 @@ registerAppTool(
     if (!views.ok) {
       return {
         content: [{ type: "text", text: views.error }],
-        structuredContent: { kind: "error", store: settings.store, key, selection: { scope: null }, claim: null, error: views.error },
+        structuredContent: {
+          kind: "error",
+          store: settings.store,
+          key,
+          selection: { scope: null },
+          claim: null,
+          error: views.error,
+        },
       };
     }
-    const result = await readInspectorTask(settings, key, taskReader, extra._meta, extra.signal, history);
-    const publishesSession = views.value.taskDetail.sections.find(({ id }) => id === "task")?.items?.some(
-      ({ role, label }) => role === "claimSession" && label,
+    const result = await readInspectorTask(
+      settings,
+      key,
+      taskReader,
+      extra._meta,
+      extra.signal,
+      history,
     );
-    const rexSessions = checkRex && publishesSession && result.claim?.ownership === "other" && claimSessionId(result.claim)
-      ? await readRexSessions(extra.signal)
-      : undefined;
+    const publishesSession = views.value.taskDetail.sections
+      .find(({ id }) => id === "task")
+      ?.items?.some(({ role, label }) => role === "claimSession" && label);
+    const rexSessions =
+      checkRex &&
+      publishesSession &&
+      result.claim?.ownership === "other" &&
+      claimSessionId(result.claim)
+        ? await readRexSessions(extra.signal)
+        : undefined;
     return {
       content: [
         {
@@ -97,15 +119,23 @@ registerAppTool(
   "open_claim_session",
   {
     title: "Open the claim holder’s session in Rex",
-    inputSchema: { key: z.string(), session: z.string().min(1), destination: z.string().startsWith("session:") },
+    inputSchema: {
+      key: z.string(),
+      session: z.string().min(1),
+      destination: z.string().startsWith("session:"),
+    },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     _meta: { ui: { visibility: ["app"] } },
   },
   async ({ key, session, destination }, extra) => {
     const task = await readInspectorTask(settings, key, taskReader, extra._meta, extra.signal);
-    const result: RexResumeResult = task.task && task.claim?.ownership === "other" && claimSessionId(task.claim) === session
-      ? await resumeInRex(task.task.key, session, destination, settings.store, extra.signal)
-      : { opened: false, message: task.error ?? "The holder’s session changed. Refresh the task and try again." };
+    const result: RexResumeResult =
+      task.task && task.claim?.ownership === "other" && claimSessionId(task.claim) === session
+        ? await resumeInRex(task.task.key, session, destination, settings.store, extra.signal)
+        : {
+            opened: false,
+            message: task.error ?? "The holder’s session changed. Refresh the task and try again.",
+          };
     return { content: [], structuredContent: result };
   },
 );

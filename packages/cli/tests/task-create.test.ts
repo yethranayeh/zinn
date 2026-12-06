@@ -6,10 +6,16 @@ import { createEmptyDatabase, runZinn, withIsolatedZinnDir, withTestDb } from ".
 test("task create rejects an unknown project", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     createEmptyDatabase(testDir);
-    const result = await runZinn(["--json", "task", "create", "NOPE", "--title", "orphan task"], testDir);
+    const result = await runZinn(
+      ["--json", "task", "create", "NOPE", "--title", "orphan task"],
+      testDir,
+    );
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "project", key: "NOPE" } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "project", key: "NOPE" },
+    });
   });
 });
 
@@ -17,8 +23,14 @@ test("task create requires a project key and a title", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     await runZinn(["project", "create", "ARGS", "--name", "Args"], testDir);
 
-    expect((await runZinn(["task", "create"], testDir)).stderr).toContain("Usage: zinn task create");
-    expect(errorDocumentSchema.parse(JSON.parse((await runZinn(["--json", "task", "create", "ARGS"], testDir)).stderr)).error).toMatchObject({ code: "invalid_input", details: { argument: "--title" } });
+    expect((await runZinn(["task", "create"], testDir)).stderr).toContain(
+      "Usage: zinn task create",
+    );
+    expect(
+      errorDocumentSchema.parse(
+        JSON.parse((await runZinn(["--json", "task", "create", "ARGS"], testDir)).stderr),
+      ).error,
+    ).toMatchObject({ code: "invalid_input", details: { argument: "--title" } });
   });
 });
 
@@ -26,8 +38,14 @@ test("task create --column places the task last in the named column, matched cas
   await withIsolatedZinnDir(async (testDir) => {
     await runZinn(["project", "create", "COLS", "--name", "Columns"], testDir);
 
-    const first = await runZinn(["task", "create", "COLS", "--title", "first", "--column", "doing"], testDir);
-    const second = await runZinn(["task", "create", "COLS", "--title", "second", "--column", "DOING"], testDir);
+    const first = await runZinn(
+      ["task", "create", "COLS", "--title", "first", "--column", "doing"],
+      testDir,
+    );
+    const second = await runZinn(
+      ["task", "create", "COLS", "--title", "second", "--column", "DOING"],
+      testDir,
+    );
 
     expect(first.code).toBe(0);
     expect(first.stdout).toContain("COLS-1 | Doing | - | first");
@@ -49,17 +67,40 @@ test("task create --column rejects an unknown column and creates nothing", async
   await withIsolatedZinnDir(async (testDir) => {
     await runZinn(["project", "create", "BADCOL", "--name", "Bad column"], testDir);
 
-    const rejected = await runZinn(["--json", "task", "create", "BADCOL", "--title", "nowhere", "--column", "Nowhere"], testDir);
-    const repeated = await runZinn(["--json", "task", "create", "BADCOL", "--title", "twice", "--column", "Done", "--column", "TODO"], testDir);
+    const rejected = await runZinn(
+      ["--json", "task", "create", "BADCOL", "--title", "nowhere", "--column", "Nowhere"],
+      testDir,
+    );
+    const repeated = await runZinn(
+      [
+        "--json",
+        "task",
+        "create",
+        "BADCOL",
+        "--title",
+        "twice",
+        "--column",
+        "Done",
+        "--column",
+        "TODO",
+      ],
+      testDir,
+    );
 
     expect(rejected.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(rejected.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "column", key: "Nowhere" } });
+    expect(errorDocumentSchema.parse(JSON.parse(rejected.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "column", key: "Nowhere" },
+    });
     expect(repeated.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(repeated.stderr)).error).toMatchObject({ code: "invalid_input", details: { argument: "--column" } });
+    expect(errorDocumentSchema.parse(JSON.parse(repeated.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { argument: "--column" },
+    });
     expect((await runZinn(["task", "list", "BADCOL"], testDir)).stdout).toBe("");
-    expect((await runZinn(["task", "create", "BADCOL", "--title", "real"], testDir)).stdout).toContain(
-      "BADCOL-1 | Backlog | - | real",
-    );
+    expect(
+      (await runZinn(["task", "create", "BADCOL", "--title", "real"], testDir)).stdout,
+    ).toContain("BADCOL-1 | Backlog | - | real");
   });
 });
 
@@ -74,9 +115,21 @@ test("task create relation flags relate the new task to existing tasks, from the
     await run("task", "create", "OTHER", "--title", "Elsewhere");
 
     const created = await run(
-      "task", "create", "APP", "--title", "Child",
-      "--parent", "app-1", "--depends-on", "APP-2", "--depends-on", "OTHER-1",
-      "--duplicate-of", "APP-4", "--related", "APP-3",
+      "task",
+      "create",
+      "APP",
+      "--title",
+      "Child",
+      "--parent",
+      "app-1",
+      "--depends-on",
+      "APP-2",
+      "--depends-on",
+      "OTHER-1",
+      "--duplicate-of",
+      "APP-4",
+      "--related",
+      "APP-3",
     );
 
     expect(created.code).toBe(0);
@@ -88,10 +141,18 @@ test("task create relation flags relate the new task to existing tasks, from the
     expect(childRelations).toMatch(/Depends on\s+\|\s+OTHER-1\s+\|\s+Backlog\s+\|\s+Elsewhere/);
     expect(childRelations).toMatch(/Duplicate of\s+\|\s+APP-4\s+\|\s+Backlog\s+\|\s+Original/);
     expect(childRelations).toMatch(/Related to\s+\|\s+APP-3\s+\|\s+Backlog\s+\|\s+Sibling/);
-    expect((await run("task", "relation", "list", "APP-1")).stdout).toMatch(/Subtask\s+\|\s+APP-5\s+\|\s+Backlog\s+\|\s+Child/);
-    expect((await run("task", "relation", "list", "APP-2")).stdout).toMatch(/Depended on by\s+\|\s+APP-5\s+\|\s+Backlog\s+\|\s+Child/);
-    expect((await run("task", "relation", "list", "APP-4")).stdout).toMatch(/Duplicated by\s+\|\s+APP-5\s+\|\s+Backlog\s+\|\s+Child/);
-    expect((await run("task", "view", "APP-5")).stdout).toMatch(/Parent\s+\|\s+APP-1\s+\|\s+Backlog\s+\|\s+Epic/);
+    expect((await run("task", "relation", "list", "APP-1")).stdout).toMatch(
+      /Subtask\s+\|\s+APP-5\s+\|\s+Backlog\s+\|\s+Child/,
+    );
+    expect((await run("task", "relation", "list", "APP-2")).stdout).toMatch(
+      /Depended on by\s+\|\s+APP-5\s+\|\s+Backlog\s+\|\s+Child/,
+    );
+    expect((await run("task", "relation", "list", "APP-4")).stdout).toMatch(
+      /Duplicated by\s+\|\s+APP-5\s+\|\s+Backlog\s+\|\s+Child/,
+    );
+    expect((await run("task", "view", "APP-5")).stdout).toMatch(
+      /Parent\s+\|\s+APP-1\s+\|\s+Backlog\s+\|\s+Epic/,
+    );
 
     withTestDb(testDir, (db) => {
       const actionsOf = (key: string) =>
@@ -107,7 +168,12 @@ test("task create relation flags relate the new task to existing tasks, from the
           .map((row) => row.action);
 
       expect(actionsOf("APP-5")).toEqual([
-        "create", "relation_create", "relation_create", "relation_create", "relation_create", "relation_create",
+        "create",
+        "relation_create",
+        "relation_create",
+        "relation_create",
+        "relation_create",
+        "relation_create",
       ]);
       expect(actionsOf("APP-1")).toEqual(["create", "relation_create"]);
       expect(actionsOf("OTHER-1")).toEqual(["create", "relation_create"]);
@@ -131,24 +197,95 @@ test("task create rejects a missing, malformed or repeated relation target and c
       );
     const before = countRows();
 
-    const missing = await run("--json", "task", "create", "APP", "--title", "Lost", "--parent", "APP-1", "--depends-on", "APP-99");
-    const missingProject = await run("--json", "task", "create", "APP", "--title", "Lost", "--related", "NOPE-1");
-    const malformed = await run("--json", "task", "create", "APP", "--title", "Lost", "--depends-on", "APP-1", "--related", "nope");
-    const secondParent = await run("--json", "task", "create", "APP", "--title", "Lost", "--parent", "APP-1", "--parent", "APP-2");
-    const secondDuplicate = await run("--json", "task", "create", "APP", "--title", "Lost", "--duplicate-of", "APP-1", "--duplicate-of", "APP-2");
+    const missing = await run(
+      "--json",
+      "task",
+      "create",
+      "APP",
+      "--title",
+      "Lost",
+      "--parent",
+      "APP-1",
+      "--depends-on",
+      "APP-99",
+    );
+    const missingProject = await run(
+      "--json",
+      "task",
+      "create",
+      "APP",
+      "--title",
+      "Lost",
+      "--related",
+      "NOPE-1",
+    );
+    const malformed = await run(
+      "--json",
+      "task",
+      "create",
+      "APP",
+      "--title",
+      "Lost",
+      "--depends-on",
+      "APP-1",
+      "--related",
+      "nope",
+    );
+    const secondParent = await run(
+      "--json",
+      "task",
+      "create",
+      "APP",
+      "--title",
+      "Lost",
+      "--parent",
+      "APP-1",
+      "--parent",
+      "APP-2",
+    );
+    const secondDuplicate = await run(
+      "--json",
+      "task",
+      "create",
+      "APP",
+      "--title",
+      "Lost",
+      "--duplicate-of",
+      "APP-1",
+      "--duplicate-of",
+      "APP-2",
+    );
 
     expect(missing.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(missing.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "task", key: "APP-99" } });
+    expect(errorDocumentSchema.parse(JSON.parse(missing.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "task", key: "APP-99" },
+    });
     expect(missingProject.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(missingProject.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "project", key: "NOPE" } });
+    expect(errorDocumentSchema.parse(JSON.parse(missingProject.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "project", key: "NOPE" },
+    });
     expect(malformed.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(malformed.stderr)).error).toMatchObject({ code: "invalid_input", message: expect.stringContaining("nope"), details: { field: ["taskKey"] } });
+    expect(errorDocumentSchema.parse(JSON.parse(malformed.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining("nope"),
+      details: { field: ["taskKey"] },
+    });
     expect(secondParent.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(secondParent.stderr)).error).toMatchObject({ code: "invalid_input", details: { argument: "--parent" } });
+    expect(errorDocumentSchema.parse(JSON.parse(secondParent.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { argument: "--parent" },
+    });
     expect(secondDuplicate.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(secondDuplicate.stderr)).error).toMatchObject({ code: "invalid_input", details: { argument: "--duplicate-of" } });
+    expect(errorDocumentSchema.parse(JSON.parse(secondDuplicate.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { argument: "--duplicate-of" },
+    });
     expect(countRows()).toEqual(before);
-    expect((await run("task", "create", "APP", "--title", "Real")).stdout).toBe("APP-3 | Backlog | - | Real\n");
+    expect((await run("task", "create", "APP", "--title", "Real")).stdout).toBe(
+      "APP-3 | Backlog | - | Real\n",
+    );
   });
 });
 
@@ -157,7 +294,12 @@ test("task create help lists the relation flags", async () => {
     const help = await runZinn(["task", "create", "--help"], testDir);
 
     expect(help.code).toBe(0);
-    for (const flag of ["--parent <task-key>", "--depends-on <task-key>", "--duplicate-of <task-key>", "--related <task-key>"]) {
+    for (const flag of [
+      "--parent <task-key>",
+      "--depends-on <task-key>",
+      "--duplicate-of <task-key>",
+      "--related <task-key>",
+    ]) {
       expect(help.stdout).toContain(flag);
     }
   });
@@ -168,13 +310,24 @@ test("a project without columns rejects task creation without consuming a task n
     await runZinn(["project", "create", "EMPTYCOL", "--name", "No columns"], testDir);
     withTestDb(testDir, (db) => db.run("DELETE FROM project_column"));
 
-    const rejected = await runZinn(["--json", "task", "create", "EMPTYCOL", "--title", "cannot place me"], testDir);
+    const rejected = await runZinn(
+      ["--json", "task", "create", "EMPTYCOL", "--title", "cannot place me"],
+      testDir,
+    );
 
     expect(rejected.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(rejected.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "no_columns", entity: "project", key: "EMPTYCOL" } });
+    expect(errorDocumentSchema.parse(JSON.parse(rejected.stderr)).error).toMatchObject({
+      code: "conflict",
+      details: { reason: "no_columns", entity: "project", key: "EMPTYCOL" },
+    });
 
-    await runZinn(["project", "column", "create", "--category", "todo", "EMPTYCOL", "Inbox"], testDir);
-    expect((await runZinn(["task", "create", "EMPTYCOL", "--title", "first real task"], testDir)).code).toBe(0);
+    await runZinn(
+      ["project", "column", "create", "--category", "todo", "EMPTYCOL", "Inbox"],
+      testDir,
+    );
+    expect(
+      (await runZinn(["task", "create", "EMPTYCOL", "--title", "first real task"], testDir)).code,
+    ).toBe(0);
     expect((await runZinn(["task", "view", "EMPTYCOL-1"], testDir)).stdout).toContain(
       "EMPTYCOL-1 | Inbox | - | first real task",
     );

@@ -61,12 +61,14 @@ let polling: ReturnType<typeof setInterval> | undefined;
 let claimExpiry: ReturnType<typeof setTimeout> | undefined;
 let recentValue: RecentRead | undefined;
 let rexSessions: RexSession[] = [];
-let detailClaim: {
-  taskId: string;
-  article: HTMLElement;
-  claim: InspectorClaim | null;
-  marks: TaskViews["glyphs"]["claimHolder"];
-} | undefined;
+let detailClaim:
+  | {
+      taskId: string;
+      article: HTMLElement;
+      claim: InspectorClaim | null;
+      marks: TaskViews["glyphs"]["claimHolder"];
+    }
+  | undefined;
 let historyRequested = false;
 let claimClockRunning = false;
 const claimNotices = new ClaimNotices();
@@ -247,8 +249,8 @@ function renderRecentAndHeld(value: RecentRead, now: number) {
   const focused = document.activeElement as HTMLElement;
   const focusedReference = recentList.contains(focused);
   const focusedHeld = heldList.contains(focused);
-  const hadListFocus = (focusedReference || focusedHeld || focused === referencesToggle) &&
-    document.hasFocus();
+  const hadListFocus =
+    (focusedReference || focusedHeld || focused === referencesToggle) && document.hasFocus();
   renderTaskLinks(recentList, referenceRows);
   renderTaskLinks(heldList, heldRows);
   held.hidden = heldRows.length === 0;
@@ -262,8 +264,9 @@ function renderRecentAndHeld(value: RecentRead, now: number) {
       focused.focus({ preventScroll: true });
     } else {
       const equivalent = focusedHeld
-        ? [...recentList.querySelectorAll<HTMLButtonElement>("button")]
-            .find((button) => button.dataset.key === focused.dataset.key && !button.hidden)
+        ? [...recentList.querySelectorAll<HTMLButtonElement>("button")].find(
+            (button) => button.dataset.key === focused.dataset.key && !button.hidden,
+          )
         : undefined;
       (equivalent ?? recentStatus).focus({ preventScroll: true });
     }
@@ -278,9 +281,10 @@ function renderClaimNotices(now: number) {
   for (const { id, key, kind, expiresAt } of notices) {
     const item = existing.get(id);
     const time = new Date(expiresAt).toLocaleTimeString();
-    const message = kind === "taken_over"
-      ? `Another holder claimed ${key}.`
-      : `This chat’s claim on ${key} ${kind === "expiring" ? "expires" : "expired"} at ${time}.`;
+    const message =
+      kind === "taken_over"
+        ? `Another holder claimed ${key}.`
+        : `This chat’s claim on ${key} ${kind === "expiring" ? "expires" : "expired"} at ${time}.`;
     if (!item) {
       const notice = text("li", message);
       notice.dataset.taskId = id;
@@ -309,14 +313,21 @@ function updateClaimDisplays() {
   if (detailClaim?.claim) {
     const { claim, article, marks } = detailClaim;
     const live = isLiveClaim(claim, now);
-    article.querySelector<HTMLElement>("[data-expiry-label]")!.textContent = live ? "Expires" : "Expired";
+    article.querySelector<HTMLElement>("[data-expiry-label]")!.textContent = live
+      ? "Expires"
+      : "Expired";
     const mark = article.querySelector<HTMLElement>("[data-claim-mark]")!;
     mark.hidden = !live;
-    const presentation = claim.ownership === "chat" ? marks.thisSession
-      : claim.ownership === "other" ? marks.otherHolder : marks.unknownOwnership;
-    const words = claim.ownership === "unknown" && claim.holderName
-      ? `${presentation.words} by ${claim.holderName}`
-      : presentation.words;
+    const presentation =
+      claim.ownership === "chat"
+        ? marks.thisSession
+        : claim.ownership === "other"
+          ? marks.otherHolder
+          : marks.unknownOwnership;
+    const words =
+      claim.ownership === "unknown" && claim.holderName
+        ? `${presentation.words} by ${claim.holderName}`
+        : presentation.words;
     mark.textContent = live ? `${presentation.glyph} ${words}` : "";
   }
 
@@ -354,7 +365,10 @@ async function refreshRecent() {
     watchedTaskIds.push(requestedDetail.taskId);
   }
   try {
-    const result = await app.callServerTool({ name: "recent_tasks", arguments: { watchedTaskIds } });
+    const result = await app.callServerTool({
+      name: "recent_tasks",
+      arguments: { watchedTaskIds },
+    });
     if (disposed || document.hidden || version !== recentVersion) {
       return;
     }
@@ -405,7 +419,11 @@ function startPolling() {
   }, RECENT_POLL_MS);
 }
 
-function text<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, content: string, className?: string) {
+function text<Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag,
+  content: string,
+  className?: string,
+) {
   const node = document.createElement(tag);
   node.textContent = content;
   if (className) {
@@ -574,7 +592,9 @@ function renderTaskContents(
     const role = element.dataset.role!;
     const item = taskSection?.items?.find((item) => item.role === role);
     element.dataset.itemRank = String(item?.rank ?? Infinity);
-    element.dataset.omitted = String(item === undefined || omittedRoles[role as keyof typeof omittedRoles] === true);
+    element.dataset.omitted = String(
+      item === undefined || omittedRoles[role as keyof typeof omittedRoles] === true,
+    );
     if (role === "claimSession") {
       element.querySelector("dt")!.textContent = item?.label ?? "";
     }
@@ -612,7 +632,10 @@ function renderTaskClaim(
     !session || claim?.ownership !== "other" || rexSessions.length === 0;
   if (claim) {
     article.querySelector<HTMLElement>("[data-claim-holder]")!.textContent = claim.holder;
-    const claimTimes = [["start", claim.claimedAt], ["expiry", claim.expiresAt]] as const;
+    const claimTimes = [
+      ["start", claim.claimedAt],
+      ["expiry", claim.expiresAt],
+    ] as const;
     for (const [dataName, timestamp] of claimTimes) {
       const time = article.querySelector<HTMLTimeElement>(`[data-claim-${dataName}]`)!;
       renderTime(time, timestamp);
@@ -654,14 +677,21 @@ function bindRexAction(article: HTMLElement, key: string) {
         arguments: { key, session, destination: destination.value },
       });
       const result = response.structuredContent as RexResumeResult | undefined;
-      message = !response.isError && result ? result.message : "Rex did not confirm that the session opened.";
+      message =
+        !response.isError && result
+          ? result.message
+          : "Rex did not confirm that the session opened.";
     } catch {
       message = "Rex did not confirm that the session opened.";
     } finally {
       destination.disabled = false;
       button.disabled = destination.value === "";
     }
-    if (!disposed && detailClaim?.article === article && claimSessionId(detailClaim.claim) === session) {
+    if (
+      !disposed &&
+      detailClaim?.article === article &&
+      claimSessionId(detailClaim.claim) === session
+    ) {
       feedback.textContent = message;
     }
   });
@@ -772,7 +802,8 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
             response.isError ||
             fresh?.kind !== "ready" ||
             fresh.task?.key !== task.key ||
-            !fresh.fetchedAt || !fresh.views
+            !fresh.fetchedAt ||
+            !fresh.views
           ) {
             throw new Error(fresh?.error ?? "Could not read the current task.");
           }
@@ -1013,7 +1044,8 @@ async function saveEdits(
         response.isError ||
         fresh?.kind !== "ready" ||
         fresh.task?.key !== key ||
-        !fresh.fetchedAt || !fresh.views
+        !fresh.fetchedAt ||
+        !fresh.views
       ) {
         throw new Error(fresh?.error ?? "Could not read the current task.");
       }
@@ -1027,7 +1059,13 @@ async function saveEdits(
           }
         } else {
           currentTask = fresh.task;
-          renderTaskContents(form.closest("article")!, fresh.task, fresh.fetchedAt, fresh.claim, fresh.views);
+          renderTaskContents(
+            form.closest("article")!,
+            fresh.task,
+            fresh.fetchedAt,
+            fresh.claim,
+            fresh.views,
+          );
           message += conflicted
             ? " Review conflicts to choose which values to keep before saving again."
             : " Current task read. Review it before explicitly retrying Save. Your draft is kept.";
@@ -1140,14 +1178,24 @@ function sectionContents(
         const item = text("p", "", "flex flex-wrap items-baseline gap-x-2 wrap-anywhere");
         const time = text("time", "", "text-xs text-muted-foreground");
         renderTime(time, activity.created_at);
-        item.append(time, text("span", `${activity.entity_type} ${activity.action.replaceAll("_", " ")} · ${activity.actor_name ?? activity.actor_kind}`));
+        item.append(
+          time,
+          text(
+            "span",
+            `${activity.entity_type} ${activity.action.replaceAll("_", " ")} · ${activity.actor_name ?? activity.actor_kind}`,
+          ),
+        );
         return item;
       });
     case "times": {
       const times = text("dl", "", "flex flex-wrap gap-x-5 gap-y-2 text-xs");
       for (const item of view.items ?? []) {
-        const timestamp = item.role === "createdAt" ? task.created_at
-          : item.role === "updatedAt" ? task.updated_at : undefined;
+        const timestamp =
+          item.role === "createdAt"
+            ? task.created_at
+            : item.role === "updatedAt"
+              ? task.updated_at
+              : undefined;
         if (timestamp === undefined) {
           continue;
         }
@@ -1167,7 +1215,11 @@ function sectionContents(
   }
 }
 
-function renderTaskSections(article: HTMLElement, task: NonNullable<TaskRead["task"]>, views: TaskViews) {
+function renderTaskSections(
+  article: HTMLElement,
+  task: NonNullable<TaskRead["task"]>,
+  views: TaskViews,
+) {
   const sections = article.querySelector<HTMLElement>("[data-sections]")!;
   const header = article.querySelector<HTMLElement>("[data-task-header]")!;
   for (const previous of sections.querySelectorAll("[data-view-section]:not([data-task-header])")) {
@@ -1202,13 +1254,16 @@ function updateTaskLayout(article: HTMLElement) {
     section.hidden = Number(section.dataset.sectionRank) > layout.sectionRank;
   }
   for (const item of article.querySelectorAll<HTMLElement>("[data-item-rank]")) {
-    item.hidden = item.dataset.omitted === "true" || Number(item.dataset.itemRank) > layout.itemRank;
+    item.hidden =
+      item.dataset.omitted === "true" || Number(item.dataset.itemRank) > layout.itemRank;
   }
   for (const item of article.querySelectorAll<HTMLElement>("[data-short-text]")) {
     item.textContent = (layout.compact ? item.dataset.shortText : item.dataset.fullText) ?? "";
   }
   for (const item of article.querySelectorAll<HTMLElement>("[data-full-only], [data-short-only]")) {
-    item.hidden = layout.compact ? item.hasAttribute("data-full-only") : item.hasAttribute("data-short-only");
+    item.hidden = layout.compact
+      ? item.hasAttribute("data-full-only")
+      : item.hasAttribute("data-short-only");
   }
 }
 
@@ -1224,12 +1279,17 @@ function renderTask(
     article.dataset.expanded = "true";
   }
   const history = article.querySelector<HTMLButtonElement>("[data-history]")!;
-  const historyView = views.taskDetail.sections.find(({ id, onRequest }) => id === "history" && onRequest);
+  const historyView = views.taskDetail.sections.find(
+    ({ id, onRequest }) => id === "history" && onRequest,
+  );
   history.hidden = historyView === undefined;
   if (historyView?.heading) {
     history.textContent = `${historyRequested ? "Hide" : "Show"} ${historyView.heading.toLocaleLowerCase()}`;
   }
-  history.addEventListener("click", () => void openTask(task.key, { history: !historyRequested, focusHeading: true }));
+  history.addEventListener(
+    "click",
+    () => void openTask(task.key, { history: !historyRequested, focusHeading: true }),
+  );
   article.querySelector("[data-expand]")!.addEventListener("click", () => {
     article.dataset.expanded = String(article.dataset.expanded !== "true");
     updateTaskLayout(article);
@@ -1326,7 +1386,12 @@ function rememberTask(value: InspectorRead) {
 
 async function openTask(
   rawKey?: string,
-  options: { focusHeading?: boolean; automatic?: boolean; remember?: boolean; history?: boolean } = {},
+  options: {
+    focusHeading?: boolean;
+    automatic?: boolean;
+    remember?: boolean;
+    history?: boolean;
+  } = {},
 ) {
   if (!connected) {
     return;
@@ -1360,7 +1425,8 @@ async function openTask(
   try {
     const result = await app.callServerTool({
       name: "inspect_task",
-      arguments: key === undefined ? {} : { key, history: historyRequested, checkRex: !options.automatic },
+      arguments:
+        key === undefined ? {} : { key, history: historyRequested, checkRex: !options.automatic },
     });
 
     if (disposed || version !== selectionVersion) {

@@ -50,10 +50,7 @@ export function parsePlist(text: string): PlistDict {
 
 export function isPlistDict(value: PlistValue | undefined): value is PlistDict {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    !(value instanceof Date)
+    typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Date)
   );
 }
 
@@ -139,12 +136,7 @@ function parseArray(reader: Reader): PlistValue[] {
   }
 }
 
-function parseNumber(
-  reader: Reader,
-  openTag: string,
-  closeTag: string,
-  whole: boolean,
-): number {
+function parseNumber(reader: Reader, openTag: string, closeTag: string, whole: boolean): number {
   const text = readElementText(reader, openTag, closeTag).trim();
   if (whole && !/^[+-]?[0-9]+$/.test(text)) {
     throw new Error(`Not a plist integer: ${text}`);

@@ -130,8 +130,8 @@ export function initRexCaptures(): void {
   }
 
   // Warm every capture once the first image is in, so a hover swap paints from cache.
-  const firstImage = [...document.querySelectorAll<HTMLImageElement>("[data-rex-image]")].find((image) =>
-    image.checkVisibility(),
+  const firstImage = [...document.querySelectorAll<HTMLImageElement>("[data-rex-image]")].find(
+    (image) => image.checkVisibility(),
   );
   if (firstImage?.complete && firstImage.naturalWidth > 0) {
     warmCaptures();

@@ -30,9 +30,9 @@ test("leaves unmatched markers as text", () => {
 });
 
 test("Markdown keeps the text and opens local links on the site", () => {
-  expect(
-    inlineMarkdown("Press <kbd>Esc</kbd> and read [settings](/docs/settings)."),
-  ).toBe("Press `Esc` and read [settings](https://zinn.sh/docs/settings).");
+  expect(inlineMarkdown("Press <kbd>Esc</kbd> and read [settings](/docs/settings).")).toBe(
+    "Press `Esc` and read [settings](https://zinn.sh/docs/settings).",
+  );
   expect(inlineMarkdown("[OpenCode](https://opencode.ai/docs)")).toBe(
     "[OpenCode](https://opencode.ai/docs)",
   );

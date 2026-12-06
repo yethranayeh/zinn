@@ -37,7 +37,9 @@ function createFixture({ shellAddsZinn }: { shellAddsZinn: boolean }): Fixture {
 
 function runCli(fixture: Fixture, path: string, runs: number, directory?: string) {
   if (interpreter === undefined) {
-    throw new Error(`The Rex action tests need a Lua 5.1 interpreter: install one of ${interpreters.join(", ")}.`);
+    throw new Error(
+      `The Rex action tests need a Lua 5.1 interpreter: install one of ${interpreters.join(", ")}.`,
+    );
   }
 
   const child = Bun.spawnSync([interpreter, stub, rexDirectory], {

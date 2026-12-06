@@ -50,7 +50,12 @@ test("another holder raises a takeover notice only for a previously held claim",
   const notices = new ClaimNotices();
   const taken = {
     ...task,
-    claim: { ...task.claim, ownership: "other" as const, sessionId: "chat-two", claimedAt: now + 1 },
+    claim: {
+      ...task.claim,
+      ownership: "other" as const,
+      sessionId: "chat-two",
+      claimedAt: now + 1,
+    },
   };
   const unrelated = { ...taken, id: "unrelated-task-id", key: "APP-2" };
   notices.observe("scope", [task, unrelated], now);

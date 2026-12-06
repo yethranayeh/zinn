@@ -66,12 +66,14 @@ function fakeReader(read: () => Snapshot) {
   return { calls, reader };
 }
 
-function fakeSession(options: {
-  infos?: Map<string, AttributionSessionInfo>;
-  children?: Map<string, string[]>;
-  failGet?: Set<string>;
-  failList?: Set<string>;
-} = {}) {
+function fakeSession(
+  options: {
+    infos?: Map<string, AttributionSessionInfo>;
+    children?: Map<string, string[]>;
+    failGet?: Set<string>;
+    failList?: Set<string>;
+  } = {},
+) {
   const infos = options.infos ?? new Map<string, AttributionSessionInfo>();
   const children = options.children ?? new Map<string, string[]>();
   const failGet = options.failGet ?? new Set<string>();

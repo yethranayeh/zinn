@@ -1,65 +1,65 @@
 {
-	"name": "@zinn-dev/core",
-	"version": "0.37.0-dev",
-	"description": "Shared logic for zinn, a kanban workflow in the terminal. Experimental.",
-	"license": "MIT",
-	"homepage": "https://zinn.sh",
-	"bugs": {
-		"url": "https://github.com/yethranayeh/zinn/issues"
-	},
-	"author": {
-		"name": "Alper Halil",
-		"email": "contact@aktasalper.com",
-		"url": "https://aktasalper.com"
-	},
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/yethranayeh/zinn.git",
-		"directory": "packages/core"
-	},
-	"keywords": [
-		"kanban",
-		"task-management",
-		"sqlite"
-	],
-	"private": false,
-	"type": "module",
-	"engines": {
-		"node": ">=24.16.0"
-	},
-	"scripts": {
-		"build": "bun build.ts",
-		"prepublishOnly": "bun ../../scripts/verify-installed.ts && bun run --cwd ../.. test:release",
-		"prepack": "bun ../../scripts/prepare-release.ts"
-	},
-	"module": "index.ts",
-	"imports": {
-		"#sqlite": {
-			"bun": "./src/sqlite/bun.ts",
-			"default": "./src/sqlite/node.ts"
-		}
-	},
-	"exports": {
-		".": {
-			"types": "./index.ts",
-			"import": "./index.ts"
-		}
-	},
-	"files": [
-		"index.js",
-		"index.d.ts",
-		"src/**/*.js",
-		"src/**/*.d.ts",
-		"LICENSE"
-	],
-	"publishConfig": {
-		"access": "public",
-		"directory": "release-dist",
-		"linkDirectory": false
-	},
-	"dependencies": {
-		"fractional-indexing": "4.0.0",
-		"uuid": "14.0.3",
-		"zod": "4.6.7"
-	}
+  "name": "@zinn-dev/core",
+  "version": "0.37.0-dev",
+  "private": false,
+  "description": "Shared logic for zinn, a kanban workflow in the terminal. Experimental.",
+  "keywords": [
+    "kanban",
+    "sqlite",
+    "task-management"
+  ],
+  "homepage": "https://zinn.sh",
+  "bugs": {
+    "url": "https://github.com/yethranayeh/zinn/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Alper Halil",
+    "email": "contact@aktasalper.com",
+    "url": "https://aktasalper.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yethranayeh/zinn.git",
+    "directory": "packages/core"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "src/**/*.js",
+    "src/**/*.d.ts",
+    "LICENSE"
+  ],
+  "type": "module",
+  "module": "index.ts",
+  "imports": {
+    "#sqlite": {
+      "bun": "./src/sqlite/bun.ts",
+      "default": "./src/sqlite/node.ts"
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "import": "./index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "directory": "release-dist",
+    "linkDirectory": false
+  },
+  "scripts": {
+    "build": "bun build.ts",
+    "prepublishOnly": "bun ../../scripts/verify-installed.ts && bun run --cwd ../.. test:release",
+    "prepack": "bun ../../scripts/prepare-release.ts"
+  },
+  "dependencies": {
+    "fractional-indexing": "4.0.0",
+    "uuid": "14.0.3",
+    "zod": "4.6.7"
+  },
+  "engines": {
+    "node": ">=24.16.0"
+  }
 }

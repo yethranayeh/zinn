@@ -3,7 +3,14 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { BYTES_PER_MEGABYTE, chooseDefaultProject, DEFAULT_TELEMETRY_MAX_MEGABYTES, inspectSettings, resolveSettings, resolveTelemetry } from "./settings";
+import {
+  BYTES_PER_MEGABYTE,
+  chooseDefaultProject,
+  DEFAULT_TELEMETRY_MAX_MEGABYTES,
+  inspectSettings,
+  resolveSettings,
+  resolveTelemetry,
+} from "./settings";
 
 // ? ZINN-56: settings discovery, parsing and merging, with temporary folders only.
 let root: string;
@@ -41,7 +48,11 @@ test("without any settings file nothing is found", () => {
   const cwd = join(root, "project");
   mkdirSync(cwd);
 
-  expect(resolveSettings({ cwd, env: {}, home })).toEqual({ global: null, local: null, merged: {} });
+  expect(resolveSettings({ cwd, env: {}, home })).toEqual({
+    global: null,
+    local: null,
+    merged: {},
+  });
 });
 
 test("the global file is settings.json in the default folder of the home", () => {
@@ -50,7 +61,10 @@ test("the global file is settings.json in the default folder of the home", () =>
   mkdirSync(cwd);
 
   expect(resolveSettings({ cwd, env: {}, home })).toEqual({
-    global: { path: join(home, ".zinn", "settings.json"), settings: storageSettings("global-store") },
+    global: {
+      path: join(home, ".zinn", "settings.json"),
+      settings: storageSettings("global-store"),
+    },
     local: null,
     merged: storageSettings("global-store"),
   });
@@ -65,7 +79,10 @@ test("ZINN_DIR moves the global file and the default folder is not read", () => 
 
   const resolved = resolveSettings({ cwd, env: { ZINN_DIR: zinnDirectory }, home });
 
-  expect(resolved.global).toEqual({ path: join(zinnDirectory, "settings.json"), settings: storageSettings("moved") });
+  expect(resolved.global).toEqual({
+    path: join(zinnDirectory, "settings.json"),
+    settings: storageSettings("moved"),
+  });
   expect(resolved.merged).toEqual(storageSettings("moved"));
 });
 
@@ -115,7 +132,9 @@ test("zinn.local.json in an ancestor below the Git root is found", () => {
   mkdirSync(cwd, { recursive: true });
   writeJson(join(repository, "packages", "zinn.local.json"), storageSettings("middle"));
 
-  expect(resolveSettings({ cwd, env: {}, home }).local?.path).toBe(join(repository, "packages", "zinn.local.json"));
+  expect(resolveSettings({ cwd, env: {}, home }).local?.path).toBe(
+    join(repository, "packages", "zinn.local.json"),
+  );
 });
 
 test("zinn.local.json in the Git root is found", () => {
@@ -125,7 +144,9 @@ test("zinn.local.json in the Git root is found", () => {
   mkdirSync(cwd, { recursive: true });
   writeJson(join(repository, "zinn.local.json"), storageSettings("root"));
 
-  expect(resolveSettings({ cwd, env: {}, home }).local?.path).toBe(join(repository, "zinn.local.json"));
+  expect(resolveSettings({ cwd, env: {}, home }).local?.path).toBe(
+    join(repository, "zinn.local.json"),
+  );
 });
 
 test("the nearest zinn.local.json wins and is not merged with the Git root's", () => {
@@ -138,7 +159,10 @@ test("the nearest zinn.local.json wins and is not merged with the Git root's", (
 
   const resolved = resolveSettings({ cwd: nested, env: {}, home });
 
-  expect(resolved.local).toEqual({ path: join(repository, "packages", "zinn.local.json"), settings: { $schema: "near" } });
+  expect(resolved.local).toEqual({
+    path: join(repository, "packages", "zinn.local.json"),
+    settings: { $schema: "near" },
+  });
   expect(resolved.merged).toEqual({});
 });
 
@@ -175,7 +199,9 @@ test("a .git file, as in a worktree or submodule, marks the Git root", () => {
   writeJson(join(outer, "zinn.local.json"), storageSettings("above"));
   writeJson(join(worktree, "zinn.local.json"), storageSettings("worktree"));
 
-  expect(resolveSettings({ cwd, env: {}, home }).local?.path).toBe(join(worktree, "zinn.local.json"));
+  expect(resolveSettings({ cwd, env: {}, home }).local?.path).toBe(
+    join(worktree, "zinn.local.json"),
+  );
 
   rmSync(join(worktree, "zinn.local.json"));
 
@@ -201,7 +227,13 @@ test("a settings file that is not valid JSON throws an error naming the file", (
   const path = join(cwd, "zinn.local.json");
   writeJson(path, '{ "storage": ');
 
-  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(expect.objectContaining({ kind: "input", facts: expect.objectContaining({ settingsPath: path, reason: "invalid_json" }), cause: expect.any(SyntaxError) }));
+  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(
+    expect.objectContaining({
+      kind: "input",
+      facts: expect.objectContaining({ settingsPath: path, reason: "invalid_json" }),
+      cause: expect.any(SyntaxError),
+    }),
+  );
 });
 
 test("defaultProject merges independently of storage and preserves the chosen key", () => {
@@ -276,10 +308,34 @@ test("an unknown key, at the top or inside storage, throws an error naming the f
   const path = join(cwd, "zinn.local.json");
 
   writeJson(path, { storge: { directory: "store" } });
-  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(expect.objectContaining({ kind: "input", facts: expect.objectContaining({ settingsPath: path, reason: "invalid_settings", field: [] }), cause: expect.objectContaining({ issues: expect.arrayContaining([expect.objectContaining({ code: "unrecognized_keys", keys: ["storge"] })]) }) }));
+  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(
+    expect.objectContaining({
+      kind: "input",
+      facts: expect.objectContaining({ settingsPath: path, reason: "invalid_settings", field: [] }),
+      cause: expect.objectContaining({
+        issues: expect.arrayContaining([
+          expect.objectContaining({ code: "unrecognized_keys", keys: ["storge"] }),
+        ]),
+      }),
+    }),
+  );
 
   writeJson(path, { storage: { directory: "store", path: "x" } });
-  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(expect.objectContaining({ kind: "input", facts: expect.objectContaining({ settingsPath: path, reason: "invalid_settings", field: ["storage"] }), cause: expect.objectContaining({ issues: expect.arrayContaining([expect.objectContaining({ code: "unrecognized_keys", keys: ["path"] })]) }) }));
+  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(
+    expect.objectContaining({
+      kind: "input",
+      facts: expect.objectContaining({
+        settingsPath: path,
+        reason: "invalid_settings",
+        field: ["storage"],
+      }),
+      cause: expect.objectContaining({
+        issues: expect.arrayContaining([
+          expect.objectContaining({ code: "unrecognized_keys", keys: ["path"] }),
+        ]),
+      }),
+    }),
+  );
 });
 
 test("a wrong type or a storage without a directory throws an error naming the file and the setting", () => {
@@ -288,10 +344,28 @@ test("a wrong type or a storage without a directory throws an error naming the f
   const path = join(cwd, "zinn.local.json");
 
   writeJson(path, { storage: { directory: 42 } });
-  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(expect.objectContaining({ kind: "input", facts: expect.objectContaining({ settingsPath: path, reason: "invalid_settings", field: ["storage", "directory"] }) }));
+  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(
+    expect.objectContaining({
+      kind: "input",
+      facts: expect.objectContaining({
+        settingsPath: path,
+        reason: "invalid_settings",
+        field: ["storage", "directory"],
+      }),
+    }),
+  );
 
   writeJson(path, { storage: {} });
-  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(expect.objectContaining({ kind: "input", facts: expect.objectContaining({ settingsPath: path, reason: "invalid_settings", field: ["storage", "directory"] }) }));
+  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(
+    expect.objectContaining({
+      kind: "input",
+      facts: expect.objectContaining({
+        settingsPath: path,
+        reason: "invalid_settings",
+        field: ["storage", "directory"],
+      }),
+    }),
+  );
 });
 
 test("ZINN-161: hooks are read from the global file and refused in zinn.local.json", () => {
@@ -306,14 +380,27 @@ test("ZINN-161: hooks are read from the global file and refused in zinn.local.js
 
   const path = join(cwd, "zinn.local.json");
   writeJson(path, { hooks });
-  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(expect.objectContaining({ kind: "input", facts: expect.objectContaining({ settingsPath: path, reason: "invalid_settings", field: ["hooks"] }) }));
-  expect(inspectSettings({ cwd, env: {}, home }).files).toContainEqual(expect.objectContaining({ path, source: "local", state: "error" }));
+  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(
+    expect.objectContaining({
+      kind: "input",
+      facts: expect.objectContaining({
+        settingsPath: path,
+        reason: "invalid_settings",
+        field: ["hooks"],
+      }),
+    }),
+  );
+  expect(inspectSettings({ cwd, env: {}, home }).files).toContainEqual(
+    expect.objectContaining({ path, source: "local", state: "error" }),
+  );
 });
 
 test("an invalid global file throws an error naming the global file", () => {
   globalFile("not json");
 
-  expect(() => resolveSettings({ cwd: root, env: {}, home })).toThrow(join(home, ".zinn", "settings.json"));
+  expect(() => resolveSettings({ cwd: root, env: {}, home })).toThrow(
+    join(home, ".zinn", "settings.json"),
+  );
 });
 
 test("a settings file that exists but cannot be read throws instead of counting as missing", () => {
@@ -322,7 +409,13 @@ test("a settings file that exists but cannot be read throws instead of counting 
   const path = join(cwd, "zinn.local.json");
   mkdirSync(path);
 
-  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(expect.objectContaining({ kind: "storage", facts: expect.objectContaining({ settingsPath: path }), cause: expect.objectContaining({ code: "EISDIR" }) }));
+  expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(
+    expect.objectContaining({
+      kind: "storage",
+      facts: expect.objectContaining({ settingsPath: path }),
+      cause: expect.objectContaining({ code: "EISDIR" }),
+    }),
+  );
 });
 
 test("reading settings creates no file or folder", () => {
@@ -355,7 +448,11 @@ test("a ZINN_DIR that is a file has no global settings file, so the store's own 
 function telemetryProject() {
   const cwd = join(root, "project");
   mkdirSync(join(cwd, ".git"), { recursive: true });
-  return { cwd, localPath: join(cwd, "zinn.local.json"), globalPath: join(home, ".zinn", "settings.json") };
+  return {
+    cwd,
+    localPath: join(cwd, "zinn.local.json"),
+    globalPath: join(home, ".zinn", "settings.json"),
+  };
 }
 
 function telemetryFor(cwd: string, env: Record<string, string | undefined> = {}) {
@@ -369,23 +466,47 @@ test("a megabyte is 1,048,576 bytes and the cap defaults to 100 of them", () => 
 
 test("without settings telemetry is local, and only DO_NOT_TRACK=1 turns it off", () => {
   const { cwd } = telemetryProject();
-  const local = { mode: "local", source: "default", settingsPath: null, maxMegabytes: 100, maxAgeDays: 90 } as const;
+  const local = {
+    mode: "local",
+    source: "default",
+    settingsPath: null,
+    maxMegabytes: 100,
+    maxAgeDays: 90,
+  } as const;
 
   expect(telemetryFor(cwd)).toEqual(local);
   for (const value of ["true", "0", "", "yes", " 1", "1 "]) {
     expect(telemetryFor(cwd, { DO_NOT_TRACK: value })).toEqual(local);
   }
-  expect(telemetryFor(cwd, { DO_NOT_TRACK: "1" })).toEqual({ mode: "off", source: "DO_NOT_TRACK", settingsPath: null, maxMegabytes: 100, maxAgeDays: 90 });
+  expect(telemetryFor(cwd, { DO_NOT_TRACK: "1" })).toEqual({
+    mode: "off",
+    source: "DO_NOT_TRACK",
+    settingsPath: null,
+    maxMegabytes: 100,
+    maxAgeDays: 90,
+  });
 });
 
 test("a telemetry.mode in a settings file wins over DO_NOT_TRACK in both directions", () => {
   const { cwd, globalPath } = telemetryProject();
 
   globalFile({ telemetry: { mode: "off" } });
-  expect(telemetryFor(cwd)).toEqual({ mode: "off", source: "settings", settingsPath: globalPath, maxMegabytes: 100, maxAgeDays: 90 });
+  expect(telemetryFor(cwd)).toEqual({
+    mode: "off",
+    source: "settings",
+    settingsPath: globalPath,
+    maxMegabytes: 100,
+    maxAgeDays: 90,
+  });
 
   globalFile({ telemetry: { mode: "local" } });
-  expect(telemetryFor(cwd, { DO_NOT_TRACK: "1" })).toEqual({ mode: "local", source: "settings", settingsPath: globalPath, maxMegabytes: 100, maxAgeDays: 90 });
+  expect(telemetryFor(cwd, { DO_NOT_TRACK: "1" })).toEqual({
+    mode: "local",
+    source: "settings",
+    settingsPath: globalPath,
+    maxMegabytes: 100,
+    maxAgeDays: 90,
+  });
 });
 
 test("zinn.local.json decides the mode over the global file, and a file that sets only the cap leaves it alone", () => {
@@ -393,17 +514,39 @@ test("zinn.local.json decides the mode over the global file, and a file that set
   globalFile({ telemetry: { mode: "off" } });
   writeJson(localPath, { telemetry: { mode: "local" } });
 
-  expect(telemetryFor(cwd, { DO_NOT_TRACK: "1" })).toMatchObject({ mode: "local", source: "settings", settingsPath: localPath });
+  expect(telemetryFor(cwd, { DO_NOT_TRACK: "1" })).toMatchObject({
+    mode: "local",
+    source: "settings",
+    settingsPath: localPath,
+  });
 
   globalFile({ telemetry: { mode: "off", maxMegabytes: 5 } });
   writeJson(localPath, {});
 
-  expect(telemetryFor(cwd)).toEqual({ mode: "off", source: "settings", settingsPath: globalPath, maxMegabytes: 5, maxAgeDays: 90 });
+  expect(telemetryFor(cwd)).toEqual({
+    mode: "off",
+    source: "settings",
+    settingsPath: globalPath,
+    maxMegabytes: 5,
+    maxAgeDays: 90,
+  });
 
   globalFile({ telemetry: { maxMegabytes: 5 } });
 
-  expect(telemetryFor(cwd, { DO_NOT_TRACK: "1" })).toEqual({ mode: "off", source: "DO_NOT_TRACK", settingsPath: null, maxMegabytes: 5, maxAgeDays: 90 });
-  expect(telemetryFor(cwd)).toEqual({ mode: "local", source: "default", settingsPath: null, maxMegabytes: 5, maxAgeDays: 90 });
+  expect(telemetryFor(cwd, { DO_NOT_TRACK: "1" })).toEqual({
+    mode: "off",
+    source: "DO_NOT_TRACK",
+    settingsPath: null,
+    maxMegabytes: 5,
+    maxAgeDays: 90,
+  });
+  expect(telemetryFor(cwd)).toEqual({
+    mode: "local",
+    source: "default",
+    settingsPath: null,
+    maxMegabytes: 5,
+    maxAgeDays: 90,
+  });
 });
 
 test("the local mode and the global limits combine, and the merged settings carry both", () => {
@@ -411,8 +554,16 @@ test("the local mode and the global limits combine, and the merged settings carr
   globalFile({ telemetry: { maxMegabytes: 7, maxAgeDays: 30 } });
   writeJson(localPath, { telemetry: { mode: "off" } });
 
-  expect(resolveSettings({ cwd, env: {}, home }).merged).toEqual({ telemetry: { mode: "off", maxMegabytes: 7, maxAgeDays: 30 } });
-  expect(telemetryFor(cwd)).toEqual({ mode: "off", source: "settings", settingsPath: localPath, maxMegabytes: 7, maxAgeDays: 30 });
+  expect(resolveSettings({ cwd, env: {}, home }).merged).toEqual({
+    telemetry: { mode: "off", maxMegabytes: 7, maxAgeDays: 30 },
+  });
+  expect(telemetryFor(cwd)).toEqual({
+    mode: "off",
+    source: "settings",
+    settingsPath: localPath,
+    maxMegabytes: 7,
+    maxAgeDays: 30,
+  });
 });
 
 test("a telemetry limit in zinn.local.json is a settings error, and is not read with ZINN_DIR", () => {
@@ -420,12 +571,29 @@ test("a telemetry limit in zinn.local.json is a settings error, and is not read 
   const zinnDirectory = join(root, "selected");
   globalFile({ telemetry: { maxMegabytes: 7, maxAgeDays: 30 } });
 
-  for (const [field, value] of [["maxMegabytes", 5], ["maxAgeDays", 7]] as const) {
+  for (const [field, value] of [
+    ["maxMegabytes", 5],
+    ["maxAgeDays", 7],
+  ] as const) {
     writeJson(localPath, { telemetry: { [field]: value } });
 
-    expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(expect.objectContaining({ kind: "input", facts: expect.objectContaining({ settingsPath: localPath, reason: "invalid_settings", field: ["telemetry", field] }) }));
-    expect(inspectSettings({ cwd, env: {}, home }).files).toContainEqual(expect.objectContaining({ path: localPath, source: "local", state: "error" }));
-    expect(telemetryFor(cwd, { ZINN_DIR: zinnDirectory })).toMatchObject({ maxMegabytes: 100, maxAgeDays: 90 });
+    expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(
+      expect.objectContaining({
+        kind: "input",
+        facts: expect.objectContaining({
+          settingsPath: localPath,
+          reason: "invalid_settings",
+          field: ["telemetry", field],
+        }),
+      }),
+    );
+    expect(inspectSettings({ cwd, env: {}, home }).files).toContainEqual(
+      expect.objectContaining({ path: localPath, source: "local", state: "error" }),
+    );
+    expect(telemetryFor(cwd, { ZINN_DIR: zinnDirectory })).toMatchObject({
+      maxMegabytes: 100,
+      maxAgeDays: 90,
+    });
   }
 });
 
@@ -436,17 +604,34 @@ test("with ZINN_DIR only that directory's settings.json sets telemetry", () => {
   writeJson(localPath, { telemetry: { mode: "off" } });
   writeJson(join(zinnDirectory, "settings.json"), { telemetry: { maxMegabytes: 3 } });
 
-  expect(telemetryFor(cwd, { ZINN_DIR: zinnDirectory })).toEqual({ mode: "local", source: "default", settingsPath: null, maxMegabytes: 3, maxAgeDays: 90 });
+  expect(telemetryFor(cwd, { ZINN_DIR: zinnDirectory })).toEqual({
+    mode: "local",
+    source: "default",
+    settingsPath: null,
+    maxMegabytes: 3,
+    maxAgeDays: 90,
+  });
 });
 
 test("a telemetry value Zinn does not accept is a settings error naming the file", () => {
   const { cwd, localPath, globalPath } = telemetryProject();
-  const rejected = [{ maxMegabytes: "1G" }, { maxMegabytes: 0 }, { maxMegabytes: -1 }, { maxMegabytes: 1.5 }, { maxMegabytes: null }, { mode: "on" }, { mode: "Local" }, { enabled: true }];
+  const rejected = [
+    { maxMegabytes: "1G" },
+    { maxMegabytes: 0 },
+    { maxMegabytes: -1 },
+    { maxMegabytes: 1.5 },
+    { maxMegabytes: null },
+    { mode: "on" },
+    { mode: "Local" },
+    { enabled: true },
+  ];
 
   for (const telemetry of rejected) {
     globalFile({ telemetry });
 
-    expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(expect.objectContaining({ message: expect.stringContaining(globalPath), kind: "input" }));
+    expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(
+      expect.objectContaining({ message: expect.stringContaining(globalPath), kind: "input" }),
+    );
   }
 
   globalFile({});
@@ -454,6 +639,8 @@ test("a telemetry value Zinn does not accept is a settings error naming the file
   for (const telemetry of rejected) {
     writeJson(localPath, { telemetry });
 
-    expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(expect.objectContaining({ message: expect.stringContaining(localPath), kind: "input" }));
+    expect(() => resolveSettings({ cwd, env: {}, home })).toThrow(
+      expect.objectContaining({ message: expect.stringContaining(localPath), kind: "input" }),
+    );
   }
 });

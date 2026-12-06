@@ -225,7 +225,8 @@ export function BoardStrip(props: {
   };
 
   createEffect(() => {
-    const signature = props.keys()
+    const signature = props
+      .keys()
       .map((entry) => entry.key)
       .join("\n");
     if (signature !== lastSignature) {
@@ -381,15 +382,17 @@ export function BoardStrip(props: {
 
       <div
         data-zinn-hatch=""
-        style={{
-          "border-right": `1px solid ${STRIP_RULE}`,
-          "--zinn-hatch-ink": STRIP_HATCH_INK,
-          display: "flex",
-          "align-items": "center",
-          "justify-content": "flex-end",
-          "padding-right": "8px",
-          overflow: "hidden",
-        } as JSX.CSSProperties}
+        style={
+          {
+            "border-right": `1px solid ${STRIP_RULE}`,
+            "--zinn-hatch-ink": STRIP_HATCH_INK,
+            display: "flex",
+            "align-items": "center",
+            "justify-content": "flex-end",
+            "padding-right": "8px",
+            overflow: "hidden",
+          } as JSX.CSSProperties
+        }
       />
 
       <div
@@ -497,9 +500,7 @@ export function BoardStrip(props: {
                       return (
                         <div data-zinn-card-line="">
                           <span data-zinn-card-key="">{entry.key}</span>
-                          <span data-zinn-card-title="">
-                            {task()?.title ?? "not on the board"}
-                          </span>
+                          <span data-zinn-card-title="">{task()?.title ?? "not on the board"}</span>
                           <Show when={task()?.column}>
                             {(column: Accessor<string>) => (
                               <span data-zinn-card-col="">{column()}</span>

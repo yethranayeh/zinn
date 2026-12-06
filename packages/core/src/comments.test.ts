@@ -30,17 +30,34 @@ test("comments have stable per-task keys", () => {
     assert.equal(otherTask.key, "APP-2#1");
     assert.equal(first.created_at, first.updated_at);
     assert.equal(comment.getByKey("app-1#1").id, first.id);
-    assert.throws(() => comment.getByKey(second.id), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "commentKey");
-    assert.deepEqual(comment.getAll("APP-1").map((entry) => entry.key), ["APP-1#1", "APP-1#2"]);
+    assert.throws(
+      () => comment.getByKey(second.id),
+      (error) =>
+        error instanceof CoreError &&
+        error.kind === "input" &&
+        error.facts.field![0] === "commentKey",
+    );
+    assert.deepEqual(
+      comment.getAll("APP-1").map((entry) => entry.key),
+      ["APP-1#1", "APP-1#2"],
+    );
 
     // Listing follows comment numbers even when storage IDs disagree.
-    getDb().query("UPDATE comment SET id = '00000000-0000-7000-8000-000000000000' WHERE id = ?").run(second.id);
-    assert.deepEqual(comment.getAll("APP-1").map((entry) => entry.key), ["APP-1#1", "APP-1#2"]);
+    getDb()
+      .query("UPDATE comment SET id = '00000000-0000-7000-8000-000000000000' WHERE id = ?")
+      .run(second.id);
+    assert.deepEqual(
+      comment.getAll("APP-1").map((entry) => entry.key),
+      ["APP-1#1", "APP-1#2"],
+    );
 
     comment.delete({ commentKey: "APP-1#2" }, human);
     const third = comment.create({ taskKey: "APP-1", text: "Third comment" }, human);
     assert.equal(third.key, "APP-1#3");
-    assert.throws(() => comment.getByKey("APP-1#2"), (error) => error instanceof CoreError && error.kind === "missing");
+    assert.throws(
+      () => comment.getByKey("APP-1#2"),
+      (error) => error instanceof CoreError && error.kind === "missing",
+    );
   });
 });
 
@@ -69,19 +86,22 @@ test("comment mutations update task activity atomically and no-op edits stay unc
 
     const deleted = comment.delete({ commentKey: edited.key }, human);
     assert.equal(deleted.key, "APP-1#1");
-    assert.deepEqual(task.activity("APP-1").map((row) => row.action), [
-      "create",
-      "comment_create",
-      "comment_edit",
-      "comment_delete",
-    ]);
+    assert.deepEqual(
+      task.activity("APP-1").map((row) => row.action),
+      ["create", "comment_create", "comment_edit", "comment_delete"],
+    );
     assert.deepEqual(task.activity("APP-1").at(-1)!.changes, {
       comment: { id: created.id, key: "APP-1#1", text: "Edited" },
     });
     assert.equal(task.getByKey("APP-1").updated_at, 1);
 
-    db.exec("CREATE TRIGGER fail_comment BEFORE INSERT ON comment BEGIN SELECT RAISE(ABORT, 'comment failed'); END");
-    assert.throws(() => comment.create({ taskKey: "APP-1", text: "Failure" }, human), /comment failed/);
+    db.exec(
+      "CREATE TRIGGER fail_comment BEFORE INSERT ON comment BEGIN SELECT RAISE(ABORT, 'comment failed'); END",
+    );
+    assert.throws(
+      () => comment.create({ taskKey: "APP-1", text: "Failure" }, human),
+      /comment failed/,
+    );
     db.exec("DROP TRIGGER fail_comment");
     const afterFailure = comment.create({ taskKey: "APP-1", text: "After failure" }, human);
     assert.equal(afterFailure.key, "APP-1#2");
@@ -94,13 +114,44 @@ test("comments preserve text, reject blank text, and cascade with their task", (
     const text = "  Keep indentation\n    code  ";
     const created = comment.create({ taskKey: "APP-1", text }, human);
     assert.equal(created.text, text);
-    assert.throws(() => comment.create({ taskKey: "APP-1", text: "   \n" }, human), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "text");
-    assert.throws(() => comment.edit({ commentKey: created.key, text: "\t" }, human), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "text");
-    assert.throws(() => comment.getByKey("APP-1#0"), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "commentKey");
-    assert.throws(() => comment.getByKey("NOPE-1#0"), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "commentKey" && error.message.includes("NOPE-1#0"));
-    assert.throws(() => comment.getByKey("APP-1#2#3"), (error) => error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "commentKey" && error.message.includes("APP-1#2#3"));
+    assert.throws(
+      () => comment.create({ taskKey: "APP-1", text: "   \n" }, human),
+      (error) =>
+        error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "text",
+    );
+    assert.throws(
+      () => comment.edit({ commentKey: created.key, text: "\t" }, human),
+      (error) =>
+        error instanceof CoreError && error.kind === "input" && error.facts.field![0] === "text",
+    );
+    assert.throws(
+      () => comment.getByKey("APP-1#0"),
+      (error) =>
+        error instanceof CoreError &&
+        error.kind === "input" &&
+        error.facts.field![0] === "commentKey",
+    );
+    assert.throws(
+      () => comment.getByKey("NOPE-1#0"),
+      (error) =>
+        error instanceof CoreError &&
+        error.kind === "input" &&
+        error.facts.field![0] === "commentKey" &&
+        error.message.includes("NOPE-1#0"),
+    );
+    assert.throws(
+      () => comment.getByKey("APP-1#2#3"),
+      (error) =>
+        error instanceof CoreError &&
+        error.kind === "input" &&
+        error.facts.field![0] === "commentKey" &&
+        error.message.includes("APP-1#2#3"),
+    );
 
     task.delete("APP-1", human);
-    assert.equal(getDb().query<{ count: number }>("SELECT COUNT(*) AS count FROM comment").get()!.count, 0);
+    assert.equal(
+      getDb().query<{ count: number }>("SELECT COUNT(*) AS count FROM comment").get()!.count,
+      0,
+    );
   });
 });

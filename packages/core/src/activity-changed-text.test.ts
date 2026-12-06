@@ -66,7 +66,12 @@ test("comment events count their text as added, compared or removed", () => {
     comment.create({ taskKey: item.key, text: "Whereami again." }, actor);
     comment.delete({ commentKey: `${item.key}#2` }, actor);
 
-    expect(changedText("whereami")).toEqual(["comment_delete", "comment_create", "comment_edit", "comment_create"]);
+    expect(changedText("whereami")).toEqual([
+      "comment_delete",
+      "comment_create",
+      "comment_edit",
+      "comment_create",
+    ]);
     expect(changedText("info")).toEqual(["comment_edit"]);
   });
 });
@@ -88,7 +93,13 @@ test("a task deletion removes its title, and earlier text is not rebuilt", () =>
 test("several words match as one phrase, ignoring case, accents and punctuation between them", () => {
   withTestStore(() => {
     const app = project.create({ key: "APP" }, actor);
-    const titles = ["Releases named", "release, Name", "Réléase NAME", "name release", "release the name"];
+    const titles = [
+      "Releases named",
+      "release, Name",
+      "Réléase NAME",
+      "name release",
+      "release the name",
+    ];
     for (const title of titles) {
       task.create({ project_id: app.id, title }, actor);
     }
@@ -139,19 +150,26 @@ test("changed text combines with the task, session and action filters and pagina
     );
     task.edit({ taskKey: first.key, title: "Draft one, final draft" }, actor);
 
-    expect(activity.getAll({ changedText: ["draft"], taskKey: second.key }).events)
-      .toEqual([newestEvent(second.key)]);
-    expect(activity.getAll({ changedText: ["draft"], sessionId: "Session" }).events)
-      .toEqual([newestEvent(second.key)]);
-    expect(activity.getAll({ changedText: ["draft"], actions: ["edit"] }).events)
-      .toEqual([newestEvent(first.key)]);
+    expect(activity.getAll({ changedText: ["draft"], taskKey: second.key }).events).toEqual([
+      newestEvent(second.key),
+    ]);
+    expect(activity.getAll({ changedText: ["draft"], sessionId: "Session" }).events).toEqual([
+      newestEvent(second.key),
+    ]);
+    expect(activity.getAll({ changedText: ["draft"], actions: ["edit"] }).events).toEqual([
+      newestEvent(first.key),
+    ]);
 
     const all = activity.getAll({ changedText: ["draft"] }).events;
     expect(all).toHaveLength(3);
     const page = activity.getAll({ changedText: ["draft"], limit: 2 });
     expect(page.events).toEqual(all.slice(0, 2));
     expect(page.hasMore).toBe(true);
-    const rest = activity.getAll({ changedText: ["draft"], limit: 2, startingAfter: page.nextCursor });
+    const rest = activity.getAll({
+      changedText: ["draft"],
+      limit: 2,
+      startingAfter: page.nextCursor,
+    });
     expect(rest).toEqual({ events: all.slice(2), hasMore: false });
   });
 });
@@ -170,19 +188,43 @@ test("matches name the field and change, with an excerpt around the first hit", 
     const matchesOf = (event: Activity) => result.matchesByEventId!.get(event.id);
     const [deleted, commented, created] = result.events;
     expect(matchesOf(created!)).toEqual([
-      { field: "title", query: "hominin", change: "added", snippet: "Hominin", highlights: [[0, 7]] },
+      {
+        field: "title",
+        query: "hominin",
+        change: "added",
+        snippet: "Hominin",
+        highlights: [[0, 7]],
+      },
       {
         field: "description",
-        query: "hominin", change: "added",
+        query: "hominin",
+        change: "added",
         snippet: "Pick hominin or hominin.",
-        highlights: [[5, 12], [16, 23]],
+        highlights: [
+          [5, 12],
+          [16, 23],
+        ],
       },
     ]);
     expect(matchesOf(commented!)).toEqual([
-      { field: "comment", comment_key: added.key, query: "hominin", change: "added", snippet: "Hominin is long.", highlights: [[0, 7]] },
+      {
+        field: "comment",
+        comment_key: added.key,
+        query: "hominin",
+        change: "added",
+        snippet: "Hominin is long.",
+        highlights: [[0, 7]],
+      },
     ]);
     expect(matchesOf(deleted!)).toEqual([
-      { field: "comment", comment_key: added.key, query: "hominin", change: "removed", snippet: "Hominin is long.", highlights: [[0, 7]] },
+      {
+        field: "comment",
+        comment_key: added.key,
+        query: "hominin",
+        change: "removed",
+        snippet: "Hominin is long.",
+        highlights: [[0, 7]],
+      },
     ]);
     expect(activity.getAll({ changedText: ["hominin"] }).matchesByEventId).toBeUndefined();
   });
@@ -206,8 +248,14 @@ test("a follower applies changed text to what other connections commit", () => {
       const insert = db.query(
         "INSERT INTO activity (id, created_at, actor_name, actor_kind, entity_type, entity_id, action, changes) VALUES (?, 1, 'Other process', 'agent', 'task', 'task-id', 'edit', ?)",
       );
-      insert.run("01900000-0000-7000-8000-000000000001", JSON.stringify({ description: ["Old", "New hominin"] }));
-      insert.run("01900000-0000-7000-8000-000000000002", JSON.stringify({ description: ["Old", "Unrelated"] }));
+      insert.run(
+        "01900000-0000-7000-8000-000000000001",
+        JSON.stringify({ description: ["Old", "New hominin"] }),
+      );
+      insert.run(
+        "01900000-0000-7000-8000-000000000002",
+        JSON.stringify({ description: ["Old", "Unrelated"] }),
+      );
     } finally {
       db.close();
     }
@@ -216,9 +264,17 @@ test("a follower applies changed text to what other connections commit", () => {
     if ("stopped" in polled) {
       throw new Error(`The follower stopped: ${polled.stopped}`);
     }
-    expect(polled.events.map((event) => event.id)).toEqual(["01900000-0000-7000-8000-000000000001"]);
+    expect(polled.events.map((event) => event.id)).toEqual([
+      "01900000-0000-7000-8000-000000000001",
+    ]);
     expect(polled.matchesByEventId?.get(polled.events[0]!.id)).toEqual([
-      { field: "description", query: "hominin", change: "added", snippet: "New hominin", highlights: [[4, 11]] },
+      {
+        field: "description",
+        query: "hominin",
+        change: "added",
+        snippet: "New hominin",
+        highlights: [[4, 11]],
+      },
     ]);
   });
 });

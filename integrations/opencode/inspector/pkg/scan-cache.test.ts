@@ -86,10 +86,26 @@ test("reuses completed messages and counts CLI invocations", () => {
   const warmComputes = cache.computes - coldComputes;
   check("a cold scan extracts every message once", coldComputes === 3, `computes=${coldComputes}`);
   check("a warm scan extracts nothing", warmComputes === 0, `delta=${warmComputes}`);
-  check("cold and warm produce the same scan", JSON.stringify(shape(cold)) === JSON.stringify(shape(warm)), `${JSON.stringify(shape(cold))} vs ${JSON.stringify(shape(warm))}`);
-  check("the fixture really does surface two known keys", cold.known.map((m) => m.key).join(",") === "ZTP-3,ZTP-1", cold.known.map((m) => m.key).join(","));
-  check("a zinn shell part is counted once", cold.zinnCommands === 1, `zinnCommands=${cold.zinnCommands}`);
-  check("a command that only mentions the name is not a zinn invocation", cold.zinnCommands !== 2, `zinnCommands=${cold.zinnCommands}`);
+  check(
+    "cold and warm produce the same scan",
+    JSON.stringify(shape(cold)) === JSON.stringify(shape(warm)),
+    `${JSON.stringify(shape(cold))} vs ${JSON.stringify(shape(warm))}`,
+  );
+  check(
+    "the fixture really does surface two known keys",
+    cold.known.map((m) => m.key).join(",") === "ZTP-3,ZTP-1",
+    cold.known.map((m) => m.key).join(","),
+  );
+  check(
+    "a zinn shell part is counted once",
+    cold.zinnCommands === 1,
+    `zinnCommands=${cold.zinnCommands}`,
+  );
+  check(
+    "a command that only mentions the name is not a zinn invocation",
+    cold.zinnCommands !== 2,
+    `zinnCommands=${cold.zinnCommands}`,
+  );
 });
 test("extracts only newly appended messages", () => {
   const first = [
@@ -109,9 +125,21 @@ test("extracts only newly appended messages", () => {
   const after = h.scan(cache);
   const delta = cache.computes - computesBefore;
   check("an appended message is the only one extracted", delta === 1, `delta=${delta}`);
-  check("the appended message changes the output", after.tokens === before.tokens && after.known[0]?.count === 2, JSON.stringify(after.known));
-  check("the appended message is now the most recent mention", after.known[0]?.key === "ZTP-1", after.known.map((m) => m.key).join(","));
-  check("the earlier messages were not recomputed", after.tokens === 2 && after.known.length === 1 && after.unknown.length === 1, `tokens=${after.tokens}`);
+  check(
+    "the appended message changes the output",
+    after.tokens === before.tokens && after.known[0]?.count === 2,
+    JSON.stringify(after.known),
+  );
+  check(
+    "the appended message is now the most recent mention",
+    after.known[0]?.key === "ZTP-1",
+    after.known.map((m) => m.key).join(","),
+  );
+  check(
+    "the earlier messages were not recomputed",
+    after.tokens === 2 && after.known.length === 1 && after.unknown.length === 1,
+    `tokens=${after.tokens}`,
+  );
 });
 test("recomputes streaming messages when completed", () => {
   const streaming = {
@@ -127,18 +155,38 @@ test("recomputes streaming messages when completed", () => {
   const again = h.scan(cache);
   const openDelta = cache.computes - afterOpen;
   check("an open assistant message is not cached", openDelta === 1, `delta=${openDelta}`);
-  check("open text is counted as streaming", open.streamingParts === 1 && again.streamingParts === 1, `streaming=${open.streamingParts}`);
-  check("open text contributes no keys", !open.unknown.some((m) => m.key === "ZTP-7"), open.unknown.map((m) => m.key).join(","));
+  check(
+    "open text is counted as streaming",
+    open.streamingParts === 1 && again.streamingParts === 1,
+    `streaming=${open.streamingParts}`,
+  );
+  check(
+    "open text contributes no keys",
+    !open.unknown.some((m) => m.key === "ZTP-7"),
+    open.unknown.map((m) => m.key).join(","),
+  );
   streaming.time = { completed: 9 } as never;
   const beforeClose = cache.computes;
   const closed = h.scan(cache);
   const closedDelta = cache.computes - beforeClose;
   check("completion recomputes the message once", closedDelta === 1, `delta=${closedDelta}`);
-  check("completed text now contributes its keys", closed.unknown.some((m) => m.key === "ZTP-7"), closed.unknown.map((m) => m.key).join(","));
-  check("completion clears the streaming count", closed.streamingParts === 0, `streaming=${closed.streamingParts}`);
+  check(
+    "completed text now contributes its keys",
+    closed.unknown.some((m) => m.key === "ZTP-7"),
+    closed.unknown.map((m) => m.key).join(","),
+  );
+  check(
+    "completion clears the streaming count",
+    closed.streamingParts === 0,
+    `streaming=${closed.streamingParts}`,
+  );
   const beforeStable = cache.computes;
   h.scan(cache);
-  check("the completed message is cached from then on", cache.computes === beforeStable, `delta=${cache.computes - beforeStable}`);
+  check(
+    "the completed message is cached from then on",
+    cache.computes === beforeStable,
+    `delta=${cache.computes - beforeStable}`,
+  );
 });
 test("uses only the latest completed plan", () => {
   const h = harness([
@@ -179,9 +227,17 @@ test("uses only the latest completed plan", () => {
   check("the latest completed plan is a mention", all.includes("ZTP-9"), all.join(","));
   check("a superseded plan is history", !all.includes("ZTP-4"), all.join(","));
   check("a still-running plan is not the checklist", !all.includes("ZTP-6"), all.join(","));
-  check("the plan is the newest mention", scan.unknown[0]?.key === "ZTP-9", scan.unknown.map((m) => m.key).join(","));
+  check(
+    "the plan is the newest mention",
+    scan.unknown[0]?.key === "ZTP-9",
+    scan.unknown.map((m) => m.key).join(","),
+  );
   const warm = h.scan(cache);
-  check("a warm scan keeps the same plan answer", JSON.stringify(shape(scan)) === JSON.stringify(shape(warm)), "");
+  check(
+    "a warm scan keeps the same plan answer",
+    JSON.stringify(shape(scan)) === JSON.stringify(shape(warm)),
+    "",
+  );
 });
 test("rescans messages without stable identifiers", () => {
   const h = harness([
@@ -196,15 +252,19 @@ test("rescans messages without stable identifiers", () => {
   const cold = h.scan(cache);
   const first = cache.computes;
   const warm = h.scan(cache);
-  check("an id-less message is never cached", cache.computes - first === 2, `delta=${cache.computes - first}`);
-  check("an id-less transcript still scans identically", JSON.stringify(shape(cold)) === JSON.stringify(shape(warm)), "");
+  check(
+    "an id-less message is never cached",
+    cache.computes - first === 2,
+    `delta=${cache.computes - first}`,
+  );
+  check(
+    "an id-less transcript still scans identically",
+    JSON.stringify(shape(cold)) === JSON.stringify(shape(warm)),
+    "",
+  );
 });
 test("refreshes the board for mutations, compaction and expiry", () => {
-  const table: Array<[
-    string,
-    Parameters<typeof shouldReadBoard>[0],
-    boolean
-  ]> = [
+  const table: Array<[string, Parameters<typeof shouldReadBoard>[0], boolean]> = [
     [
       "a forced refresh always reads",
       { force: true, zinnTotal: 4, lastReadZinn: 4, msSinceRead: 1, ttl: 60000 },

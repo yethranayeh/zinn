@@ -49,7 +49,11 @@ const highlighterPackages = ["@pierre/highlights", "astro:components"];
 
 test("Foundry imports only ui components, styles, its own files and the highlighters", () => {
   expect(
-    importsOutside(foundryDirectory, [foundryDirectory, uiDirectory, stylesDirectory], highlighterPackages),
+    importsOutside(
+      foundryDirectory,
+      [foundryDirectory, uiDirectory, stylesDirectory],
+      highlighterPackages,
+    ),
   ).toEqual([]);
 });
 

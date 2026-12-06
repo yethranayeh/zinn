@@ -57,7 +57,9 @@ test("a failed claim migration rolls back its table and version", () => {
         throw new Error("planned claim failure");
       },
     };
-    expect(() => upgradeSchema(db, [...previousMigrations, failingMigration])).toThrow("planned claim failure");
+    expect(() => upgradeSchema(db, [...previousMigrations, failingMigration])).toThrow(
+      "planned claim failure",
+    );
     expect(snapshot(db)).toEqual(before);
   });
 });

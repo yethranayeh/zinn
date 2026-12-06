@@ -1,6 +1,16 @@
 import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -22,8 +32,17 @@ const LARGER_THAN_PIPE_BUFFER = 200_000;
 // Well under the 10-second sleeps the hooks below start, so waiting on either fails the check.
 const HOOK_COMMAND_LIMIT_MS = 5_000;
 
-function runBuilt(runtime: string, args: string[], directory: string, env: Record<string, string> = {}) {
-  return runCli(args, { runtime, cliPath: CLI_PATH, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, ...env } });
+function runBuilt(
+  runtime: string,
+  args: string[],
+  directory: string,
+  env: Record<string, string> = {},
+) {
+  return runCli(args, {
+    runtime,
+    cliPath: CLI_PATH,
+    env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, ...env },
+  });
 }
 
 beforeAll(() => {
@@ -31,20 +50,30 @@ beforeAll(() => {
   const node = Bun.spawnSync(["node", "--version"], { env: TEST_ENVIRONMENT });
   const version = node.stdout.toString().trim();
   if (node.exitCode !== 0 || !Bun.semver.satisfies(version, `>=${minimum.version}`)) {
-    throw new Error(`CLI build tests require Node.js >=${minimum.version} on PATH; found ${version || "no usable Node.js"}.`);
+    throw new Error(
+      `CLI build tests require Node.js >=${minimum.version} on PATH; found ${version || "no usable Node.js"}.`,
+    );
   }
 
   // A development build refreshes both outputs, including old release identity.
   for (const directory of [outputDirectory, coreOutputDirectory]) {
     mkdirSync(join(directory, "src"), { recursive: true });
-    writeFileSync(join(directory, "src/release-identity.js"), 'export const RELEASE_MODE = "published";');
+    writeFileSync(
+      join(directory, "src/release-identity.js"),
+      'export const RELEASE_MODE = "published";',
+    );
   }
 
-  const result = Bun.spawnSync(["bun", "run", "--cwd", packageDirectory, "build"], { env: TEST_ENVIRONMENT });
+  const result = Bun.spawnSync(["bun", "run", "--cwd", packageDirectory, "build"], {
+    env: TEST_ENVIRONMENT,
+  });
   expect(result.exitCode, result.stderr.toString() + result.stdout.toString()).toBe(0);
   for (const directory of [outputDirectory, coreOutputDirectory]) {
     const identityUrl = pathToFileURL(join(directory, "src/release-identity.js")).href;
-    const identity = Bun.spawnSync(["bun", "--eval", `console.log((await import(${JSON.stringify(identityUrl)})).RELEASE_MODE)`], { env: TEST_ENVIRONMENT });
+    const identity = Bun.spawnSync(
+      ["bun", "--eval", `console.log((await import(${JSON.stringify(identityUrl)})).RELEASE_MODE)`],
+      { env: TEST_ENVIRONMENT },
+    );
     expect(identity.exitCode, identity.stderr.toString()).toBe(0);
     expect(identity.stdout.toString().trim()).toBe("source");
   }
@@ -72,7 +101,11 @@ for (const runtime of ["node", "bun"]) {
         { args: ["task", "edit", "APP-1", "--description", "- bullet"], reason: "dash_value" },
         { args: ["task", "edit", "APP-1", "--status", "Review"], reason: "unknown_option" },
         { args: ["task", "view", "-later"], reason: "unknown_option" },
-        { args: ["task", "move", "APP-1", "In", "Progress"], reason: "unquoted_column", code: "not_found" },
+        {
+          args: ["task", "move", "APP-1", "In", "Progress"],
+          reason: "unquoted_column",
+          code: "not_found",
+        },
       ];
       for (const { args, reason, code = "invalid_input" } of cases) {
         const result = await runBuilt(runtime, [...args, "--json"], directory);
@@ -92,22 +125,41 @@ for (const runtime of ["node", "bun"]) {
         return JSON.parse(result.stdout);
       };
       await run(["project", "create", "APP"]);
-      expect((await run(["task", "create", "APP", "--title", "Example", "--body", "Created"])).description).toBe("Created");
+      expect(
+        (await run(["task", "create", "APP", "--title", "Example", "--body", "Created"]))
+          .description,
+      ).toBe("Created");
       expect((await run(["task", "edit", "APP-1", "--body=Edited"])).description).toBe("Edited");
-      expect((await run(["task", "comment", "create", "APP-1", "--body", "Noted"])).text).toBe("Noted");
-      expect((await run(["task", "comment", "edit", "APP-1#1", "--body=Revised"])).text).toBe("Revised");
+      expect((await run(["task", "comment", "create", "APP-1", "--body", "Noted"])).text).toBe(
+        "Noted",
+      );
+      expect((await run(["task", "comment", "edit", "APP-1#1", "--body=Revised"])).text).toBe(
+        "Revised",
+      );
     });
   });
 
   test(`${runtime}: built whoami reports declared identity without creating storage`, async () => {
     await withIsolatedZinnDir(async (directory) => {
-      const declarations = { CODEX_SESSION_ID: "session", CODEX_THREAD_ID: "thread", ZINN_MODEL: "model" };
+      const declarations = {
+        CODEX_SESSION_ID: "session",
+        CODEX_THREAD_ID: "thread",
+        ZINN_MODEL: "model",
+      };
       const result = await runBuilt(runtime, ["whoami", "--json"], directory, declarations);
       expect(result.code, result.stderr).toBe(0);
       expect(result.stderr).toBe("");
       expect(JSON.parse(result.stdout)).toEqual({
-        actor_name: "codex", actor_email: null, actor_kind: "agent", actor_source: "env:CODEX_THREAD_ID",
-        actor_session_id: "session", actor_thread_id: "thread", actor_agent: null, actor_model: "model", actor_effort: null, actor_client: `zinn-cli/${packageJson.version}`,
+        actor_name: "codex",
+        actor_email: null,
+        actor_kind: "agent",
+        actor_source: "env:CODEX_THREAD_ID",
+        actor_session_id: "session",
+        actor_thread_id: "thread",
+        actor_agent: null,
+        actor_model: "model",
+        actor_effort: null,
+        actor_client: `zinn-cli/${packageJson.version}`,
         actor_directory: process.cwd(),
       });
       const text = await runBuilt(runtime, ["whoami"], directory, declarations);
@@ -138,13 +190,27 @@ for (const runtime of ["node", "bun"]) {
       const first = await run(["activity", "list", "--project", "APP", "--json"]);
       expect(first).toEqual(await run(["activity", "list", "--json"]));
       await run(["project", "delete", "APP", "--yes", "--json"]);
-      const deleted = await run(["activity", "list", "--project-id", projectId.replaceAll("-", "").toUpperCase(), "--json"]);
+      const deleted = await run([
+        "activity",
+        "list",
+        "--project-id",
+        projectId.replaceAll("-", "").toUpperCase(),
+        "--json",
+      ]);
       expect(deleted.slice(1)).toEqual(first);
-      expect(deleted[0]).toMatchObject({ entity_type: "project", entity_id: projectId, action: "delete" });
+      expect(deleted[0]).toMatchObject({
+        entity_type: "project",
+        entity_id: projectId,
+        action: "delete",
+      });
       await run(["project", "create", "APP", "--json"]);
       expect(await run(["activity", "list", "--project", "APP", "--json"])).toHaveLength(1);
-      expect(await run(["activity", "list", "--project", "APP", "--show-deleted", "--json"])).toEqual(await run(["activity", "list", "--json"]));
-      expect(await run(["activity", "list", "--project-id", projectId, "--limit", "1", "--json"])).toEqual([deleted[0]]);
+      expect(
+        await run(["activity", "list", "--project", "APP", "--show-deleted", "--json"]),
+      ).toEqual(await run(["activity", "list", "--json"]));
+      expect(
+        await run(["activity", "list", "--project-id", projectId, "--limit", "1", "--json"]),
+      ).toEqual([deleted[0]]);
     });
   });
 
@@ -155,20 +221,37 @@ for (const runtime of ["node", "bun"]) {
       const descriptionPath = join(directory, "description.txt");
       // Keep the hook payload large without exceeding Linux's single-argument limit.
       writeFileSync(descriptionPath, description);
-      writeFileSync(join(directory, "settings.json"), JSON.stringify({
-        hooks: {
-          recording: { command: `cat > '${recorded}'` },
-          ignoring: { command: "exit 0" },
-          detaching: { command: "sleep 10 >/dev/null 2>&1 &" },
-          failing: { command: "echo hook-output; exit 3" },
-          // A compound command keeps the shell as the parent of sleep, so a timeout must end both
-          slow: { command: "echo slow-started; sleep 10", timeout: 0.5 },
-        },
-      }));
+      writeFileSync(
+        join(directory, "settings.json"),
+        JSON.stringify({
+          hooks: {
+            recording: { command: `cat > '${recorded}'` },
+            ignoring: { command: "exit 0" },
+            detaching: { command: "sleep 10 >/dev/null 2>&1 &" },
+            failing: { command: "echo hook-output; exit 3" },
+            // A compound command keeps the shell as the parent of sleep, so a timeout must end both
+            slow: { command: "echo slow-started; sleep 10", timeout: 0.5 },
+          },
+        }),
+      );
       expect((await runBuilt(runtime, ["project", "create", "APP"], directory)).code).toBe(0);
 
       const started = Date.now();
-      const result = await runBuilt(runtime, ["task", "create", "APP", "--title", "Large", "--description-file", descriptionPath, "--json"], directory, { NODE_NO_WARNINGS: "1" });
+      const result = await runBuilt(
+        runtime,
+        [
+          "task",
+          "create",
+          "APP",
+          "--title",
+          "Large",
+          "--description-file",
+          descriptionPath,
+          "--json",
+        ],
+        directory,
+        { NODE_NO_WARNINGS: "1" },
+      );
       expect(Date.now() - started).toBeLessThan(HOOK_COMMAND_LIMIT_MS);
       expect(result.code, result.stderr).toBe(0);
       expect(JSON.parse(result.stdout).key).toBe("APP-1");
@@ -181,101 +264,132 @@ for (const runtime of ["node", "bun"]) {
       }
       expect(result.stderr).toContain("hook-output");
       expect(result.stdout).not.toContain("hook-output");
-      const lines = readFileSync(recorded, "utf8").trim().split("\n").map((line) => JSON.parse(line));
-      expect(lines).toEqual([expect.objectContaining({ entity_type: "task", action: "create", task_key: "APP-1" })]);
+      const lines = readFileSync(recorded, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      expect(lines).toEqual([
+        expect.objectContaining({ entity_type: "task", action: "create", task_key: "APP-1" }),
+      ]);
     });
   });
 
-  test(`${runtime}: explicit store refusals leave files unchanged across reads, writes and administration`, async () => {
-    await withIsolatedZinnDir(async (temporaryDirectory) => {
-      const directory = realpathSync(temporaryDirectory);
-      const origin = join(directory, "origin");
-      mkdirSync(origin);
-      expect((await runBuilt(runtime, ["project", "create", "BACKUP"], origin)).code).toBe(0);
-      const saved = await runBuilt(runtime, ["backup", "--json"], origin);
-      expect(saved.code).toBe(0);
-      const backupPath = JSON.parse(saved.stdout).path;
-      const commands = [
-        ["project", "list"],
-        ["project", "create", "REFUSED"],
-        ["backup"],
-        ["migrate"],
-        ["restore", backupPath, "--yes"],
-      ];
-      const cases = [
-        { source: "env", state: "missing" },
-        { source: "env", state: "file" },
-        { source: "local", state: "missing" },
-        { source: "local", state: "file" },
-        { source: "global", state: "missing" },
-        { source: "global", state: "file" },
-        { source: "env", state: "empty" },
-        { source: "env", state: "relative" },
-      ];
+  test(
+    `${runtime}: explicit store refusals leave files unchanged across reads, writes and administration`,
+    async () => {
+      await withIsolatedZinnDir(async (temporaryDirectory) => {
+        const directory = realpathSync(temporaryDirectory);
+        const origin = join(directory, "origin");
+        mkdirSync(origin);
+        expect((await runBuilt(runtime, ["project", "create", "BACKUP"], origin)).code).toBe(0);
+        const saved = await runBuilt(runtime, ["backup", "--json"], origin);
+        expect(saved.code).toBe(0);
+        const backupPath = JSON.parse(saved.stdout).path;
+        const commands = [
+          ["project", "list"],
+          ["project", "create", "REFUSED"],
+          ["backup"],
+          ["migrate"],
+          ["restore", backupPath, "--yes"],
+        ];
+        const cases = [
+          { source: "env", state: "missing" },
+          { source: "env", state: "file" },
+          { source: "local", state: "missing" },
+          { source: "local", state: "file" },
+          { source: "global", state: "missing" },
+          { source: "global", state: "file" },
+          { source: "env", state: "empty" },
+          { source: "env", state: "relative" },
+        ];
 
-      // The cases use separate folders, so they run side by side.
-      await Promise.all(cases.map(async ({ source, state }, caseIndex) => {
-        const cwd = join(directory, `${source}-${state}`);
-        const home = join(cwd, "home");
-        mkdirSync(home, { recursive: true });
-        const selected = state === "empty" ? cwd : join(cwd, "store with ' quote");
-        const env: Record<string, string | undefined> = {
-          ...TEST_ENVIRONMENT, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
-        };
-        delete env.ZINN_DIR;
-        let chosenBy = "ZINN_DIR";
-        if (source === "env") {
-          env.ZINN_DIR = state === "empty" ? "" : state === "relative" ? "store with ' quote" : selected;
-        } else {
-          chosenBy = source === "local"
-            ? join(cwd, "zinn.local.json")
-            : join(home, ".zinn", "settings.json");
-          mkdirSync(join(home, ".zinn"));
-          writeFileSync(chosenBy, JSON.stringify({ storage: { directory: selected } }));
-        }
-        if (state === "file") {
-          writeFileSync(selected, "Existing file\n");
-        }
-        const snapshot = () => Object.fromEntries(
-          readdirSync(cwd, { recursive: true }).map((entry) => {
-            const path = join(cwd, String(entry));
-            return [String(entry), statSync(path).isDirectory() ? null : readFileSync(path, "utf8")];
+        // The cases use separate folders, so they run side by side.
+        await Promise.all(
+          cases.map(async ({ source, state }, caseIndex) => {
+            const cwd = join(directory, `${source}-${state}`);
+            const home = join(cwd, "home");
+            mkdirSync(home, { recursive: true });
+            const selected = state === "empty" ? cwd : join(cwd, "store with ' quote");
+            const env: Record<string, string | undefined> = {
+              ...TEST_ENVIRONMENT,
+              HOME: home,
+              BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
+            };
+            delete env.ZINN_DIR;
+            let chosenBy = "ZINN_DIR";
+            if (source === "env") {
+              env.ZINN_DIR =
+                state === "empty" ? "" : state === "relative" ? "store with ' quote" : selected;
+            } else {
+              chosenBy =
+                source === "local"
+                  ? join(cwd, "zinn.local.json")
+                  : join(home, ".zinn", "settings.json");
+              mkdirSync(join(home, ".zinn"));
+              writeFileSync(chosenBy, JSON.stringify({ storage: { directory: selected } }));
+            }
+            if (state === "file") {
+              writeFileSync(selected, "Existing file\n");
+            }
+            const snapshot = () =>
+              Object.fromEntries(
+                readdirSync(cwd, { recursive: true }).map((entry) => {
+                  const path = join(cwd, String(entry));
+                  return [
+                    String(entry),
+                    statSync(path).isDirectory() ? null : readFileSync(path, "utf8"),
+                  ];
+                }),
+              );
+            const before = snapshot();
+
+            // Text and --json alternate by case, so each command is refused both ways across the cases.
+            for (const [commandIndex, args] of commands.entries()) {
+              const flags = (caseIndex + commandIndex) % 2 === 0 ? [] : ["--json"];
+              const result = await runCli([...args, ...flags], {
+                runtime,
+                cliPath: CLI_PATH,
+                cwd,
+                env,
+              });
+              expect(result.code).toBe(1);
+              expect(result.stdout).toBe("");
+              const message =
+                flags.length === 0
+                  ? result.stderr
+                  : errorDocumentSchema.parse(JSON.parse(result.stderr)).error.message;
+              expect(message).toContain(selected);
+              expect(message).toContain(chosenBy);
+              expect(message).toContain("mkdir -p");
+              if (flags.length > 0) {
+                expect(JSON.parse(result.stderr).error).toMatchObject({
+                  code: "storage",
+                  details: { reason: "invalid_storage", path: selected },
+                });
+              }
+            }
+
+            for (const args of [
+              ["--version"],
+              ["--help"],
+              ["task", "--help"],
+              ["info", "--json"],
+              ["whoami", "--json"],
+            ]) {
+              const result = await runCli(args, { runtime, cliPath: CLI_PATH, cwd, env });
+              expect(result.code).toBe(0);
+              expect(result.stderr).toBe("");
+              if (args[0] === "info" && state !== "empty") {
+                expect(JSON.parse(result.stdout).storage.exists).toBe(false);
+              }
+            }
+            expect(snapshot()).toEqual(before);
           }),
         );
-        const before = snapshot();
-
-        // Text and --json alternate by case, so each command is refused both ways across the cases.
-        for (const [commandIndex, args] of commands.entries()) {
-          const flags = (caseIndex + commandIndex) % 2 === 0 ? [] : ["--json"];
-          const result = await runCli([...args, ...flags], { runtime, cliPath: CLI_PATH, cwd, env });
-          expect(result.code).toBe(1);
-          expect(result.stdout).toBe("");
-          const message = flags.length === 0
-            ? result.stderr
-            : errorDocumentSchema.parse(JSON.parse(result.stderr)).error.message;
-          expect(message).toContain(selected);
-          expect(message).toContain(chosenBy);
-          expect(message).toContain("mkdir -p");
-          if (flags.length > 0) {
-            expect(JSON.parse(result.stderr).error).toMatchObject({
-              code: "storage",
-              details: { reason: "invalid_storage", path: selected },
-            });
-          }
-        }
-
-        for (const args of [["--version"], ["--help"], ["task", "--help"], ["info", "--json"], ["whoami", "--json"]]) {
-          const result = await runCli(args, { runtime, cliPath: CLI_PATH, cwd, env });
-          expect(result.code).toBe(0);
-          expect(result.stderr).toBe("");
-          if (args[0] === "info" && state !== "empty") {
-            expect(JSON.parse(result.stdout).storage.exists).toBe(false);
-          }
-        }
-        expect(snapshot()).toEqual(before);
-      }));
-    });
-  }, BUILD_CHECK_TIMEOUT_MS);
+      });
+    },
+    BUILD_CHECK_TIMEOUT_MS,
+  );
 
   test(`${runtime}: reads refuse an existing empty folder, project create initializes it and the default store, and restore creates data inside an existing folder`, async () => {
     await withIsolatedZinnDir(async (directory) => {
@@ -283,7 +397,10 @@ for (const runtime of ["node", "bun"]) {
       mkdirSync(empty);
       const listed = await runBuilt(runtime, ["project", "list", "--json"], empty);
       expect(listed.code).toBe(1);
-      expect(JSON.parse(listed.stderr).error).toMatchObject({ code: "not_found", details: { entity: "database" } });
+      expect(JSON.parse(listed.stderr).error).toMatchObject({
+        code: "not_found",
+        details: { entity: "database" },
+      });
       expect(withoutTelemetry(readdirSync(empty))).toEqual([]);
       expect((await runBuilt(runtime, ["project", "create", "RESTORED"], empty)).code).toBe(0);
       expect(existsSync(join(empty, "data", "zinn.sqlite"))).toBe(true);
@@ -291,16 +408,28 @@ for (const runtime of ["node", "bun"]) {
       expect(saved.code).toBe(0);
       const destination = join(directory, "destination");
       mkdirSync(destination);
-      const restored = await runBuilt(runtime, ["restore", JSON.parse(saved.stdout).path, "--yes", "--json"], destination);
+      const restored = await runBuilt(
+        runtime,
+        ["restore", JSON.parse(saved.stdout).path, "--yes", "--json"],
+        destination,
+      );
       expect(restored.code).toBe(0);
       expect(existsSync(join(destination, "data", "zinn.sqlite"))).toBe(true);
-      expect(JSON.parse((await runBuilt(runtime, ["project", "list", "--json"], destination)).stdout)[0].key).toBe("RESTORED");
+      expect(
+        JSON.parse((await runBuilt(runtime, ["project", "list", "--json"], destination)).stdout)[0]
+          .key,
+      ).toBe("RESTORED");
 
       const home = join(directory, "home");
       mkdirSync(home);
       const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: home };
       delete env.ZINN_DIR;
-      const created = await runCli(["project", "create", "DEFAULT", "--json"], { runtime, cliPath: CLI_PATH, cwd: home, env });
+      const created = await runCli(["project", "create", "DEFAULT", "--json"], {
+        runtime,
+        cliPath: CLI_PATH,
+        cwd: home,
+        env,
+      });
       expect(created.code).toBe(0);
       expect(JSON.parse(created.stdout).key).toBe("DEFAULT");
       expect(existsSync(join(home, ".zinn", "data", "zinn.sqlite"))).toBe(true);
@@ -337,7 +466,10 @@ for (const runtime of ["node", "bun"]) {
       expect(json.stdout).toBe("");
       const logPath = errorDocumentSchema.parse(JSON.parse(json.stderr)).error.details!.logPath!;
       expect(dirname(logPath)).toBe(logs);
-      expect(readOutputFileName(logPath, ".log")).toEqual({ client: "cli", version: packageJson.version });
+      expect(readOutputFileName(logPath, ".log")).toEqual({
+        client: "cli",
+        version: packageJson.version,
+      });
       const log = readFileSync(logPath, "utf8");
       expect(log).toContain(packageJson.version);
       expect(log).toContain(runtime === "node" ? "Node" : "Bun");
@@ -345,7 +477,9 @@ for (const runtime of ["node", "bun"]) {
       const text = await runBuilt(runtime, ["project", "list"], directory);
       expect(text.code).toBe(1);
       expect(text.stdout).toBe("");
-      const textPath = readdirSync(logs).map((name) => join(logs, name)).find((path) => path !== logPath);
+      const textPath = readdirSync(logs)
+        .map((name) => join(logs, name))
+        .find((path) => path !== logPath);
       expect(textPath).toBeDefined();
       expect(text.stderr.trimEnd().split("\n").at(-1)).toContain(textPath!);
     });
@@ -366,38 +500,111 @@ for (const runtime of ["node", "bun"]) {
       const project = await runBuilt(runtime, ["project", "create", "BUILD", "--json"], directory);
       expect(project.code).toBe(0);
       expect(JSON.parse(project.stdout).key).toBe("BUILD");
-      const created = await runBuilt(runtime, ["task", "create", "BUILD", "--title", "Built CLI", "--due", "2026-10-25T12:34:56.123Z", "--json"], directory);
+      const created = await runBuilt(
+        runtime,
+        [
+          "task",
+          "create",
+          "BUILD",
+          "--title",
+          "Built CLI",
+          "--due",
+          "2026-10-25T12:34:56.123Z",
+          "--json",
+        ],
+        directory,
+      );
       expect(created.code).toBe(0);
-      expect(JSON.parse(created.stdout)).toMatchObject({ key: "BUILD-1", title: "Built CLI", due_at: 1_792_931_696_123 });
-      const due = await runBuilt(runtime, ["task", "list", "BUILD", "--due-since", "2026-10-25T13:34:56.123+01:00", "--due-until", "1792931696123", "--sort", "due", "--json"], directory);
+      expect(JSON.parse(created.stdout)).toMatchObject({
+        key: "BUILD-1",
+        title: "Built CLI",
+        due_at: 1_792_931_696_123,
+      });
+      const due = await runBuilt(
+        runtime,
+        [
+          "task",
+          "list",
+          "BUILD",
+          "--due-since",
+          "2026-10-25T13:34:56.123+01:00",
+          "--due-until",
+          "1792931696123",
+          "--sort",
+          "due",
+          "--json",
+        ],
+        directory,
+      );
       expect(due.code, due.stderr).toBe(0);
       expect(JSON.parse(due.stdout).map((row: { key: string }) => row.key)).toEqual(["BUILD-1"]);
-      const dueText = await runBuilt(runtime, ["task", "view", "BUILD-1"], directory, { TZ: "UTC" });
+      const dueText = await runBuilt(runtime, ["task", "view", "BUILD-1"], directory, {
+        TZ: "UTC",
+      });
       expect(dueText.stdout).toContain("2026-10-25 12:34:56.123 +00:00");
-      const edited = await runBuilt(runtime, ["task", "edit", "BUILD-1", "--description", "Searchable output", "--json"], directory);
+      const edited = await runBuilt(
+        runtime,
+        ["task", "edit", "BUILD-1", "--description", "Searchable output", "--json"],
+        directory,
+      );
       expect(edited.code).toBe(0);
       expect(JSON.parse(edited.stdout).description).toBe("Searchable output");
-      const descriptionEvents = await runBuilt(runtime, ["activity", "list", "--action", "edit", "--changed", "description", "--json"], directory);
+      const descriptionEvents = await runBuilt(
+        runtime,
+        ["activity", "list", "--action", "edit", "--changed", "description", "--json"],
+        directory,
+      );
       expect(descriptionEvents.code).toBe(0);
       expect(descriptionEvents.stderr).toBe("");
-      expect(JSON.parse(descriptionEvents.stdout)).toEqual([expect.objectContaining({
-        entity_id: JSON.parse(created.stdout).id,
-        action: "edit",
-        changes: { description: [null, "Searchable output"] },
-      })]);
-      const initialTitle = await runBuilt(runtime, ["activity", "list", "--action", "create", "--action", "edit", "--changed", "title", "--limit", "1", "--json"], directory);
+      expect(JSON.parse(descriptionEvents.stdout)).toEqual([
+        expect.objectContaining({
+          entity_id: JSON.parse(created.stdout).id,
+          action: "edit",
+          changes: { description: [null, "Searchable output"] },
+        }),
+      ]);
+      const initialTitle = await runBuilt(
+        runtime,
+        [
+          "activity",
+          "list",
+          "--action",
+          "create",
+          "--action",
+          "edit",
+          "--changed",
+          "title",
+          "--limit",
+          "1",
+          "--json",
+        ],
+        directory,
+      );
       expect(initialTitle.code).toBe(0);
-      expect(JSON.parse(initialTitle.stdout)).toEqual([expect.objectContaining({
-        entity_id: JSON.parse(created.stdout).id,
-        action: "create",
-      })]);
-      const searched = await runBuilt(runtime, ["task", "search", "Searchable", "--json"], directory, { FORCE_COLOR: "1" });
+      expect(JSON.parse(initialTitle.stdout)).toEqual([
+        expect.objectContaining({
+          entity_id: JSON.parse(created.stdout).id,
+          action: "create",
+        }),
+      ]);
+      const searched = await runBuilt(
+        runtime,
+        ["task", "search", "Searchable", "--json"],
+        directory,
+        { FORCE_COLOR: "1" },
+      );
       expect(searched.code).toBe(0);
       expect(JSON.parse(searched.stdout)[0].key).toBe("BUILD-1");
       expect(searched.stdout).not.toContain("\x1b[");
 
-      expect((await runBuilt(runtime, ["label", "create", "build-label", "--color", "red"], directory)).code).toBe(0);
-      const colored = await runBuilt(runtime, ["label", "list"], directory, { FORCE_COLOR: "1", NO_COLOR: "1" });
+      expect(
+        (await runBuilt(runtime, ["label", "create", "build-label", "--color", "red"], directory))
+          .code,
+      ).toBe(0);
+      const colored = await runBuilt(runtime, ["label", "list"], directory, {
+        FORCE_COLOR: "1",
+        NO_COLOR: "1",
+      });
       expect(colored.code).toBe(0);
       expect(colored.stdout).toContain("\x1b[");
       const plain = await runBuilt(runtime, ["label", "list"], directory, { FORCE_COLOR: "0" });
@@ -409,7 +616,11 @@ for (const runtime of ["node", "bun"]) {
       expect(refused.code).toBe(1);
       expect(refused.stdout).toBe("");
       expect(JSON.parse(refused.stderr).error.message).toContain("--yes");
-      const failed = await runBuilt(runtime, ["task", "delete", "BUILD-99", "--yes", "--json"], directory);
+      const failed = await runBuilt(
+        runtime,
+        ["task", "delete", "BUILD-99", "--yes", "--json"],
+        directory,
+      );
       expect(failed.code).toBe(1);
       expect(failed.stdout).toBe("");
       expect(JSON.parse(failed.stderr).error.message).toContain("BUILD-99");
@@ -424,24 +635,48 @@ for (const runtime of ["node", "bun"]) {
 
     try {
       expect((await runBuilt(runtime, ["project", "create", "BUILD"], directory)).code).toBe(0);
-      expect((await runBuilt(runtime, ["task", "create", "BUILD", "--title", "Confirmation"], directory)).code).toBe(0);
+      expect(
+        (await runBuilt(runtime, ["task", "create", "BUILD", "--title", "Confirmation"], directory))
+          .code,
+      ).toBe(0);
       const stderrPath = join(directory, "prompt.stderr");
-      const options = { runtime, cliPath: CLI_PATH, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory }, stderrPath };
-      const declined = await runCliInTerminal(["task", "delete", "BUILD-1"], { ...options, input: "n\n" });
+      const options = {
+        runtime,
+        cliPath: CLI_PATH,
+        env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory },
+        stderrPath,
+      };
+      const declined = await runCliInTerminal(["task", "delete", "BUILD-1"], {
+        ...options,
+        input: "n\n",
+      });
       expect(declined.code).toBe(0);
       expect(declined.output).not.toContain("[y/N]");
       expect(readFileSync(stderrPath, "utf8")).toContain("BUILD-1");
       expect(readFileSync(stderrPath, "utf8")).toContain("[y/N]");
-      expect((await runBuilt(runtime, ["task", "view", "BUILD-1", "--json"], directory)).code).toBe(0);
+      expect((await runBuilt(runtime, ["task", "view", "BUILD-1", "--json"], directory)).code).toBe(
+        0,
+      );
       const interrupted = await runCliInTerminal(["task", "delete", "BUILD-1"], {
-        runtime, cliPath: CLI_PATH, env: options.env, input: "\x03", inputWhen: "[y/N]",
+        runtime,
+        cliPath: CLI_PATH,
+        env: options.env,
+        input: "\x03",
+        inputWhen: "[y/N]",
       });
       expect(interrupted.code).toBe(130);
-      expect((await runBuilt(runtime, ["task", "view", "BUILD-1", "--json"], directory)).code).toBe(0);
-      const accepted = await runCliInTerminal(["task", "delete", "BUILD-1"], { ...options, input: "Y\n" });
+      expect((await runBuilt(runtime, ["task", "view", "BUILD-1", "--json"], directory)).code).toBe(
+        0,
+      );
+      const accepted = await runCliInTerminal(["task", "delete", "BUILD-1"], {
+        ...options,
+        input: "Y\n",
+      });
       expect(accepted.code).toBe(0);
       expect(accepted.output).not.toContain("[y/N]");
-      expect((await runBuilt(runtime, ["task", "view", "BUILD-1", "--json"], directory)).code).toBe(1);
+      expect((await runBuilt(runtime, ["task", "view", "BUILD-1", "--json"], directory)).code).toBe(
+        1,
+      );
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -454,7 +689,9 @@ for (const runtime of ["node", "bun"]) {
         const router = createRouter({ fail: { input: { options: {}, forms: [{ id: "default", positionals: [] }], constraints: [] }, help: "Usage: zinn fail", async run() { throw new Error("async build failure"); } } });
         await router.route(["fail", "--json"]);
       });`;
-      const result = Bun.spawnSync([runtime, "--eval", code], { env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory } });
+      const result = Bun.spawnSync([runtime, "--eval", code], {
+        env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory },
+      });
       expect(result.exitCode).toBe(1);
       expect(result.stdout.toString()).toBe("");
       expect(JSON.parse(result.stderr.toString()).error.message).toContain("async build failure");
@@ -464,7 +701,9 @@ for (const runtime of ["node", "bun"]) {
 
 test("the emitted bin runs directly with its Node shebang", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const result = Bun.spawnSync([CLI_PATH, "--version"], { env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory } });
+    const result = Bun.spawnSync([CLI_PATH, "--version"], {
+      env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory },
+    });
     expect(result.exitCode).toBe(0);
     expect(result.stdout.toString().trim()).toBe(packageJson.version);
   });
@@ -479,14 +718,20 @@ test("the emitted bin ignores the run folder's bunfig.toml and .env", async () =
     const runFolder = join(directory, "run");
     mkdirSync(home);
     mkdirSync(runFolder);
-    writeFileSync(join(runFolder, "preload.js"), `require("node:fs").writeFileSync(${JSON.stringify(preloadMarker)}, "");\n`);
+    writeFileSync(
+      join(runFolder, "preload.js"),
+      `require("node:fs").writeFileSync(${JSON.stringify(preloadMarker)}, "");\n`,
+    );
     writeFileSync(join(runFolder, "bunfig.toml"), 'preload = ["./preload.js"]\n');
     writeFileSync(join(runFolder, ".env"), `ZINN_DIR=${dotenvStore}\n`);
 
     // Node and Bun keep a variable the launching environment set, so ZINN_DIR must be unset for a loaded .env to show.
     const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: home };
     delete env.ZINN_DIR;
-    const result = Bun.spawnSync([CLI_PATH, "project", "create", "BUILD", "--json"], { cwd: runFolder, env });
+    const result = Bun.spawnSync([CLI_PATH, "project", "create", "BUILD", "--json"], {
+      cwd: runFolder,
+      env,
+    });
 
     expect(result.exitCode, result.stderr.toString()).toBe(0);
     expect(JSON.parse(result.stdout.toString()).key).toBe("BUILD");
@@ -497,10 +742,21 @@ test("the emitted bin ignores the run folder's bunfig.toml and .env", async () =
 });
 
 test("the CLI build checks against core declarations rather than source modules", () => {
-  const result = Bun.spawnSync(["bunx", "--no-install", "tsc", "-p", join(packageDirectory, "tsconfig.build.json"), "--noEmit", "--listFiles"], {
-    cwd: repositoryDirectory,
-    env: TEST_ENVIRONMENT,
-  });
+  const result = Bun.spawnSync(
+    [
+      "bunx",
+      "--no-install",
+      "tsc",
+      "-p",
+      join(packageDirectory, "tsconfig.build.json"),
+      "--noEmit",
+      "--listFiles",
+    ],
+    {
+      cwd: repositoryDirectory,
+      env: TEST_ENVIRONMENT,
+    },
+  );
   expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
   expect(result.stdout.toString()).toContain("packages/core/dist/index.d.ts");
   expect(result.stdout.toString()).not.toContain("packages/core/index.ts");
@@ -512,7 +768,9 @@ test("source entrypoints ignore leftover release output and development identiti
     const policyUrl = pathToFileURL(join(outputDirectory, "src/database.js")).href;
     const sourcePolicyUrl = pathToFileURL(join(packageDirectory, "src/database.ts")).href;
     const coreReleaseUrl = pathToFileURL(join(coreOutputDirectory, "src/release.js")).href;
-    const sourceCoreReleaseUrl = pathToFileURL(fileURLToPath(new URL("../core/src/release.ts", import.meta.url))).href;
+    const sourceCoreReleaseUrl = pathToFileURL(
+      fileURLToPath(new URL("../core/src/release.ts", import.meta.url)),
+    ).href;
     const code = `Promise.all([
       import(${JSON.stringify(policyUrl)}), import(${JSON.stringify(sourcePolicyUrl)}),
       import(${JSON.stringify(coreReleaseUrl)}), import(${JSON.stringify(sourceCoreReleaseUrl)})
@@ -521,11 +779,18 @@ test("source entrypoints ignore leftover release output and development identiti
       builtCore: builtCore.readCoreReleaseMode(), sourceCore: sourceCore.readCoreReleaseMode()
     })));`;
     const readIdentities = () => {
-      const result = Bun.spawnSync(["bun", "--eval", code], { env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory } });
+      const result = Bun.spawnSync(["bun", "--eval", code], {
+        env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory },
+      });
       expect(result.exitCode, result.stderr.toString()).toBe(0);
       return JSON.parse(result.stdout.toString());
     };
-    expect(readIdentities()).toEqual({ builtCli: "source", sourceCli: "source", builtCore: "source", sourceCore: "source" });
+    expect(readIdentities()).toEqual({
+      builtCli: "source",
+      sourceCli: "source",
+      builtCore: "source",
+      sourceCore: "source",
+    });
 
     const manifests = [outputDirectory, coreOutputDirectory].map((directory) => ({
       directory,
@@ -535,14 +800,28 @@ test("source entrypoints ignore leftover release output and development identiti
 
     try {
       for (const { directory, content } of manifests) {
-        writeFileSync(join(directory, "package.json"), JSON.stringify({ ...JSON.parse(content), version: "1.0.0" }));
-        writeFileSync(join(directory, "src/release-identity.js"), 'export const RELEASE_MODE = "published";\n');
+        writeFileSync(
+          join(directory, "package.json"),
+          JSON.stringify({ ...JSON.parse(content), version: "1.0.0" }),
+        );
+        writeFileSync(
+          join(directory, "src/release-identity.js"),
+          'export const RELEASE_MODE = "published";\n',
+        );
       }
 
-      expect(readIdentities()).toEqual({ builtCli: "published", sourceCli: "source", builtCore: "published", sourceCore: "source" });
-      const sourceVersion = Bun.spawnSync(["bun", join(packageDirectory, "index.ts"), "--version"], {
-        env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory },
+      expect(readIdentities()).toEqual({
+        builtCli: "published",
+        sourceCli: "source",
+        builtCore: "published",
+        sourceCore: "source",
       });
+      const sourceVersion = Bun.spawnSync(
+        ["bun", join(packageDirectory, "index.ts"), "--version"],
+        {
+          env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory },
+        },
+      );
       expect(sourceVersion.exitCode).toBe(0);
       expect(sourceVersion.stdout.toString().trim()).toBe(packageJson.version);
     } finally {

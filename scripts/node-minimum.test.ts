@@ -10,7 +10,11 @@ const repositoryDirectory = fileURLToPath(new URL("..", import.meta.url));
 // "Node.js 24.16.0 or newer", "[Node.js](https://nodejs.org/) 24.16.0 or newer"
 const STATED_MINIMUM_PATTERN = /Node(?:\.js)?\]?(?:\([^)\s]*\))?\s+(\d+\.\d+\.\d+) or newer/g;
 // Release notes keep the requirement of their release. The Codex plugin declares its own minimum.
-const SKIPPED_PATHS = ["docs/src/releases/", "integrations/codex/", "docs/src/content/integrations/codex.mdx"];
+const SKIPPED_PATHS = [
+  "docs/src/releases/",
+  "integrations/codex/",
+  "docs/src/content/integrations/codex.mdx",
+];
 
 test("every stated Node.js minimum matches the CLI and core engines field", () => {
   const { version } = readNodeMinimum(repositoryDirectory);

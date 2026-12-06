@@ -36,9 +36,12 @@ function walkPages(input: TaskPageInput, expected: Array<TaskWithKey>, limit = 2
   expect(collected).toEqual(expected);
 }
 
-function isTaskPayload(
-  row: unknown,
-): row is { id: string | null; project_id: string | null; task_order: string | null; title: string | null } {
+function isTaskPayload(row: unknown): row is {
+  id: string | null;
+  project_id: string | null;
+  task_order: string | null;
+  title: string | null;
+} {
   return (
     row !== null &&
     typeof row === "object" &&
@@ -85,10 +88,14 @@ test("task pages match list order across board, due and activity keys including 
     task.archive(archived.key, actor);
 
     getDb()
-      .query("UPDATE activity SET created_at = CASE entity_id WHEN ? THEN 500 WHEN ? THEN 500 WHEN ? THEN 100 WHEN ? THEN 500 ELSE 50 END WHERE entity_type = 'task'")
+      .query(
+        "UPDATE activity SET created_at = CASE entity_id WHEN ? THEN 500 WHEN ? THEN 500 WHEN ? THEN 100 WHEN ? THEN 500 ELSE 50 END WHERE entity_type = 'task'",
+      )
       .run(first.id, dated.id, undated.id, otherTask.id);
     getDb().query("UPDATE task SET updated_at = 400 WHERE id = ?").run(undated.id);
-    getDb().query("DELETE FROM activity WHERE entity_type = 'task' AND entity_id = ?").run(undated.id);
+    getDb()
+      .query("DELETE FROM activity WHERE entity_type = 'task' AND entity_id = ?")
+      .run(undated.id);
 
     const selector = {
       projectKey: app.key,
@@ -137,7 +144,11 @@ test("task pages match list order across board, due and activity keys including 
       }
     }
 
-    getDb().query("UPDATE project_column SET column_order = NULL WHERE id = (SELECT column_id FROM task WHERE id = ?)").run(dated.id);
+    getDb()
+      .query(
+        "UPDATE project_column SET column_order = NULL WHERE id = (SELECT column_id FROM task WHERE id = ?)",
+      )
+      .run(dated.id);
     getDb().query("UPDATE task SET task_order = NULL WHERE id = ?").run(first.id);
     getDb().query("UPDATE task SET task_order = '' WHERE id = ?").run(dated.id);
     for (const sort of [undefined, "due", "activity"] as const) {
@@ -152,21 +163,54 @@ test("task pages continue from the cursor position and bound full rows under que
     const app = project.create({ key: "APP" }, actor);
     label.create({ name: "selected" }, actor);
     const selected = [
-      task.create({ project_id: app.id, title: "Selected first", description: LARGE_DESCRIPTION, due_at: 0, labelNames: ["selected"], columnName: "Done" }, actor),
-      task.create({ project_id: app.id, title: "Selected second", due_at: 0, labelNames: ["selected"], columnName: "Done" }, actor),
-      task.create({ project_id: app.id, title: "Selected third", due_at: 0, labelNames: ["selected"], columnName: "Done" }, actor),
+      task.create(
+        {
+          project_id: app.id,
+          title: "Selected first",
+          description: LARGE_DESCRIPTION,
+          due_at: 0,
+          labelNames: ["selected"],
+          columnName: "Done",
+        },
+        actor,
+      ),
+      task.create(
+        {
+          project_id: app.id,
+          title: "Selected second",
+          due_at: 0,
+          labelNames: ["selected"],
+          columnName: "Done",
+        },
+        actor,
+      ),
+      task.create(
+        {
+          project_id: app.id,
+          title: "Selected third",
+          due_at: 0,
+          labelNames: ["selected"],
+          columnName: "Done",
+        },
+        actor,
+      ),
     ];
     for (let index = 0; index < 12; index++) {
-      task.create({
-        project_id: app.id,
-        title: `Sparse row ${index}`,
-        description: LARGE_DESCRIPTION,
-        due_at: 0,
-        columnName: "Done",
-      }, actor);
+      task.create(
+        {
+          project_id: app.id,
+          title: `Sparse row ${index}`,
+          description: LARGE_DESCRIPTION,
+          due_at: 0,
+          columnName: "Done",
+        },
+        actor,
+      );
     }
     getDb()
-      .query("UPDATE activity SET created_at = CASE entity_id WHEN ? THEN ? WHEN ? THEN ? WHEN ? THEN ? END WHERE entity_type = 'task' AND entity_id IN (?, ?, ?)")
+      .query(
+        "UPDATE activity SET created_at = CASE entity_id WHEN ? THEN ? WHEN ? THEN ? WHEN ? THEN ? END WHERE entity_type = 'task' AND entity_id IN (?, ?, ?)",
+      )
       .run(
         selected[0]!.id,
         SELECTED_ACTIVITY_TIMESTAMPS[0],
@@ -245,7 +289,9 @@ test("activity-sorted cursors keep their recorded time when event times change",
     const earlier = task.create({ project_id: app.id, title: "Earlier" }, actor);
     const later = task.create({ project_id: app.id, title: "Later" }, actor);
     getDb()
-      .query("UPDATE activity SET created_at = CASE entity_id WHEN ? THEN 100 WHEN ? THEN 200 END WHERE entity_type = 'task' AND entity_id IN (?, ?)")
+      .query(
+        "UPDATE activity SET created_at = CASE entity_id WHEN ? THEN 100 WHEN ? THEN 200 END WHERE entity_type = 'task' AND entity_id IN (?, ?)",
+      )
       .run(earlier.id, later.id, earlier.id, later.id);
 
     const firstPage = task.getPage({ sort: "activity", limit: 1 });
@@ -253,7 +299,9 @@ test("activity-sorted cursors keep their recorded time when event times change",
     getDb()
       .query("UPDATE activity SET created_at = 300 WHERE entity_type = 'task' AND entity_id = ?")
       .run(earlier.id);
-    expect(task.getPage({ sort: "activity", limit: 1, startingAfter: firstPage.nextCursor })).toEqual({
+    expect(
+      task.getPage({ sort: "activity", limit: 1, startingAfter: firstPage.nextCursor }),
+    ).toEqual({
       tasks: [],
       hasMore: false,
     });
@@ -269,10 +317,15 @@ test("ZINN-464: cursors continue after the recorded position when the last task 
     const app = project.create({ key: "APP" }, actor);
     label.create({ name: "selected" }, actor);
     for (let index = 1; index <= 4; index++) {
-      task.create({ project_id: app.id, title: `Task ${index}`, due_at: index, labelNames: ["selected"] }, actor);
+      task.create(
+        { project_id: app.id, title: `Task ${index}`, due_at: index, labelNames: ["selected"] },
+        actor,
+      );
     }
     getDb()
-      .query("UPDATE activity SET created_at = 1000 - (SELECT number FROM task WHERE task.id = entity_id) * 100 WHERE entity_type = 'task'")
+      .query(
+        "UPDATE activity SET created_at = 1000 - (SELECT number FROM task WHERE task.id = entity_id) * 100 WHERE entity_type = 'task'",
+      )
       .run();
 
     // Editing the last task under activity order moves it to the top without repeating tasks.
@@ -280,11 +333,15 @@ test("ZINN-464: cursors continue after the recorded position when the last task 
     expect(keys(activityPage.tasks)).toEqual(["APP-1", "APP-2"]);
     task.edit({ taskKey: "APP-2", title: "Edited" }, actor);
     expect(keys(task.getAll({ projectKey: app.key, sort: "activity" }))[0]).toBe("APP-2");
-    expect(keys(task.getPage({
-      projectKey: app.key,
-      sort: "activity",
-      startingAfter: activityPage.nextCursor,
-    }).tasks)).toEqual(["APP-3", "APP-4"]);
+    expect(
+      keys(
+        task.getPage({
+          projectKey: app.key,
+          sort: "activity",
+          startingAfter: activityPage.nextCursor,
+        }).tasks,
+      ),
+    ).toEqual(["APP-3", "APP-4"]);
 
     const continueAfterChange = (
       selection: TaskPageInput,
@@ -294,7 +351,9 @@ test("ZINN-464: cursors continue after the recorded position when the last task 
       const page = task.getPage({ ...selection, limit: 1 });
       expect(keys(page.tasks)).toEqual(["APP-1"]);
       change("APP-1");
-      expect(keys(task.getPage({ ...selection, startingAfter: page.nextCursor }).tasks)).toEqual(expected);
+      expect(keys(task.getPage({ ...selection, startingAfter: page.nextCursor }).tasks)).toEqual(
+        expected,
+      );
     };
 
     const rest = ["APP-2", "APP-3", "APP-4"];
@@ -315,18 +374,10 @@ test("ZINN-464: cursors continue after the recorded position when the last task 
       (taskKey) => task.edit({ taskKey, due_at: 20 }, actor),
       rest,
     );
-    continueAfterChange(
-      { projectKey: app.key },
-      (taskKey) => task.archive(taskKey, actor),
-      rest,
-    );
+    continueAfterChange({ projectKey: app.key }, (taskKey) => task.archive(taskKey, actor), rest);
     task.unarchive("APP-1", actor);
     task.order({ taskKey: "APP-1", direction: "top" }, actor);
-    continueAfterChange(
-      { projectKey: app.key },
-      (taskKey) => task.delete(taskKey, actor),
-      rest,
-    );
+    continueAfterChange({ projectKey: app.key }, (taskKey) => task.delete(taskKey, actor), rest);
   });
 });
 
@@ -334,7 +385,10 @@ test("ZINN-464: task cursors refuse malformed, other-version, other-sort and tas
   withTestStore(() => {
     const app = project.create({ key: "APP" }, actor);
     label.create({ name: "selected" }, actor);
-    const first = task.create({ project_id: app.id, title: "First", labelNames: ["selected"] }, actor);
+    const first = task.create(
+      { project_id: app.id, title: "First", labelNames: ["selected"] },
+      actor,
+    );
     task.create({ project_id: app.id, title: "Second", labelNames: ["selected"] }, actor);
     task.create({ project_id: app.id, title: "Third" }, actor);
     const boardCursor = task.getPage({ projectKey: app.key, limit: 1 }).nextCursor!;
@@ -342,13 +396,18 @@ test("ZINN-464: task cursors refuse malformed, other-version, other-sort and tas
     expect(boardCursor).toMatch(/^[^-]/);
 
     // Filters may change under the same sort.
-    expect(keys(task.getPage({ labelNames: ["selected"], startingAfter: boardCursor }).tasks)).toEqual(["APP-2"]);
+    expect(
+      keys(task.getPage({ labelNames: ["selected"], startingAfter: boardCursor }).tasks),
+    ).toEqual(["APP-2"]);
 
     const [marker, payload] = boardCursor.split(".") as [string, string];
     const version = marker.replace(/^\D+/, "");
     const markerName = marker.slice(0, marker.length - version.length);
-    const encode = (value: unknown) => `${marker}.${Buffer.from(JSON.stringify(value)).toString("base64url")}`;
-    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Array<unknown>;
+    const encode = (value: unknown) =>
+      `${marker}.${Buffer.from(JSON.stringify(value)).toString("base64url")}`;
+    const decoded = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    ) as Array<unknown>;
     const refusals: Array<[string, TaskPageInput]> = [
       ["invalid_cursor", { startingAfter: "" }],
       ["invalid_cursor", { startingAfter: "APP-1" }],
@@ -358,7 +417,14 @@ test("ZINN-464: task cursors refuse malformed, other-version, other-sort and tas
       ["invalid_cursor", { startingAfter: encode(decoded.slice(0, -1)) }],
       ["invalid_cursor", { startingAfter: encode([...decoded, "extra"]) }],
       ["invalid_cursor", { startingAfter: encode(["unknown", ...decoded.slice(1)]) }],
-      ["invalid_cursor", { startingAfter: encode(decoded.map((value) => (typeof value === "number" ? String(value) : value))) }],
+      [
+        "invalid_cursor",
+        {
+          startingAfter: encode(
+            decoded.map((value) => (typeof value === "number" ? String(value) : value)),
+          ),
+        },
+      ],
       ["cursor_version", { startingAfter: `${markerName}${Number(version) + 1}.${payload}` }],
       ["different_sort", { sort: "due", startingAfter: boardCursor }],
       ["different_sort", { sort: "activity", startingAfter: boardCursor }],

@@ -6,7 +6,11 @@ import { join } from "node:path";
 
 import { packInspector } from "./package-fixture.ts";
 
-const install = async (tarball: string, directory: string, cache: string): Promise<ArboristTree> => {
+const install = async (
+  tarball: string,
+  directory: string,
+  cache: string,
+): Promise<ArboristTree> => {
   const { Arborist } = await import("@npmcli/arborist");
   const arborist = new Arborist({
     path: directory,

@@ -37,7 +37,9 @@ function searchRows(db: Database) {
 
 function matches(db: Database, match: string) {
   return db
-    .query<{ task_id: string }>("SELECT task_id FROM task_search WHERE task_search MATCH $match ORDER BY task_id")
+    .query<{ task_id: string }>(
+      "SELECT task_id FROM task_search WHERE task_search MATCH $match ORDER BY task_id",
+    )
     .all({ $match: match })
     .map((row) => row.task_id);
 }
@@ -67,7 +69,12 @@ test("regeneration removes the cross-comment phrase match and makes archived tas
     expect(matches(db, "zebra")).toEqual(["t3"]);
     expect(matches(db, "cafe")).toEqual(["t2"]);
     expect(searchRows(db)).toEqual([
-      { task_id: "t1", title: "First", description: null, comments: `one${SEARCH_COMMENT_SEPARATOR}two` },
+      {
+        task_id: "t1",
+        title: "First",
+        description: null,
+        comments: `one${SEARCH_COMMENT_SEPARATOR}two`,
+      },
       { task_id: "t2", title: "Second", description: "Café notes", comments: "three" },
       { task_id: "t3", title: "Third", description: null, comments: "archived zebra" },
     ]);
@@ -119,7 +126,9 @@ test("the FTS5 integrity-check passes after regeneration", () => {
     seedWithArchivedTask(db);
     upgradeSchema(db, [regeneratingMigration()]);
 
-    expect(() => db.exec("INSERT INTO task_search (task_search) VALUES ('integrity-check')")).not.toThrow();
+    expect(() =>
+      db.exec("INSERT INTO task_search (task_search) VALUES ('integrity-check')"),
+    ).not.toThrow();
     expect(db.query("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
   });
 });
@@ -166,9 +175,9 @@ test("a failure partway through filling aborts the upgrade and restores the old 
       },
     });
 
-    expect(() => upgradeSchema(db, [regeneratingMigration(() => regenerateSearch(failingDb))])).toThrow(
-      failure,
-    );
+    expect(() =>
+      upgradeSchema(db, [regeneratingMigration(() => regenerateSearch(failingDb))]),
+    ).toThrow(failure);
 
     expect(inserts).toBe(2);
     expect(readSchemaVersion(db)).toBe(before.version);

@@ -208,7 +208,10 @@ export function createAttribution(deps: AttributionDeps): Attribution {
     let board: Board | null = null;
     const liveClaimKeys = new Set<string>();
     if (snapshot.error === "") {
-      const readable = new Map<string, { column: string; status: string; columnCategory: string | null }>();
+      const readable = new Map<
+        string,
+        { column: string; status: string; columnCategory: string | null }
+      >();
       for (const task of snapshot.tasks) {
         readable.set(task.key, {
           column: task.column,

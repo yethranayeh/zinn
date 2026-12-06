@@ -39,21 +39,28 @@ test("project task counts follow archive and deletion state independently of col
     task.archive(old.key, actor);
 
     for (const source of [child, remoteChild]) {
-      relation.create({
-        sourceTaskKey: source.key,
-        targetTaskKey: parent.key,
-        relation_type: "subtask",
-      }, actor);
+      relation.create(
+        {
+          sourceTaskKey: source.key,
+          targetTaskKey: parent.key,
+          relation_type: "subtask",
+        },
+        actor,
+      );
     }
-    relation.create({
-      sourceTaskKey: child.key,
-      targetTaskKey: finished.key,
-      relation_type: "related",
-    }, actor);
-
-    const counts = () => Object.fromEntries(
-      project.getAllWithTaskCounts().map((entry) => [entry.key, entry.taskCounts]),
+    relation.create(
+      {
+        sourceTaskKey: child.key,
+        targetTaskKey: finished.key,
+        relation_type: "related",
+      },
+      actor,
     );
+
+    const counts = () =>
+      Object.fromEntries(
+        project.getAllWithTaskCounts().map((entry) => [entry.key, entry.taskCounts]),
+      );
     expect(counts()).toEqual({
       APP: { active: 3, archived: 1 },
       OTHER: { active: 1, archived: 0 },
@@ -62,7 +69,9 @@ test("project task counts follow archive and deletion state independently of col
     });
     for (const entry of project.getAllWithTaskCounts()) {
       const detail = column.getTaskCountsByProjectKey(entry.key);
-      expect(entry.taskCounts.active).toBe(detail.columns.reduce((sum, value) => sum + value.taskCount, 0));
+      expect(entry.taskCounts.active).toBe(
+        detail.columns.reduce((sum, value) => sum + value.taskCount, 0),
+      );
       expect(entry.taskCounts.archived).toBe(detail.archivedTaskCount);
     }
 

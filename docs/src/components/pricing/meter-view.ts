@@ -37,8 +37,7 @@ function waterfallRow(entry: RequestRecord, end: number) {
   name.title = entry.name;
 
   const kind = document.createElement("span");
-  kind.className =
-    "text-[9px] tracking-widest text-muted-foreground uppercase @max-[640px]:hidden";
+  kind.className = "text-[9px] tracking-widest text-muted-foreground uppercase @max-[640px]:hidden";
   kind.textContent = entry.kind;
 
   const track = document.createElement("span");

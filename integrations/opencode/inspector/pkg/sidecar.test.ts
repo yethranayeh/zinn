@@ -139,7 +139,7 @@ describe("prompt scanning", () => {
       "Keys ABC-1 and abc-2 and X-3.",
       "Prefix _Y-4 attached.",
       "Suffix Z-5extra attached.",
-      "Code `NO-1` and quote \"NO-2\".",
+      'Code `NO-1` and quote "NO-2".',
       "Also Q-7.",
     ].join("\n");
 
@@ -149,16 +149,14 @@ describe("prompt scanning", () => {
 
 describe("zinnInvocations", () => {
   test("finds a plain invocation and stops at the pipe", () => {
-    expect(
-      zinnInvocations("zinn task view ZOCD-26 --json | jq -r .description"),
-    ).toEqual([["task", "view", "ZOCD-26", "--json"]]);
+    expect(zinnInvocations("zinn task view ZOCD-26 --json | jq -r .description")).toEqual([
+      ["task", "view", "ZOCD-26", "--json"],
+    ]);
   });
 
   test("skips assignments and handles compound commands", () => {
     expect(
-      zinnInvocations(
-        'cd /x && ZINN_DIR=/tmp/z zinn task move A-1 A-2 "In Progress"; echo done',
-      ),
+      zinnInvocations('cd /x && ZINN_DIR=/tmp/z zinn task move A-1 A-2 "In Progress"; echo done'),
     ).toEqual([["task", "move", "A-1", "A-2", "In Progress"]]);
   });
 
@@ -167,9 +165,7 @@ describe("zinnInvocations", () => {
     expect(zinnInvocations('"C:\\Tools\\zinn.exe" task view ZOCD-6')).toEqual([
       ["task", "view", "ZOCD-6"],
     ]);
-    expect(zinnInvocations("zinn.exe task view ZOCD-7")).toEqual([
-      ["task", "view", "ZOCD-7"],
-    ]);
+    expect(zinnInvocations("zinn.exe task view ZOCD-7")).toEqual([["task", "view", "ZOCD-7"]]);
   });
 
   test("skips wrapper words", () => {
@@ -217,8 +213,7 @@ describe("toolObservations", () => {
   test("collects keys from every zinn invocation in a shell command", () => {
     expect(
       toolObservations("bash", {
-        command:
-          "zinn task view ZOCD-26 --json && zinn task comment create ZOCD-27#3 --text hi",
+        command: "zinn task view ZOCD-26 --json && zinn task comment create ZOCD-27#3 --text hi",
       }),
     ).toEqual([
       { key: "ZOCD-26", source: "tool" },
@@ -232,9 +227,7 @@ describe("toolObservations", () => {
         command: "zinn task view ZOCD-26 && zinn task view ZOCD-26",
       }),
     ).toEqual([{ key: "ZOCD-26", source: "tool" }]);
-    expect(
-      toolObservations("bash", { command: "bash -lc 'zinn task view ZOCD-9'" }),
-    ).toEqual([]);
+    expect(toolObservations("bash", { command: "bash -lc 'zinn task view ZOCD-9'" })).toEqual([]);
     expect(toolObservations("bash", { command: "grep -n zinn AGENTS.md" })).toEqual([]);
     expect(toolObservations("bash", {})).toEqual([]);
   });
@@ -379,9 +372,7 @@ describe("mergeSidecar", () => {
 
   test("keeps a pinned entry under the limit and through board validation", () => {
     const prev = emptySidecar("ses_1");
-    prev.touched.push(
-      entryOf({ key: "PIN-1", source: "pinned", pinned: true, last_at: T0 }),
-    );
+    prev.touched.push(entryOf({ key: "PIN-1", source: "pinned", pinned: true, last_at: T0 }));
     const board: Board = new Map([["PIN-1", boardTask("Done", "Done", "done")]]);
 
     const sidecar = mergeSidecar(prev, "ses_1", [], board, T2);
@@ -411,9 +402,7 @@ describe("mergeSidecar", () => {
 
   test("keeps every pinned entry and the newest non-pinned entries", () => {
     const prev = emptySidecar("ses_1");
-    prev.touched.push(
-      entryOf({ key: "PIN-1", source: "pinned", pinned: true, last_at: T0 }),
-    );
+    prev.touched.push(entryOf({ key: "PIN-1", source: "pinned", pinned: true, last_at: T0 }));
     for (let index = 1; index <= 70; index += 1) {
       const at = new Date(Date.parse(T0) + index * 1000).toISOString();
       prev.touched.push(entryOf({ key: `T-${index}`, first_at: at, last_at: at }));
@@ -496,15 +485,13 @@ describe("claims", () => {
   });
 
   test("checks the session first and falls back to the thread", () => {
-    expect(
-      claimHeldBy({ ...live, sessionId: "ses_x" }, new Set(["thr_b"]), now),
-    ).toBe(false);
+    expect(claimHeldBy({ ...live, sessionId: "ses_x" }, new Set(["thr_b"]), now)).toBe(false);
     expect(
       claimHeldBy({ ...live, sessionId: null, threadId: "thr_b" }, new Set(["thr_b"]), now),
     ).toBe(true);
-    expect(
-      claimHeldBy({ ...live, sessionId: null, threadId: null }, new Set(["ses_a"]), now),
-    ).toBe(false);
+    expect(claimHeldBy({ ...live, sessionId: null, threadId: null }, new Set(["ses_a"]), now)).toBe(
+      false,
+    );
   });
 
   test("several claim observations tie-break by their at", () => {
@@ -721,13 +708,7 @@ describe("file io", () => {
     const directory = mkdtempSync(join(tmpdir(), "zinn-sidecar-"));
     try {
       const path = join(directory, "nested", sidecarFileName("ses_1"));
-      const sidecar = mergeSidecar(
-        null,
-        "ses_1",
-        [observation("A-1", "tool", T1)],
-        null,
-        T2,
-      );
+      const sidecar = mergeSidecar(null, "ses_1", [observation("A-1", "tool", T1)], null, T2);
 
       writeSidecarFile(path, sidecar);
       expect(readSidecarFile(path)).toEqual(sidecar);

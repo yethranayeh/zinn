@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,8 +23,13 @@ test("data directory creation tolerates concurrent callers", async () => {
   mkdirSync(barrier);
 
   try {
-    const outcomes = await Promise.all([0, 1].map(async (worker) => {
-      const child = Bun.spawn([process.execPath, "--eval", `
+    const outcomes = await Promise.all(
+      [0, 1].map(async (worker) => {
+        const child = Bun.spawn(
+          [
+            process.execPath,
+            "--eval",
+            `
         import { mock } from "bun:test";
         import * as fs from "node:fs";
         import { join } from "node:path";
@@ -49,10 +62,14 @@ test("data directory creation tolerates concurrent callers", async () => {
         }));
         const { ensureDataDirectory } = await import(${JSON.stringify(configModule)});
         ensureDataDirectory();
-      `], { env: { ...process.env, ZINN_DIR: store }, stdout: "pipe", stderr: "pipe" });
-      const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
-      return { code, stderr };
-    }));
+      `,
+          ],
+          { env: { ...process.env, ZINN_DIR: store }, stdout: "pipe", stderr: "pipe" },
+        );
+        const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+        return { code, stderr };
+      }),
+    );
 
     for (const outcome of outcomes) {
       expect(outcome.code).toBe(0);
@@ -82,7 +99,12 @@ test("data directory creation leaves an existing directory and its contents alon
     const blockedStore = join(directory, "blocked");
     writeFileSync(blockedStore, "a file cannot contain a data directory");
     withStore(blockedStore, () => {
-      expect(() => ensureDataDirectory()).toThrow(expect.objectContaining({ kind: "storage", facts: { reason: "invalid_storage", path: blockedStore } }));
+      expect(() => ensureDataDirectory()).toThrow(
+        expect.objectContaining({
+          kind: "storage",
+          facts: { reason: "invalid_storage", path: blockedStore },
+        }),
+      );
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });

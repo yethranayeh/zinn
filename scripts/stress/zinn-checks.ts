@@ -83,15 +83,22 @@ export function snapshotTask(db: Database, taskId: string): TaskSnapshot | null 
   }
 
   const labels = db
-    .query<{ label_id: string }, [string]>("SELECT label_id FROM task_label WHERE task_id = ? ORDER BY label_id")
+    .query<{ label_id: string }, [string]>(
+      "SELECT label_id FROM task_label WHERE task_id = ? ORDER BY label_id",
+    )
     .all(taskId)
     .map((label) => label.label_id);
   const comments = db
-    .query<{ number: number; text: string }, [string]>("SELECT number, text FROM comment WHERE task_id = ? ORDER BY number")
+    .query<{ number: number; text: string }, [string]>(
+      "SELECT number, text FROM comment WHERE task_id = ? ORDER BY number",
+    )
     .all(taskId)
     .map((comment): [number, string] => [comment.number, comment.text]);
   const relations = db
-    .query<{ relation: string }, [string, string]>(`SELECT relation_type || ':' || source_task_id || '>' || target_task_id AS relation
+    .query<
+      { relation: string },
+      [string, string]
+    >(`SELECT relation_type || ':' || source_task_id || '>' || target_task_id AS relation
     FROM task_relations WHERE source_task_id = ? OR target_task_id = ? ORDER BY relation`)
     .all(taskId, taskId)
     .map((relation) => relation.relation);
@@ -134,7 +141,9 @@ export function sameSnapshot(left: unknown, right: unknown) {
 }
 
 export function maxActivityRowid(db: Database) {
-  return db.query<{ value: number | null }>("SELECT MAX(rowid) AS value FROM activity").get()?.value ?? 0;
+  return (
+    db.query<{ value: number | null }>("SELECT MAX(rowid) AS value FROM activity").get()?.value ?? 0
+  );
 }
 
 function firstValues(rows: Array<unknown>) {
@@ -155,10 +164,14 @@ export function checkZinnInvariants(db: Database): Array<string> {
 
   const foreignKeyViolations = db.query("PRAGMA foreign_key_check").all();
   if (foreignKeyViolations.length > 0) {
-    problems.push(`foreign_key_check: ${foreignKeyViolations.length} violation(s), first ${JSON.stringify(foreignKeyViolations[0])}`);
+    problems.push(
+      `foreign_key_check: ${foreignKeyViolations.length} violation(s), first ${JSON.stringify(foreignKeyViolations[0])}`,
+    );
   }
 
-  const tables = new Set(firstValues(db.query("SELECT name FROM sqlite_master WHERE type = 'table'").all()));
+  const tables = new Set(
+    firstValues(db.query("SELECT name FROM sqlite_master WHERE type = 'table'").all()),
+  );
   const missingTables = ZINN_TABLES.filter((table) => !tables.has(table));
   if (missingTables.length > 0) {
     problems.push(`missing tables: ${missingTables.join(", ")}`);
@@ -167,11 +180,17 @@ export function checkZinnInvariants(db: Database): Array<string> {
   }
 
   const duplicateNumbers = db
-    .query<{ project_id: string; number: number; count: number }>(`SELECT project_id, number, COUNT(*) AS count
+    .query<{
+      project_id: string;
+      number: number;
+      count: number;
+    }>(`SELECT project_id, number, COUNT(*) AS count
     FROM task GROUP BY project_id, number HAVING COUNT(*) > 1`)
     .all();
   for (const duplicate of duplicateNumbers) {
-    problems.push(`duplicate task number ${duplicate.number} (${duplicate.count} tasks) in project ${duplicate.project_id}`);
+    problems.push(
+      `duplicate task number ${duplicate.number} (${duplicate.count} tasks) in project ${duplicate.project_id}`,
+    );
   }
 
   problems.push(...checkTaskCounters(db));
@@ -180,15 +199,23 @@ export function checkZinnInvariants(db: Database): Array<string> {
   problems.push(...checkActivityReferences(db));
 
   const sharedOrders = db
-    .query<{ column_id: string; task_order: string; count: number }>(`SELECT column_id, task_order, COUNT(*) AS count
+    .query<{
+      column_id: string;
+      task_order: string;
+      count: number;
+    }>(`SELECT column_id, task_order, COUNT(*) AS count
     FROM task WHERE archived_at IS NULL GROUP BY column_id, task_order HAVING COUNT(*) > 1`)
     .all();
   for (const shared of sharedOrders) {
-    problems.push(`${shared.count} active tasks share task_order ${shared.task_order} in column ${shared.column_id}`);
+    problems.push(
+      `${shared.count} active tasks share task_order ${shared.task_order} in column ${shared.column_id}`,
+    );
   }
 
   const foreignColumns = db
-    .query<{ id: string }>(`SELECT task.id FROM task JOIN project_column ON project_column.id = task.column_id
+    .query<{
+      id: string;
+    }>(`SELECT task.id FROM task JOIN project_column ON project_column.id = task.column_id
     WHERE project_column.project_id <> task.project_id`)
     .all();
   for (const task of foreignColumns) {
@@ -196,7 +223,10 @@ export function checkZinnInvariants(db: Database): Array<string> {
   }
 
   const multipleParents = db
-    .query<{ source_task_id: string; count: number }>(`SELECT source_task_id, COUNT(*) AS count FROM task_relations
+    .query<{
+      source_task_id: string;
+      count: number;
+    }>(`SELECT source_task_id, COUNT(*) AS count FROM task_relations
     WHERE relation_type = 'subtask' GROUP BY source_task_id HAVING COUNT(*) > 1`)
     .all();
   for (const child of multipleParents) {
@@ -214,26 +244,39 @@ export function checkZinnInvariants(db: Database): Array<string> {
 function checkTaskCounters(db: Database) {
   const problems: Array<string> = [];
   const projects = db
-    .query<{ id: string; key: string; task_count: number }>("SELECT id, key, task_count FROM project")
+    .query<{ id: string; key: string; task_count: number }>(
+      "SELECT id, key, task_count FROM project",
+    )
     .all();
   const keyByProjectId = new Map(projects.map((project) => [project.id, project.key]));
   const projectKeyByTaskId = new Map<string, string>();
   const maxNumberByProjectKey = new Map<string, number>();
 
-  for (const task of db.query<{ id: string; project_id: string; number: number }>("SELECT id, project_id, number FROM task").all()) {
+  for (const task of db
+    .query<{ id: string; project_id: string; number: number }>(
+      "SELECT id, project_id, number FROM task",
+    )
+    .all()) {
     const projectKey = keyByProjectId.get(task.project_id);
     if (projectKey == null) {
       continue;
     }
 
     projectKeyByTaskId.set(task.id, projectKey);
-    maxNumberByProjectKey.set(projectKey, Math.max(maxNumberByProjectKey.get(projectKey) ?? 0, task.number));
+    maxNumberByProjectKey.set(
+      projectKey,
+      Math.max(maxNumberByProjectKey.get(projectKey) ?? 0, task.number),
+    );
   }
 
   const deletedKeyByTaskId = new Map<string, string>();
   const createdTaskIds: Array<string> = [];
   const taskActivity = db
-    .query<{ entity_id: string; action: string; task_key: string | null }>(`SELECT entity_id, action, json_extract(changes, '$.key') AS task_key
+    .query<{
+      entity_id: string;
+      action: string;
+      task_key: string | null;
+    }>(`SELECT entity_id, action, json_extract(changes, '$.key') AS task_key
     FROM activity WHERE entity_type = 'task' AND action IN ('create', 'delete')`)
     .all();
 
@@ -248,7 +291,8 @@ function checkTaskCounters(db: Database) {
   const createdByProjectKey = new Map<string, number>();
   for (const taskId of createdTaskIds) {
     const deletedKey = deletedKeyByTaskId.get(taskId);
-    const projectKey = projectKeyByTaskId.get(taskId) ?? deletedKey?.slice(0, deletedKey.lastIndexOf("-"));
+    const projectKey =
+      projectKeyByTaskId.get(taskId) ?? deletedKey?.slice(0, deletedKey.lastIndexOf("-"));
     if (projectKey != null) {
       createdByProjectKey.set(projectKey, (createdByProjectKey.get(projectKey) ?? 0) + 1);
     }
@@ -259,10 +303,14 @@ function checkTaskCounters(db: Database) {
     const created = createdByProjectKey.get(project.key) ?? 0;
 
     if (maxNumber != null && project.task_count < maxNumber) {
-      problems.push(`project ${project.key}: task_count ${project.task_count} is below its highest task number ${maxNumber}`);
+      problems.push(
+        `project ${project.key}: task_count ${project.task_count} is below its highest task number ${maxNumber}`,
+      );
     }
     if (project.task_count !== created) {
-      problems.push(`project ${project.key}: task_count ${project.task_count} but ${created} task create activity rows`);
+      problems.push(
+        `project ${project.key}: task_count ${project.task_count} but ${created} task create activity rows`,
+      );
     }
   }
 
@@ -274,27 +322,38 @@ function checkCommentCounters(db: Database) {
   const problems: Array<string> = [];
   const maxNumberByTaskId = new Map(
     db
-      .query<{ task_id: string; max_number: number }>("SELECT task_id, MAX(number) AS max_number FROM comment GROUP BY task_id")
+      .query<{ task_id: string; max_number: number }>(
+        "SELECT task_id, MAX(number) AS max_number FROM comment GROUP BY task_id",
+      )
       .all()
       .map((row) => [row.task_id, row.max_number]),
   );
   const createdByTaskId = new Map(
     db
-      .query<{ entity_id: string; created: number }>(`SELECT entity_id, COUNT(*) AS created FROM activity
+      .query<{
+        entity_id: string;
+        created: number;
+      }>(`SELECT entity_id, COUNT(*) AS created FROM activity
       WHERE entity_type = 'task' AND action = 'comment_create' GROUP BY entity_id`)
       .all()
       .map((row) => [row.entity_id, row.created]),
   );
 
-  for (const task of db.query<{ id: string; comment_count: number }>("SELECT id, comment_count FROM task").all()) {
+  for (const task of db
+    .query<{ id: string; comment_count: number }>("SELECT id, comment_count FROM task")
+    .all()) {
     const maxNumber = maxNumberByTaskId.get(task.id);
     const created = createdByTaskId.get(task.id) ?? 0;
 
     if (maxNumber != null && task.comment_count < maxNumber) {
-      problems.push(`task ${task.id}: comment_count ${task.comment_count} is below its highest comment number ${maxNumber}`);
+      problems.push(
+        `task ${task.id}: comment_count ${task.comment_count} is below its highest comment number ${maxNumber}`,
+      );
     }
     if (task.comment_count !== created) {
-      problems.push(`task ${task.id}: comment_count ${task.comment_count} but ${created} comment_create activity rows`);
+      problems.push(
+        `task ${task.id}: comment_count ${task.comment_count} but ${created} comment_create activity rows`,
+      );
     }
   }
 
@@ -316,7 +375,9 @@ function checkSearchRecords(db: Database) {
   }
 
   const tasks = db
-    .query<{ id: string; title: string; description: string | null }>("SELECT id, title, description FROM task")
+    .query<{ id: string; title: string; description: string | null }>(
+      "SELECT id, title, description FROM task",
+    )
     .all();
   const taskIds = new Set(tasks.map((task) => task.id));
 
@@ -328,15 +389,20 @@ function checkSearchRecords(db: Database) {
     }
 
     const comments = db
-      .query<{ text: string }, [string]>("SELECT text FROM comment WHERE task_id = ? ORDER BY number")
+      .query<{ text: string }, [string]>(
+        "SELECT text FROM comment WHERE task_id = ? ORDER BY number",
+      )
       .all(task.id)
       .map((comment) => comment.text)
       .join(SEARCH_COMMENT_SEPARATOR);
     const row = rows[0]!;
-    const matches = row.title === task.title && row.description === task.description && row.comments === comments;
+    const matches =
+      row.title === task.title && row.description === task.description && row.comments === comments;
 
     if (!matches) {
-      problems.push(`task ${task.id}: search row does not match its title, description and comments`);
+      problems.push(
+        `task ${task.id}: search row does not match its title, description and comments`,
+      );
     }
   }
 
@@ -356,7 +422,12 @@ function checkSearchRecords(db: Database) {
 function checkActivityReferences(db: Database) {
   const problems: Array<string> = [];
   const actionCounts = db
-    .query<{ entity_type: string; entity_id: string; action: string; count: number }>(`SELECT entity_type, entity_id, action, COUNT(*) AS count
+    .query<{
+      entity_type: string;
+      entity_id: string;
+      action: string;
+      count: number;
+    }>(`SELECT entity_type, entity_id, action, COUNT(*) AS count
     FROM activity WHERE entity_type IN ('task', 'label', 'project') GROUP BY entity_type, entity_id, action`)
     .all();
 

@@ -29,9 +29,9 @@ type ExpectOptions<G extends Guards> = {
     ? G[Name]["option"]
     : typeof expectTextOption;
 } & {
-  [Name in keyof G & string as G[Name] extends TextGuard
-    ? `expect-${Name}-file`
-    : never]: typeof textFileOption;
+  [
+    Name in keyof G & string as G[Name] extends TextGuard ? `expect-${Name}-file` : never
+  ]: typeof textFileOption;
 };
 
 /** Parsed flag values of a command. Every expect flag holds one string. */

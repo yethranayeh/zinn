@@ -1,67 +1,67 @@
 {
-	"name": "@zinn-dev/cli",
-	"version": "0.48.0-dev",
-	"description": "A kanban workflow in the terminal. Experimental.",
-	"license": "MIT",
-	"homepage": "https://zinn.sh",
-	"bugs": {
-		"url": "https://github.com/yethranayeh/zinn/issues"
-	},
-	"author": {
-		"name": "Alper Halil",
-		"email": "contact@aktasalper.com",
-		"url": "https://aktasalper.com"
-	},
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/yethranayeh/zinn.git",
-		"directory": "packages/cli"
-	},
-	"keywords": [
-		"kanban",
-		"cli",
-		"terminal",
-		"task-management",
-		"task-tracker",
-		"coding-agents"
-	],
-	"module": "index.ts",
-	"exports": {
-		".": {
-			"types": "./index.ts",
-			"import": "./index.ts"
-		}
-	},
-	"files": [
-		"index.js",
-		"index.d.ts",
-		"src/**/*.js",
-		"src/**/*.d.ts",
-		"skills/zinn/SKILL.md",
-		"LICENSE"
-	],
-	"type": "module",
-	"engines": {
-		"node": ">=24.16.0"
-	},
-	"scripts": {
-		"build": "bun build.ts",
-		"prepublishOnly": "bun ../../scripts/verify-installed.ts && bun run --cwd ../.. test:release",
-		"prepack": "bun ../../scripts/prepare-release.ts"
-	},
-	"bin": {
-		"zinn": "./index.ts"
-	},
-	"publishConfig": {
-		"access": "public",
-		"directory": "release-dist",
-		"linkDirectory": false
-	},
-	"dependencies": {
-		"@zinn-dev/core": "workspace:*",
-		"zod": "4.6.7"
-	},
-	"devDependencies": {
-		"ajv": "8.20.0"
-	}
+  "name": "@zinn-dev/cli",
+  "version": "0.48.0-dev",
+  "description": "A kanban workflow in the terminal. Experimental.",
+  "keywords": [
+    "cli",
+    "coding-agents",
+    "kanban",
+    "task-management",
+    "task-tracker",
+    "terminal"
+  ],
+  "homepage": "https://zinn.sh",
+  "bugs": {
+    "url": "https://github.com/yethranayeh/zinn/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Alper Halil",
+    "email": "contact@aktasalper.com",
+    "url": "https://aktasalper.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yethranayeh/zinn.git",
+    "directory": "packages/cli"
+  },
+  "bin": {
+    "zinn": "./index.ts"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "src/**/*.js",
+    "src/**/*.d.ts",
+    "skills/zinn/SKILL.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "module": "index.ts",
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "import": "./index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "directory": "release-dist",
+    "linkDirectory": false
+  },
+  "scripts": {
+    "build": "bun build.ts",
+    "prepublishOnly": "bun ../../scripts/verify-installed.ts && bun run --cwd ../.. test:release",
+    "prepack": "bun ../../scripts/prepare-release.ts"
+  },
+  "dependencies": {
+    "@zinn-dev/core": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0"
+  },
+  "engines": {
+    "node": ">=24.16.0"
+  }
 }

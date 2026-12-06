@@ -43,7 +43,10 @@ function expectLatestBehavior(db: Database) {
     "INSERT INTO project (id, key, name, created_at, updated_at) VALUES ('p1', 'APP', 'App', 1, 1)",
   );
   db.exec("INSERT INTO project_column (id, project_id, name) VALUES ('c1', 'p1', 'Todo')");
-  for (const [id, number] of [["t1", 1], ["t2", 2]] as const) {
+  for (const [id, number] of [
+    ["t1", 1],
+    ["t2", 2],
+  ] as const) {
     db.exec(`INSERT INTO task (id, project_id, column_id, number, title, created_at, updated_at)
       VALUES ('${id}', 'p1', 'c1', ${number}, 'Café', 1, 1)`);
   }
@@ -136,7 +139,14 @@ function expectLatestBehavior(db: Database) {
 
   // Deleting a project removes everything under it and keeps labels
   db.exec("DELETE FROM project");
-  for (const table of ["project_column", "task", "task_relations", "task_label", "comment", "task_claim"]) {
+  for (const table of [
+    "project_column",
+    "task",
+    "task_relations",
+    "task_label",
+    "comment",
+    "task_claim",
+  ]) {
     expect({ table, count: count(db, table) }).toEqual({ table, count: 0 });
   }
   expect(count(db, "label")).toBe(1);
@@ -154,7 +164,9 @@ const laterMigration: Migration = {
       description TEXT,
       color TEXT NOT NULL,
       test_addition TEXT)`);
-    db.exec("INSERT INTO new_label (id, name, description, color) SELECT id, name, description, color FROM label");
+    db.exec(
+      "INSERT INTO new_label (id, name, description, color) SELECT id, name, description, color FROM label",
+    );
     db.exec("DROP TABLE label");
     db.exec("ALTER TABLE new_label RENAME TO label");
     db.exec("ALTER TABLE task ADD COLUMN test_addition TEXT");

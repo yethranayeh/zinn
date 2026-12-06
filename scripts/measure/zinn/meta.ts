@@ -2,11 +2,7 @@
 
 import type { Runner } from "../quiet-session/runner.ts";
 import type { InstallInfo } from "./setup.ts";
-import {
-  readHyperfineVersion,
-  readRepositoryState,
-  readSystemInfo,
-} from "./system.ts";
+import { readHyperfineVersion, readRepositoryState, readSystemInfo } from "./system.ts";
 
 export type MetaOptions = {
   mode: string;

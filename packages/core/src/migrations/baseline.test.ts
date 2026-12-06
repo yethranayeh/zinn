@@ -8,13 +8,11 @@ import { createSchema } from "./runner";
 import { schemaObjects, withDatabase, withDirectory } from "./testing";
 
 /** Inserts a row with the given column values. */
-function insert(
-  db: Database,
-  table: string,
-  row: Record<string, string | number | null>,
-) {
+function insert(db: Database, table: string, row: Record<string, string | number | null>) {
   const columns = Object.keys(row).join(", ");
-  const placeholders = Object.keys(row).map(() => "?").join(", ");
+  const placeholders = Object.keys(row)
+    .map(() => "?")
+    .join(", ");
 
   db.query(`INSERT INTO ${table} (${columns}) VALUES (${placeholders})`).run(...Object.values(row));
 }
@@ -50,9 +48,7 @@ test("a fresh database has no vocabulary CHECK, only the self-relation CHECK", (
     );
     expect(checks).toEqual(["task_relations"]);
 
-    const relationSql = schemaObjects(db).find(
-      ({ name }) => name === "task_relations",
-    )!.sql!;
+    const relationSql = schemaObjects(db).find(({ name }) => name === "task_relations")!.sql!;
     expect(relationSql.match(/CHECK/g)).toHaveLength(1);
     expect(relationSql).toContain("CHECK (source_task_id <> target_task_id)");
   });
@@ -91,18 +87,16 @@ test("SQL accepts values outside each vocabulary", () => {
       action: "explode",
     });
 
-    expect(db.query("SELECT priority FROM task WHERE id = 't3'").get()).toEqual(
-      { priority: "someday" },
-    );
+    expect(db.query("SELECT priority FROM task WHERE id = 't3'").get()).toEqual({
+      priority: "someday",
+    });
     expect(db.query("SELECT relation_type FROM task_relations").get()).toEqual({
       relation_type: "blocks",
     });
     expect(db.query("SELECT color FROM label").get()).toEqual({
       color: "purple",
     });
-    expect(
-      db.query("SELECT actor_kind, entity_type, action FROM activity").get(),
-    ).toEqual({
+    expect(db.query("SELECT actor_kind, entity_type, action FROM activity").get()).toEqual({
       actor_kind: "robot",
       entity_type: "comment",
       action: "explode",
@@ -133,17 +127,17 @@ test("structural constraints still reject", () => {
       }),
     ).toThrow(expect.objectContaining({ code: "SQLITE_CONSTRAINT_CHECK" }));
     // UNIQUE (source_task_id, target_task_id, relation_type)
-    expect(() =>
-      insert(db, "task_relations", { id: "r3", ...relation }),
-    ).toThrow(expect.objectContaining({ code: "SQLITE_CONSTRAINT_UNIQUE" }));
+    expect(() => insert(db, "task_relations", { id: "r3", ...relation })).toThrow(
+      expect.objectContaining({ code: "SQLITE_CONSTRAINT_UNIQUE" }),
+    );
     // Label name uniqueness
-    expect(() =>
-      insert(db, "label", { id: "l2", name: "bug", color: "blue" }),
-    ).toThrow(expect.objectContaining({ code: "SQLITE_CONSTRAINT_UNIQUE" }));
+    expect(() => insert(db, "label", { id: "l2", name: "bug", color: "blue" })).toThrow(
+      expect.objectContaining({ code: "SQLITE_CONSTRAINT_UNIQUE" }),
+    );
     // NOT NULL on a vocabulary column and on another column
-    expect(() =>
-      insert(db, "label", { id: "l3", name: "none", color: null }),
-    ).toThrow(expect.objectContaining({ code: "SQLITE_CONSTRAINT_NOTNULL" }));
+    expect(() => insert(db, "label", { id: "l3", name: "none", color: null })).toThrow(
+      expect.objectContaining({ code: "SQLITE_CONSTRAINT_NOTNULL" }),
+    );
     expect(() =>
       insert(db, "task", {
         id: "t9",
@@ -162,9 +156,9 @@ test("structural constraints still reject", () => {
         target_task_id: "missing",
       }),
     ).toThrow(expect.objectContaining({ code: "SQLITE_CONSTRAINT_FOREIGNKEY" }));
-    expect(() =>
-      insert(db, "task_label", { task_id: "t1", label_id: "missing" }),
-    ).toThrow(expect.objectContaining({ code: "SQLITE_CONSTRAINT_FOREIGNKEY" }));
+    expect(() => insert(db, "task_label", { task_id: "t1", label_id: "missing" })).toThrow(
+      expect.objectContaining({ code: "SQLITE_CONSTRAINT_FOREIGNKEY" }),
+    );
     // ON DELETE CASCADE still removes the relation with its task
     db.exec("DELETE FROM task WHERE id = 't2'");
     expect(
@@ -176,16 +170,20 @@ test("structural constraints still reject", () => {
 test("core rejects values outside each vocabulary before SQL and writes nothing", () => {
   withDirectory((directory) => {
     withStore(directory, () => {
-
       const actor = { name: "Test Human", email: null, kind: "human" as const };
       const app = project.create({ key: "APP" }, actor);
       const first = task.create({ project_id: app.id, title: "First" }, actor);
       const second = task.create({ project_id: app.id, title: "Second" }, actor);
-      const rowCount = (table: string) => getDb().query<{ count: number }>("SELECT COUNT(*) AS count FROM " + table).get()!.count;
+      const rowCount = (table: string) =>
+        getDb()
+          .query<{ count: number }>("SELECT COUNT(*) AS count FROM " + table)
+          .get()!.count;
       const activityBefore = rowCount("activity");
 
-      // @ts-expect-error Exercise runtime validation of invalid input.
-      assert.throws(() => task.create({ project_id: app.id, title: "Bad", priority: "someday" }, actor));
+      assert.throws(() =>
+        // @ts-expect-error Exercise runtime validation of invalid input.
+        task.create({ project_id: app.id, title: "Bad", priority: "someday" }, actor),
+      );
       // @ts-expect-error Exercise runtime validation of invalid input.
       assert.throws(() => task.edit({ taskKey: first.key, priority: "someday" }, actor));
       // @ts-expect-error Exercise runtime validation of invalid input.
@@ -193,18 +191,27 @@ test("core rejects values outside each vocabulary before SQL and writes nothing"
       label.create({ name: "good" }, actor);
       // @ts-expect-error Exercise runtime validation of invalid input.
       assert.throws(() => label.edit({ labelName: "good", color: "purple" }, actor));
-      // @ts-expect-error Exercise runtime validation of invalid input.
-      assert.throws(() => relation.create({ sourceTaskKey: first.key, targetTaskKey: second.key, relation_type: "blocks" }, actor));
+      assert.throws(() =>
+        relation.create(
+          // @ts-expect-error Exercise runtime validation of invalid input.
+          { sourceTaskKey: first.key, targetTaskKey: second.key, relation_type: "blocks" },
+          actor,
+        ),
+      );
       // @ts-expect-error Exercise runtime validation of invalid input.
       assert.throws(() => project.create({ key: "BAD" }, { ...actor, kind: "robot" }));
 
       assert.equal(rowCount("task"), 2);
-      assert.equal(getDb().query<{ count: number }>("SELECT COUNT(*) AS count FROM task WHERE priority IS NOT NULL").get()!.count, 0);
+      assert.equal(
+        getDb()
+          .query<{ count: number }>("SELECT COUNT(*) AS count FROM task WHERE priority IS NOT NULL")
+          .get()!.count,
+        0,
+      );
       assert.equal(label.getByName("good")!.color, "white");
       assert.equal(rowCount("task_relations"), 0);
       assert.equal(rowCount("project"), 1);
       assert.equal(rowCount("activity"), activityBefore + 1);
     });
-
   });
 });

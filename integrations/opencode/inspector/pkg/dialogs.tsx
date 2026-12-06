@@ -6,19 +6,20 @@ import type { ClaimSessionLine, DetailForm, PlannedSection } from "./detail.ts";
 import type { Ctx, DetailState, Excerpt, Relation, TaskDetail, TaskSummary } from "./types.ts";
 import type { ViewItem, ViewSection, Views } from "./views.ts";
 
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  onCleanup,
-  Show,
-  untrack,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
 
 import { labelColors, loadDetail, log } from "./data.ts";
-import { claimSessionLine, claimSessionTarget, claimText, formatLocalTime, planItems, planSections, textWidth, wrappedRows } from "./detail.ts";
+import {
+  claimSessionLine,
+  claimSessionTarget,
+  claimText,
+  formatLocalTime,
+  planItems,
+  planSections,
+  textWidth,
+  wrappedRows,
+} from "./detail.ts";
 import { pickerOptions } from "./picker.ts";
 import { taskPriorityCell } from "./presentation.ts";
 import { firstParagraph, truncate } from "./rows.ts";
@@ -88,7 +89,8 @@ export function RelationLine(props: {
 }
 
 function commentLine(comment: TaskDetail["comments"][number]): string {
-  const at = comment.createdAt === null ? "" : `${formatLocalTime(comment.createdAt)}${META_SEPARATOR}`;
+  const at =
+    comment.createdAt === null ? "" : `${formatLocalTime(comment.createdAt)}${META_SEPARATOR}`;
   return `${comment.key}${META_SEPARATOR}${at}${comment.text}`;
 }
 function commentSummary(detail: TaskDetail, columns: number): string {
@@ -109,7 +111,9 @@ function timesText(detail: TaskDetail, section: ViewSection): string {
   return section.items
     .flatMap((item) => {
       const at = values[item.role];
-      return at === undefined || at === null ? [] : [`${item.label ?? item.role}: ${formatLocalTime(at)}`];
+      return at === undefined || at === null
+        ? []
+        : [`${item.label ?? item.role}: ${formatLocalTime(at)}`];
     })
     .join(META_SEPARATOR);
 }
@@ -130,14 +134,19 @@ function measureSection(
         return 0;
       }
       return block(
-        wrappedRows(form === "short" ? firstParagraph(detail.description) : detail.description, columns),
+        wrappedRows(
+          form === "short" ? firstParagraph(detail.description) : detail.description,
+          columns,
+        ),
       );
     case "relations":
       if (detail.relations.length === 0) {
         return 0;
       }
       return form === "short"
-        ? block(wrappedRows(detail.relations.map((relation) => relation.task.key).join(" "), columns))
+        ? block(
+            wrappedRows(detail.relations.map((relation) => relation.task.key).join(" "), columns),
+          )
         : block(Math.min(detail.relations.length, RELATION_ROWS));
     case "comments":
       if (detail.comments.length === 0) {
@@ -145,7 +154,12 @@ function measureSection(
       }
       return form === "short"
         ? block(1)
-        : block(detail.comments.reduce((rows, comment) => rows + wrappedRows(commentLine(comment), columns), 0));
+        : block(
+            detail.comments.reduce(
+              (rows, comment) => rows + wrappedRows(commentLine(comment), columns),
+              0,
+            ),
+          );
     case "times": {
       const text = timesText(detail, section);
       return text === "" ? 0 : 1 + wrappedRows(text, columns);
@@ -288,7 +302,10 @@ export function Detail(props: {
     if (line === undefined) {
       return undefined;
     }
-    return { ...line, target: claimSessionTarget(detail.claim, sessions(), routedSessionID() ?? props.sessionID) };
+    return {
+      ...line,
+      target: claimSessionTarget(detail.claim, sessions(), routedSessionID() ?? props.sessionID),
+    };
   };
   // The holder's conversation replaces this one, so the modal closes first.
   const openHolderSession = (sessionID: string) => {
@@ -319,7 +336,8 @@ export function Detail(props: {
   };
 
   const metaLine = (detail: TaskDetail, views: Views, section: ViewSection) => {
-    const priority = detail.priority === null ? null : taskPriorityCell(detail.priority, { full: true });
+    const priority =
+      detail.priority === null ? null : taskPriorityCell(detail.priority, { full: true });
     const claim = claimText(views, detail.claim, detail.claimHolder, sessions(), Date.now());
     const texts: Record<string, string | undefined> = {
       key: detail.key,
@@ -341,7 +359,9 @@ export function Detail(props: {
         case "key":
           return <span style={{ fg: theme().text }}>{detail.key}</span>;
         case "priority":
-          return <span style={{ fg: priority?.color ?? theme().textMuted }}>{texts["priority"]}</span>;
+          return (
+            <span style={{ fg: priority?.color ?? theme().textMuted }}>{texts["priority"]}</span>
+          );
         case "labels":
           return (
             <For each={detail.labels}>
@@ -387,11 +407,15 @@ export function Detail(props: {
       return (
         <box flexDirection="column">
           {heading(entry.section.heading)}
-          <text fg={theme().textMuted}>{detail.relations.map((relation) => relation.task.key).join(" ")}</text>
+          <text fg={theme().textMuted}>
+            {detail.relations.map((relation) => relation.task.key).join(" ")}
+          </text>
         </box>
       );
     }
-    const words = detail.relations.map((relation) => relationWord(views, relation.type, relation.direction));
+    const words = detail.relations.map((relation) =>
+      relationWord(views, relation.type, relation.direction),
+    );
     const wordWidth = Math.max(...words.map((word) => word.length));
     const lines = () => (
       <For each={detail.relations}>
@@ -408,13 +432,18 @@ export function Detail(props: {
     const scrolls = detail.relations.length > RELATION_ROWS;
     return (
       <box flexDirection="column">
-        {heading(entry.section.heading, scrolls ? `${detail.relations.length}  ↑↓ scroll` : undefined)}
+        {heading(
+          entry.section.heading,
+          scrolls ? `${detail.relations.length}  ↑↓ scroll` : undefined,
+        )}
         <Show when={scrolls} fallback={lines()}>
           <scrollbox
             height={RELATION_ROWS}
             width="100%"
             focused
-            ref={(element: ScrollBoxRenderable | undefined) => setTimeout(() => element?.focus?.(), 0)}
+            ref={(element: ScrollBoxRenderable | undefined) =>
+              setTimeout(() => element?.focus?.(), 0)
+            }
           >
             {lines()}
           </scrollbox>
@@ -490,8 +519,12 @@ export function Detail(props: {
 
     const { detail, views } = current;
     const taskSection = views.sections.find((section) => section.id === "task");
-    const holderRows = taskSection !== undefined && claimSessionLine(taskSection.items, detail.claim) !== undefined ? 1 : 0;
-    const extraRows = (mentionLine() === undefined ? 0 : 2) + (excerpt() === undefined ? 0 : 2) + holderRows;
+    const holderRows =
+      taskSection !== undefined && claimSessionLine(taskSection.items, detail.claim) !== undefined
+        ? 1
+        : 0;
+    const extraRows =
+      (mentionLine() === undefined ? 0 : 2) + (excerpt() === undefined ? 0 : 2) + holderRows;
     const plan = planSections(
       views.sections,
       (viewSection, form) => measureSection(detail, viewSection, form, columns()),

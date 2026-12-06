@@ -58,7 +58,9 @@ function event(fields: Record<string, unknown>) {
 
 function run(scenario: Scenario, home = mkdtempSync(join(tmpdir(), "zinn-rex-home-"))): Run {
   if (interpreter === undefined) {
-    throw new Error(`The Rex action tests need a Lua 5.1 interpreter: install one of ${interpreters.join(", ")}.`);
+    throw new Error(
+      `The Rex action tests need a Lua 5.1 interpreter: install one of ${interpreters.join(", ")}.`,
+    );
   }
 
   const file = join(mkdtempSync(join(tmpdir(), "zinn-rex-scenario-")), "scenario.lua");
@@ -80,7 +82,11 @@ function zinnEnvironments(outcome: Run) {
   const runs: Array<Record<string, string>> = [];
   outcome.calls.forEach((call, index) => {
     const next = outcome.calls[index + 1];
-    if (call.name === "exec" && (call.args as unknown as string[])[0] === "zinn" && next?.name === "exec_env") {
+    if (
+      call.name === "exec" &&
+      (call.args as unknown as string[])[0] === "zinn" &&
+      next?.name === "exec_env"
+    ) {
       runs.push(next.args as Record<string, string>);
     }
   });
@@ -90,7 +96,12 @@ function zinnEnvironments(outcome: Run) {
 function openedBlock(outcome: Run) {
   const windows = callsNamed(outcome, "new_window");
   expect(windows).toHaveLength(1);
-  const layout = windows[0]!.layout as { block: { label: string; options: { cwd?: string; initial_input: string; env?: Record<string, string> } } };
+  const layout = windows[0]!.layout as {
+    block: {
+      label: string;
+      options: { cwd?: string; initial_input: string; env?: Record<string, string> };
+    };
+  };
   return { window: windows[0]!, block: layout.block };
 }
 
@@ -107,9 +118,14 @@ describe("Zinn: Resume session", () => {
   });
 
   test("the task picker runs only when no task is given", () => {
-    const outcome = run({ picks: ["MDR-3"], zinn: { "task list": [], "activity list": [event({})] } });
+    const outcome = run({
+      picks: ["MDR-3"],
+      zinn: { "task list": [], "activity list": [event({})] },
+    });
 
-    const zinnCalls = callsNamed(outcome, "exec").map((argv) => Object.values(argv).slice(1, 3).join(" "));
+    const zinnCalls = callsNamed(outcome, "exec").map((argv) =>
+      Object.values(argv).slice(1, 3).join(" "),
+    );
     expect(zinnCalls).toEqual(["task list", "activity list"]);
     expect(openedBlock(outcome).window.window_label).toBe("MDR-3");
   });
@@ -121,7 +137,10 @@ describe("Zinn: Resume session", () => {
     writeFileSync(join(project, `${claudeSession}.jsonl`), "");
 
     const outcome = run(
-      { args: { task: "MDR-3" }, zinn: { "activity list": [event({ actor_directory: "/home/helly/mdr/packages/core" })] } },
+      {
+        args: { task: "MDR-3" },
+        zinn: { "activity list": [event({ actor_directory: "/home/helly/mdr/packages/core" })] },
+      },
       home,
     );
 
@@ -157,11 +176,19 @@ describe("Zinn: Resume session", () => {
     const outcome = run({
       args: { task: "MDR-3" },
       zinn: {
-        "activity list": [event({ actor_name: "opencode", actor_session_id: null, actor_thread_id: openCodeSession })],
+        "activity list": [
+          event({
+            actor_name: "opencode",
+            actor_session_id: null,
+            actor_thread_id: openCodeSession,
+          }),
+        ],
       },
     });
 
-    expect(openedBlock(outcome).block.options.initial_input).toBe(`opencode --session ${openCodeSession}\r`);
+    expect(openedBlock(outcome).block.options.initial_input).toBe(
+      `opencode --session ${openCodeSession}\r`,
+    );
   });
 
   test("a record without a directory opens the tab without one", () => {
@@ -218,7 +245,10 @@ describe("Zinn: Resume session", () => {
   });
 
   test("a given dir is also the opened tab's ZINN_DIR, and without dir the tab has no env", () => {
-    const withDir = run({ args: { task: "MDR-3", dir: "/home/helly/other-zinn" }, zinn: { "activity list": [event({})] } });
+    const withDir = run({
+      args: { task: "MDR-3", dir: "/home/helly/other-zinn" },
+      zinn: { "activity list": [event({})] },
+    });
     const opened = openedBlock(withDir).block;
     expect(opened.options.env).toEqual({ ZINN_DIR: "/home/helly/other-zinn" });
     expect(opened.options.initial_input).toBe(`claude --resume ${claudeSession}\r`);
@@ -254,7 +284,11 @@ describe("Zinn: Resume session", () => {
   });
 
   test("Windows drive and network paths count as absolute", () => {
-    for (const dir of ["C:\\Users\\helly\\zinn", "C:/Users/helly/zinn", "\\\\server\\share\\zinn"]) {
+    for (const dir of [
+      "C:\\Users\\helly\\zinn",
+      "C:/Users/helly/zinn",
+      "\\\\server\\share\\zinn",
+    ]) {
       const outcome = run({ args: { task: "MDR-3", dir }, zinn: { "activity list": [event({})] } });
 
       expect(zinnEnvironments(outcome)[0]!.ZINN_DIR).toBe(dir);
@@ -291,7 +325,12 @@ describe("Zinn: Resume session", () => {
     const outcome = run({
       args: { task: "MDR-3" },
       picks: [false],
-      zinn: { "activity list": [event({}), event({ actor_session_id: "11e7f0aa-0000-4000-8000-000000000000" })] },
+      zinn: {
+        "activity list": [
+          event({}),
+          event({ actor_session_id: "11e7f0aa-0000-4000-8000-000000000000" }),
+        ],
+      },
     });
 
     expect(outcome.result).toMatchObject({ resumed: false, reason: "cancelled" });
@@ -317,7 +356,12 @@ describe("Zinn: Resume session", () => {
 
     expect(callsNamed(outcome, "pick")).toHaveLength(0);
     expect(openedBlock(outcome).block.options.initial_input).toBe(`codex resume ${codexSession}\r`);
-    expect(outcome.result).toMatchObject({ resumed: true, task: "MDR-3", session: codexSession, focused: false });
+    expect(outcome.result).toMatchObject({
+      resumed: true,
+      task: "MDR-3",
+      session: codexSession,
+      focused: false,
+    });
   });
 
   test("a session ID the task does not record opens nothing", () => {
@@ -334,7 +378,9 @@ describe("Zinn: Resume session", () => {
     const outcome = run({
       args: { task: "MDR-3", session: claudeSession },
       zinn: { "activity list": [event({})] },
-      blocks: [{ block_id: "block:running", label: `Claude Code ${claudeSession}`, placement: "placed" }],
+      blocks: [
+        { block_id: "block:running", label: `Claude Code ${claudeSession}`, placement: "placed" },
+      ],
       processes: { "block:running": { child: { pid: 10 }, foreground: { pid: 11 } } },
     });
 
@@ -351,7 +397,9 @@ describe("Zinn: Resume session", () => {
 
     expect(callsNamed(outcome, "pick")).toHaveLength(1);
     expect(openedBlock(outcome).window.window_label).toBe("MDR-3");
-    expect(openedBlock(outcome).block.options.initial_input).toBe(`claude --resume ${claudeSession}\r`);
+    expect(openedBlock(outcome).block.options.initial_input).toBe(
+      `claude --resume ${claudeSession}\r`,
+    );
   });
 
   test("an ID that is not a recorded session is never typed into a shell", () => {

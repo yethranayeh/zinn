@@ -1,9 +1,23 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { createPackageTestCopy, git, GIT_CONTEXT_VARIABLES, PACKAGE_NAMES, readNodeMinimum } from "./package-fixture.ts";
+import {
+  createPackageTestCopy,
+  git,
+  GIT_CONTEXT_VARIABLES,
+  PACKAGE_NAMES,
+  readNodeMinimum,
+} from "./package-fixture.ts";
 
 function write(directory: string, path: string, content: string) {
   mkdirSync(dirname(join(directory, path)), { recursive: true });
@@ -21,7 +35,11 @@ test("temporary package copies include current build inputs, omit ignored files 
     git(source, ["init", "--quiet", "--template="]);
     write(source, ".gitignore", "node_modules/\ndist/\n");
     for (const name of PACKAGE_NAMES) {
-      write(source, `packages/${name}/package.json`, JSON.stringify({ name, engines: { node: ">=24.0.0" } }));
+      write(
+        source,
+        `packages/${name}/package.json`,
+        JSON.stringify({ name, engines: { node: ">=24.0.0" } }),
+      );
     }
     write(source, "scripts/build.ts", "original build input\n");
     write(source, "deleted.txt", "removed build input\n");
@@ -37,21 +55,33 @@ test("temporary package copies include current build inputs, omit ignored files 
     rmSync(join(source, "deleted.txt"));
 
     createPackageTestCopy(source, fixture);
-    expect(readFileSync(join(fixture, "scripts/build.ts"))).toEqual(readFileSync(join(source, "scripts/build.ts")));
-    expect(readFileSync(join(fixture, "packages/core/assets/new.txt"))).toEqual(readFileSync(join(source, "packages/core/assets/new.txt")));
+    expect(readFileSync(join(fixture, "scripts/build.ts"))).toEqual(
+      readFileSync(join(source, "scripts/build.ts")),
+    );
+    expect(readFileSync(join(fixture, "packages/core/assets/new.txt"))).toEqual(
+      readFileSync(join(source, "packages/core/assets/new.txt")),
+    );
     expect(existsSync(join(fixture, ".private.txt"))).toBe(false);
     expect(existsSync(join(fixture, "packages/core/dist"))).toBe(false);
     expect(existsSync(join(fixture, "deleted.txt"))).toBe(false);
-    expect(realpathSync(join(fixture, "packages/cli/node_modules/@zinn-dev/core"))).toBe(realpathSync(join(fixture, "packages/core")));
+    expect(realpathSync(join(fixture, "packages/cli/node_modules/@zinn-dev/core"))).toBe(
+      realpathSync(join(fixture, "packages/core")),
+    );
     expect(readFileSync(join(source, ".git/index"))).toEqual(sourceIndex);
 
     write(fixture, "scripts/build.ts", "changed snapshot input\n");
     write(fixture, "scripts/another-helper.ts", "another untracked input\n");
     createPackageTestCopy(fixture, nested);
-    for (const path of ["scripts/build.ts", "scripts/another-helper.ts", "packages/core/assets/new.txt"]) {
+    for (const path of [
+      "scripts/build.ts",
+      "scripts/another-helper.ts",
+      "packages/core/assets/new.txt",
+    ]) {
       expect(readFileSync(join(nested, path))).toEqual(readFileSync(join(fixture, path)));
     }
-    expect(realpathSync(join(nested, "packages/cli/node_modules/@zinn-dev/core"))).toBe(realpathSync(join(nested, "packages/core")));
+    expect(realpathSync(join(nested, "packages/cli/node_modules/@zinn-dev/core"))).toBe(
+      realpathSync(join(nested, "packages/core")),
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -61,7 +91,9 @@ test("temporary repository setup ignores inherited Git paths", () => {
   const root = mkdtempSync(join(tmpdir(), "zinn-git-context-"));
   const foreign = join(root, "foreign");
   const fixture = join(root, "fixture");
-  const previousEnvironment = Object.fromEntries(GIT_CONTEXT_VARIABLES.map((name) => [name, process.env[name]]));
+  const previousEnvironment = Object.fromEntries(
+    GIT_CONTEXT_VARIABLES.map((name) => [name, process.env[name]]),
+  );
 
   try {
     mkdirSync(foreign);
@@ -106,7 +138,11 @@ test("Node verification follows matching package engine minimums and refuses inc
   const setRequirements = (core: string | undefined, cli = core) => {
     const requirements = { core, cli };
     for (const name of PACKAGE_NAMES) {
-      write(root, `packages/${name}/package.json`, JSON.stringify({ engines: { node: requirements[name] } }));
+      write(
+        root,
+        `packages/${name}/package.json`,
+        JSON.stringify({ engines: { node: requirements[name] } }),
+      );
     }
   };
 

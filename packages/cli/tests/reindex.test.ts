@@ -1,8 +1,22 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { errorDocumentSchema } from "../src/errors";
-import { createDatabase, databaseSnapshot, runZinn, withIsolatedZinnDir, withoutTelemetry, withTestDb } from "../test-helpers";
+import {
+  createDatabase,
+  databaseSnapshot,
+  runZinn,
+  withIsolatedZinnDir,
+  withoutTelemetry,
+  withTestDb,
+} from "../test-helpers";
 
 test("reindex rebuilds a missing search index from the tasks and comments, archived ones included", async () => {
   await withIsolatedZinnDir(async (dir) => {
@@ -24,7 +38,9 @@ test("reindex rebuilds a missing search index from the tasks and comments, archi
       taskCount: 2,
     });
     expect((await runZinn(["task", "search", "spinner"], dir)).stdout).toContain("IDX-1");
-    expect((await runZinn(["task", "search", "gadget", "--archived"], dir)).stdout).toContain("IDX-2");
+    expect((await runZinn(["task", "search", "gadget", "--archived"], dir)).stdout).toContain(
+      "IDX-2",
+    );
     expect(databaseSnapshot(dir)).toEqual(before);
     expect(existsSync(join(dir, "backups"))).toBe(false);
 
@@ -39,7 +55,11 @@ test("a missing search index points search and index-updating writes at reindex,
     withTestDb(dir, (db) => db.run("DROP TABLE task_search"));
     const countRows = () =>
       withTestDb(dir, (db) =>
-        db.query("SELECT (SELECT COUNT(*) FROM comment) AS comments, (SELECT COUNT(*) FROM activity) AS activities").get(),
+        db
+          .query(
+            "SELECT (SELECT COUNT(*) FROM comment) AS comments, (SELECT COUNT(*) FROM activity) AS activities",
+          )
+          .get(),
       );
     const before = { snapshot: databaseSnapshot(dir), rows: countRows() };
 
@@ -57,7 +77,10 @@ test("a missing search index points search and index-updating writes at reindex,
       const json = await runZinn([...args, "--json"], dir);
       expect(json.code).toBe(1);
       expect(json.stdout).toBe("");
-      expect(errorDocumentSchema.parse(JSON.parse(json.stderr)).error).toMatchObject({ code: "storage", details: { reason: "missing_index" } });
+      expect(errorDocumentSchema.parse(JSON.parse(json.stderr)).error).toMatchObject({
+        code: "storage",
+        details: { reason: "missing_index" },
+      });
       expect(JSON.parse(json.stderr).error.message).toContain("task_search");
       expect(JSON.parse(json.stderr).error.message).toContain("zinn reindex");
     }
@@ -83,7 +106,10 @@ test("reindex refuses when there is no database and creates only telemetry", asy
 
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "database", databasePath: join(dir, "data", "zinn.sqlite") } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "database", databasePath: join(dir, "data", "zinn.sqlite") },
+    });
     expect(withoutTelemetry(readdirSync(dir))).toEqual([]);
   });
 });
@@ -96,7 +122,10 @@ test("reindex refuses an empty database file and leaves it empty", async () => {
     const result = await runZinn(["--json", "reindex"], dir);
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "not_found", details: { databasePath } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { databasePath },
+    });
     expect(readdirSync(dirname(databasePath))).toEqual(["zinn.sqlite"]);
     expect(readFileSync(databasePath).length).toBe(0);
   });
@@ -109,7 +138,10 @@ test("reindex refuses a newer database and leaves it unchanged", async () => {
     const result = await runZinn(["--json", "reindex"], dir);
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "newer_database", schemaVersion: 9 } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "conflict",
+      details: { reason: "newer_database", schemaVersion: 9 },
+    });
 
     expect(databaseSnapshot(dir)).toEqual(before);
   });

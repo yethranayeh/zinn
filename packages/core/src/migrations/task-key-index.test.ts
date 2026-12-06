@@ -8,7 +8,9 @@ import { seedBaseline, snapshot, withDatabase } from "./testing";
 
 const INDEX_NAME = "task_project_number";
 
-const previousMigrations = MIGRATIONS.filter(({ version }) => version < taskKeyIndexMigration.version);
+const previousMigrations = MIGRATIONS.filter(
+  ({ version }) => version < taskKeyIndexMigration.version,
+);
 const throughKeyIndex = [...previousMigrations, taskKeyIndexMigration];
 
 test("ZINN-598: key index migration keeps every row and matches a fresh schema", () => {

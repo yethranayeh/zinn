@@ -15,7 +15,14 @@ import { generateResultSchemas, type ResultSchemaName } from "./src/result-schem
 import type { ParsedRoute } from "./src/types";
 import { createBaseline } from "../core/src/migrations/baseline";
 import { openDatabase } from "../core/src/sqlite/bun";
-import type { Column, CommentWithKey, Label, Project, TaskRelation, TaskWithKey } from "../core/src/types";
+import type {
+  Column,
+  CommentWithKey,
+  Label,
+  Project,
+  TaskRelation,
+  TaskWithKey,
+} from "../core/src/types";
 import { relationTypeSchema } from "@zinn-dev/core";
 
 const root = mkdtempSync(join(tmpdir(), "zinn-result-contract-"));
@@ -31,7 +38,15 @@ let eventId: string;
 function invoke(directory: string, args: string[], extraEnv: Record<string, string> = {}) {
   return runCli([...args, "--json"], {
     cwd: root,
-    env: { ...TEST_ENVIRONMENT, ...extraEnv, ZINN_DIR: directory, AI_AGENT: "contract-test", FORCE_COLOR: "0", ZINN_DEBUG: undefined, DEBUG: undefined },
+    env: {
+      ...TEST_ENVIRONMENT,
+      ...extraEnv,
+      ZINN_DIR: directory,
+      AI_AGENT: "contract-test",
+      FORCE_COLOR: "0",
+      ZINN_DEBUG: undefined,
+      DEBUG: undefined,
+    },
   });
 }
 async function success(directory: string, args: string[]) {
@@ -98,25 +113,35 @@ function readEntityRows(directory: string) {
     return {
       projects: db.query<Project, []>("SELECT * FROM project").all(),
       columns: db.query<Column, []>("SELECT * FROM project_column").all(),
-      tasks: db.query<TaskWithKey, []>(`
+      tasks: db
+        .query<TaskWithKey, []>(`
         SELECT task.*, project.key || '-' || task.number AS key
         FROM task JOIN project ON project.id = task.project_id
-      `).all(),
-      comments: db.query<CommentWithKey, []>(`
+      `)
+        .all(),
+      comments: db
+        .query<CommentWithKey, []>(`
         SELECT comment.*, project.key || '-' || task.number || '#' || comment.number AS key
         FROM comment JOIN task ON task.id = comment.task_id
         JOIN project ON project.id = task.project_id
-      `).all(),
+      `)
+        .all(),
       labels: db.query<Label, []>("SELECT * FROM label").all(),
       relations: db.query<TaskRelation, []>("SELECT * FROM task_relations").all(),
-      attachments: db.query<{ task_id: string; label_id: string }, []>("SELECT * FROM task_label").all(),
+      attachments: db
+        .query<{ task_id: string; label_id: string }, []>("SELECT * FROM task_label")
+        .all(),
     };
   } finally {
     db.close();
   }
 }
 
-function expectEntityIds(schema: ResultSchemaName, value: any, rows: ReturnType<typeof readEntityRows>) {
+function expectEntityIds(
+  schema: ResultSchemaName,
+  value: any,
+  rows: ReturnType<typeof readEntityRows>,
+) {
   if (value === null) {
     return;
   }
@@ -129,12 +154,12 @@ function expectEntityIds(schema: ResultSchemaName, value: any, rows: ReturnType<
   }
 
   if (schema === "TaskBlame") {
-    const stored = rows.tasks.find(task => task.id === value.task.id)!;
+    const stored = rows.tasks.find((task) => task.id === value.task.id)!;
     expect(value.task).toEqual({ id: stored.id, key: stored.key });
     expect(value.fields.title.value).toBe(stored.title);
     expect(value.fields.column.value.id).toBe(stored.column_id);
     for (const entry of value.relations) {
-      expect(rows.relations.some(relation => relation.id === entry.id)).toBe(true);
+      expect(rows.relations.some((relation) => relation.id === entry.id)).toBe(true);
     }
     return;
   }
@@ -159,8 +184,15 @@ function expectEntityIds(schema: ResultSchemaName, value: any, rows: ReturnType<
         updated_at: stored.updated_at,
       });
       expect(rows.columns.find((column) => column.id === value.column_id)?.name).toBe(value.column);
-      expect(value.label_ids).toEqual(value.labels.map((name: string) => rows.labels.find((label) => label.name === name)!.id));
-      expect([...value.label_ids].sort()).toEqual(rows.attachments.filter((entry) => entry.task_id === stored.id).map((entry) => entry.label_id).sort());
+      expect(value.label_ids).toEqual(
+        value.labels.map((name: string) => rows.labels.find((label) => label.name === name)!.id),
+      );
+      expect([...value.label_ids].sort()).toEqual(
+        rows.attachments
+          .filter((entry) => entry.task_id === stored.id)
+          .map((entry) => entry.label_id)
+          .sort(),
+      );
       for (const relation of value.relations ?? []) {
         expectEntityIds("Relation", relation, rows);
       }
@@ -189,7 +221,9 @@ function expectEntityIds(schema: ResultSchemaName, value: any, rows: ReturnType<
       expect(value.name).toBe(stored.name);
       if (schema === "Column" || schema === "ColumnChange") {
         expect(value.project_id).toBe(stored.project_id);
-        expect(value.project).toBe(rows.projects.find((project) => project.id === stored.project_id)!.key);
+        expect(value.project).toBe(
+          rows.projects.find((project) => project.id === stored.project_id)!.key,
+        );
       }
       break;
     }
@@ -214,7 +248,11 @@ function expectEntityIds(schema: ResultSchemaName, value: any, rows: ReturnType<
       expect([stored.source_task_id, stored.target_task_id]).toContain(value.task.id);
       expect(Object.keys(value.task)[0]).toBe("id");
       const task = rows.tasks.find((task) => task.key === value.task.key)!;
-      expect(value.task).toMatchObject({ id: task.id, project_id: task.project_id, column_id: task.column_id });
+      expect(value.task).toMatchObject({
+        id: task.id,
+        project_id: task.project_id,
+        column_id: task.column_id,
+      });
       break;
     }
     case "RelationChange": {
@@ -223,7 +261,9 @@ function expectEntityIds(schema: ResultSchemaName, value: any, rows: ReturnType<
       expect(value.type).toBe(stored.relation_type);
       expect(value.source_task_id).toBe(rows.tasks.find((task) => task.key === value.source)!.id);
       expect(value.target_task_id).toBe(rows.tasks.find((task) => task.key === value.target)!.id);
-      expect([value.source_task_id, value.target_task_id].sort()).toEqual([stored.source_task_id, stored.target_task_id].sort());
+      expect([value.source_task_id, value.target_task_id].sort()).toEqual(
+        [stored.source_task_id, stored.target_task_id].sort(),
+      );
       break;
     }
     default: {
@@ -237,8 +277,19 @@ beforeAll(async () => {
   await success(seed, ["project", "create", "APP"]);
   await success(seed, ["label", "create", "bug", "--color", "red"]);
   await success(seed, ["task", "create", "APP", "--title", "Alpha", "--label", "bug"]);
-  await success(seed, ["task", "create", "APP", "--title", "Beta", "--priority", "high", "--description", "Details"]);
-  commentKey = (await success(seed, ["task", "comment", "create", "APP-1", "--text", "A comment"])).key;
+  await success(seed, [
+    "task",
+    "create",
+    "APP",
+    "--title",
+    "Beta",
+    "--priority",
+    "high",
+    "--description",
+    "Details",
+  ]);
+  commentKey = (await success(seed, ["task", "comment", "create", "APP-1", "--text", "A comment"]))
+    .key;
   await success(seed, ["task", "relation", "create", "APP-1", "APP-2", "--type", "dependency"]);
   await success(seed, ["task", "order", "APP-1", "bottom"]);
   eventId = (await success(seed, ["activity", "list"]))[0].id;
@@ -259,54 +310,126 @@ type Fixture = {
 // An agent holds a claim through its session.
 const contractSession = { ZINN_SESSION_ID: "contract-session" };
 async function claimAsContractSession(directory: string) {
-  const result = await invoke(directory, ["task", "claim", "APP-1", "--lease", "30m"], contractSession);
+  const result = await invoke(
+    directory,
+    ["task", "claim", "APP-1", "--lease", "30m"],
+    contractSession,
+  );
   expect(result.code, result.stderr).toBe(0);
 }
 
 const fixtures: Record<string, Fixture[]> = {
-  "capabilities": [{ schema: "Capabilities", args: [] }],
-  "whoami": [{ schema: "Actor", args: [] }],
-  "skill install": [{ schema: "SkillInstall", args: [], empty: true, env: (directory) => stubNpx(directory).env }],
+  capabilities: [{ schema: "Capabilities", args: [] }],
+  whoami: [{ schema: "Actor", args: [] }],
+  "skill install": [
+    { schema: "SkillInstall", args: [], empty: true, env: (directory) => stubNpx(directory).env },
+  ],
   "skill status": [
     // Each case reads its own folder as HOME, so no other test's skill copy shows up.
-    { schema: "SkillStatus", args: [], empty: true, env: (directory) => ({ HOME: directory }), check: (v) => expect(v.copies).toEqual([]) },
     {
-      schema: "SkillStatus", args: [], empty: true, env: (directory) => ({ HOME: directory }),
+      schema: "SkillStatus",
+      args: [],
+      empty: true,
+      env: (directory) => ({ HOME: directory }),
+      check: (v) => expect(v.copies).toEqual([]),
+    },
+    {
+      schema: "SkillStatus",
+      args: [],
+      empty: true,
+      env: (directory) => ({ HOME: directory }),
       prepare: (directory) => {
         mkdirSync(join(directory, ".agents", "skills", "zinn"), { recursive: true });
-        writeFileSync(join(directory, ".agents", "skills", "zinn", "SKILL.md"), "---\nname: zinn\nmetadata:\n  zinn-cli-reviewed-version: \"0.0.1\"\n---\n");
+        writeFileSync(
+          join(directory, ".agents", "skills", "zinn", "SKILL.md"),
+          '---\nname: zinn\nmetadata:\n  zinn-cli-reviewed-version: "0.0.1"\n---\n',
+        );
       },
-      check: (v) => expect(v.copies).toMatchObject([{ scope: "home", reviewedVersion: "0.0.1", matches: false }]),
+      check: (v) =>
+        expect(v.copies).toMatchObject([
+          { scope: "home", reviewedVersion: "0.0.1", matches: false },
+        ]),
     },
   ],
-  "skill uninstall": [{ schema: "SkillUninstall", args: [], empty: true, env: (directory) => stubNpx(directory).env }],
+  "skill uninstall": [
+    { schema: "SkillUninstall", args: [], empty: true, env: (directory) => stubNpx(directory).env },
+  ],
   "project create": [{ schema: "Project", args: ["NEW"] }],
-  "project list": [{ schema: "ProjectList", args: [] }, { schema: "ProjectList", args: [], empty: true, prepare: createEmptyDatabase }],
+  "project list": [
+    { schema: "ProjectList", args: [] },
+    { schema: "ProjectList", args: [], empty: true, prepare: createEmptyDatabase },
+  ],
   "project view": [{ schema: "ProjectView", args: ["APP"] }],
   "project edit": [
-    { schema: "ProjectChange", args: ["APP", "--name", "Renamed"], check: (v) => expect(v.changed).toBe(true) },
-    { schema: "ProjectChange", args: ["APP", "--name", "APP"], check: (v) => expect(v.changed).toBe(false) },
+    {
+      schema: "ProjectChange",
+      args: ["APP", "--name", "Renamed"],
+      check: (v) => expect(v.changed).toBe(true),
+    },
+    {
+      schema: "ProjectChange",
+      args: ["APP", "--name", "APP"],
+      check: (v) => expect(v.changed).toBe(false),
+    },
   ],
   "project delete": [{ schema: "Project", args: ["APP", "--yes"] }],
-  "project column create": [{ schema: "Column", args: ["APP", "New column", "--category", "todo"] }],
+  "project column create": [
+    { schema: "Column", args: ["APP", "New column", "--category", "todo"] },
+  ],
   "project column list": [{ schema: "ColumnList", args: ["APP"] }],
   "project column delete": [{ schema: "Column", args: ["APP", "Review", "--yes"] }],
   "project column edit": [
     // First, so the confirmation check sees a change that asks: Backlog holds tasks.
-    { schema: "ColumnChange", args: ["APP", "Backlog", "--category", "todo", "--yes"], check: (v) => expect(v.category).toBe("todo") },
-    { schema: "ColumnChange", args: ["APP", "Backlog", "--name", "Ideas"], check: (v) => expect(v.changed).toBe(true) },
-    { schema: "ColumnChange", args: ["APP", "Backlog", "--name", "Backlog"], check: (v) => expect(v.changed).toBe(false) },
+    {
+      schema: "ColumnChange",
+      args: ["APP", "Backlog", "--category", "todo", "--yes"],
+      check: (v) => expect(v.category).toBe("todo"),
+    },
+    {
+      schema: "ColumnChange",
+      args: ["APP", "Backlog", "--name", "Ideas"],
+      check: (v) => expect(v.changed).toBe(true),
+    },
+    {
+      schema: "ColumnChange",
+      args: ["APP", "Backlog", "--name", "Backlog"],
+      check: (v) => expect(v.changed).toBe(false),
+    },
   ],
   "project column order": [
-    { schema: "ColumnChange", args: ["APP", "Backlog", "last"], check: (v) => expect(v.changed).toBe(true) },
-    { schema: "ColumnChange", args: ["APP", "Backlog", "first"], check: (v) => expect(v.changed).toBe(false) },
+    {
+      schema: "ColumnChange",
+      args: ["APP", "Backlog", "last"],
+      check: (v) => expect(v.changed).toBe(true),
+    },
+    {
+      schema: "ColumnChange",
+      args: ["APP", "Backlog", "first"],
+      check: (v) => expect(v.changed).toBe(false),
+    },
   ],
   "task create": [{ schema: "Task", args: ["APP", "--title", "New task"] }],
   "task list": [
     { schema: "TaskList", args: ["APP"] },
-    { schema: "TaskList", args: ["APP", "--column", "Review"], check: (value) => expect(value).toEqual([]) },
-    { schema: "TaskList", args: ["APP", "--archived"], prepare: async (dir) => { await success(dir, ["task", "archive", "APP-1"]); } },
-    { schema: "TaskList", args: ["APP", "--all"], prepare: async (dir) => { await success(dir, ["task", "archive", "APP-1"]); } },
+    {
+      schema: "TaskList",
+      args: ["APP", "--column", "Review"],
+      check: (value) => expect(value).toEqual([]),
+    },
+    {
+      schema: "TaskList",
+      args: ["APP", "--archived"],
+      prepare: async (dir) => {
+        await success(dir, ["task", "archive", "APP-1"]);
+      },
+    },
+    {
+      schema: "TaskList",
+      args: ["APP", "--all"],
+      prepare: async (dir) => {
+        await success(dir, ["task", "archive", "APP-1"]);
+      },
+    },
   ],
   "task search": [
     { schema: "TaskList", args: ["Alpha", "APP"] },
@@ -316,58 +439,144 @@ const fixtures: Record<string, Fixture[]> = {
   ],
   "task next": [
     { schema: "NextTask", args: ["APP"], check: (value) => expect(value.key).toBe("APP-2") },
-    { schema: "NextTask", args: ["APP", "--column", "Done"], check: (value) => expect(value).toBeNull() },
+    {
+      schema: "NextTask",
+      args: ["APP", "--column", "Done"],
+      check: (value) => expect(value).toBeNull(),
+    },
   ],
   "task view": [
-    { schema: "TaskDetail", args: ["APP-1"], check: (value) => expect(Object.hasOwn(value, "activity")).toBe(false) },
-    { schema: "TaskDetailHistory", args: ["APP-1", "--history"], check: (value) => {
-      expect(value.activity.length).toBeGreaterThan(0);
-      expect(value.activity[0].task_key).toBe("APP-1");
-      const validate = ajv.getSchema("results#/definitions/TaskDetailHistory")!;
-      const { task_key, ...withoutKey } = value.activity[0];
-      expect(validate({ ...value, activity: [withoutKey] })).toBe(false);
-    } },
-    { schema: "TaskDetailHistory", args: ["APP-1", "--history"], prepare: (dir) => editFixture(dir, "DELETE FROM activity"), check: (value) => expect(value.activity).toEqual([]) },
+    {
+      schema: "TaskDetail",
+      args: ["APP-1"],
+      check: (value) => expect(Object.hasOwn(value, "activity")).toBe(false),
+    },
+    {
+      schema: "TaskDetailHistory",
+      args: ["APP-1", "--history"],
+      check: (value) => {
+        expect(value.activity.length).toBeGreaterThan(0);
+        expect(value.activity[0].task_key).toBe("APP-1");
+        const validate = ajv.getSchema("results#/definitions/TaskDetailHistory")!;
+        const { task_key, ...withoutKey } = value.activity[0];
+        expect(validate({ ...value, activity: [withoutKey] })).toBe(false);
+      },
+    },
+    {
+      schema: "TaskDetailHistory",
+      args: ["APP-1", "--history"],
+      prepare: (dir) => editFixture(dir, "DELETE FROM activity"),
+      check: (value) => expect(value.activity).toEqual([]),
+    },
   ],
   "task blame": [{ schema: "TaskBlame", args: ["APP-1"] }],
   "task edit": [
-    { schema: "TaskChange", args: ["APP-1", "--title", "Edited"], check: (v) => expect(v.changed).toBe(true) },
-    { schema: "TaskChange", args: ["APP-1", "--title", "Alpha"], check: (v) => expect(v.changed).toBe(false) },
+    {
+      schema: "TaskChange",
+      args: ["APP-1", "--title", "Edited"],
+      check: (v) => expect(v.changed).toBe(true),
+    },
+    {
+      schema: "TaskChange",
+      args: ["APP-1", "--title", "Alpha"],
+      check: (v) => expect(v.changed).toBe(false),
+    },
   ],
   "task move": [
     { schema: "TaskChange", args: ["APP-1", "Done"], check: (v) => expect(v.changed).toBe(true) },
-    { schema: "TaskChange", args: ["APP-1", "Backlog"], check: (v) => expect(v.changed).toBe(false) },
+    {
+      schema: "TaskChange",
+      args: ["APP-1", "Backlog"],
+      check: (v) => expect(v.changed).toBe(false),
+    },
     { schema: "TaskChanges", args: ["APP-1", "APP-2", "Done"] },
-    { schema: "TaskChanges", args: ["APP-1", "APP-1", "Done"], check: (v) => { expect(v).toHaveLength(2); expect(v.map((x: any) => x.key)).toEqual(["APP-1", "APP-1"]); } },
+    {
+      schema: "TaskChanges",
+      args: ["APP-1", "APP-1", "Done"],
+      check: (v) => {
+        expect(v).toHaveLength(2);
+        expect(v.map((x: any) => x.key)).toEqual(["APP-1", "APP-1"]);
+      },
+    },
   ],
   "task order": [
     { schema: "TaskChange", args: ["APP-1", "top"], check: (v) => expect(v.changed).toBe(true) },
-    { schema: "TaskChange", args: ["APP-1", "bottom"], check: (v) => expect(v.changed).toBe(false) },
+    {
+      schema: "TaskChange",
+      args: ["APP-1", "bottom"],
+      check: (v) => expect(v.changed).toBe(false),
+    },
     { schema: "TaskChange", args: ["APP-1", "before", "APP-2"] },
     { schema: "TaskChanges", args: ["APP-1", "APP-2", "top"] },
-    { schema: "TaskChanges", args: ["APP-1", "APP-2", "after", "APP-3"], prepare: async (dir) => { await success(dir, ["task", "create", "APP", "--title", "Third"]); } },
+    {
+      schema: "TaskChanges",
+      args: ["APP-1", "APP-2", "after", "APP-3"],
+      prepare: async (dir) => {
+        await success(dir, ["task", "create", "APP", "--title", "Third"]);
+      },
+    },
   ],
   "task archive": [
     { schema: "TaskChange", args: ["APP-1"] },
     { schema: "TaskChanges", args: ["APP-1", "APP-2"] },
     { schema: "TaskChanges", args: ["APP-1", "APP-1"] },
-    { schema: "TaskChange", args: ["APP-1"], prepare: async (dir) => { await success(dir, ["task", "archive", "APP-1"]); }, check: (v) => expect(v.changed).toBe(false) },
+    {
+      schema: "TaskChange",
+      args: ["APP-1"],
+      prepare: async (dir) => {
+        await success(dir, ["task", "archive", "APP-1"]);
+      },
+      check: (v) => expect(v.changed).toBe(false),
+    },
   ],
   "task unarchive": [
     { schema: "TaskChange", args: ["APP-1"], check: (v) => expect(v.changed).toBe(false) },
-    { schema: "TaskChange", args: ["APP-1"], prepare: async (dir) => { await success(dir, ["task", "archive", "APP-1"]); }, check: (v) => expect(v.changed).toBe(true) },
+    {
+      schema: "TaskChange",
+      args: ["APP-1"],
+      prepare: async (dir) => {
+        await success(dir, ["task", "archive", "APP-1"]);
+      },
+      check: (v) => expect(v.changed).toBe(true),
+    },
     { schema: "TaskChanges", args: ["APP-1", "APP-2"] },
     { schema: "TaskChanges", args: ["APP-1", "APP-1"] },
   ],
   "task claim": [
-    { schema: "TaskChange", args: ["APP-1", "--lease", "30m"], env: () => contractSession, check: (v) => expect(v.claim).toMatchObject({ state: "live", actor_session_id: contractSession.ZINN_SESSION_ID }) },
+    {
+      schema: "TaskChange",
+      args: ["APP-1", "--lease", "30m"],
+      env: () => contractSession,
+      check: (v) =>
+        expect(v.claim).toMatchObject({
+          state: "live",
+          actor_session_id: contractSession.ZINN_SESSION_ID,
+        }),
+    },
   ],
   "task heartbeat": [
-    { schema: "TaskChange", args: ["APP-1"], env: () => contractSession, prepare: claimAsContractSession, check: (v) => expect(v.changed).toBe(true) },
+    {
+      schema: "TaskChange",
+      args: ["APP-1"],
+      env: () => contractSession,
+      prepare: claimAsContractSession,
+      check: (v) => expect(v.changed).toBe(true),
+    },
   ],
   "task release": [
-    { schema: "TaskChange", args: ["APP-1"], env: () => contractSession, prepare: claimAsContractSession, check: (v) => expect(v.claim).toBeNull() },
-    { schema: "TaskChange", args: ["APP-1"], env: () => contractSession, check: (v) => expect(v.changed).toBe(false) },
+    {
+      schema: "TaskChange",
+      args: ["APP-1"],
+      env: () => contractSession,
+      prepare: claimAsContractSession,
+      check: (v) => expect(v.claim).toBeNull(),
+    },
+    {
+      schema: "TaskChange",
+      args: ["APP-1"],
+      env: () => contractSession,
+      check: (v) => expect(v.changed).toBe(false),
+    },
   ],
   "task delete": [
     { schema: "Task", args: ["APP-1", "--yes"] },
@@ -381,65 +590,180 @@ const fixtures: Record<string, Fixture[]> = {
     { schema: "TaskChange", args: ["APP-1", "bug"], check: (v) => expect(v.changed).toBe(true) },
     { schema: "TaskChange", args: ["APP-2", "bug"], check: (v) => expect(v.changed).toBe(false) },
   ],
-  "task relation create": [{ schema: "RelationChange", args: ["APP-1", "APP-2", "--type", "related", "--yes"] }],
+  "task relation create": [
+    { schema: "RelationChange", args: ["APP-1", "APP-2", "--type", "related", "--yes"] },
+  ],
   "task relation list": [{ schema: "RelationList", args: ["APP-1"] }],
-  "task relation delete": [{ schema: "RelationChange", args: ["APP-1", "APP-2", "--type", "dependency"] }],
+  "task relation delete": [
+    { schema: "RelationChange", args: ["APP-1", "APP-2", "--type", "dependency"] },
+  ],
   "task comment create": [{ schema: "Comment", args: ["APP-1", "--text", "Another comment"] }],
-  "task comment list": [{ schema: "CommentList", args: ["APP-1"] }, { schema: "CommentList", args: ["APP-2"] }],
+  "task comment list": [
+    { schema: "CommentList", args: ["APP-1"] },
+    { schema: "CommentList", args: ["APP-2"] },
+  ],
   "task comment view": [{ schema: "Comment", args: ["$comment"] }],
   "task comment edit": [
-    { schema: "CommentChange", args: ["$comment", "--text", "Edited"], check: (v) => expect(v.changed).toBe(true) },
-    { schema: "CommentChange", args: ["$comment", "--text", "A comment"], check: (v) => expect(v.changed).toBe(false) },
+    {
+      schema: "CommentChange",
+      args: ["$comment", "--text", "Edited"],
+      check: (v) => expect(v.changed).toBe(true),
+    },
+    {
+      schema: "CommentChange",
+      args: ["$comment", "--text", "A comment"],
+      check: (v) => expect(v.changed).toBe(false),
+    },
   ],
   "task comment delete": [{ schema: "Comment", args: ["$comment", "--yes"] }],
   "label create": [{ schema: "Label", args: ["new-label", "--color", "blue"] }],
-  "label list": [{ schema: "LabelList", args: [] }, { schema: "LabelList", args: [], empty: true, prepare: createEmptyDatabase }],
+  "label list": [
+    { schema: "LabelList", args: [] },
+    { schema: "LabelList", args: [], empty: true, prepare: createEmptyDatabase },
+  ],
   "label view": [{ schema: "Label", args: ["bug"] }],
   "label edit": [
-    { schema: "LabelChange", args: ["bug", "--color", "green"], check: (v) => expect(v.changed).toBe(true) },
-    { schema: "LabelChange", args: ["bug", "--color", "red"], check: (v) => expect(v.changed).toBe(false) },
+    {
+      schema: "LabelChange",
+      args: ["bug", "--color", "green"],
+      check: (v) => expect(v.changed).toBe(true),
+    },
+    {
+      schema: "LabelChange",
+      args: ["bug", "--color", "red"],
+      check: (v) => expect(v.changed).toBe(false),
+    },
   ],
   "label delete": [{ schema: "Label", args: ["bug", "--yes"] }],
   "activity list": [
     { schema: "ActivityList", args: [] },
     { schema: "ActivityList", args: ["--task", "APP-999", "--show-deleted"] },
     { schema: "Activity", args: ["--follow"] },
-    { schema: "ActivityListWithMatches", args: ["--changed-text", "Alpha", "--with-matches"], check: (v) => { expect(v.length).toBeGreaterThan(0); expect(v.every((event: any) => event.matches.length > 0)).toBe(true); } },
-    { schema: "ActivityWithMatches", args: ["--follow", "--changed-text", "Streamed", "--with-matches"], check: (v) => expect(v.matches[0].query).toBe("Streamed") },
+    {
+      schema: "ActivityListWithMatches",
+      args: ["--changed-text", "Alpha", "--with-matches"],
+      check: (v) => {
+        expect(v.length).toBeGreaterThan(0);
+        expect(v.every((event: any) => event.matches.length > 0)).toBe(true);
+      },
+    },
+    {
+      schema: "ActivityWithMatches",
+      args: ["--follow", "--changed-text", "Streamed", "--with-matches"],
+      check: (v) => expect(v.matches[0].query).toBe("Streamed"),
+    },
   ],
   "activity wait": [
     { schema: "Activity", args: [] },
-    { schema: "ActivityWithMatches", args: ["--changed-text", "Streamed", "--with-matches"], check: (v) => expect(v.matches[0].query).toBe("Streamed") },
+    {
+      schema: "ActivityWithMatches",
+      args: ["--changed-text", "Streamed", "--with-matches"],
+      check: (v) => expect(v.matches[0].query).toBe("Streamed"),
+    },
   ],
   "activity view": [{ schema: "Activity", args: ["$event"] }],
-  "backup": [{ schema: "Backup", args: [] }],
-  "restore": [
-    { schema: "Restore", args: ["$backup", "--yes"], check: (v) => expect(typeof v.backupPath).toBe("string") },
-    { schema: "Restore", args: ["$backup", "--yes"], empty: true, check: (v) => { expect(v.previousVersion).toBe(0); expect(v.backupPath).toBeNull(); } },
+  backup: [{ schema: "Backup", args: [] }],
+  restore: [
+    {
+      schema: "Restore",
+      args: ["$backup", "--yes"],
+      check: (v) => expect(typeof v.backupPath).toBe("string"),
+    },
+    {
+      schema: "Restore",
+      args: ["$backup", "--yes"],
+      empty: true,
+      check: (v) => {
+        expect(v.previousVersion).toBe(0);
+        expect(v.backupPath).toBeNull();
+      },
+    },
   ],
-  "migrate": [
-    { schema: "Migrate", args: [], check: (v) => { expect(v.changed).toBe(false); expect(v.backupPath).toBeNull(); } },
-    { schema: "Migrate", args: [], empty: true, prepare: (dir) => {
-      mkdirSync(join(dir, "data"));
-      const db = openDatabase(join(dir, "data", "zinn.sqlite"));
-      try { createBaseline(db); db.exec("PRAGMA user_version = 1"); } finally { db.close(); }
-    }, check: (v) => { expect(v.changed).toBe(true); expect(typeof v.backupPath).toBe("string"); } },
+  migrate: [
+    {
+      schema: "Migrate",
+      args: [],
+      check: (v) => {
+        expect(v.changed).toBe(false);
+        expect(v.backupPath).toBeNull();
+      },
+    },
+    {
+      schema: "Migrate",
+      args: [],
+      empty: true,
+      prepare: (dir) => {
+        mkdirSync(join(dir, "data"));
+        const db = openDatabase(join(dir, "data", "zinn.sqlite"));
+        try {
+          createBaseline(db);
+          db.exec("PRAGMA user_version = 1");
+        } finally {
+          db.close();
+        }
+      },
+      check: (v) => {
+        expect(v.changed).toBe(true);
+        expect(typeof v.backupPath).toBe("string");
+      },
+    },
   ],
-  "reindex": [{ schema: "Reindex", args: [] }],
-  "doctor": [{ schema: "Doctor", args: [], check: (v) => expect(v.ok).toBe(true) }],
-  "info": [
+  reindex: [{ schema: "Reindex", args: [] }],
+  doctor: [{ schema: "Doctor", args: [], check: (v) => expect(v.ok).toBe(true) }],
+  info: [
     { schema: "Info", args: [] },
     { schema: "Info", args: [], empty: true },
-    { schema: "Info", args: [], prepare: (dir) => writeFileSync(join(dir, "settings.json"), "{"), check: (v) => expect(v.settingsFiles.some((file: any) => file.state === "error")).toBe(true) },
-    { schema: "Info", args: [], prepare: (dir) => writeFileSync(join(dir, "settings.json"), JSON.stringify({ defaultProject: "APP", storage: { directory: "unused" } })) },
-    { schema: "Info", args: [], prepare: (dir) => writeFileSync(join(dir, "settings.json"), JSON.stringify({ telemetry: { mode: "off", maxMegabytes: 5 } })), check: (v) => expect(v.telemetry).toMatchObject({ mode: "off", source: "settings", maxMegabytes: 5 }) },
-    { schema: "Info", args: [], prepare: (dir) => writeFileSync(join(dir, "settings.json"), JSON.stringify({ telemetry: { maxMegabytes: 0 } })), check: (v) => expect(v.telemetry).toMatchObject({ mode: null, maxMegabytes: null }) },
-    { schema: "Info", args: [], prepare: (dir) => writeFileSync(join(dir, "data", "zinn.sqlite"), "not a database"), check: (v) => expect(v.database.error).not.toBeNull() },
+    {
+      schema: "Info",
+      args: [],
+      prepare: (dir) => writeFileSync(join(dir, "settings.json"), "{"),
+      check: (v) => expect(v.settingsFiles.some((file: any) => file.state === "error")).toBe(true),
+    },
+    {
+      schema: "Info",
+      args: [],
+      prepare: (dir) =>
+        writeFileSync(
+          join(dir, "settings.json"),
+          JSON.stringify({ defaultProject: "APP", storage: { directory: "unused" } }),
+        ),
+    },
+    {
+      schema: "Info",
+      args: [],
+      prepare: (dir) =>
+        writeFileSync(
+          join(dir, "settings.json"),
+          JSON.stringify({ telemetry: { mode: "off", maxMegabytes: 5 } }),
+        ),
+      check: (v) =>
+        expect(v.telemetry).toMatchObject({ mode: "off", source: "settings", maxMegabytes: 5 }),
+    },
+    {
+      schema: "Info",
+      args: [],
+      prepare: (dir) =>
+        writeFileSync(
+          join(dir, "settings.json"),
+          JSON.stringify({ telemetry: { maxMegabytes: 0 } }),
+        ),
+      check: (v) => expect(v.telemetry).toMatchObject({ mode: null, maxMegabytes: null }),
+    },
+    {
+      schema: "Info",
+      args: [],
+      prepare: (dir) => writeFileSync(join(dir, "data", "zinn.sqlite"), "not a database"),
+      check: (v) => expect(v.database.error).not.toBeNull(),
+    },
   ],
 };
 
 function selectResult(route: ParsedRoute, args: string[]) {
-  const { values, positionals } = parseArgs({ args, options: route.input.options, allowPositionals: true });
+  const { values, positionals } = parseArgs({
+    args,
+    options: route.input.options,
+    allowPositionals: true,
+  });
   const selected = route.results.filter(({ selector }) => {
     if (selector.kind === "always") {
       return true;
@@ -448,10 +772,16 @@ function selectResult(route: ParsedRoute, args: string[]) {
       return (values[selector.name] === true) === selector.value;
     }
     if (selector.kind === "booleanOptions") {
-      return Object.entries(selector.values).every(([name, value]) => (values[name] === true) === value);
+      return Object.entries(selector.values).every(
+        ([name, value]) => (values[name] === true) === value,
+      );
     }
-    const hasDirection = route.input.forms[0]!.positionals.some(input => input.name === "direction");
-    const form = hasDirection ? validateOrderForms(positionals, route.input.forms) : route.input.forms[0]!;
+    const hasDirection = route.input.forms[0]!.positionals.some(
+      (input) => input.name === "direction",
+    );
+    const form = hasDirection
+      ? validateOrderForms(positionals, route.input.forms)
+      : route.input.forms[0]!;
     const index = form.positionals.findIndex((positional) => positional.name === selector.name);
     expect(index).toBeGreaterThanOrEqual(0);
     const count = positionals.length - (form.positionals.length - 1);
@@ -466,11 +796,15 @@ test("execution fixtures cover exactly every declared route and result variant",
   for (const route of commands) {
     expect(route.results.length).toBeGreaterThan(0);
     const expected = route.results.map((result) => JSON.stringify(result)).sort();
-    const actual = [...new Set(fixtures[route.command]!.map((fixture) => {
-      const result = selectResult(route, fixture.args);
-      expect(result.schemaRef).toBe(`#/schemas/definitions/${fixture.schema}`);
-      return JSON.stringify(result);
-    }))].sort();
+    const actual = [
+      ...new Set(
+        fixtures[route.command]!.map((fixture) => {
+          const result = selectResult(route, fixture.args);
+          expect(result.schemaRef).toBe(`#/schemas/definitions/${fixture.schema}`);
+          return JSON.stringify(result);
+        }),
+      ),
+    ].sort();
     expect(actual).toEqual(expected);
   }
 });
@@ -480,16 +814,25 @@ for (const route of commands) {
     test(`${route.command}: ${fixture.schema} wire result ${index + 1}`, async () => {
       const directory = fixtureDirectory(fixture.empty);
       await fixture.prepare?.(directory);
-      const replacements: Record<string, string> = { $comment: commentKey, $event: eventId, $backup: backupPath };
+      const replacements: Record<string, string> = {
+        $comment: commentKey,
+        $event: eventId,
+        $backup: backupPath,
+      };
       const args = fixture.args.map((arg) => replacements[arg] ?? arg);
       const descriptor = selectResult(route, args);
       const hasEntities = ["project", "task", "label"].includes(route.command.split(" ")[0]!);
-      const deletedRows = hasEntities && route.effects.domain === "delete" ? readEntityRows(directory) : undefined;
+      const deletedRows =
+        hasEntities && route.effects.domain === "delete" ? readEntityRows(directory) : undefined;
       let value: any;
       if (descriptor.mode === "json-lines") {
         value = await firstStreamedDocument(directory, [...route.command.split(" "), ...args]);
       } else {
-        const result = await invoke(directory, [...route.command.split(" "), ...args], fixture.env?.(directory));
+        const result = await invoke(
+          directory,
+          [...route.command.split(" "), ...args],
+          fixture.env?.(directory),
+        );
         expect(result.code, result.stderr).toBe(0);
         value = JSON.parse(result.stdout);
       }
@@ -502,7 +845,8 @@ for (const route of commands) {
       }
       const item = Array.isArray(value) ? value[0] : value;
       if (item !== undefined && item !== null) {
-        const replaceItem = (replacement: unknown) => Array.isArray(value) ? [replacement, ...value.slice(1)] : replacement;
+        const replaceItem = (replacement: unknown) =>
+          Array.isArray(value) ? [replacement, ...value.slice(1)] : replacement;
         expect(validate(replaceItem({ ...item, unexpectedProperty: true }))).toBe(false);
         for (const field of Object.keys(item)) {
           const omitted = { ...item };
@@ -519,22 +863,56 @@ test("entity identities survive renames and distinguish recreated handles", asyn
   const project = await success(directory, ["project", "create", "APP"]);
   const alpha = await success(directory, ["label", "create", "alpha"]);
   const zeta = await success(directory, ["label", "create", "zeta"]);
-  const task = await success(directory, ["task", "create", "APP", "--title", "Identity", "--label", "zeta", "--label", "alpha"]);
+  const task = await success(directory, [
+    "task",
+    "create",
+    "APP",
+    "--title",
+    "Identity",
+    "--label",
+    "zeta",
+    "--label",
+    "alpha",
+  ]);
   const column = (await success(directory, ["project", "column", "list", "APP"]))[0];
   expect(task).toMatchObject({ project_id: project.id, column_id: column.id });
-  expect(task.label_ids).toEqual(task.labels.map((name: string) => ({ alpha, zeta })[name as "alpha" | "zeta"].id));
+  expect(task.label_ids).toEqual(
+    task.labels.map((name: string) => ({ alpha, zeta })[name as "alpha" | "zeta"].id),
+  );
 
-  expect((await success(directory, ["project", "edit", "APP", "--name", "Renamed project"])).id).toBe(project.id);
-  expect((await success(directory, ["project", "column", "edit", "APP", column.name, "--name", "Ideas"])).id).toBe(column.id);
-  expect((await success(directory, ["label", "edit", "zeta", "--name", "renamed"])).id).toBe(zeta.id);
+  expect(
+    (await success(directory, ["project", "edit", "APP", "--name", "Renamed project"])).id,
+  ).toBe(project.id);
+  expect(
+    (await success(directory, ["project", "column", "edit", "APP", column.name, "--name", "Ideas"]))
+      .id,
+  ).toBe(column.id);
+  expect((await success(directory, ["label", "edit", "zeta", "--name", "renamed"])).id).toBe(
+    zeta.id,
+  );
   const viewed = await success(directory, ["task", "view", task.key]);
-  expect(viewed).toMatchObject({ id: task.id, project_id: project.id, column_id: column.id, column: "Ideas" });
+  expect(viewed).toMatchObject({
+    id: task.id,
+    project_id: project.id,
+    column_id: column.id,
+    column: "Ideas",
+  });
   expect(viewed.labels).toContain("renamed");
-  const labelsByName = new Map([["alpha", alpha.id], ["renamed", zeta.id]]);
+  const labelsByName = new Map([
+    ["alpha", alpha.id],
+    ["renamed", zeta.id],
+  ]);
   expect(viewed.label_ids).toEqual(viewed.labels.map((name: string) => labelsByName.get(name)));
   expectEntityIds("TaskDetail", viewed, readEntityRows(directory));
 
-  const comment = await success(directory, ["task", "comment", "create", task.key, "--text", "Identity comment"]);
+  const comment = await success(directory, [
+    "task",
+    "comment",
+    "create",
+    task.key,
+    "--text",
+    "Identity comment",
+  ]);
   for (const args of [
     ["task", "comment", "view", comment.key],
     ["task", "comment", "edit", comment.key, "--text", "Edited comment"],
@@ -551,41 +929,97 @@ test("entity identities survive renames and distinguish recreated handles", asyn
   expect((await success(directory, ["project", "delete", "APP", "--yes"])).id).toBe(project.id);
   const recreatedProject = await success(directory, ["project", "create", "APP"]);
   expect(recreatedProject.id).not.toBe(project.id);
-  const recreatedTask = await success(directory, ["task", "create", "APP", "--title", "New identity"]);
+  const recreatedTask = await success(directory, [
+    "task",
+    "create",
+    "APP",
+    "--title",
+    "New identity",
+  ]);
   expect(recreatedTask.key).toBe(task.key);
   expect(recreatedTask.id).not.toBe(task.id);
   expect(recreatedTask.column_id).not.toBe(column.id);
   expect(recreatedTask.project_id).toBe(recreatedProject.id);
 });
 
-test.each(relationTypeSchema.options)("%s relation identity is consistent from both ends and through deletion", async (type) => {
-  const directory = fixtureDirectory();
-  await success(directory, ["project", "create", "OTHER"]);
-  const other = await success(directory, ["task", "create", "OTHER", "--title", "Other project"]);
-  const app = await success(directory, ["task", "view", "APP-2"]);
-  await success(directory, ["task", "archive", other.key]);
-  const [source, target] = type === "related" ? [other, app] : [app, other];
-  const created = await success(directory, ["task", "relation", "create", source.key, target.key, "--type", type]);
-  expect(created).toMatchObject({ source: source.key, source_task_id: source.id, target: target.key, target_task_id: target.id });
-  expectEntityIds("RelationChange", created, readEntityRows(directory));
-  if (type === "related") {
-    const stored = readEntityRows(directory).relations.find((relation) => relation.id === created.id)!;
-    expect(stored.source_task_id).toBe(target.id);
-    expect(stored.target_task_id).toBe(source.id);
-  }
+test.each(relationTypeSchema.options)(
+  "%s relation identity is consistent from both ends and through deletion",
+  async (type) => {
+    const directory = fixtureDirectory();
+    await success(directory, ["project", "create", "OTHER"]);
+    const other = await success(directory, ["task", "create", "OTHER", "--title", "Other project"]);
+    const app = await success(directory, ["task", "view", "APP-2"]);
+    await success(directory, ["task", "archive", other.key]);
+    const [source, target] = type === "related" ? [other, app] : [app, other];
+    const created = await success(directory, [
+      "task",
+      "relation",
+      "create",
+      source.key,
+      target.key,
+      "--type",
+      type,
+    ]);
+    expect(created).toMatchObject({
+      source: source.key,
+      source_task_id: source.id,
+      target: target.key,
+      target_task_id: target.id,
+    });
+    expectEntityIds("RelationChange", created, readEntityRows(directory));
+    if (type === "related") {
+      const stored = readEntityRows(directory).relations.find(
+        (relation) => relation.id === created.id,
+      )!;
+      expect(stored.source_task_id).toBe(target.id);
+      expect(stored.target_task_id).toBe(source.id);
+    }
 
-  for (const [viewed, connected] of [[app, other], [other, app]]) {
-    const listed = (await success(directory, ["task", "relation", "list", viewed.key])).find((relation: any) => relation.id === created.id);
-    expect(listed).toMatchObject({ id: created.id, type, task: { id: connected.id, key: connected.key, project_id: connected.project_id, column_id: connected.column_id } });
-    expect((await success(directory, ["task", "view", viewed.key])).relations).toContainEqual(listed);
-    expectEntityIds("Relation", listed, readEntityRows(directory));
-  }
+    for (const [viewed, connected] of [
+      [app, other],
+      [other, app],
+    ]) {
+      const listed = (await success(directory, ["task", "relation", "list", viewed.key])).find(
+        (relation: any) => relation.id === created.id,
+      );
+      expect(listed).toMatchObject({
+        id: created.id,
+        type,
+        task: {
+          id: connected.id,
+          key: connected.key,
+          project_id: connected.project_id,
+          column_id: connected.column_id,
+        },
+      });
+      expect((await success(directory, ["task", "view", viewed.key])).relations).toContainEqual(
+        listed,
+      );
+      expectEntityIds("Relation", listed, readEntityRows(directory));
+    }
 
-  const [deleteSource, deleteTarget] = type === "related" ? [target, source] : [source, target];
-  const deleted = await success(directory, ["task", "relation", "delete", deleteSource.key, deleteTarget.key, "--type", type]);
-  expect(deleted).toMatchObject({ id: created.id, source: deleteSource.key, source_task_id: deleteSource.id, target: deleteTarget.key, target_task_id: deleteTarget.id });
-  expect(readEntityRows(directory).relations.some((relation) => relation.id === created.id)).toBe(false);
-});
+    const [deleteSource, deleteTarget] = type === "related" ? [target, source] : [source, target];
+    const deleted = await success(directory, [
+      "task",
+      "relation",
+      "delete",
+      deleteSource.key,
+      deleteTarget.key,
+      "--type",
+      type,
+    ]);
+    expect(deleted).toMatchObject({
+      id: created.id,
+      source: deleteSource.key,
+      source_task_id: deleteSource.id,
+      target: deleteTarget.key,
+      target_task_id: deleteTarget.id,
+    });
+    expect(readEntityRows(directory).relations.some((relation) => relation.id === created.id)).toBe(
+      false,
+    );
+  },
+);
 
 for (const route of commands) {
   for (const alias of route.aliases) {
@@ -593,7 +1027,11 @@ for (const route of commands) {
       const fixture = fixtures[route.command]![0]!;
       const directory = fixtureDirectory(fixture.empty);
       await fixture.prepare?.(directory);
-      const replacements: Record<string, string> = { $comment: commentKey, $event: eventId, $backup: backupPath };
+      const replacements: Record<string, string> = {
+        $comment: commentKey,
+        $event: eventId,
+        $backup: backupPath,
+      };
       const args = fixture.args.map((arg) => replacements[arg] ?? arg);
       const canonicalPath = route.command.split(" ");
       const invalid = await invoke(directory, [...canonicalPath, "--unknown"]);
@@ -603,19 +1041,32 @@ for (const route of commands) {
       if (route.confirmation.kind !== "none") {
         const withoutYes = args.filter((arg) => arg !== "--yes");
         for (const flags of [[], ["--json"]]) {
-          const options = { cwd: root, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, FORCE_COLOR: "0" } };
-          const canonicalRefusal = await runCli([...canonicalPath, ...withoutYes, ...flags], options);
+          const options = {
+            cwd: root,
+            env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, FORCE_COLOR: "0" },
+          };
+          const canonicalRefusal = await runCli(
+            [...canonicalPath, ...withoutYes, ...flags],
+            options,
+          );
           expect(canonicalRefusal.code).toBe(1);
-          expect(await runCli([...alias, ...withoutYes, ...flags], options)).toEqual(canonicalRefusal);
+          expect(await runCli([...alias, ...withoutYes, ...flags], options)).toEqual(
+            canonicalRefusal,
+          );
         }
       }
 
       if (route.effects.domain === "read") {
-        const options = { cwd: root, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, FORCE_COLOR: "0" } };
+        const options = {
+          cwd: root,
+          env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, FORCE_COLOR: "0" },
+        };
         const canonicalText = await runCli([...canonicalPath, ...args], options);
         expect(canonicalText.code, canonicalText.stderr).toBe(0);
         expect(await runCli([...alias, ...args], options)).toEqual(canonicalText);
-        expect(await invoke(directory, [...alias, ...args])).toEqual(await invoke(directory, [...canonicalPath, ...args]));
+        expect(await invoke(directory, [...alias, ...args])).toEqual(
+          await invoke(directory, [...canonicalPath, ...args]),
+        );
       }
 
       const value = await success(directory, [...alias, ...args]);
@@ -641,32 +1092,56 @@ test("alias words stay literal in project keys and task titles", async () => {
 test("unselected synonyms and aliases without a matching command stay unknown", async () => {
   const directory = fixtureDirectory(true);
   for (const args of [
-    ["show", "APP-1"], ["task", "read", "APP-1"], ["task", "mv", "APP-1", "Done"],
-    ["task", "add", "APP"], ["task", "remove", "APP-1"], ["task", "label", "rm", "APP-1", "bug"],
+    ["show", "APP-1"],
+    ["task", "read", "APP-1"],
+    ["task", "mv", "APP-1", "Done"],
+    ["task", "add", "APP"],
+    ["task", "remove", "APP-1"],
+    ["task", "label", "rm", "APP-1", "bug"],
   ]) {
     const result = await invoke(directory, args);
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
-    expect(JSON.parse(result.stderr).error).toMatchObject({ code: "invalid_input", details: { argument: "command" } });
+    expect(JSON.parse(result.stderr).error).toMatchObject({
+      code: "invalid_input",
+      details: { argument: "command" },
+    });
   }
 });
 
 test("unknown stored vocabularies satisfy generated output schemas", async () => {
   const directory = fixtureDirectory();
-  editFixture(directory, `
+  editFixture(
+    directory,
+    `
     UPDATE task SET priority = 'future-priority';
     UPDATE label SET color = 'future-color';
     UPDATE task_relations SET relation_type = 'future-relation';
     UPDATE activity SET actor_kind = 'future-actor', entity_type = 'future-entity', action = 'future-action';
-  `);
+  `,
+  );
   const cases = [
     { args: ["task", "list", "APP"], schema: "TaskList", fields: { priority: "future-priority" } },
-    { args: ["task", "move", "APP-1", "Done"], schema: "TaskChange", fields: { priority: "future-priority" } },
+    {
+      args: ["task", "move", "APP-1", "Done"],
+      schema: "TaskChange",
+      fields: { priority: "future-priority" },
+    },
     { args: ["label", "list"], schema: "LabelList", fields: { color: "future-color" } },
-    { args: ["task", "relation", "list", "APP-1"], schema: "RelationList", fields: { type: "future-relation" } },
-    { args: ["activity", "view", eventId], schema: "Activity", fields: {
-      actor_kind: "future-actor", entity_type: "future-entity", action: "future-action",
-    } },
+    {
+      args: ["task", "relation", "list", "APP-1"],
+      schema: "RelationList",
+      fields: { type: "future-relation" },
+    },
+    {
+      args: ["activity", "view", eventId],
+      schema: "Activity",
+      fields: {
+        actor_kind: "future-actor",
+        entity_type: "future-entity",
+        action: "future-action",
+      },
+    },
   ];
   for (const { args, schema, fields } of cases) {
     const value = await success(directory, args);
@@ -678,10 +1153,13 @@ test("unknown stored vocabularies satisfy generated output schemas", async () =>
 
 test("newer database activity columns stay out of list, view and task history", async () => {
   const directory = fixtureDirectory();
-  editFixture(directory, `
+  editFixture(
+    directory,
+    `
     ALTER TABLE activity ADD COLUMN future_column TEXT DEFAULT 'future';
     PRAGMA user_version = 999;
-  `);
+  `,
+  );
   const cases = [
     { args: ["activity", "list"], schema: "ActivityList" },
     { args: ["activity", "view", eventId], schema: "Activity" },
@@ -691,7 +1169,7 @@ test("newer database activity columns stay out of list, view and task history", 
     const value = await success(directory, args);
     const validate = ajv.getSchema(`results#/definitions/${schema}`)!;
     expect(validate(value), JSON.stringify(validate.errors)).toBe(true);
-    const events = Array.isArray(value) ? value : value.activity ?? [value];
+    const events = Array.isArray(value) ? value : (value.activity ?? [value]);
     expect(events.length).toBeGreaterThan(0);
     for (const event of events) {
       expect(Object.hasOwn(event, "future_column")).toBe(false);
@@ -703,16 +1181,23 @@ test("confirmation refusals and representative failures use the shared error sch
   const directory = fixtureDirectory();
   writeFileSync(join(directory, "settings.json"), JSON.stringify({ defaultProject: "APP" }));
   for (const args of [
-    ["task", "delete", "APP-1"], ["project", "delete", "APP",],
-    ["project", "delete", "--yes"], ["label", "delete", "bug"],
-    ["task", "comment", "delete", commentKey], ["restore", backupPath],
-    ["task", "view", "APP-999"], ["task", "create", "APP", "--title", "X", "--priority", "wrong"],
-    ["task", "view", "--unknown"], ["migrate", "extra"],
+    ["task", "delete", "APP-1"],
+    ["project", "delete", "APP"],
+    ["project", "delete", "--yes"],
+    ["label", "delete", "bug"],
+    ["task", "comment", "delete", commentKey],
+    ["restore", backupPath],
+    ["task", "view", "APP-999"],
+    ["task", "create", "APP", "--title", "X", "--priority", "wrong"],
+    ["task", "view", "--unknown"],
+    ["migrate", "extra"],
   ]) {
     const result = await invoke(directory, args);
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
-    expect(ajv.getSchema("results#/definitions/ErrorEnvelope")!(JSON.parse(result.stderr))).toBe(true);
+    expect(ajv.getSchema("results#/definitions/ErrorEnvelope")!(JSON.parse(result.stderr))).toBe(
+      true,
+    );
   }
   expect((await success(directory, ["task", "view", "APP-1"])).title).toBe("Alpha");
   expect(await success(directory, ["label", "list"])).toHaveLength(1);
@@ -726,7 +1211,14 @@ test("info with unresolved storage still produces a valid successful report", as
   mkdirSync(join(cwd, ".git"), { recursive: true });
   writeFileSync(join(cwd, "zinn.local.json"), "{");
   const result = await runCli(["info", "--json"], {
-    cwd, env: { ...TEST_ENVIRONMENT, HOME: home, ZINN_DIR: undefined, ZINN_DEBUG: undefined, DEBUG: undefined },
+    cwd,
+    env: {
+      ...TEST_ENVIRONMENT,
+      HOME: home,
+      ZINN_DIR: undefined,
+      ZINN_DEBUG: undefined,
+      DEBUG: undefined,
+    },
   });
   expect(result.code).toBe(0);
   expect(result.stderr).toBe("");
@@ -739,7 +1231,10 @@ test("info with unresolved storage still produces a valid successful report", as
 test.serial("a declined text confirmation succeeds and preserves the task", async () => {
   const directory = fixtureDirectory();
   const result = await runCliInTerminal(["task", "delete", "APP-1"], {
-    cwd: root, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory }, input: "n\n", inputWhen: "[y/N]",
+    cwd: root,
+    env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory },
+    input: "n\n",
+    inputWhen: "[y/N]",
   });
   expect(result.code).toBe(0);
   expect((await success(directory, ["task", "view", "APP-1"])).key).toBe("APP-1");

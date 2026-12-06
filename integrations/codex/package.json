@@ -1,21 +1,21 @@
 {
-	"name": "@zinn-dev/codex",
-	"version": "0.1.0",
-	"private": true,
-	"type": "module",
-	"description": "Zinn hooks and native task inspector for Codex desktop.",
-	"license": "MIT",
-	"engines": {
-		"node": ">=24.15.0"
-	},
-	"scripts": {
-		"build": "bun build.ts",
-		"package": "bun package.ts",
-		"test": "bun run --cwd ../../packages/cli build && bun run --cwd ../.. test ./integrations/codex/tests"
-	},
-	"devDependencies": {
-		"@modelcontextprotocol/sdk": "1.32.1",
-		"@modelcontextprotocol/ext-apps": "1.7.5",
-		"zod": "4.6.7"
-	}
+  "name": "@zinn-dev/codex",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zinn hooks and native task inspector for Codex desktop.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "package": "bun package.ts",
+    "test": "bun run --cwd ../../packages/cli build && bun run --cwd ../.. test ./integrations/codex/tests"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "zod": "4.6.7"
+  },
+  "engines": {
+    "node": ">=24.15.0"
+  }
 }

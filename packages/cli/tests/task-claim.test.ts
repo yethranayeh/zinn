@@ -8,7 +8,15 @@ import { resultSchemas } from "../src/result-schemas";
 import { TASK_CLAIM_VERSION } from "../../core/src/migrations/task-claim";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { views } from "../src/views";
-import { CLI_PATH, DIM_SEPARATOR, runProcessAsync, runZinn, runZinnInTerminal, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import {
+  CLI_PATH,
+  DIM_SEPARATOR,
+  runProcessAsync,
+  runZinn,
+  runZinnInTerminal,
+  withIsolatedZinnDir,
+  withTestDb,
+} from "../test-helpers";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -27,7 +35,11 @@ type ClaimRow = {
   lease_ms: number;
 };
 
-type ClaimEvent = { action: string; actor_session_id: string | null; changes: Record<string, unknown> };
+type ClaimEvent = {
+  action: string;
+  actor_session_id: string | null;
+  changes: Record<string, unknown>;
+};
 
 /** A store with project APP and tasks APP-1 and APP-2. */
 async function withClaimStore(check: (dir: string) => Promise<void>) {
@@ -74,7 +86,11 @@ function parseFailure(stderr: string) {
 
 /** The text form of a time in the tests' UTC zone, with seconds. */
 function utcTime(milliseconds: number) {
-  return new Date(milliseconds).toISOString().replace("T", " ").replace(".000Z", "Z").replace("Z", " +00:00");
+  return new Date(milliseconds)
+    .toISOString()
+    .replace("T", " ")
+    .replace(".000Z", "Z")
+    .replace("Z", " +00:00");
 }
 
 function humanEnv(dir: string, name: string) {
@@ -86,7 +102,11 @@ function humanEnv(dir: string, name: string) {
 test("ZINN-585: task claim on an unclaimed task prints the claim, writes a claim row and records the claim", async () => {
   await withClaimStore(async (dir) => {
     const before = Date.now();
-    const claimed = await runZinn(["task", "claim", "APP-1", "--lease", "30m", "--json"], dir, SESSION_A);
+    const claimed = await runZinn(
+      ["task", "claim", "APP-1", "--lease", "30m", "--json"],
+      dir,
+      SESSION_A,
+    );
 
     expect(claimed.code).toBe(0);
     expect(claimed.stderr).toBe("");
@@ -109,7 +129,11 @@ test("ZINN-585: task claim on an unclaimed task prints the claim, writes a claim
       expect.objectContaining({ actor_session_id: "session-a", lease_ms: 30 * MINUTE_MS }),
     ]);
     expect(claimEvents(dir)).toEqual([
-      { action: "claim", actor_session_id: "session-a", changes: { lease_ms: 30 * MINUTE_MS, replaced: null } },
+      {
+        action: "claim",
+        actor_session_id: "session-a",
+        changes: { lease_ms: 30 * MINUTE_MS, replaced: null },
+      },
     ]);
 
     const text = await runZinn(["task", "claim", "APP-2", "--lease", "2h"], dir, SESSION_A);
@@ -125,19 +149,39 @@ test("ZINN-585: the holder's repeated claim renews with the new lease, live or e
   await withClaimStore(async (dir) => {
     await runZinn(["task", "claim", "APP-1", "--lease", "30m"], dir, SESSION_A);
 
-    const renewed = await runZinn(["task", "claim", "APP-1", "--lease", "1h", "--json"], dir, SESSION_A);
+    const renewed = await runZinn(
+      ["task", "claim", "APP-1", "--lease", "1h", "--json"],
+      dir,
+      SESSION_A,
+    );
     expect(renewed.code).toBe(0);
     expect(JSON.parse(renewed.stdout).claim).toMatchObject({ state: "live", lease_ms: HOUR_MS });
 
     backdateClaim(dir, 2 * HOUR_MS);
-    expect(JSON.parse((await runZinn(["task", "view", "APP-1", "--json"], dir)).stdout).claim.state).toBe("expired");
+    expect(
+      JSON.parse((await runZinn(["task", "view", "APP-1", "--json"], dir)).stdout).claim.state,
+    ).toBe("expired");
 
-    const revived = await runZinn(["task", "claim", "APP-1", "--lease", "45m", "--json"], dir, SESSION_A);
+    const revived = await runZinn(
+      ["task", "claim", "APP-1", "--lease", "45m", "--json"],
+      dir,
+      SESSION_A,
+    );
     expect(revived.code).toBe(0);
-    expect(JSON.parse(revived.stdout).claim).toMatchObject({ state: "live", lease_ms: 45 * MINUTE_MS });
+    expect(JSON.parse(revived.stdout).claim).toMatchObject({
+      state: "live",
+      lease_ms: 45 * MINUTE_MS,
+    });
     expect(claimRows(dir)).toHaveLength(1);
-    expect(claimEvents(dir).map((event) => event.action)).toEqual(["claim", "claim_heartbeat", "claim_heartbeat"]);
-    expect(claimEvents(dir)[2]!.changes).toMatchObject({ lease_ms: 45 * MINUTE_MS, previous_expires_at: expect.any(Number) });
+    expect(claimEvents(dir).map((event) => event.action)).toEqual([
+      "claim",
+      "claim_heartbeat",
+      "claim_heartbeat",
+    ]);
+    expect(claimEvents(dir)[2]!.changes).toMatchObject({
+      lease_ms: 45 * MINUTE_MS,
+      previous_expires_at: expect.any(Number),
+    });
   });
 });
 
@@ -157,7 +201,10 @@ test("ZINN-649: explicit renewals report a lapse in command output and recorded 
     }
 
     await runZinn(["task", "release", "APP-1"], dir, SESSION_A);
-    const history = await runZinn(["activity", "list", "--task", "APP-1", "--action", "claim_heartbeat"], dir);
+    const history = await runZinn(
+      ["activity", "list", "--task", "APP-1", "--action", "claim_heartbeat"],
+      dir,
+    );
     const rows = history.stdout.trim().split("\n");
     expect(rows.filter((line) => line.includes("renewed claim"))).toHaveLength(2);
     const resumed = rows.filter((line) => line.includes("APP-1 | resumed expired claim | "));
@@ -181,14 +228,28 @@ test("ZINN-585: a second session replaces an expired claim and records the claim
     await runZinn(["task", "claim", "APP-1", "--lease", "30m"], dir, SESSION_A);
     backdateClaim(dir, HOUR_MS);
 
-    const replaced = await runZinn(["task", "claim", "APP-1", "--lease", "30m", "--json"], dir, SESSION_B);
+    const replaced = await runZinn(
+      ["task", "claim", "APP-1", "--lease", "30m", "--json"],
+      dir,
+      SESSION_B,
+    );
     expect(replaced.code).toBe(0);
-    expect(JSON.parse(replaced.stdout).claim).toMatchObject({ state: "live", actor_session_id: "session-b" });
+    expect(JSON.parse(replaced.stdout).claim).toMatchObject({
+      state: "live",
+      actor_session_id: "session-b",
+    });
     expect(claimRows(dir)).toEqual([expect.objectContaining({ actor_session_id: "session-b" })]);
     expect(claimEvents(dir).at(-1)).toMatchObject({
       action: "claim",
       actor_session_id: "session-b",
-      changes: { replaced: { actor_kind: "agent", actor_name: "worker", actor_session_id: "session-a", actor_thread_id: null } },
+      changes: {
+        replaced: {
+          actor_kind: "agent",
+          actor_name: "worker",
+          actor_session_id: "session-a",
+          actor_thread_id: null,
+        },
+      },
     });
   });
 });
@@ -196,10 +257,15 @@ test("ZINN-585: a second session replaces an expired claim and records the claim
 test("ZINN-585: a second session is refused a live claim with the expiry in details, and --force takes it over", async () => {
   await withClaimStore(async (dir) => {
     await runZinn(["task", "claim", "APP-1", "--lease", "30m"], dir, SESSION_A);
-    const expiresAt = JSON.parse((await runZinn(["task", "view", "APP-1", "--json"], dir)).stdout).claim.expires_at;
+    const expiresAt = JSON.parse((await runZinn(["task", "view", "APP-1", "--json"], dir)).stdout)
+      .claim.expires_at;
     const before = writes(dir);
 
-    const refused = await runZinn(["task", "claim", "APP-1", "--lease", "30m", "--json"], dir, SESSION_B);
+    const refused = await runZinn(
+      ["task", "claim", "APP-1", "--lease", "30m", "--json"],
+      dir,
+      SESSION_B,
+    );
     expect(refused.code).toBe(1);
     expect(refused.stdout).toBe("");
     const failure = parseFailure(refused.stderr);
@@ -217,7 +283,11 @@ test("ZINN-585: a second session is refused a live claim with the expiry in deta
     expect(textRefusal.stderr).toContain("session-a");
     expect(textRefusal.stderr).toContain(utcTime(expiresAt));
 
-    const forced = await runZinn(["task", "claim", "APP-1", "--lease", "30m", "--force", "--json"], dir, SESSION_B);
+    const forced = await runZinn(
+      ["task", "claim", "APP-1", "--lease", "30m", "--force", "--json"],
+      dir,
+      SESSION_B,
+    );
     expect(forced.code).toBe(0);
     expect(JSON.parse(forced.stdout).claim).toMatchObject({ actor_session_id: "session-b" });
     expect(claimEvents(dir).at(-1)).toMatchObject({
@@ -233,15 +303,25 @@ test("ZINN-585: a person without a session holds a claim by name, and another pe
     const alice = humanEnv(dir, "Alice");
     const bob = humanEnv(dir, "Bob");
 
-    const claimed = await runZinn(["task", "claim", "APP-1", "--lease", "1h", "--json"], dir, alice);
+    const claimed = await runZinn(
+      ["task", "claim", "APP-1", "--lease", "1h", "--json"],
+      dir,
+      alice,
+    );
     expect(claimed.code).toBe(0);
     expect(JSON.parse(claimed.stdout).claim).toMatchObject({
-      actor_kind: "human", actor_name: "Alice", actor_session_id: null, actor_thread_id: null,
+      actor_kind: "human",
+      actor_name: "Alice",
+      actor_session_id: null,
+      actor_thread_id: null,
     });
 
     const refused = await runZinn(["task", "heartbeat", "APP-1", "--json"], dir, bob);
     expect(refused.code).toBe(1);
-    expect(parseFailure(refused.stderr)).toMatchObject({ code: "conflict", details: { reason: "claimed" } });
+    expect(parseFailure(refused.stderr)).toMatchObject({
+      code: "conflict",
+      details: { reason: "claimed" },
+    });
 
     expect((await runZinn(["task", "heartbeat", "APP-1"], dir, alice)).code).toBe(0);
     expect((await runZinn(["task", "release", "APP-1"], dir, alice)).code).toBe(0);
@@ -251,7 +331,9 @@ test("ZINN-585: a person without a session holds a claim by name, and another pe
 
 test("ZINN-585: an agent without a session or thread cannot claim, and the failure names ZINN_SESSION_ID", async () => {
   await withClaimStore(async (dir) => {
-    const refused = await runZinn(["task", "claim", "APP-1", "--lease", "30m", "--json"], dir, { AI_AGENT: "worker" });
+    const refused = await runZinn(["task", "claim", "APP-1", "--lease", "30m", "--json"], dir, {
+      AI_AGENT: "worker",
+    });
 
     expect(refused.code).toBe(1);
     expect(refused.stdout).toBe("");
@@ -267,12 +349,22 @@ test("ZINN-585: an archived task cannot be claimed, and archiving releases a cla
     await runZinn(["task", "claim", "APP-1", "--lease", "30m"], dir, SESSION_A);
     expect((await runZinn(["task", "archive", "APP-1"], dir, SESSION_A)).code).toBe(0);
     expect(claimRows(dir)).toEqual([]);
-    expect(claimEvents(dir).at(-1)).toMatchObject({ action: "claim_release", changes: { cause: "archive" } });
+    expect(claimEvents(dir).at(-1)).toMatchObject({
+      action: "claim_release",
+      changes: { cause: "archive" },
+    });
     const before = writes(dir);
 
-    const refused = await runZinn(["task", "claim", "APP-1", "--lease", "30m", "--json"], dir, SESSION_A);
+    const refused = await runZinn(
+      ["task", "claim", "APP-1", "--lease", "30m", "--json"],
+      dir,
+      SESSION_A,
+    );
     expect(refused.code).toBe(1);
-    expect(parseFailure(refused.stderr)).toMatchObject({ code: "conflict", details: { key: "APP-1", reason: "archived" } });
+    expect(parseFailure(refused.stderr)).toMatchObject({
+      code: "conflict",
+      details: { key: "APP-1", reason: "archived" },
+    });
     expect(writes(dir)).toEqual(before);
   });
 });
@@ -284,7 +376,11 @@ test("ZINN-682: moving a claimed task into a review column releases its claim", 
     expect(moved.code).toBe(0);
     expect(JSON.parse(moved.stdout)).toMatchObject({ key: "APP-1", claim: null });
     expect(claimRows(dir)).toEqual([]);
-    expect(claimEvents(dir).at(-1)).toMatchObject({ action: "claim_release", actor_session_id: "session-a", changes: { cause: "review" } });
+    expect(claimEvents(dir).at(-1)).toMatchObject({
+      action: "claim_release",
+      actor_session_id: "session-a",
+      changes: { cause: "review" },
+    });
   });
 });
 
@@ -293,7 +389,10 @@ test("ZINN-585: task heartbeat renews the holder's claim with its lease and refu
     const unclaimed = await runZinn(["task", "heartbeat", "APP-1", "--json"], dir, SESSION_A);
     expect(unclaimed.code).toBe(1);
     expect(unclaimed.stdout).toBe("");
-    expect(parseFailure(unclaimed.stderr)).toMatchObject({ code: "conflict", details: { key: "APP-1", reason: "not_claimed" } });
+    expect(parseFailure(unclaimed.stderr)).toMatchObject({
+      code: "conflict",
+      details: { key: "APP-1", reason: "not_claimed" },
+    });
     expect(writes(dir)).toEqual({ claims: [], events: [] });
 
     await runZinn(["task", "claim", "APP-1", "--lease", "30m"], dir, SESSION_A);
@@ -303,18 +402,28 @@ test("ZINN-585: task heartbeat renews the holder's claim with its lease and refu
     const renewed = await runZinn(["task", "heartbeat", "APP-1", "--json"], dir, SESSION_A);
     expect(renewed.code).toBe(0);
     const claim = JSON.parse(renewed.stdout).claim;
-    expect(claim).toMatchObject({ state: "live", lease_ms: 30 * MINUTE_MS, worked_at: previous.worked_at });
+    expect(claim).toMatchObject({
+      state: "live",
+      lease_ms: 30 * MINUTE_MS,
+      worked_at: previous.worked_at,
+    });
     expect(claim.renewed_at).toBeGreaterThan(previous.renewed_at);
     expect(claimEvents(dir).at(-1)).toEqual({
       action: "claim_heartbeat",
       actor_session_id: "session-a",
-      changes: { lease_ms: 30 * MINUTE_MS, previous_expires_at: previous.renewed_at + previous.lease_ms },
+      changes: {
+        lease_ms: 30 * MINUTE_MS,
+        previous_expires_at: previous.renewed_at + previous.lease_ms,
+      },
     });
 
     const before = writes(dir);
     const other = await runZinn(["task", "heartbeat", "APP-1", "--json"], dir, SESSION_B);
     expect(other.code).toBe(1);
-    expect(parseFailure(other.stderr)).toMatchObject({ code: "conflict", details: { reason: "claimed", claimExpiresAt: claim.expires_at } });
+    expect(parseFailure(other.stderr)).toMatchObject({
+      code: "conflict",
+      details: { reason: "claimed", claimExpiresAt: claim.expires_at },
+    });
     expect(writes(dir)).toEqual(before);
   });
 });
@@ -327,7 +436,10 @@ test("ZINN-585: task release deletes the holder's claim, does nothing without on
     const other = await runZinn(["task", "release", "APP-1", "--json"], dir, SESSION_B);
     expect(other.code).toBe(1);
     expect(other.stdout).toBe("");
-    expect(parseFailure(other.stderr)).toMatchObject({ code: "conflict", details: { reason: "claimed" } });
+    expect(parseFailure(other.stderr)).toMatchObject({
+      code: "conflict",
+      details: { reason: "claimed" },
+    });
     expect(writes(dir)).toEqual(before);
 
     const released = await runZinn(["task", "release", "APP-1", "--json"], dir, SESSION_A);
@@ -339,8 +451,13 @@ test("ZINN-585: task release deletes the holder's claim, does nothing without on
       action: "claim_release",
       actor_session_id: "session-a",
       changes: {
-        actor_kind: "agent", actor_name: "worker", actor_session_id: "session-a", actor_thread_id: null,
-        claimed_at: before.claims[0]!.claimed_at, expires_at: expect.any(Number), cause: "release",
+        actor_kind: "agent",
+        actor_name: "worker",
+        actor_session_id: "session-a",
+        actor_thread_id: null,
+        claimed_at: before.claims[0]!.claimed_at,
+        expires_at: expect.any(Number),
+        cause: "release",
       },
     });
 
@@ -377,18 +494,28 @@ test("ZINN-606: only the holder can release an expired claim", async () => {
     expect(released.code).toBe(0);
     expect(released.stderr).toBe("");
     expect(resultSchemas.TaskChange.parse(JSON.parse(released.stdout))).toMatchObject({
-      key: "APP-1", changed: true, claim: null,
+      key: "APP-1",
+      changed: true,
+      claim: null,
     });
     expect(writes(dir)).toEqual({
       claims: [],
-      events: [...before.events, {
-        action: "claim_release",
-        actor_session_id: SESSION_A.ZINN_SESSION_ID,
-        changes: {
-          actor_kind: "agent", actor_name: SESSION_A.AI_AGENT, actor_session_id: SESSION_A.ZINN_SESSION_ID,
-          actor_thread_id: null, claimed_at: claim!.claimed_at, expires_at: claim!.expires_at, cause: "release",
+      events: [
+        ...before.events,
+        {
+          action: "claim_release",
+          actor_session_id: SESSION_A.ZINN_SESSION_ID,
+          changes: {
+            actor_kind: "agent",
+            actor_name: SESSION_A.AI_AGENT,
+            actor_session_id: SESSION_A.ZINN_SESSION_ID,
+            actor_thread_id: null,
+            claimed_at: claim!.claimed_at,
+            expires_at: claim!.expires_at,
+            cause: "release",
+          },
         },
-      }],
+      ],
     });
   });
 });
@@ -399,7 +526,10 @@ test("ZINN-585: a day without work refuses heartbeat and a repeated claim with c
     backdateClaim(dir, CLAIM_WORK_LIMIT_MS);
     const before = writes(dir);
 
-    for (const args of [["task", "heartbeat", "APP-1"], ["task", "claim", "APP-1", "--lease", "1h"]]) {
+    for (const args of [
+      ["task", "heartbeat", "APP-1"],
+      ["task", "claim", "APP-1", "--lease", "1h"],
+    ]) {
       const refused = await runZinn([...args, "--json"], dir, SESSION_A);
       expect(refused.code).toBe(1);
       expect(refused.stdout).toBe("");
@@ -414,29 +544,54 @@ test("ZINN-585: a day without work refuses heartbeat and a repeated claim with c
 
 test("ZINN-585: --lease takes whole minutes or hours from 1m through 24h and is required", async () => {
   await withClaimStore(async (dir) => {
-    for (const [lease, leaseMs] of [["1m", MINUTE_MS], ["90m", 90 * MINUTE_MS], ["24h", 24 * HOUR_MS]] as const) {
-      const claimed = await runZinn(["task", "claim", "APP-1", "--lease", lease, "--json"], dir, SESSION_A);
+    for (const [lease, leaseMs] of [
+      ["1m", MINUTE_MS],
+      ["90m", 90 * MINUTE_MS],
+      ["24h", 24 * HOUR_MS],
+    ] as const) {
+      const claimed = await runZinn(
+        ["task", "claim", "APP-1", "--lease", lease, "--json"],
+        dir,
+        SESSION_A,
+      );
       expect(claimed.code).toBe(0);
       expect(JSON.parse(claimed.stdout).claim.lease_ms).toBe(leaseMs);
     }
     await runZinn(["task", "release", "APP-1"], dir, SESSION_A);
 
     for (const lease of ["30", "30s", "1.5h", "-30m", "30 m", "2H", "1h30m"]) {
-      const refused = await runZinn(["task", "claim", "APP-1", `--lease=${lease}`, "--json"], dir, SESSION_A);
+      const refused = await runZinn(
+        ["task", "claim", "APP-1", `--lease=${lease}`, "--json"],
+        dir,
+        SESSION_A,
+      );
       expect(refused.code).toBe(1);
       expect(refused.stdout).toBe("");
-      expect(parseFailure(refused.stderr)).toMatchObject({ code: "invalid_input", details: { argument: "--lease" } });
+      expect(parseFailure(refused.stderr)).toMatchObject({
+        code: "invalid_input",
+        details: { argument: "--lease" },
+      });
     }
 
     for (const lease of ["0m", "25h", "1441m"]) {
-      const refused = await runZinn(["task", "claim", "APP-1", "--lease", lease, "--json"], dir, SESSION_A);
+      const refused = await runZinn(
+        ["task", "claim", "APP-1", "--lease", lease, "--json"],
+        dir,
+        SESSION_A,
+      );
       expect(refused.code).toBe(1);
-      expect(parseFailure(refused.stderr)).toMatchObject({ code: "invalid_input", details: { argument: "--lease" } });
+      expect(parseFailure(refused.stderr)).toMatchObject({
+        code: "invalid_input",
+        details: { argument: "--lease" },
+      });
     }
 
     const missing = await runZinn(["task", "claim", "APP-1", "--json"], dir, SESSION_A);
     expect(missing.code).toBe(1);
-    expect(parseFailure(missing.stderr)).toMatchObject({ code: "invalid_input", details: { argument: "--lease" } });
+    expect(parseFailure(missing.stderr)).toMatchObject({
+      code: "invalid_input",
+      details: { argument: "--lease" },
+    });
     expect(writes(dir).claims).toEqual([]);
   });
 });
@@ -444,7 +599,8 @@ test("ZINN-585: --lease takes whole minutes or hours from 1m through 24h and is 
 test("ZINN-585: every Task JSON carries the claim, matching the result schemas", async () => {
   await withClaimStore(async (dir) => {
     await runZinn(["task", "claim", "APP-1", "--lease", "30m"], dir, SESSION_A);
-    const json = async (...args: Array<string>) => JSON.parse((await runZinn([...args, "--json"], dir)).stdout);
+    const json = async (...args: Array<string>) =>
+      JSON.parse((await runZinn([...args, "--json"], dir)).stdout);
     const claim = (await json("task", "view", "APP-1")).claim;
     expect(claim).toMatchObject({ state: "live", actor_session_id: "session-a" });
 
@@ -453,12 +609,19 @@ test("ZINN-585: every Task JSON carries the claim, matching the result schemas",
     const search = resultSchemas.TaskList.parse(await json("task", "search", "refine", "APP"));
     expect(search.map((entry) => entry.claim)).toEqual([claim]);
     // task next skips the claimed APP-1.
-    expect(resultSchemas.NextTask.parse(await json("task", "next", "APP"))).toMatchObject({ key: "APP-2", claim: null });
-    expect(resultSchemas.TaskDetail.parse(await json("task", "view", "APP-1")).claim).toEqual(claim);
+    expect(resultSchemas.NextTask.parse(await json("task", "next", "APP"))).toMatchObject({
+      key: "APP-2",
+      claim: null,
+    });
+    expect(resultSchemas.TaskDetail.parse(await json("task", "view", "APP-1")).claim).toEqual(
+      claim,
+    );
     expect(resultSchemas.TaskDetail.parse(await json("task", "view", "APP-2")).claim).toBeNull();
 
     // An edit by someone else leaves the claim as it was.
-    const edited = resultSchemas.TaskChange.parse(await json("task", "edit", "APP-1", "--priority", "high"));
+    const edited = resultSchemas.TaskChange.parse(
+      await json("task", "edit", "APP-1", "--priority", "high"),
+    );
     expect(edited.claim).toEqual(claim);
   });
 });
@@ -466,7 +629,12 @@ test("ZINN-585: every Task JSON carries the claim, matching the result schemas",
 test("ZINN-585: capabilities list the claim commands and give Task a nullable claim", async () => {
   await withIsolatedZinnDir(async (dir) => {
     const capabilities = JSON.parse((await runZinn(["capabilities", "--json"], dir)).stdout);
-    const commands = new Map(capabilities.commands.map((command: { path: Array<string> }) => [command.path.join(" "), command]));
+    const commands = new Map(
+      capabilities.commands.map((command: { path: Array<string> }) => [
+        command.path.join(" "),
+        command,
+      ]),
+    );
 
     for (const command of ["task claim", "task heartbeat", "task release"]) {
       expect(commands.get(command)).toMatchObject({
@@ -480,7 +648,9 @@ test("ZINN-585: capabilities list the claim commands and give Task a nullable cl
     const task = capabilities.schemas.definitions.Task;
     expect(task.required).toContain("claim");
     expect(task.properties.claim.anyOf).toContainEqual(expect.objectContaining({ type: "null" }));
-    expect(capabilities.schemas.definitions.ErrorEnvelope.properties.error.properties.details.properties).toHaveProperty("claimExpiresAt");
+    expect(
+      capabilities.schemas.definitions.ErrorEnvelope.properties.error.properties.details.properties,
+    ).toHaveProperty("claimExpiresAt");
   });
 });
 
@@ -504,8 +674,12 @@ test("ZINN-585: task view shows a live and an expired claim with its holder and 
     expect(expiredView.stdout).toContain("worker");
     expect(expiredView.stdout).toContain(utcTime(live.renewed_at - HOUR_MS + live.lease_ms));
     // The rows differ in more than the time, since one claim is live and the other expired.
-    const liveRow = liveView.stdout.split("\n")[0]!.replace(utcTime(live.renewed_at + live.lease_ms), "");
-    const expiredRow = expiredView.stdout.split("\n")[0]!.replace(utcTime(live.renewed_at - HOUR_MS + live.lease_ms), "");
+    const liveRow = liveView.stdout
+      .split("\n")[0]!
+      .replace(utcTime(live.renewed_at + live.lease_ms), "");
+    const expiredRow = expiredView.stdout
+      .split("\n")[0]!
+      .replace(utcTime(live.renewed_at - HOUR_MS + live.lease_ms), "");
     expect(expiredRow).not.toBe(liveRow);
 
     const expiredList = await runZinn(["task", "list", "APP"], dir);
@@ -519,8 +693,14 @@ test("ZINN-585: activity output names the claim holder, the replaced holder, the
     await runZinn(["task", "claim", "APP-1", "--lease", "30m"], dir, SESSION_A);
     const first = claimRows(dir)[0]!;
     await runZinn(["task", "heartbeat", "APP-1"], dir, SESSION_A);
-    await runZinn(["task", "claim", "APP-1", "--lease", "1h", "--force"], dir, { AI_AGENT: "taker", ZINN_SESSION_ID: "session-b" });
-    await runZinn(["task", "release", "APP-1"], dir, { AI_AGENT: "taker", ZINN_SESSION_ID: "session-b" });
+    await runZinn(["task", "claim", "APP-1", "--lease", "1h", "--force"], dir, {
+      AI_AGENT: "taker",
+      ZINN_SESSION_ID: "session-b",
+    });
+    await runZinn(["task", "release", "APP-1"], dir, {
+      AI_AGENT: "taker",
+      ZINN_SESSION_ID: "session-b",
+    });
 
     const history = await runZinn(["activity", "list", "--task", "APP-1"], dir);
     expect(history.code).toBe(0);
@@ -530,7 +710,9 @@ test("ZINN-585: activity output names the claim holder, the replaced holder, the
     expect(release).toContain("cause: release");
     expect(release).not.toContain("actor_session_id");
     expect(take).toContain("replaced: worker (agent)");
-    expect(heartbeat).toContain(`previous_expires_at: ${utcTime(first.renewed_at + first.lease_ms)}`);
+    expect(heartbeat).toContain(
+      `previous_expires_at: ${utcTime(first.renewed_at + first.lease_ms)}`,
+    );
     expect(claim).toContain(String(30 * MINUTE_MS));
 
     const releaseId = release!.split(" ")[0]!;
@@ -549,7 +731,10 @@ test("ZINN-585: a database from before claims, opened read-only, reads with clai
     mkdirSync(join(dir, "home"));
     mkdirSync(store);
     // A store chosen by a settings file is protected, so a source build opens its older database read-only.
-    writeFileSync(join(repository, "zinn.local.json"), JSON.stringify({ storage: { directory: "../store" } }));
+    writeFileSync(
+      join(repository, "zinn.local.json"),
+      JSON.stringify({ storage: { directory: "../store" } }),
+    );
     await runZinn(["project", "create", "APP"], store);
     await runZinn(["task", "create", "APP", "--title", "Kept"], store);
     const previousVersion = TASK_CLAIM_VERSION - 1;
@@ -557,13 +742,20 @@ test("ZINN-585: a database from before claims, opened read-only, reads with clai
       db.run("DROP TABLE task_claim");
       db.run(`PRAGMA user_version = ${previousVersion}`);
     });
-    const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: join(dir, "home"), ...SESSION_A };
+    const env: Record<string, string | undefined> = {
+      ...TEST_ENVIRONMENT,
+      HOME: join(dir, "home"),
+      ...SESSION_A,
+    };
     delete env.ZINN_DIR;
-    const run = (args: Array<string>) => runProcessAsync([process.execPath, CLI_PATH, ...args], { cwd: repository, env });
+    const run = (args: Array<string>) =>
+      runProcessAsync([process.execPath, CLI_PATH, ...args], { cwd: repository, env });
 
     const list = await run(["task", "list", "APP", "--json"]);
     expect(list.code).toBe(0);
-    expect(resultSchemas.TaskList.parse(JSON.parse(list.stdout)).map((entry) => entry.claim)).toEqual([null]);
+    expect(
+      resultSchemas.TaskList.parse(JSON.parse(list.stdout)).map((entry) => entry.claim),
+    ).toEqual([null]);
 
     const view = await run(["task", "view", "APP-1", "--json"]);
     expect(view.code).toBe(0);
@@ -571,8 +763,13 @@ test("ZINN-585: a database from before claims, opened read-only, reads with clai
 
     const refused = await run(["task", "claim", "APP-1", "--lease", "30m", "--json"]);
     expect(refused.code).toBe(1);
-    expect(parseFailure(refused.stderr)).toMatchObject({ code: "conflict", details: { reason: "older_database" } });
-    expect(withTestDb(store, (db) => db.query("PRAGMA user_version").get())).toEqual({ user_version: previousVersion });
+    expect(parseFailure(refused.stderr)).toMatchObject({
+      code: "conflict",
+      details: { reason: "older_database" },
+    });
+    expect(withTestDb(store, (db) => db.query("PRAGMA user_version").get())).toEqual({
+      user_version: previousVersion,
+    });
   });
 });
 
@@ -586,7 +783,9 @@ test("ZINN-585: task help lists the claim commands and each prints its usage", a
       expect(commandHelp.code).toBe(0);
       expect(commandHelp.stdout).toStartWith(`Usage: zinn task ${command} <task-key>`);
     }
-    expect((await runZinn(["task", "claim", "--help"], dir)).stdout).toContain("--lease <duration>");
+    expect((await runZinn(["task", "claim", "--help"], dir)).stdout).toContain(
+      "--lease <duration>",
+    );
   });
 });
 
@@ -609,12 +808,22 @@ test("ZINN-648: terminal task rows mark a live claim by whether the caller holds
     };
     /** The cells of the row that starts with the task key */
     const rowCells = (text: string, taskKey: string) =>
-      text.split("\n").find((line) => line.startsWith(`${taskKey} `))!.split(" | ");
+      text
+        .split("\n")
+        .find((line) => line.startsWith(`${taskKey} `))!
+        .split(" | ");
     const claimCell = (text: string, taskKey: string, holder: string) =>
       rowCells(text, taskKey).find((cell) => cell.includes(holder)) ?? null;
 
     expect((await runZinn(["label", "create", "ui"], dir)).code).toBe(0);
-    expect((await runZinn(["task", "edit", "APP-1", "--priority", "high", "--due", "2026-12-31T10:00:00Z"], dir)).code).toBe(0);
+    expect(
+      (
+        await runZinn(
+          ["task", "edit", "APP-1", "--priority", "high", "--due", "2026-12-31T10:00:00Z"],
+          dir,
+        )
+      ).code,
+    ).toBe(0);
     expect((await runZinn(["task", "label", "add", "APP-1", "ui"], dir)).code).toBe(0);
 
     const claimed = await inTerminal(["task", "claim", "APP-1", "--lease", "30m"], SESSION_A);
@@ -626,12 +835,20 @@ test("ZINN-648: terminal task rows mark a live claim by whether the caller holds
     const pipedList = await piped(["task", "list", "APP", "--all"], SESSION_A);
     // The row follows the published taskRow order, with a status cell under --all.
     const rowValues: Record<string, RegExp> = {
-      key: /^APP-1$/, status: /^Active$/, column: /^Backlog$/, priority: /^H$/, title: /^Refine the numbers$/,
-      due: /^Due /, claim: /worker/, labels: /^ui$/,
+      key: /^APP-1$/,
+      status: /^Active$/,
+      column: /^Backlog$/,
+      priority: /^H$/,
+      title: /^Refine the numbers$/,
+      due: /^Due /,
+      claim: /worker/,
+      labels: /^ui$/,
     };
     const appRow = rowCells(pipedList, "APP-1");
     expect(appRow).toHaveLength(views.taskRow.items.length);
-    views.taskRow.items.forEach(({ role }, index) => expect(appRow[index]).toMatch(rowValues[role]!));
+    views.taskRow.items.forEach(({ role }, index) =>
+      expect(appRow[index]).toMatch(rowValues[role]!),
+    );
     const pipedClaim = claimCell(pipedList, "APP-1", "worker")!;
     expect(marks.some((glyph) => pipedClaim.startsWith(glyph))).toBe(false);
 
@@ -645,10 +862,14 @@ test("ZINN-648: terminal task rows mark a live claim by whether the caller holds
     ];
     for (const [env, taskKey, holder, glyph] of callers) {
       const listed = await inTerminal(["task", "list", "APP", "--all"], env);
-      expect(claimCell(listed, taskKey, holder)).toBe(`${glyph} ${claimCell(pipedList, taskKey, holder)}`);
+      expect(claimCell(listed, taskKey, holder)).toBe(
+        `${glyph} ${claimCell(pipedList, taskKey, holder)}`,
+      );
       const viewed = await inTerminal(["task", "view", taskKey], env);
       const pipedView = await piped(["task", "view", taskKey], env);
-      expect(claimCell(viewed, taskKey, holder)).toBe(`${glyph} ${claimCell(pipedView, taskKey, holder)}`);
+      expect(claimCell(viewed, taskKey, holder)).toBe(
+        `${glyph} ${claimCell(pipedView, taskKey, holder)}`,
+      );
       const plainView = await inTerminal(["task", "view", taskKey, "--plain"], env);
       expect(claimCell(plainView, taskKey, holder)).toBe(claimCell(pipedView, taskKey, holder));
     }
@@ -656,9 +877,13 @@ test("ZINN-648: terminal task rows mark a live claim by whether the caller holds
     backdateClaim(dir, HOUR_MS);
     const expiredView = await inTerminal(["task", "view", "APP-1"], SESSION_A);
     const expiredClaim = claimCell(expiredView, "APP-1", "worker")!;
-    expect(expiredClaim).toBe(claimCell(await piped(["task", "view", "APP-1"], SESSION_A), "APP-1", "worker")!);
+    expect(expiredClaim).toBe(
+      claimCell(await piped(["task", "view", "APP-1"], SESSION_A), "APP-1", "worker")!,
+    );
     expect(marks.some((glyph) => expiredClaim.startsWith(glyph))).toBe(false);
-    expect(claimCell(await inTerminal(["task", "list", "APP"], SESSION_A), "APP-1", "worker")).toBeNull();
+    expect(
+      claimCell(await inTerminal(["task", "list", "APP"], SESSION_A), "APP-1", "worker"),
+    ).toBeNull();
 
     expect((await runZinn(["task", "archive", "APP-2"], dir, ada)).code).toBe(0);
     const archived = rowCells(await inTerminal(["task", "list", "APP", "--all"], ada), "APP-2");

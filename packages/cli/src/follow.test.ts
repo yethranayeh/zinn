@@ -67,8 +67,10 @@ async function runFollower(body: string) {
   return result;
 }
 
-test("a stalled output pauses polling and resumes in order after draining", async () => {
-  const result = await runFollower(`
+test(
+  "a stalled output pauses polling and resumes in order after draining",
+  async () => {
+    const result = await runFollower(`
     await delay(${STALL_OBSERVATION_MS});
     assert.equal(polls, 1);
     releaseWrite();
@@ -79,15 +81,19 @@ test("a stalled output pauses polling and resumes in order after draining", asyn
     assert.equal(output.listenerCount("drain"), 0);
     report(JSON.stringify({ polls, chunks }));
   `);
-  expect(result.code, result.stderr).toBe(0);
-  expect(result.signal).toBeNull();
-  expect(result.stderr).toBe("");
-  expect(JSON.parse(result.stdout)).toEqual({ polls: 2, chunks: [{ id: 1 }, { id: 2 }] });
-}, CASE_TIMEOUT_MS);
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.signal).toBeNull();
+    expect(result.stderr).toBe("");
+    expect(JSON.parse(result.stdout)).toEqual({ polls: 2, chunks: [{ id: 1 }, { id: 2 }] });
+  },
+  CASE_TIMEOUT_MS,
+);
 
 for (const code of ["EPIPE", "EIO"]) {
-  test(`${code} ends a follower waiting for output drain`, async () => {
-    const result = await runFollower(`
+  test(
+    `${code} ends a follower waiting for output drain`,
+    async () => {
+      const result = await runFollower(`
       const outcome = follower.then(() => ({ success: true }), (error) => ({ code: error.code }));
       output.destroy(Object.assign(new Error("output failure"), { code: ${JSON.stringify(code)} }));
       const ended = await outcome;
@@ -95,24 +101,30 @@ for (const code of ["EPIPE", "EIO"]) {
       assert.equal(output.listenerCount("drain"), 0);
       report(JSON.stringify({ polls, ended }));
     `);
-    expect(result.code, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(JSON.parse(result.stdout)).toEqual({
-      polls: 1,
-      ended: code === "EPIPE" ? { success: true } : { code },
-    });
-  }, CASE_TIMEOUT_MS);
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toEqual({
+        polls: 1,
+        ended: code === "EPIPE" ? { success: true } : { code },
+      });
+    },
+    CASE_TIMEOUT_MS,
+  );
 }
 
-test("SIGINT ends a follower while its output is stalled", async () => {
-  const result = await runFollower(`
+test(
+  "SIGINT ends a follower while its output is stalled",
+  async () => {
+    const result = await runFollower(`
     report(JSON.stringify({ polls }));
     process.kill(process.pid, "SIGINT");
     await follower;
     throw new Error("An interrupt must end the process");
   `);
-  expect(result.signal, result.stderr).toBe("SIGINT");
-  expect(result.code).toBeNull();
-  expect(result.stderr).toBe("");
-  expect(JSON.parse(result.stdout)).toEqual({ polls: 1 });
-}, CASE_TIMEOUT_MS);
+    expect(result.signal, result.stderr).toBe("SIGINT");
+    expect(result.code).toBeNull();
+    expect(result.stderr).toBe("");
+    expect(JSON.parse(result.stdout)).toEqual({ polls: 1 });
+  },
+  CASE_TIMEOUT_MS,
+);

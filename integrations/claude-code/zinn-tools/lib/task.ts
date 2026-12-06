@@ -31,7 +31,12 @@ type TaskView = {
 
 function isTaskView(value: unknown): value is TaskView {
   const row = value as Partial<TaskView> | null;
-  return typeof row === "object" && row !== null && typeof row.key === "string" && typeof row.title === "string";
+  return (
+    typeof row === "object" &&
+    row !== null &&
+    typeof row.key === "string" &&
+    typeof row.title === "string"
+  );
 }
 
 /** The task as the model reads it: key and title, one line of fields, then the first description paragraph. */
@@ -49,7 +54,8 @@ export function taskText(task: TaskView): string {
   if (task.status === "Archived") {
     fields.push("Archived.");
   }
-  const firstParagraph = typeof task.description === "string" ? task.description.split(/\n\s*\n/)[0]!.trim() : "";
+  const firstParagraph =
+    typeof task.description === "string" ? task.description.split(/\n\s*\n/)[0]!.trim() : "";
   const lines = [`${task.key}: ${task.title}`];
   if (fields.length > 0) {
     lines.push(fields.join(" "));
@@ -84,5 +90,8 @@ export function readLookup(r: { exitCode: number; stdout: string; stderr: string
     // not an envelope: the raw output below
   }
   const output = r.stderr.trim();
-  return { ok: false, text: `zinn task view exited ${r.exitCode}${output === "" ? "" : `: ${output}`}` };
+  return {
+    ok: false,
+    text: `zinn task view exited ${r.exitCode}${output === "" ? "" : `: ${output}`}`,
+  };
 }

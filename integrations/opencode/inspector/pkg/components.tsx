@@ -156,8 +156,7 @@ export function Row(props: {
   const createdBadge = () => !props.dense && props.row.created && mark() !== "+";
   const railColor = () => (done() ? theme().success : theme().borderSubtle);
   const metaMark = () => (props.row.created && mark() !== "+" ? "+" : "│");
-  const metaMarkColor = () =>
-    props.row.created && mark() !== "+" ? theme().info : railColor();
+  const metaMarkColor = () => (props.row.created && mark() !== "+" ? theme().info : railColor());
   const [hover, setHover] = createSignal(false);
   const onEnter = () => setHover(true);
   const onLeave = () => setHover(false);

@@ -5,11 +5,7 @@ import path from "node:path";
 
 import type { Runner } from "../quiet-session/runner.ts";
 import { isPlistDict, parsePlist, plistPath, type PlistDict, type PlistValue } from "./plist.ts";
-import {
-  PREFLIGHT_SAMPLES,
-  powermetricsArguments,
-  SAMPLE_INTERVAL_MS,
-} from "./powermetrics.ts";
+import { PREFLIGHT_SAMPLES, powermetricsArguments, SAMPLE_INTERVAL_MS } from "./powermetrics.ts";
 import { parsePowerLog } from "./samples.ts";
 
 /** Below this many free bytes the run stops. */
@@ -102,7 +98,9 @@ export async function runPreflight(options: PreflightOptions): Promise<Preflight
   options.write(
     `Load:   ${loadValues.map((value) => value.toFixed(LOAD_WARNING_DECIMALS)).join(" ")}`,
   );
-  options.write(`Disk:   ${Math.floor(freeBytes / BYTES_PER_KILOBYTE / KILOBYTES_PER_MEGABYTE)} MB free`);
+  options.write(
+    `Disk:   ${Math.floor(freeBytes / BYTES_PER_KILOBYTE / KILOBYTES_PER_MEGABYTE)} MB free`,
+  );
   options.write("Top CPU right now:");
   for (const line of busiest) {
     options.write(`  ${line}`);
@@ -159,7 +157,9 @@ export async function checkPowermetrics(
     powermetricsArguments(PREFLIGHT_SAMPLES, options.outputPath),
   );
   if (run.exitCode !== 0) {
-    throw new Error(`powermetrics preflight failed with exit code ${run.exitCode}:\n${run.stderr.trim()}`);
+    throw new Error(
+      `powermetrics preflight failed with exit code ${run.exitCode}:\n${run.stderr.trim()}`,
+    );
   }
   if (!existsSync(options.outputPath)) {
     throw new Error(`powermetrics wrote no ${options.outputPath}`);
@@ -245,10 +245,7 @@ export function inspectSample(
 }
 
 /** Key paths whose presence or type differs from the known-good sample. */
-export function describeDifferences(
-  record: PlistDict,
-  knownGood: PlistDict | undefined,
-): string[] {
+export function describeDifferences(record: PlistDict, knownGood: PlistDict | undefined): string[] {
   const problems = new Map(inspectSample(record).map((issue) => [issue.path, issue.problem]));
   const lines: string[] = [];
   for (const keyPath of REQUIRED_SAMPLE_PATHS) {
@@ -259,8 +256,7 @@ export function describeDifferences(
       continue;
     }
     const currentText = problem ?? describeValue(current);
-    const expectedText =
-      knownGood === undefined ? "no known-good sample" : describeValue(expected);
+    const expectedText = knownGood === undefined ? "no known-good sample" : describeValue(expected);
     lines.push(`${keyPath}: ${currentText} (known-good ${expectedText})`);
   }
   return lines;
@@ -307,7 +303,9 @@ export function newestKnownGood(
 async function capture(runner: Runner, argv: readonly string[]): Promise<string> {
   const result = await runner.capture(argv);
   if (result.exitCode !== 0) {
-    throw new Error(`${argv.join(" ")} failed with exit code ${result.exitCode}:\n${result.stderr.trim()}`);
+    throw new Error(
+      `${argv.join(" ")} failed with exit code ${result.exitCode}:\n${result.stderr.trim()}`,
+    );
   }
   return result.stdout.trim();
 }

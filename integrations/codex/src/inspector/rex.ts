@@ -10,14 +10,18 @@ const resumeTimeoutSeconds = 30;
 const stringArgument = z.object({ type: z.literal("string") });
 const resumeActionSchema = z.object({
   name: z.literal(resumeAction),
-  args: z.object({ properties: z.object({
-    task: stringArgument,
-    session: stringArgument,
-    dir: stringArgument,
-  }) }),
+  args: z.object({
+    properties: z.object({
+      task: stringArgument,
+      session: stringArgument,
+      dir: stringArgument,
+    }),
+  }),
 });
 const actionsSchema = z.object({ actions: z.array(z.unknown()) });
-const sessionsSchema = z.object({ sessions: z.array(z.object({ session_id: z.string(), label: z.string() })) });
+const sessionsSchema = z.object({
+  sessions: z.array(z.object({ session_id: z.string(), label: z.string() })),
+});
 const resultSchema = z.object({ resumed: z.boolean(), reason: z.string().optional() });
 
 export type RexSession = { id: string; label: string };
@@ -27,7 +31,13 @@ type RunRex = (argv: string[], timeout: number, signal?: AbortSignal) => Promise
 
 const runRex: RunRex = async (argv, timeout, signal) => {
   const { stdout } = await execute("rex", argv, {
-    env: { ...process.env, REX_SERVER: undefined, REX_SESSION: undefined, REX_BLOCK: undefined, REX_CLIENT: undefined },
+    env: {
+      ...process.env,
+      REX_SERVER: undefined,
+      REX_SESSION: undefined,
+      REX_BLOCK: undefined,
+      REX_CLIENT: undefined,
+    },
     timeout: (timeout + 1) * 1000,
     killSignal: "SIGKILL",
     windowsHide: true,
@@ -36,14 +46,21 @@ const runRex: RunRex = async (argv, timeout, signal) => {
   return JSON.parse(stdout);
 };
 
-export async function readRexSessions(signal?: AbortSignal, run: RunRex = runRex): Promise<RexSession[]> {
+export async function readRexSessions(
+  signal?: AbortSignal,
+  run: RunRex = runRex,
+): Promise<RexSession[]> {
   const options = ["--autostart=false", `--timeout=${discoveryTimeoutSeconds}s`];
   try {
-    const { actions } = actionsSchema.parse(await run([...options, "actions", "--json"], discoveryTimeoutSeconds, signal));
+    const { actions } = actionsSchema.parse(
+      await run([...options, "actions", "--json"], discoveryTimeoutSeconds, signal),
+    );
     if (!actions.some((action) => resumeActionSchema.safeParse(action).success)) {
       return [];
     }
-    const { sessions } = sessionsSchema.parse(await run([...options, "session", "ls", "--json"], discoveryTimeoutSeconds, signal));
+    const { sessions } = sessionsSchema.parse(
+      await run([...options, "session", "ls", "--json"], discoveryTimeoutSeconds, signal),
+    );
     return sessions.map(({ session_id, label }) => ({ id: session_id, label }));
   } catch {
     return [];
@@ -59,19 +76,29 @@ export async function resumeInRex(
   run: RunRex = runRex,
 ): Promise<RexResumeResult> {
   const argv = [
-    "--autostart=false", `--timeout=${resumeTimeoutSeconds}s`,
-    "do", `--session=${rexSession}`, resumeAction,
-    `task=${key}`, `session=${holderSession}`, `dir=${store}`, "--json",
+    "--autostart=false",
+    `--timeout=${resumeTimeoutSeconds}s`,
+    "do",
+    `--session=${rexSession}`,
+    resumeAction,
+    `task=${key}`,
+    `session=${holderSession}`,
+    `dir=${store}`,
+    "--json",
   ];
   try {
     const result = resultSchema.parse(await run(argv, resumeTimeoutSeconds, signal));
     if (result.resumed) {
       return { opened: true, message: "Session opened in Rex." };
     }
-    const message = result.reason === "unknown_session" ? "The holder’s session is missing from this task’s activity."
-      : result.reason === "session_not_found" ? "The OpenCode session was not found."
-      : result.reason === "invalid_dir" ? "Rex refused the database path."
-      : "Rex could not open the session.";
+    const message =
+      result.reason === "unknown_session"
+        ? "The holder’s session is missing from this task’s activity."
+        : result.reason === "session_not_found"
+          ? "The OpenCode session was not found."
+          : result.reason === "invalid_dir"
+            ? "Rex refused the database path."
+            : "Rex could not open the session.";
     return { opened: false, message };
   } catch {
     return { opened: false, message: "Rex did not confirm that the session opened." };

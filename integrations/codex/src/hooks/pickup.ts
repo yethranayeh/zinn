@@ -1,4 +1,7 @@
-import type { PresentedInfo, PresentedTaskDetailHistory } from "../../../../packages/cli/src/result-schemas.js";
+import type {
+  PresentedInfo,
+  PresentedTaskDetailHistory,
+} from "../../../../packages/cli/src/result-schemas.js";
 import type { SettingsOptions } from "../settings";
 import type { HookPayload } from "./types";
 
@@ -13,22 +16,39 @@ import { sessionDirectory } from "../shared/feed";
 import { argvKeys } from "../shared/keys";
 import { simpleWords } from "./identity";
 
-type Outcome = { key: string; id?: string; updatedAt?: number; commentKey?: string; commentId?: string };
+type Outcome = {
+  key: string;
+  id?: string;
+  updatedAt?: number;
+  commentKey?: string;
+  commentId?: string;
+};
 type Action = "move" | "edit" | "comment_create";
 
-const PICKUP_BOUNDARIES = new Set(["create", "move", "archive", "unarchive", "claim", "claim_take", "claim_release"]);
+const PICKUP_BOUNDARIES = new Set([
+  "create",
+  "move",
+  "archive",
+  "unarchive",
+  "claim",
+  "claim_take",
+  "claim_release",
+]);
 const unchangedRow = /^(\S+) was (?:unchanged|already in the .+ column)$/;
 
 function completedOutcomes(response: string, action: Action, requestedKeys: string[]): Outcome[] {
   // Codex's Bash response combines stdout and stderr, including Zinn's unchanged notices.
   const unchanged = new Map<string, number>();
-  const lines = stripVTControlCharacters(response).trim().split(/\r?\n/).filter((line) => {
-    const key = unchangedRow.exec(line)?.[1];
-    if (key !== undefined) {
-      unchanged.set(key, (unchanged.get(key) ?? 0) + 1);
-    }
-    return key === undefined;
-  });
+  const lines = stripVTControlCharacters(response)
+    .trim()
+    .split(/\r?\n/)
+    .filter((line) => {
+      const key = unchangedRow.exec(line)?.[1];
+      if (key !== undefined) {
+        unchanged.set(key, (unchanged.get(key) ?? 0) + 1);
+      }
+      return key === undefined;
+    });
 
   const outcomes: Outcome[] = [];
   if (/^[\[{]/.test(lines[0] ?? "")) {
@@ -39,11 +59,19 @@ function completedOutcomes(response: string, action: Action, requestedKeys: stri
       }
       if (action === "comment_create") {
         if (typeof entry.task_id === "string" && typeof entry.created_at === "number") {
-          outcomes.push({ key: entry.key.split("#")[0], id: entry.task_id, commentKey: entry.key, commentId: entry.id });
+          outcomes.push({
+            key: entry.key.split("#")[0],
+            id: entry.task_id,
+            commentKey: entry.key,
+            commentId: entry.id,
+          });
         }
       } else if (
-        entry.changed === true && entry.column_category === "in_progress" &&
-        entry.status === "Active" && entry.claim?.state !== "live" && typeof entry.updated_at === "number"
+        entry.changed === true &&
+        entry.column_category === "in_progress" &&
+        entry.status === "Active" &&
+        entry.claim?.state !== "live" &&
+        typeof entry.updated_at === "number"
       ) {
         outcomes.push({ key: entry.key, id: entry.id, updatedAt: entry.updated_at });
       }
@@ -81,9 +109,16 @@ export async function remindPickup(
 ) {
   const { hook_event_name: event, session_id: session, tool_use_id: toolUseId, cwd } = payload;
   const command = payload.tool_input?.command;
-  if (payload.tool_name !== "Bash" || !session || !toolUseId || !cwd || !isAbsolute(cwd) ||
-    typeof command !== "string" || simpleWords(command) === null ||
-    (event !== "PreToolUse" && event !== "PostToolUse")) {
+  if (
+    payload.tool_name !== "Bash" ||
+    !session ||
+    !toolUseId ||
+    !cwd ||
+    !isAbsolute(cwd) ||
+    typeof command !== "string" ||
+    simpleWords(command) === null ||
+    (event !== "PreToolUse" && event !== "PostToolUse")
+  ) {
     return null;
   }
 
@@ -93,9 +128,10 @@ export async function remindPickup(
     return null;
   }
 
-  const action = verb === "comment" && (subcommand === "create" || subcommand === "new")
-    ? "comment_create"
-    : verb;
+  const action =
+    verb === "comment" && (subcommand === "create" || subcommand === "new")
+      ? "comment_create"
+      : verb;
   if (action !== "move" && action !== "edit" && action !== "comment_create") {
     return null;
   }
@@ -128,51 +164,77 @@ export async function remindPickup(
   const reader = createCliReader(selected, scope);
   const keys = new Set<string>();
   try {
-    const info = selection.info ?? await reader.run<PresentedInfo>(["info"], signal);
-    if (!info.ok || info.value.database?.state !== "current" || info.value.database.error !== null) {
+    const info = selection.info ?? (await reader.run<PresentedInfo>(["info"], signal));
+    if (
+      !info.ok ||
+      info.value.database?.state !== "current" ||
+      info.value.database.error !== null
+    ) {
       return null;
     }
 
-    await Promise.all(outcomes.map(async (outcome) => {
-      const result = await reader.run<PresentedTaskDetailHistory>(["task", "view", outcome.key, "--history"], signal);
-      if (!result.ok || signal.aborted) {
-        return;
-      }
-
-      const task = result.value;
-      if (task.status !== "Active" || task.column_category !== "in_progress" ||
-        task.claim?.state === "live" || (outcome.id !== undefined && task.id !== outcome.id)) {
-        return;
-      }
-
-      const completionIndex = task.activity.findIndex((entry) => {
-        const comment = entry.changes?.comment as { key?: string; id?: string } | undefined;
-        return entry.action === action && entry.actor_kind === "agent" &&
-          (entry.actor_session_id ?? entry.actor_thread_id) === session &&
-          entry.created_at >= startedAt && entry.created_at <= finishedAt &&
-          (outcome.updatedAt === undefined || entry.created_at === outcome.updatedAt) &&
-          (outcome.commentKey === undefined || comment?.key === outcome.commentKey) &&
-          (outcome.commentId === undefined || comment?.id === outcome.commentId);
-      });
-      const boundaryIndex = task.activity.findIndex((entry) => PICKUP_BOUNDARIES.has(entry.action));
-      const completion = task.activity[completionIndex];
-      const boundary = task.activity[boundaryIndex];
-      if (completion === undefined || boundary === undefined || completionIndex > boundaryIndex ||
-        (task.claim !== null && completion.created_at < task.claim.expires_at)) {
-        return;
-      }
-
-      const marker = sessionDirectory(directory, JSON.stringify([selected.store, task.id, boundary.id]));
-      try {
-        writeFileSync(marker, "", { flag: "wx", mode: 0o600 });
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+    await Promise.all(
+      outcomes.map(async (outcome) => {
+        const result = await reader.run<PresentedTaskDetailHistory>(
+          ["task", "view", outcome.key, "--history"],
+          signal,
+        );
+        if (!result.ok || signal.aborted) {
           return;
         }
-        throw error;
-      }
-      keys.add(outcome.key);
-    }));
+
+        const task = result.value;
+        if (
+          task.status !== "Active" ||
+          task.column_category !== "in_progress" ||
+          task.claim?.state === "live" ||
+          (outcome.id !== undefined && task.id !== outcome.id)
+        ) {
+          return;
+        }
+
+        const completionIndex = task.activity.findIndex((entry) => {
+          const comment = entry.changes?.comment as { key?: string; id?: string } | undefined;
+          return (
+            entry.action === action &&
+            entry.actor_kind === "agent" &&
+            (entry.actor_session_id ?? entry.actor_thread_id) === session &&
+            entry.created_at >= startedAt &&
+            entry.created_at <= finishedAt &&
+            (outcome.updatedAt === undefined || entry.created_at === outcome.updatedAt) &&
+            (outcome.commentKey === undefined || comment?.key === outcome.commentKey) &&
+            (outcome.commentId === undefined || comment?.id === outcome.commentId)
+          );
+        });
+        const boundaryIndex = task.activity.findIndex((entry) =>
+          PICKUP_BOUNDARIES.has(entry.action),
+        );
+        const completion = task.activity[completionIndex];
+        const boundary = task.activity[boundaryIndex];
+        if (
+          completion === undefined ||
+          boundary === undefined ||
+          completionIndex > boundaryIndex ||
+          (task.claim !== null && completion.created_at < task.claim.expires_at)
+        ) {
+          return;
+        }
+
+        const marker = sessionDirectory(
+          directory,
+          JSON.stringify([selected.store, task.id, boundary.id]),
+        );
+        try {
+          writeFileSync(marker, "", { flag: "wx", mode: 0o600 });
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+            return;
+          }
+          throw error;
+        }
+        keys.add(outcome.key);
+      }),
+    );
   } finally {
     await reader.close();
   }

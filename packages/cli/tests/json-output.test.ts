@@ -21,9 +21,17 @@ test("--json emits machine-readable output on read commands", async () => {
 test("--json prints the created entity on write commands, wherever the flag is placed", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     const project = await runZinn(["project", "create", "--json", "WEB", "--name", "Web"], testDir);
-    expect(JSON.parse(project.stdout)).toEqual({ id: expect.any(String), key: "WEB", name: "Web", description: null });
+    expect(JSON.parse(project.stdout)).toEqual({
+      id: expect.any(String),
+      key: "WEB",
+      name: "Web",
+      description: null,
+    });
 
-    const created = await runZinn(["task", "create", "WEB", "--title", "Ship it", "--json"], testDir);
+    const created = await runZinn(
+      ["task", "create", "WEB", "--title", "Ship it", "--json"],
+      testDir,
+    );
 
     expect(created.code).toBe(0);
     expect(JSON.parse(created.stdout)).toEqual({
@@ -54,7 +62,10 @@ test("--json combines a task and its relations into one document on task view", 
     await runZinn(["project", "create", "WEB"], testDir);
     await runZinn(["task", "create", "WEB", "--title", "API"], testDir);
     await runZinn(["task", "create", "WEB", "--title", "UI"], testDir);
-    await runZinn(["task", "relation", "create", "WEB-2", "WEB-1", "--type", "dependency"], testDir);
+    await runZinn(
+      ["task", "relation", "create", "WEB-2", "WEB-1", "--type", "dependency"],
+      testDir,
+    );
 
     const viewed = JSON.parse((await runZinn(["task", "view", "WEB-2", "--json"], testDir)).stdout);
 
@@ -64,7 +75,18 @@ test("--json combines a task and its relations into one document on task view", 
         id: expect.any(String),
         type: "dependency",
         direction: "outgoing",
-        task: { id: expect.any(String), project_id: expect.any(String), column_id: expect.any(String), key: "WEB-1", column: "Backlog", is_first: true, is_last: false, column_category: "backlog", title: "API", status: "Active" },
+        task: {
+          id: expect.any(String),
+          project_id: expect.any(String),
+          column_id: expect.any(String),
+          key: "WEB-1",
+          column: "Backlog",
+          is_first: true,
+          is_last: false,
+          column_category: "backlog",
+          title: "API",
+          status: "Active",
+        },
       },
     ]);
   });

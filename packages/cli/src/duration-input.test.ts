@@ -21,8 +21,29 @@ test("duration inputs turn whole minutes and hours into milliseconds", () => {
 
 test("duration inputs reject other units, fractions, signs, spaces and bare numbers", () => {
   for (const value of [
-    "", "m", "h", "30", "60000", "30s", "1d", "2H", "30M", "1h30m", "1.5h", "0.5m", ".5h",
-    "+30m", "-30m", "30 m", " 30m", "30m ", "30m\n", "1e3m", "0x10m", "Infinitym", "thirty m",
+    "",
+    "m",
+    "h",
+    "30",
+    "60000",
+    "30s",
+    "1d",
+    "2H",
+    "30M",
+    "1h30m",
+    "1.5h",
+    "0.5m",
+    ".5h",
+    "+30m",
+    "-30m",
+    "30 m",
+    " 30m",
+    "30m ",
+    "30m\n",
+    "1e3m",
+    "0x10m",
+    "Infinitym",
+    "thirty m",
   ]) {
     expect(durationInputSchema.safeParse(value).success, value).toBe(false);
   }

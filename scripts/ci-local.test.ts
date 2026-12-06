@@ -6,7 +6,9 @@ import { readJobs, selectJobs } from "./ci-local.ts";
 const repositoryDirectory = join(import.meta.dir, "..");
 
 test("every CI job runs at least one package script, and each script exists", async () => {
-  const jobs = readJobs(await Bun.file(join(repositoryDirectory, ".github/workflows/test.yml")).text());
+  const jobs = readJobs(
+    await Bun.file(join(repositoryDirectory, ".github/workflows/test.yml")).text(),
+  );
   const { scripts } = (await Bun.file(join(repositoryDirectory, "package.json")).json()) as {
     scripts: Record<string, string>;
   };
@@ -59,8 +61,14 @@ test.each([
   { files: ["docs/src/pages/index.astro"], jobs: [] },
   { files: ["integrations/codex/src/panel.ts"], jobs: ["test", "release", "codex"] },
   { files: ["integrations/firefox/build.ts", "docs/README.md"], jobs: ["test", "release"] },
-  { files: ["integrations/rex/zinn.lua", "integrations/opencode/inspector/pkg/data.ts"], jobs: ["test", "release", "opencode", "rex"] },
-  { files: ["docs/README.md", "packages/core/src/db.ts"], jobs: ["test", "release", "stress", "opencode", "rex", "codex"] },
+  {
+    files: ["integrations/rex/zinn.lua", "integrations/opencode/inspector/pkg/data.ts"],
+    jobs: ["test", "release", "opencode", "rex"],
+  },
+  {
+    files: ["docs/README.md", "packages/core/src/db.ts"],
+    jobs: ["test", "release", "stress", "opencode", "rex", "codex"],
+  },
   { files: ["scripts/test.ts"], jobs: ["test", "release", "stress", "opencode", "rex", "codex"] },
 ])("changed files $files select the jobs $jobs", ({ files, jobs }) => {
   const jobNames = ["test", "release", "stress", "opencode", "rex", "codex"];
@@ -71,5 +79,7 @@ test.each([
 test("every change selects the lint job", () => {
   expect(selectJobs([], ["lint", "test"])).toEqual([]);
   expect(selectJobs(["docs/src/pages/index.astro"], ["lint", "test"])).toEqual(["lint"]);
-  expect(selectJobs(["integrations/firefox/build.ts"], ["lint", "test", "release", "codex"])).toEqual(["lint", "test", "release"]);
+  expect(
+    selectJobs(["integrations/firefox/build.ts"], ["lint", "test", "release", "codex"]),
+  ).toEqual(["lint", "test", "release"]);
 });

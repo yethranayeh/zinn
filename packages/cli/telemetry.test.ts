@@ -17,7 +17,15 @@ import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import packageJson from "./package.json" with { type: "json" };
 import { parsedRoutes } from "./src/routes/routes";
 import { isUnrecordedOnSuccess } from "./src/telemetry";
-import { CLI_PATH, readTelemetryRecords as readRecords, runProcessAsync, runZinn, stubNpx, telemetryFolder, withIsolatedZinnDir } from "./test-helpers";
+import {
+  CLI_PATH,
+  readTelemetryRecords as readRecords,
+  runProcessAsync,
+  runZinn,
+  stubNpx,
+  telemetryFolder,
+  withIsolatedZinnDir,
+} from "./test-helpers";
 
 type Run = { code: number | null; stdout: string; stderr: string };
 
@@ -62,10 +70,16 @@ describe("telemetry record", () => {
       for (const name of ["--description", "--body"]) {
         for (const valueForm of ["next", "joined"]) {
           const option = valueForm === "next" ? [name, SECRET_TITLE] : [`${name}=${SECRET_TITLE}`];
-          const result = await runZinn(["task", "create", "APP", "--title", "Example", ...option], store);
+          const result = await runZinn(
+            ["task", "create", "APP", "--title", "Example", ...option],
+            store,
+          );
           expect(result.code).toBe(0);
           const record = lastRecord(store);
-          expect(record.options).toEqual([{ name: "--title", valueForm: "next" }, { name, valueForm }]);
+          expect(record.options).toEqual([
+            { name: "--title", valueForm: "next" },
+            { name, valueForm },
+          ]);
           expect(record.positionals).toBe(1);
           expect(JSON.stringify(record)).not.toContain(SECRET_TITLE);
         }
@@ -100,7 +114,10 @@ describe("telemetry record", () => {
       expect(created.error).toBeUndefined();
       expect(created).not.toHaveProperty("upgrade");
 
-      await runZinn(["task", "create", "APP", "--title", "Kept", "--priority=high", "--json"], store);
+      await runZinn(
+        ["task", "create", "APP", "--title", "Kept", "--priority=high", "--json"],
+        store,
+      );
       expect(lastRecord(store)).toMatchObject({
         command: { route: "task create", help: false },
         options: [
@@ -121,7 +138,11 @@ describe("telemetry record", () => {
       await createProject(store);
       await runZinn(["project", "ls"], store);
 
-      expect(lastRecord(store).command).toEqual({ route: "project list", alias: "project ls", help: false });
+      expect(lastRecord(store).command).toEqual({
+        route: "project list",
+        alias: "project ls",
+        help: false,
+      });
     });
   });
 
@@ -191,7 +212,10 @@ describe("telemetry record", () => {
         await runZinn(["task", "create", "APP", "--title", flag], store);
 
         const record = lastRecord(store);
-        expect(record.options, flag).toEqual([{ name: "--title" }, { name: flag, valueForm: "none" }]);
+        expect(record.options, flag).toEqual([
+          { name: "--title" },
+          { name: flag, valueForm: "none" },
+        ]);
         expect(record.command.help, flag).toBe(help);
         expect(record.error?.code, flag).toBe(code);
       }
@@ -201,7 +225,9 @@ describe("telemetry record", () => {
   test("a router flag between a string option and its value leaves that value in place", async () => {
     await withIsolatedZinnDir(async (store) => {
       await createProject(store);
-      expect((await runZinn(["task", "create", "APP", "--title", "--json", "Kept"], store)).code).toBe(0);
+      expect(
+        (await runZinn(["task", "create", "APP", "--title", "--json", "Kept"], store)).code,
+      ).toBe(0);
 
       expect(lastRecord(store).options).toEqual([
         { name: "--title", valueForm: "next" },
@@ -241,7 +267,11 @@ describe("telemetry record", () => {
     await withIsolatedZinnDir(async (store) => {
       await runZinn(["task", "frobnicate", "more"], store);
       const nested = lastRecord(store);
-      expect(nested.command).toEqual({ namespace: "task", unmatchedWord: "frobnicate", help: false });
+      expect(nested.command).toEqual({
+        namespace: "task",
+        unmatchedWord: "frobnicate",
+        help: false,
+      });
       expect(nested.positionals).toBeUndefined();
       expect(nested.error).toEqual({
         code: "invalid_input",
@@ -251,7 +281,11 @@ describe("telemetry record", () => {
       });
 
       await runZinn(["frobnicate"], store);
-      expect(lastRecord(store).command).toEqual({ namespace: "", unmatchedWord: "frobnicate", help: false });
+      expect(lastRecord(store).command).toEqual({
+        namespace: "",
+        unmatchedWord: "frobnicate",
+        help: false,
+      });
     });
   });
 
@@ -266,7 +300,11 @@ describe("telemetry record", () => {
   test("bare zinn, root help and namespace help are recorded with what was written", async () => {
     await withIsolatedZinnDir(async (store) => {
       await runZinn([], store);
-      expect(lastRecord(store)).toMatchObject({ exitCode: 0, command: { namespace: "", help: false }, options: [] });
+      expect(lastRecord(store)).toMatchObject({
+        exitCode: 0,
+        command: { namespace: "", help: false },
+        options: [],
+      });
       expect(lastRecord(store).positionals).toBeUndefined();
 
       await runZinn(["--help"], store);
@@ -278,7 +316,10 @@ describe("telemetry record", () => {
       await runZinn(["task", "-h", "--json"], store);
       expect(lastRecord(store)).toMatchObject({
         command: { namespace: "task", help: true },
-        options: [{ name: "-h", valueForm: "none" }, { name: "--json", valueForm: "none" }],
+        options: [
+          { name: "-h", valueForm: "none" },
+          { name: "--json", valueForm: "none" },
+        ],
       });
     });
   });
@@ -365,10 +406,16 @@ describe("runs that write no record", () => {
         const before = readRecords(store).length;
         const failed = await runZinn([...words, "extra"], store);
         expect(failed.code, route).toBe(1);
-        expect(expectOneMore(store, before)).toMatchObject({ exitCode: 1, command: { route, help: false } });
+        expect(expectOneMore(store, before)).toMatchObject({
+          exitCode: 1,
+          command: { route, help: false },
+        });
 
         expect((await runZinn([...words, "--help"], store)).code, route).toBe(0);
-        expect(expectOneMore(store, before + 1)).toMatchObject({ exitCode: 0, command: { route, help: true } });
+        expect(expectOneMore(store, before + 1)).toMatchObject({
+          exitCode: 0,
+          command: { route, help: true },
+        });
       }
     });
   });
@@ -378,7 +425,10 @@ describe("runs that write no record", () => {
       const stub = stubNpx(store);
       expect((await runZinn(["skill", "uninstall"], store, stub.env)).code).toBe(0);
       expect(readRecords(store)).toHaveLength(1);
-      expect(lastRecord(store)).toMatchObject({ exitCode: 0, command: { route: "skill uninstall", help: false } });
+      expect(lastRecord(store)).toMatchObject({
+        exitCode: 0,
+        command: { route: "skill uninstall", help: false },
+      });
     });
   });
 
@@ -387,7 +437,10 @@ describe("runs that write no record", () => {
       const stub = stubNpx(store);
       expect((await runZinn(["skill", "install"], store, stub.env)).code).toBe(0);
       expect(readRecords(store)).toHaveLength(1);
-      expect(lastRecord(store)).toMatchObject({ exitCode: 0, command: { route: "skill install", help: false } });
+      expect(lastRecord(store)).toMatchObject({
+        exitCode: 0,
+        command: { route: "skill install", help: false },
+      });
 
       for (const route of [["doctor"], ["whoami"]]) {
         expect((await runZinn(route, store)).code, route.join(" ")).toBe(0);
@@ -409,7 +462,11 @@ describe("runs that write no record", () => {
   test("a sole version flag is the only version path that skips the router", async () => {
     await withIsolatedZinnDir(async (store) => {
       expect((await runZinn(["--version", "extra"], store)).code).toBe(1);
-      expect(lastRecord(store).command).toEqual({ namespace: "", unmatchedWord: undefined, help: false });
+      expect(lastRecord(store).command).toEqual({
+        namespace: "",
+        unmatchedWord: undefined,
+        help: false,
+      });
       expect(lastRecord(store).options).toEqual([{ name: "--version" }]);
     });
   });
@@ -444,7 +501,13 @@ describe("runs that write no record", () => {
 });
 
 describe("telemetry failures", () => {
-  for (const args of [["project", "list"], ["label", "list", "--json"], ["task", "view", "APP-99", "--json"], ["frobnicate"], ["--help"]]) {
+  for (const args of [
+    ["project", "list"],
+    ["label", "list", "--json"],
+    ["task", "view", "APP-99", "--json"],
+    ["frobnicate"],
+    ["--help"],
+  ]) {
     test(`an unwritable telemetry path leaves zinn ${args.join(" ")} unchanged and ZINN_DEBUG names it`, async () => {
       await withIsolatedZinnDir(async (store) => {
         await withIsolatedZinnDir(async (control) => {
@@ -464,9 +527,13 @@ describe("telemetry failures", () => {
           expect(debugged.stdout).toBe(expected.stdout);
           const isJsonFailure = args.includes("--json") && expected.code === 1;
           if (isJsonFailure) {
-            expect(JSON.parse(debugged.stderr).error.diagnostics.join("\n")).toContain("::telemetry");
+            expect(JSON.parse(debugged.stderr).error.diagnostics.join("\n")).toContain(
+              "::telemetry",
+            );
           } else {
-            const lines = debugged.stderr.split("\n").filter((line) => line.startsWith("::telemetry"));
+            const lines = debugged.stderr
+              .split("\n")
+              .filter((line) => line.startsWith("::telemetry"));
             expect(lines).toHaveLength(1);
             expect(lines[0]).toContain(folder);
           }
@@ -485,7 +552,9 @@ describe("telemetry failures", () => {
       expect(existsSync(telemetryFolder(store))).toBe(false);
 
       const debugged = await runZinn(["project", "list"], store, { ZINN_DEBUG: "1" });
-      expect(debugged.stderr.split("\n").filter((line) => line.startsWith("::telemetry"))).toHaveLength(1);
+      expect(
+        debugged.stderr.split("\n").filter((line) => line.startsWith("::telemetry")),
+      ).toHaveLength(1);
     });
   });
 
@@ -493,7 +562,10 @@ describe("telemetry failures", () => {
     await withIsolatedZinnDir(async (root) => {
       const missing = join(root, "missing");
       const env = { ...TEST_ENVIRONMENT, ZINN_DIR: missing };
-      const result = await runProcessAsync([process.execPath, CLI_PATH, "project", "list"], { env, cwd: root });
+      const result = await runProcessAsync([process.execPath, CLI_PATH, "project", "list"], {
+        env,
+        cwd: root,
+      });
 
       expect(result.code).toBe(1);
       expect(existsSync(missing)).toBe(false);
@@ -526,7 +598,11 @@ function listTelemetry(store: string) {
 /** The records in one file. For a store whose other files are sparse, which hold no records */
 function readFileRecords(store: string, name: string): Array<any> {
   const text = readFileSync(join(telemetryFolder(store), name), "utf8");
-  return text.replaceAll("\0", "").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  return text
+    .replaceAll("\0", "")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
 }
 
 function telemetryLines(run: Run) {
@@ -689,7 +765,12 @@ describe("telemetry retention", () => {
     await withIsolatedZinnDir(async (store) => {
       setTelemetry(store, { maxMegabytes: 1 });
       const folder = telemetryFolder(store);
-      const others = ["notes.txt", "2000-01-01.jsonl", "2000-01-01-0001.jsonl.bak", "2000-1-1-0001.jsonl"];
+      const others = [
+        "notes.txt",
+        "2000-01-01.jsonl",
+        "2000-01-01-0001.jsonl.bak",
+        "2000-1-1-0001.jsonl",
+      ];
       for (const name of others) {
         prepareRecordFile(store, name, 2 * BYTES_PER_MEGABYTE);
       }
@@ -699,14 +780,20 @@ describe("telemetry retention", () => {
 
       await runZinn(["--help"], store);
 
-      expect(listTelemetry(store)).toEqual([...others, namedFolder, recent, recordFileName(0)].sort());
+      expect(listTelemetry(store)).toEqual(
+        [...others, namedFolder, recent, recordFileName(0)].sort(),
+      );
     });
   });
 
   test("runs that write no record delete nothing", async () => {
     const cases: Array<{ args: Array<string>; env?: Record<string, string>; settings: object }> = [
       { args: ["--help"], settings: { telemetry: { mode: "off", maxMegabytes: 1 } } },
-      { args: ["--help"], env: { DO_NOT_TRACK: "1" }, settings: { telemetry: { maxMegabytes: 1 } } },
+      {
+        args: ["--help"],
+        env: { DO_NOT_TRACK: "1" },
+        settings: { telemetry: { maxMegabytes: 1 } },
+      },
       { args: ["--version"], settings: { telemetry: { maxMegabytes: 1 } } },
       { args: ["whoami"], settings: { telemetry: { maxMegabytes: 1 } } },
     ];
@@ -733,11 +820,17 @@ describe("telemetry retention", () => {
       mkdirSync(store, { recursive: true });
       mkdirSync(codebase);
       const expired = prepareRecordFile(store, recordFileName(200));
-      writeFileSync(join(codebase, "zinn.local.json"), JSON.stringify({ telemetry: { maxAgeDays: 7 } }));
+      writeFileSync(
+        join(codebase, "zinn.local.json"),
+        JSON.stringify({ telemetry: { maxAgeDays: 7 } }),
+      );
       const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: home };
       delete env.ZINN_DIR;
 
-      const result = await runProcessAsync([process.execPath, CLI_PATH, "task", "list"], { env, cwd: codebase });
+      const result = await runProcessAsync([process.execPath, CLI_PATH, "task", "list"], {
+        env,
+        cwd: codebase,
+      });
 
       expect(result.code).not.toBe(0);
       expect(result.stderr).toContain(join(codebase, "zinn.local.json"));
@@ -745,57 +838,63 @@ describe("telemetry retention", () => {
     });
   });
 
-  test.skipIf(!doFolderModesBind)("a cleanup that cannot list keeps the result and the record, and says so", async () => {
-    const args = ["frobnicate"];
+  test.skipIf(!doFolderModesBind)(
+    "a cleanup that cannot list keeps the result and the record, and says so",
+    async () => {
+      const args = ["frobnicate"];
 
-    await withIsolatedZinnDir(async (control) => {
-      const expected = await runZinn(args, control);
+      await withIsolatedZinnDir(async (control) => {
+        const expected = await runZinn(args, control);
 
-      await withIsolatedZinnDir(async (store) => {
-        prepareRecordFile(store, recordFileName(200));
-        expectSameResult(await runWithFolderMode(store, 0o300, args), expected);
+        await withIsolatedZinnDir(async (store) => {
+          prepareRecordFile(store, recordFileName(200));
+          expectSameResult(await runWithFolderMode(store, 0o300, args), expected);
+        });
+
+        await withIsolatedZinnDir(async (store) => {
+          const expired = prepareRecordFile(store, recordFileName(200));
+          const debugged = await runWithFolderMode(store, 0o300, args, { ZINN_DEBUG: "1" });
+
+          expect(debugged.code).toBe(expected.code);
+          expect(debugged.stdout).toBe(expected.stdout);
+          const lines = telemetryLines(debugged);
+          expect(lines).toHaveLength(1);
+          expect(lines[0]).toContain(telemetryFolder(store));
+          expect(lines[0]).not.toContain(recordFileName(0));
+          expect(listTelemetry(store)).toEqual([expired, recordFileName(0)].sort());
+          expect(readRecords(store)).toHaveLength(1);
+        });
       });
+    },
+  );
 
-      await withIsolatedZinnDir(async (store) => {
-        const expired = prepareRecordFile(store, recordFileName(200));
-        const debugged = await runWithFolderMode(store, 0o300, args, { ZINN_DEBUG: "1" });
+  test.skipIf(!doFolderModesBind)(
+    "a cleanup that cannot delete in a folder that refuses the append names the append failure",
+    async () => {
+      const args = ["frobnicate"];
 
-        expect(debugged.code).toBe(expected.code);
-        expect(debugged.stdout).toBe(expected.stdout);
-        const lines = telemetryLines(debugged);
-        expect(lines).toHaveLength(1);
-        expect(lines[0]).toContain(telemetryFolder(store));
-        expect(lines[0]).not.toContain(recordFileName(0));
-        expect(listTelemetry(store)).toEqual([expired, recordFileName(0)].sort());
-        expect(readRecords(store)).toHaveLength(1);
+      await withIsolatedZinnDir(async (control) => {
+        const expected = await runZinn(args, control);
+
+        await withIsolatedZinnDir(async (store) => {
+          prepareRecordFile(store, recordFileName(200));
+          expectSameResult(await runWithFolderMode(store, 0o555, args), expected);
+        });
+
+        await withIsolatedZinnDir(async (store) => {
+          const expired = prepareRecordFile(store, recordFileName(200));
+          const debugged = await runWithFolderMode(store, 0o555, args, { ZINN_DEBUG: "1" });
+
+          expect(debugged.code).toBe(expected.code);
+          expect(debugged.stdout).toBe(expected.stdout);
+          const lines = telemetryLines(debugged);
+          expect(lines).toHaveLength(1);
+          expect(lines[0]).toContain(join(telemetryFolder(store), recordFileName(0)));
+          expect(listTelemetry(store)).toEqual([expired]);
+        });
       });
-    });
-  });
-
-  test.skipIf(!doFolderModesBind)("a cleanup that cannot delete in a folder that refuses the append names the append failure", async () => {
-    const args = ["frobnicate"];
-
-    await withIsolatedZinnDir(async (control) => {
-      const expected = await runZinn(args, control);
-
-      await withIsolatedZinnDir(async (store) => {
-        prepareRecordFile(store, recordFileName(200));
-        expectSameResult(await runWithFolderMode(store, 0o555, args), expected);
-      });
-
-      await withIsolatedZinnDir(async (store) => {
-        const expired = prepareRecordFile(store, recordFileName(200));
-        const debugged = await runWithFolderMode(store, 0o555, args, { ZINN_DEBUG: "1" });
-
-        expect(debugged.code).toBe(expected.code);
-        expect(debugged.stdout).toBe(expected.stdout);
-        const lines = telemetryLines(debugged);
-        expect(lines).toHaveLength(1);
-        expect(lines[0]).toContain(join(telemetryFolder(store), recordFileName(0)));
-        expect(listTelemetry(store)).toEqual([expired]);
-      });
-    });
-  });
+    },
+  );
 
   test("parallel runs starting a new file exit normally and leave only whole lines", async () => {
     await withIsolatedZinnDir(async (store) => {
@@ -867,7 +966,10 @@ describe("telemetry contents", () => {
       { args: ["task", "search", "--- private notes"], options: [] },
       { args: ["task", "search", "--name private=value"], options: [] },
       { args: ["task", "search", "- private notes"], options: [] },
-      { args: ["task", "edit", "APP-1", "--bad", "--my private query words"], options: [{ name: "--bad" }] },
+      {
+        args: ["task", "edit", "APP-1", "--bad", "--my private query words"],
+        options: [{ name: "--bad" }],
+      },
       { args: ["--my private query words"], options: [] },
     ];
 

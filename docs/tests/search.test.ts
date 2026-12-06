@@ -65,7 +65,9 @@ test.each([
 
 test("a result links to the heading that matched", async () => {
   const core = (await search("blame")).find((page) => page.url === "/docs/core/blame/");
-  expect(core?.sub_results.map((section) => section.url)).toContain("/docs/core/blame/#read-attribution");
+  expect(core?.sub_results.map((section) => section.url)).toContain(
+    "/docs/core/blame/#read-attribution",
+  );
 });
 
 test("a query naming a section heading leads with that page", async () => {
@@ -111,6 +113,8 @@ test.each([
   ["command aliases", "/docs/cli/help/#command-aliases"],
   ["who am i", "/docs/cli/identity/#who-am-i"],
 ])("searching %s reaches its CLI section", async (query, url) => {
-  const sections = (await search(query)).flatMap((page) => page.sub_results.map((section) => section.url));
+  const sections = (await search(query)).flatMap((page) =>
+    page.sub_results.map((section) => section.url),
+  );
   expect(sections).toContain(url);
 });

@@ -31,7 +31,12 @@ test("a quiet machine starts the block without waiting", async () => {
 test("a busy machine waits until the load falls", async () => {
   const fake = loads(QUIET_LOAD + 2, QUIET_LOAD + 1, QUIET_LOAD - 1);
   const wait = await waitForQuiet({ round: 2, label: "node", ...fake });
-  expect(wait).toMatchObject({ round: 2, label: "node", timedOut: false, loadAfter: QUIET_LOAD - 1 });
+  expect(wait).toMatchObject({
+    round: 2,
+    label: "node",
+    timedOut: false,
+    loadAfter: QUIET_LOAD - 1,
+  });
   expect(wait!.waitedSeconds).toBeGreaterThan(0);
   expect(fake.slept()).toBe(wait!.waitedSeconds * 1000);
 });
@@ -59,7 +64,10 @@ test("blocks with high load or a busy noisy process are contaminated", () => {
   const samples = [
     sessionSample(5, 1.5, [{ cpuPercent: 90, command: "/usr/libexec/PerfPowerServices" }]),
     sessionSample(25, 1.5, [
-      { cpuPercent: NOISY_PROCESS_CPU_PERCENT, command: "/System/Library/Frameworks/CoreServices.framework/mds_stores" },
+      {
+        cpuPercent: NOISY_PROCESS_CPU_PERCENT,
+        command: "/System/Library/Frameworks/CoreServices.framework/mds_stores",
+      },
     ]),
     sessionSample(45, QUIET_LOAD + 0.5),
     sessionSample(70, QUIET_LOAD + 5),
@@ -74,6 +82,13 @@ test("blocks with high load or a busy noisy process are contaminated", () => {
       limit: NOISY_PROCESS_CPU_PERCENT,
       process: "mds_stores",
     },
-    { round: 2, label: "node", kind: "idle", reason: "load", observed: QUIET_LOAD + 0.5, limit: QUIET_LOAD },
+    {
+      round: 2,
+      label: "node",
+      kind: "idle",
+      reason: "load",
+      observed: QUIET_LOAD + 0.5,
+      limit: QUIET_LOAD,
+    },
   ]);
 });

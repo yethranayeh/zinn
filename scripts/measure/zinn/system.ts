@@ -17,7 +17,9 @@ export type SystemInfo = {
 async function capture(runner: Runner, argv: readonly string[], cwd?: string): Promise<string> {
   const result = await runner.capture(argv, cwd === undefined ? undefined : { cwd });
   if (result.exitCode !== 0) {
-    throw new Error(`${argv.join(" ")} failed with exit code ${result.exitCode}:\n${result.stderr.trim()}`);
+    throw new Error(
+      `${argv.join(" ")} failed with exit code ${result.exitCode}:\n${result.stderr.trim()}`,
+    );
   }
   return result.stdout.trim();
 }

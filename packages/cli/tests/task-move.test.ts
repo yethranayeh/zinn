@@ -5,7 +5,9 @@ import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 test("task move requires a task key and target column", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     expect((await runZinn(["task", "move"], testDir)).stderr).toContain("Usage: zinn task move");
-    expect((await runZinn(["task", "move", "MOVE-1"], testDir)).stderr).toContain("Usage: zinn task move");
+    expect((await runZinn(["task", "move", "MOVE-1"], testDir)).stderr).toContain(
+      "Usage: zinn task move",
+    );
   });
 });
 
@@ -26,13 +28,19 @@ test("task move rejects a column outside the task's project", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     await runZinn(["project", "create", "ORIGIN", "--name", "Origin"], testDir);
     await runZinn(["project", "create", "OTHER", "--name", "Other"], testDir);
-    await runZinn(["project", "column", "create", "--category", "todo", "OTHER", "External"], testDir);
+    await runZinn(
+      ["project", "column", "create", "--category", "todo", "OTHER", "External"],
+      testDir,
+    );
     await runZinn(["task", "create", "ORIGIN", "--title", "stationary task"], testDir);
 
     const result = await runZinn(["--json", "task", "move", "ORIGIN-1", "External"], testDir);
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "column", key: "External" } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "column", key: "External" },
+    });
     expect((await runZinn(["task", "view", "ORIGIN-1"], testDir)).stdout).toContain(
       `ORIGIN-1 | Backlog | - | stationary task`,
     );
@@ -46,7 +54,10 @@ test("task move to a missing Archived column points to task archive and changes 
     await runZinn(["task", "create", "SHELF", "--title", "two"], testDir);
 
     const text = await runZinn(["task", "move", "SHELF-1", "SHELF-2", "archived"], testDir);
-    const json = await runZinn(["--json", "task", "move", "SHELF-1", "SHELF-2", "Archived"], testDir);
+    const json = await runZinn(
+      ["--json", "task", "move", "SHELF-1", "SHELF-2", "Archived"],
+      testDir,
+    );
 
     expect(text.code).toBe(1);
     expect(text.stderr).toContain('"Review"');
@@ -57,7 +68,9 @@ test("task move to a missing Archived column points to task archive and changes 
       message: expect.stringContaining('"Review"'),
       details: { entity: "column", key: "Archived", source: "explicit" },
     });
-    expect((await runZinn(["task", "list", "SHELF"], testDir)).stdout).toMatch(/^SHELF-1 \| Backlog[^\n]*\nSHELF-2 \| Backlog/);
+    expect((await runZinn(["task", "list", "SHELF"], testDir)).stdout).toMatch(
+      /^SHELF-1 \| Backlog[^\n]*\nSHELF-2 \| Backlog/,
+    );
   });
 });
 
@@ -79,7 +92,10 @@ test("task move names task archive for a missing Archive column but not for othe
 test("task move into a real Archived column moves the task", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     await runZinn(["project", "create", "VAULT"], testDir);
-    await runZinn(["project", "column", "create", "--category", "done", "VAULT", "Archived"], testDir);
+    await runZinn(
+      ["project", "column", "create", "--category", "done", "VAULT", "Archived"],
+      testDir,
+    );
     await runZinn(["task", "create", "VAULT", "--title", "kept"], testDir);
 
     const result = await runZinn(["task", "move", "VAULT-1", "archived"], testDir);
@@ -127,7 +143,19 @@ test("task move prints the task row, while --json returns the full task", async 
     await runZinn(["label", "create", "urgent"], testDir);
     await runZinn(["project", "create", "BRIEF"], testDir);
     await runZinn(
-      ["task", "create", "BRIEF", "--title", "Detailed task", "--description", "Hidden from move output", "--priority", "high", "--label", "urgent"],
+      [
+        "task",
+        "create",
+        "BRIEF",
+        "--title",
+        "Detailed task",
+        "--description",
+        "Hidden from move output",
+        "--priority",
+        "high",
+        "--label",
+        "urgent",
+      ],
       testDir,
     );
 
@@ -194,7 +222,10 @@ test("task move rejects archived tasks", async () => {
     const result = await runZinn(["--json", "task", "move", "ARCHMOVE-1", "Doing"], testDir);
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "archived", key: "ARCHMOVE-1" } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "conflict",
+      details: { reason: "archived", key: "ARCHMOVE-1" },
+    });
 
     const after = withTestDb(testDir, (db) =>
       db
@@ -209,8 +240,14 @@ test("task move rejects archived tasks", async () => {
 });
 
 const countMoves = (testDir: string) =>
-  withTestDb(testDir, (db) =>
-    db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM activity WHERE action = 'move'").get()!.count,
+  withTestDb(
+    testDir,
+    (db) =>
+      db
+        .query<{ count: number }, []>(
+          "SELECT COUNT(*) AS count FROM activity WHERE action = 'move'",
+        )
+        .get()!.count,
   );
 
 test("task move --from moves only tasks still in that column", async () => {
@@ -223,7 +260,10 @@ test("task move --from moves only tasks still in that column", async () => {
     expect(moved.stdout).toContain("Doing");
 
     // A second taker gets a conflict, even though the task is already in its target column.
-    const taken = await runZinn(["--json", "task", "move", "GUARD-1", "Doing", "--from", "Backlog"], testDir);
+    const taken = await runZinn(
+      ["--json", "task", "move", "GUARD-1", "Doing", "--from", "Backlog"],
+      testDir,
+    );
     expect(taken.code).toBe(1);
     expect(taken.stdout).toBe("");
     expect(errorDocumentSchema.parse(JSON.parse(taken.stderr)).error).toMatchObject({
@@ -247,14 +287,19 @@ test("task move --from changes no task when any of them left the column", async 
     await runZinn(["task", "create", "BULK", "--title", "two"], testDir);
     await runZinn(["task", "move", "BULK-2", "Review"], testDir);
 
-    const result = await runZinn(["--json", "task", "move", "BULK-1", "BULK-2", "Done", "--from", "Backlog"], testDir);
+    const result = await runZinn(
+      ["--json", "task", "move", "BULK-1", "BULK-2", "Done", "--from", "Backlog"],
+      testDir,
+    );
 
     expect(result.code).toBe(1);
     expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
       code: "conflict",
       details: { key: "BULK-2", reason: "column_changed", actualColumn: "Review" },
     });
-    expect((await runZinn(["task", "list", "BULK"], testDir)).stdout).toMatch(/^BULK-1 \| Backlog[^\n]*\nBULK-2 \| Review/);
+    expect((await runZinn(["task", "list", "BULK"], testDir)).stdout).toMatch(
+      /^BULK-1 \| Backlog[^\n]*\nBULK-2 \| Review/,
+    );
     expect(countMoves(testDir)).toBe(1);
   });
 });
@@ -264,7 +309,10 @@ test("task move --from rejects a column the project does not have", async () => 
     await runZinn(["project", "create", "MISS"], testDir);
     await runZinn(["task", "create", "MISS", "--title", "one"], testDir);
 
-    const result = await runZinn(["--json", "task", "move", "MISS-1", "Done", "--from", "Later"], testDir);
+    const result = await runZinn(
+      ["--json", "task", "move", "MISS-1", "Done", "--from", "Later"],
+      testDir,
+    );
 
     expect(result.code).toBe(1);
     expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
@@ -290,7 +338,9 @@ test("concurrent guarded moves of one task let exactly one succeed", async () =>
 
     expect(results.filter((result) => result.code === 0)).toHaveLength(1);
     for (const result of results.filter((result) => result.code !== 0)) {
-      expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error.details?.reason).toBe("column_changed");
+      expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error.details?.reason).toBe(
+        "column_changed",
+      );
     }
     expect(countMoves(testDir)).toBe(1);
   });

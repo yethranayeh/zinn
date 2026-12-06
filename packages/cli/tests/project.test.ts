@@ -29,7 +29,9 @@ test("project create defaults the stored name to the uppercase key and allows a 
 
     const edited = await runZinn(["project", "edit", "SITE", "--name", "Website refresh"], testDir);
     expect(edited.code).toBe(0);
-    expect((await runZinn(["project", "list"], testDir)).stdout).toBe("SITE | Website refresh | 0 active | 0 archived\n");
+    expect((await runZinn(["project", "list"], testDir)).stdout).toBe(
+      "SITE | Website refresh | 0 active | 0 archived\n",
+    );
   });
 });
 
@@ -51,10 +53,16 @@ test("project create rejects a duplicate key regardless of casing", async () => 
   await withIsolatedZinnDir(async (testDir) => {
     expect((await runZinn(["project", "create", "DUP", "--name", "First"], testDir)).code).toBe(0);
 
-    const second = await runZinn(["--json", "project", "create", "dup", "--name", "Second"], testDir);
+    const second = await runZinn(
+      ["--json", "project", "create", "dup", "--name", "Second"],
+      testDir,
+    );
 
     expect(second.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(second.stderr)).error).toMatchObject({ code: "conflict", details: { reason: "already_exists", entity: "project", key: "DUP" } });
+    expect(errorDocumentSchema.parse(JSON.parse(second.stderr)).error).toMatchObject({
+      code: "conflict",
+      details: { reason: "already_exists", entity: "project", key: "DUP" },
+    });
   });
 });
 
@@ -82,7 +90,10 @@ test("project delete rejects an unknown key", async () => {
     const result = await runZinn(["--json", "project", "delete", "NOSUCH"], testDir);
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "project", key: "NOSUCH" } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "project", key: "NOSUCH" },
+    });
   });
 });
 
@@ -100,7 +111,9 @@ test("project list on an empty database exits cleanly without inventing a row", 
 test("project list renders every project once and aligns unequal key widths", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     expect((await runZinn(["project", "create", "a", "--name", "Short"], testDir)).code).toBe(0);
-    expect((await runZinn(["project", "create", "LONGKEY", "--name", "Long"], testDir)).code).toBe(0);
+    expect((await runZinn(["project", "create", "LONGKEY", "--name", "Long"], testDir)).code).toBe(
+      0,
+    );
 
     const result = await runZinn(["project", "list"], testDir);
     const lines = result.stdout.trimEnd().split("\n");
@@ -123,7 +136,20 @@ test("project list reports active and archived counts in text and its JSON contr
       expect(result.stderr).toBe("");
       return result;
     };
-    const app = JSON.parse((await run("project", "create", "APP", "--name", "Application", "--description", "Full\ndescription", "--json")).stdout);
+    const app = JSON.parse(
+      (
+        await run(
+          "project",
+          "create",
+          "APP",
+          "--name",
+          "Application",
+          "--description",
+          "Full\ndescription",
+          "--json",
+        )
+      ).stdout,
+    );
     const empty = JSON.parse((await run("project", "create", "EMPTY", "--json")).stdout);
     const old = JSON.parse((await run("project", "create", "OLD", "--json")).stdout);
     for (const title of ["Backlog", "Done", "Archived"]) {
@@ -140,22 +166,39 @@ test("project list reports active and archived counts in text and its JSON contr
       { ...old, taskCounts: { active: 0, archived: 1 } },
     ]);
     const text = await run("project", "list");
-    expect(text.stdout.trimEnd().split("\n").map((line) => line.split("|").map((cell) => cell.trim()))).toEqual([
+    expect(
+      text.stdout
+        .trimEnd()
+        .split("\n")
+        .map((line) => line.split("|").map((cell) => cell.trim())),
+    ).toEqual([
       ["APP", "Application", "2 active", "1 archived", "Full description"],
       ["EMPTY", "EMPTY", "0 active", "0 archived"],
       ["OLD", "OLD", "0 active", "1 archived"],
     ]);
 
     const viewed = JSON.parse((await run("project", "view", "APP", "--json")).stdout);
-    expect(viewed.columns.reduce((sum: number, entry: { taskCount: number }) => sum + entry.taskCount, 0)).toBe(listed[0].taskCounts.active);
+    expect(
+      viewed.columns.reduce(
+        (sum: number, entry: { taskCount: number }) => sum + entry.taskCount,
+        0,
+      ),
+    ).toBe(listed[0].taskCounts.active);
     expect(viewed.archivedTaskCount).toBe(listed[0].taskCounts.archived);
     expect(viewed).not.toHaveProperty("taskCounts");
-    expect(JSON.parse((await run("project", "edit", "APP", "--name", "Edited", "--json")).stdout)).toEqual({
-      ...app, name: "Edited", changed: true,
+    expect(
+      JSON.parse((await run("project", "edit", "APP", "--name", "Edited", "--json")).stdout),
+    ).toEqual({
+      ...app,
+      name: "Edited",
+      changed: true,
     });
     await run("task", "unarchive", "APP-3");
     await run("task", "delete", "APP-1", "--yes");
-    expect(JSON.parse((await run("project", "list", "--json")).stdout)[0].taskCounts).toEqual({ active: 2, archived: 0 });
+    expect(JSON.parse((await run("project", "list", "--json")).stdout)[0].taskCounts).toEqual({
+      active: 2,
+      archived: 0,
+    });
   });
 });
 
@@ -163,9 +206,7 @@ test("project list does not retain a deleted project", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     await runZinn(["project", "create", "KEEP", "--name", "Keep"], testDir);
     await runZinn(["project", "create", "REMOVE", "--name", "Remove"], testDir);
-    expect(
-      (await runZinn(["project", "delete", "REMOVE", "--yes"], testDir)).code,
-    ).toBe(0);
+    expect((await runZinn(["project", "delete", "REMOVE", "--yes"], testDir)).code).toBe(0);
 
     const result = await runZinn(["project", "list"], testDir);
 
@@ -239,19 +280,69 @@ test("project view leaves out the Description section and Archived row when ther
 test("project view JSON contains the project, per-column task counts in board order and the archived total", async () => {
   await withIsolatedZinnDir(async (testDir) => {
     const run = (...args: Array<string>) => runZinn(args, testDir);
-    await run("project", "create", "VIEW", "--name", "Project view", "--description", "Full\ndescription");
+    await run(
+      "project",
+      "create",
+      "VIEW",
+      "--name",
+      "Project view",
+      "--description",
+      "Full\ndescription",
+    );
     await run("task", "create", "VIEW", "--title", "Visible task");
     await run("task", "create", "VIEW", "--title", "Review task");
     await run("task", "move", "VIEW-2", "Review");
     await run("project", "column", "order", "VIEW", "Review", "first");
 
     const expectedColumns = [
-      { id: expect.any(String), name: "Review", is_first: true, is_last: false, category: "review", taskCount: 1 },
-      { id: expect.any(String), name: "Backlog", is_first: false, is_last: false, category: "backlog", taskCount: 1 },
-      { id: expect.any(String), name: "TODO", is_first: false, is_last: false, category: "todo", taskCount: 0 },
-      { id: expect.any(String), name: "Doing", is_first: false, is_last: false, category: "in_progress", taskCount: 0 },
-      { id: expect.any(String), name: "Done", is_first: false, is_last: false, category: "done", taskCount: 0 },
-      { id: expect.any(String), name: "Cancelled", is_first: false, is_last: true, category: "cancelled", taskCount: 0 },
+      {
+        id: expect.any(String),
+        name: "Review",
+        is_first: true,
+        is_last: false,
+        category: "review",
+        taskCount: 1,
+      },
+      {
+        id: expect.any(String),
+        name: "Backlog",
+        is_first: false,
+        is_last: false,
+        category: "backlog",
+        taskCount: 1,
+      },
+      {
+        id: expect.any(String),
+        name: "TODO",
+        is_first: false,
+        is_last: false,
+        category: "todo",
+        taskCount: 0,
+      },
+      {
+        id: expect.any(String),
+        name: "Doing",
+        is_first: false,
+        is_last: false,
+        category: "in_progress",
+        taskCount: 0,
+      },
+      {
+        id: expect.any(String),
+        name: "Done",
+        is_first: false,
+        is_last: false,
+        category: "done",
+        taskCount: 0,
+      },
+      {
+        id: expect.any(String),
+        name: "Cancelled",
+        is_first: false,
+        is_last: true,
+        category: "cancelled",
+        taskCount: 0,
+      },
     ];
     const viewedProject = await run("project", "view", "VIEW", "--json");
 
@@ -286,16 +377,25 @@ test("project view validates its project key", async () => {
     expect(extra.stderr).toContain(`"TWO"`);
     expect(extra.stderr).toContain("Usage: zinn project view");
     expect(unknown.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(unknown.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "project", key: "UNKNOWN" } });
+    expect(errorDocumentSchema.parse(JSON.parse(unknown.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "project", key: "UNKNOWN" },
+    });
   });
 });
 
 test("project create rejects keys outside the alphanumeric contract", async () => {
   await withIsolatedZinnDir(async (testDir) => {
-    const result = await runZinn(["--json", "project", "create", "2B", "--name", "Invalid"], testDir);
+    const result = await runZinn(
+      ["--json", "project", "create", "2B", "--name", "Invalid"],
+      testDir,
+    );
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "invalid_input", details: { field: ["key"] } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { field: ["key"] },
+    });
   });
 });
 
@@ -304,7 +404,10 @@ test("project create rejects blank or non-single-line names", async () => {
     const result = await runZinn(["--json", "project", "create", "SAFE", "--name", ""], testDir);
 
     expect(result.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({ code: "invalid_input", details: { field: ["name"] } });
+    expect(errorDocumentSchema.parse(JSON.parse(result.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { field: ["name"] },
+    });
   });
 });
 
@@ -312,11 +415,14 @@ test("project edit renames without changing identity, tasks, columns, or archive
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["project", "create", "EDIT", "--name", "Original"], dir);
     await runZinn(["task", "create", "EDIT", "--title", "Keep task"], dir);
-    const read = () => withTestDb(dir, (db) => ({
-      project: db.query<import("../../core/src/types").Project, []>("SELECT * FROM project").get()!,
-      tasks: db.query("SELECT * FROM task").all(),
-      columns: db.query("SELECT * FROM project_column").all(),
-    }));
+    const read = () =>
+      withTestDb(dir, (db) => ({
+        project: db
+          .query<import("../../core/src/types").Project, []>("SELECT * FROM project")
+          .get()!,
+        tasks: db.query("SELECT * FROM task").all(),
+        columns: db.query("SELECT * FROM project_column").all(),
+      }));
     withTestDb(dir, (db) => db.run("UPDATE project SET updated_at = 1, archived_at = 2"));
     const before = read();
     const result = await runZinn(["project", "edit", "edit", "--name", "New name"], dir);
@@ -324,9 +430,14 @@ test("project edit renames without changing identity, tasks, columns, or archive
     expect(result.stdout).toBe("EDIT | New name\n");
     expect(result.stderr).toBe("");
     const after = read();
-    expect(after).toEqual({ ...before, project: {
-      ...before.project, name: "New name", updated_at: after.project.updated_at,
-    } });
+    expect(after).toEqual({
+      ...before,
+      project: {
+        ...before.project,
+        name: "New name",
+        updated_at: after.project.updated_at,
+      },
+    });
     expect(after.project.updated_at).toBeGreaterThan(1);
     withTestDb(dir, (db) => db.run("UPDATE project SET updated_at = 1"));
     expect((await runZinn(["project", "edit", "EDIT", "--name", "New name"], dir)).code).toBe(0);
@@ -343,13 +454,34 @@ test("project edit rejects invalid requests without writes", async () => {
     const before = read();
     const usage = "Usage: zinn project edit";
     const cases = [
-      [[], { code: "invalid_input", details: { argument: "project-key" }, help: expect.stringContaining(usage) }],
+      [
+        [],
+        {
+          code: "invalid_input",
+          details: { argument: "project-key" },
+          help: expect.stringContaining(usage),
+        },
+      ],
       [["EDIT", "--name"], { code: "invalid_input", details: { argument: "--name" } }],
       [["EDIT", "--key", "NEW"], { code: "invalid_input", details: { argument: "--key" } }],
-      [["EDIT", "extra", "--name", "Name"], { code: "invalid_input", message: expect.stringContaining("extra"), details: { field: [] }, help: expect.stringContaining(usage) }],
-      [["EDIT", "--name", "One", "--name", "Two"], { code: "invalid_input", details: { argument: "--name" } }],
+      [
+        ["EDIT", "extra", "--name", "Name"],
+        {
+          code: "invalid_input",
+          message: expect.stringContaining("extra"),
+          details: { field: [] },
+          help: expect.stringContaining(usage),
+        },
+      ],
+      [
+        ["EDIT", "--name", "One", "--name", "Two"],
+        { code: "invalid_input", details: { argument: "--name" } },
+      ],
       [["EDIT", "--name", ""], { code: "invalid_input", details: { field: ["name"] } }],
-      [["MISSING", "--name", "Name"], { code: "not_found", details: { entity: "project", key: "MISSING" } }],
+      [
+        ["MISSING", "--name", "Name"],
+        { code: "not_found", details: { entity: "project", key: "MISSING" } },
+      ],
     ] as const;
     for (const [args, expected] of cases) {
       const result = await runZinn(["project", "edit", ...args, "--json"], dir);
@@ -374,9 +506,9 @@ test("project list shows every established project", async () => {
 
 test("project mutations print the affected entity", async () => {
   await withIsolatedZinnDir(async (testDir) => {
-    expect((await runZinn(["project", "create", "life", "--name", "Responsive"], testDir)).stdout).toBe(
-      "LIFE | Responsive\n",
-    );
+    expect(
+      (await runZinn(["project", "create", "life", "--name", "Responsive"], testDir)).stdout,
+    ).toBe("LIFE | Responsive\n");
     expect((await runZinn(["project", "delete", "life", "--yes"], testDir)).stdout).toContain(
       "Deleted LIFE | Responsive\n",
     );
@@ -389,14 +521,44 @@ test("project descriptions flow through creation, partial edits, view, list and 
     const description = "Purpose\nMore context";
     const created = await run("project", "create", "DESC", "--description", description, "--json");
     expect(created.code).toBe(0);
-    expect(JSON.parse(created.stdout)).toEqual({ id: expect.any(String), key: "DESC", name: "DESC", description });
-    expect((await run("project", "view", "DESC")).stdout).toStartWith(`DESC | DESC\n\nDescription:\n${description}\n\nColumns:\n`);
-    expect((await run("project", "list")).stdout).toBe("DESC | DESC | 0 active | 0 archived | Purpose More context\n");
-    expect(JSON.parse((await run("project", "list", "--json")).stdout)[0].description).toBe(description);
-    expect(JSON.parse((await run("project", "edit", "DESC", "--name", "Renamed", "--json")).stdout).description).toBe(description);
-    expect(JSON.parse((await run("project", "edit", "DESC", "--description", "Updated", "--json")).stdout)).toEqual({ id: expect.any(String), key: "DESC", name: "Renamed", description: "Updated", changed: true });
-    expect((await run("project", "edit", "DESC", "--description", "")).stdout).toBe("DESC | Renamed\n");
-    expect(JSON.parse((await run("project", "view", "DESC", "--json")).stdout).description).toBeNull();
-    expect((await run("project", "edit", "DESC", "--description", "a", "--description", "b")).code).toBe(1);
+    expect(JSON.parse(created.stdout)).toEqual({
+      id: expect.any(String),
+      key: "DESC",
+      name: "DESC",
+      description,
+    });
+    expect((await run("project", "view", "DESC")).stdout).toStartWith(
+      `DESC | DESC\n\nDescription:\n${description}\n\nColumns:\n`,
+    );
+    expect((await run("project", "list")).stdout).toBe(
+      "DESC | DESC | 0 active | 0 archived | Purpose More context\n",
+    );
+    expect(JSON.parse((await run("project", "list", "--json")).stdout)[0].description).toBe(
+      description,
+    );
+    expect(
+      JSON.parse((await run("project", "edit", "DESC", "--name", "Renamed", "--json")).stdout)
+        .description,
+    ).toBe(description);
+    expect(
+      JSON.parse(
+        (await run("project", "edit", "DESC", "--description", "Updated", "--json")).stdout,
+      ),
+    ).toEqual({
+      id: expect.any(String),
+      key: "DESC",
+      name: "Renamed",
+      description: "Updated",
+      changed: true,
+    });
+    expect((await run("project", "edit", "DESC", "--description", "")).stdout).toBe(
+      "DESC | Renamed\n",
+    );
+    expect(
+      JSON.parse((await run("project", "view", "DESC", "--json")).stdout).description,
+    ).toBeNull();
+    expect(
+      (await run("project", "edit", "DESC", "--description", "a", "--description", "b")).code,
+    ).toBe(1);
   });
 });

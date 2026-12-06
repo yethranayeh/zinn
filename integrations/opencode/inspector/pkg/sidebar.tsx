@@ -46,14 +46,7 @@ import {
   SLOT_COLUMNS,
 } from "./options.ts";
 import { inspectorTheme } from "./theme.ts";
-import {
-  errorText,
-  flaggedFor,
-  loadKeyMap,
-  log,
-  refreshKeyMap,
-  shouldReadBoard,
-} from "./data.ts";
+import { errorText, flaggedFor, loadKeyMap, log, refreshKeyMap, shouldReadBoard } from "./data.ts";
 import type { BoardRead } from "./data.ts";
 import { BOARD_TTL_MS, activeTaskMap } from "./rpc.ts";
 
@@ -500,23 +493,21 @@ export function Sidebar(props: {
     }
   });
   const unknownRows = createMemo<DisplayRow[]>(() => {
-    const candidates = scan().unknown.map(
-      (mention): DisplayRow => ({
-        key: mention.key,
-        title: "",
-        glyph: "⚠",
-        tone: "warning",
-        unknown: true,
-        created: false,
-        mine: false,
-        claim: null,
-        holder: null,
-        priority: null,
-        labels: [],
-        column: "",
-        category: null,
-      }),
-    );
+    const candidates = scan().unknown.map((mention): DisplayRow => ({
+      key: mention.key,
+      title: "",
+      glyph: "⚠",
+      tone: "warning",
+      unknown: true,
+      created: false,
+      mine: false,
+      claim: null,
+      holder: null,
+      priority: null,
+      labels: [],
+      column: "",
+      category: null,
+    }));
     return stableRows(unknownRowCache, candidates);
   });
   const mentionCountsByKey = createMemo(() => mentionCounts(scan().known));

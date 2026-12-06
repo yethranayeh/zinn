@@ -23,7 +23,10 @@ test("load averages are read from sysctl output", () => {
 });
 
 test("--sample-seconds takes a whole number of seconds", () => {
-  for (const args of [["--sample-seconds", "2", "--", "true"], ["--sample-seconds=2", "--", "true"]]) {
+  for (const args of [
+    ["--sample-seconds", "2", "--", "true"],
+    ["--sample-seconds=2", "--", "true"],
+  ]) {
     const parsed = parseArguments(args);
     expect(parsed.kind === "session" && parsed.sampleSeconds).toBe(2);
   }

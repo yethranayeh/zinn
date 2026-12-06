@@ -1,6 +1,15 @@
 import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { Database } from "bun:sqlite";
@@ -32,12 +41,26 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function run(args: Array<string>, directory?: string, extraEnv: Record<string, string | undefined> = {}) {
+function run(
+  args: Array<string>,
+  directory?: string,
+  extraEnv: Record<string, string | undefined> = {},
+) {
   return runCli(args, {
     runtime,
     cliPath,
     cwd,
-    env: { ...TEST_ENVIRONMENT, HOME: home, NODE_ENV: "test", ZINN_DIR: directory, ZINN_DEBUG: undefined, DEBUG: undefined, DO_NOT_TRACK: undefined, FORCE_COLOR: "0", ...extraEnv },
+    env: {
+      ...TEST_ENVIRONMENT,
+      HOME: home,
+      NODE_ENV: "test",
+      ZINN_DIR: directory,
+      ZINN_DEBUG: undefined,
+      DEBUG: undefined,
+      DO_NOT_TRACK: undefined,
+      FORCE_COLOR: "0",
+      ...extraEnv,
+    },
   });
 }
 
@@ -55,7 +78,11 @@ async function report(directory?: string): Promise<PresentedInfo> {
 
 test("ZINN-133: text and JSON report paths and versions without creating the default store", async () => {
   const found = await report();
-  expect(found.storage).toMatchObject({ directory: join(home, ".zinn"), source: "default", exists: false });
+  expect(found.storage).toMatchObject({
+    directory: join(home, ".zinn"),
+    source: "default",
+    exists: false,
+  });
   expect(found.database).toMatchObject({ state: "absent", latestVersion: currentVersion });
   expect(found.versions).toMatchObject({ cli: cliPackage.version, core: corePackage.version });
   expect(found.versions.runtime.name).toBe(runtime === undefined ? "Bun" : "Node");
@@ -63,7 +90,13 @@ test("ZINN-133: text and JSON report paths and versions without creating the def
   const text = await run(["info"]);
   expect(text.code).toBe(0);
   expect(text.stderr).toBe("");
-  for (const fact of [found.storage.directory!, found.database.path!, cliPackage.version, corePackage.version, found.versions.runtime.name]) {
+  for (const fact of [
+    found.storage.directory!,
+    found.database.path!,
+    cliPackage.version,
+    corePackage.version,
+    found.versions.runtime.name,
+  ]) {
     expect(text.stdout).toContain(fact);
   }
   expect(existsSync(join(home, ".zinn"))).toBe(false);
@@ -85,9 +118,17 @@ test("local settings and inherited default project are reported from a repositor
   settings(globalPath, { defaultProject: "GLOBAL" });
   settings(localPath, { storage: { directory: "store" } });
   const found = await report();
-  expect(found.storage).toMatchObject({ directory: join(root, "repo", "store"), source: "local", settingsPath: localPath });
+  expect(found.storage).toMatchObject({
+    directory: join(root, "repo", "store"),
+    source: "local",
+    settingsPath: localPath,
+  });
   expect(found.defaultProject).toEqual({ key: "GLOBAL", settingsPath: globalPath, error: null });
-  expect(found.settingsFiles.map((file) => file.path)).toEqual([globalPath, join(cwd, "zinn.local.json"), localPath]);
+  expect(found.settingsFiles.map((file) => file.path)).toEqual([
+    globalPath,
+    join(cwd, "zinn.local.json"),
+    localPath,
+  ]);
   expect(existsSync(join(root, "repo", "store"))).toBe(false);
 });
 
@@ -96,12 +137,25 @@ test("ZINN_DIR ignores unusable home and local files and does not create an expl
   settings(join(cwd, "zinn.local.json"), "{");
   const missing = join(root, "missing");
   const found = await report(missing);
-  expect(found.storage).toMatchObject({ directory: missing, source: "env", exists: false, error: null });
-  expect(found.settingsFiles.map((file) => file.state)).toEqual(["missing", "not-read", "not-read"]);
+  expect(found.storage).toMatchObject({
+    directory: missing,
+    source: "env",
+    exists: false,
+    error: null,
+  });
+  expect(found.settingsFiles.map((file) => file.state)).toEqual([
+    "missing",
+    "not-read",
+    "not-read",
+  ]);
   expect(existsSync(missing)).toBe(false);
   const selected = join(root, "selected");
   settings(join(selected, "settings.json"), { defaultProject: "SELECTED" });
-  expect((await report(selected)).defaultProject).toMatchObject({ key: "SELECTED", settingsPath: join(selected, "settings.json"), error: null });
+  expect((await report(selected)).defaultProject).toMatchObject({
+    key: "SELECTED",
+    settingsPath: join(selected, "settings.json"),
+    error: null,
+  });
 });
 
 test("broken settings leave values unavailable while info succeeds and ordinary commands still fail", async () => {
@@ -170,7 +224,9 @@ test("inspection preserves real task data, activity and schema", async () => {
   const directory = join(root, "store");
   mkdirSync(directory);
   expect((await run(["project", "create", "INFO", "--json"], directory)).code).toBe(0);
-  expect((await run(["task", "create", "INFO", "--title", "Keep this task", "--json"], directory)).code).toBe(0);
+  expect(
+    (await run(["task", "create", "INFO", "--title", "Keep this task", "--json"], directory)).code,
+  ).toBe(0);
   const snapshot = () => {
     const db = new Database(join(directory, "data", "zinn.sqlite"));
     try {
@@ -185,12 +241,19 @@ test("inspection preserves real task data, activity and schema", async () => {
     }
   };
   const before = snapshot();
-  expect((await report(directory)).database).toMatchObject({ state: "current", version: currentVersion });
+  expect((await report(directory)).database).toMatchObject({
+    state: "current",
+    version: currentVersion,
+  });
   expect(snapshot()).toEqual(before);
 });
 
 test("info classifies unmarked, older and newer files without initializing or upgrading them", async () => {
-  for (const [version, state] of [[0, "unmarked"], [currentVersion - 1, "older"], [currentVersion + 1, "newer"]] as const) {
+  for (const [version, state] of [
+    [0, "unmarked"],
+    [currentVersion - 1, "older"],
+    [currentVersion + 1, "newer"],
+  ] as const) {
     const directory = join(root, state);
     mkdirSync(join(directory, "data"), { recursive: true });
     const path = join(directory, "data", "zinn.sqlite");
@@ -198,7 +261,12 @@ test("info classifies unmarked, older and newer files without initializing or up
     db.exec("CREATE TABLE sample(value TEXT); INSERT INTO sample VALUES ('preserved')");
     db.exec(`PRAGMA user_version=${version}`);
     db.close();
-    expect((await report(directory)).database).toMatchObject({ state, version, latestVersion: currentVersion, error: null });
+    expect((await report(directory)).database).toMatchObject({
+      state,
+      version,
+      latestVersion: currentVersion,
+      error: null,
+    });
     const checked = new Database(path);
     expect(checked.query("SELECT name FROM sqlite_schema").all()).toEqual([{ name: "sample" }]);
     expect(checked.query("SELECT value FROM sample").all()).toEqual([{ value: "preserved" }]);
@@ -212,9 +280,17 @@ test("info sees a committed schema version in WAL while another connection remai
   mkdirSync(join(directory, "data"), { recursive: true });
   const db = new Database(join(directory, "data", "zinn.sqlite"));
   try {
-    db.exec("PRAGMA journal_mode=WAL; CREATE TABLE sample(value TEXT); INSERT INTO sample VALUES ('preserved')");
-    db.exec(`PRAGMA user_version=${currentVersion - 1}; PRAGMA wal_checkpoint(TRUNCATE); PRAGMA user_version=${currentVersion}`);
-    expect((await report(directory)).database).toMatchObject({ state: "current", version: currentVersion, error: null });
+    db.exec(
+      "PRAGMA journal_mode=WAL; CREATE TABLE sample(value TEXT); INSERT INTO sample VALUES ('preserved')",
+    );
+    db.exec(
+      `PRAGMA user_version=${currentVersion - 1}; PRAGMA wal_checkpoint(TRUNCATE); PRAGMA user_version=${currentVersion}`,
+    );
+    expect((await report(directory)).database).toMatchObject({
+      state: "current",
+      version: currentVersion,
+      error: null,
+    });
     expect(db.query("SELECT * FROM sample").all()).toEqual([{ value: "preserved" }]);
   } finally {
     db.close();
@@ -222,7 +298,10 @@ test("info sees a committed schema version in WAL while another connection remai
 });
 
 test("info rejects unexpected arguments and flags through the normal CLI error path", async () => {
-  for (const args of [["info", "extra", "--json"], ["info", "--unknown", "--json"]]) {
+  for (const args of [
+    ["info", "extra", "--json"],
+    ["info", "--unknown", "--json"],
+  ]) {
     const result = await run(args);
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
@@ -236,17 +315,36 @@ test("ZINN-347: telemetry state is reported in JSON and text from settings and D
   mkdirSync(join(directory, "telemetry"), { recursive: true });
   writeFileSync(join(directory, "telemetry", "2026-11-06.jsonl"), "x".repeat(10));
   const fallback = await report(directory);
-  expect(fallback.telemetry).toEqual({ mode: "local", source: "default", settingsPath: null, maxMegabytes: 100, maxAgeDays: 90, directory: join(directory, "telemetry"), exists: true, sizeBytes: 10, error: null });
+  expect(fallback.telemetry).toEqual({
+    mode: "local",
+    source: "default",
+    settingsPath: null,
+    maxMegabytes: 100,
+    maxAgeDays: 90,
+    directory: join(directory, "telemetry"),
+    exists: true,
+    sizeBytes: 10,
+    error: null,
+  });
 
   const tracked = await run(["info", "--json"], directory, { DO_NOT_TRACK: "1" });
-  expect(JSON.parse(tracked.stdout).telemetry).toMatchObject({ mode: "off", source: "DO_NOT_TRACK", settingsPath: null });
+  expect(JSON.parse(tracked.stdout).telemetry).toMatchObject({
+    mode: "off",
+    source: "DO_NOT_TRACK",
+    settingsPath: null,
+  });
   const ignored = await run(["info", "--json"], directory, { DO_NOT_TRACK: "true" });
   expect(JSON.parse(ignored.stdout).telemetry).toMatchObject({ mode: "local", source: "default" });
 
   const path = join(directory, "settings.json");
   settings(path, { telemetry: { mode: "local", maxMegabytes: 2 } });
   const overridden = await run(["info", "--json"], directory, { DO_NOT_TRACK: "1" });
-  expect(JSON.parse(overridden.stdout).telemetry).toMatchObject({ mode: "local", source: "settings", settingsPath: path, maxMegabytes: 2 });
+  expect(JSON.parse(overridden.stdout).telemetry).toMatchObject({
+    mode: "local",
+    source: "settings",
+    settingsPath: path,
+    maxMegabytes: 2,
+  });
   const text = await run(["info"], directory, { DO_NOT_TRACK: "1" });
   expect(text.code).toBe(0);
   expect(text.stderr).toBe("");

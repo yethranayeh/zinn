@@ -26,20 +26,29 @@ async function seed(directory: string) {
 }
 
 function snapshot(directory: string) {
-  return withTestDb(directory, db => Object.fromEntries([
-    "task", "task_relations", "task_label", "comment", "label", "activity", "task_search",
-  ].map(table => [table, db.query(`SELECT * FROM ${table} ORDER BY rowid`).all()])));
+  return withTestDb(directory, (db) =>
+    Object.fromEntries(
+      ["task", "task_relations", "task_label", "comment", "label", "activity", "task_search"].map(
+        (table) => [table, db.query(`SELECT * FROM ${table} ORDER BY rowid`).all()],
+      ),
+    ),
+  );
 }
 
 test("bulk task delete accepts cross-project archived tasks and preserves pre-deletion JSON and labels", async () => {
   for (const json of [false, true]) {
-    await withIsolatedZinnDir(async directory => {
+    await withIsolatedZinnDir(async (directory) => {
       await seed(directory);
       const listed = await runZinn(["task", "list", "--all", "--json"], directory);
       expect(listed.code).toBe(0);
       const before = JSON.parse(listed.stdout);
-      const expected = ["APP-1", "OTHER-1"].map(key => before.find((entry: { key: string }) => entry.key === key));
-      const deleted = await runZinn(["task", "delete", "app-1", "OTHER-1", "--yes", ...(json ? ["--json"] : [])], directory);
+      const expected = ["APP-1", "OTHER-1"].map((key) =>
+        before.find((entry: { key: string }) => entry.key === key),
+      );
+      const deleted = await runZinn(
+        ["task", "delete", "app-1", "OTHER-1", "--yes", ...(json ? ["--json"] : [])],
+        directory,
+      );
       expect(deleted.code, deleted.stderr).toBe(0);
       expect(deleted.stderr).toBe("");
       if (json) {
@@ -58,17 +67,21 @@ test("bulk task delete accepts cross-project archived tasks and preserves pre-de
         expect(rows[0]!.indexOf("|")).toBe(rows[1]!.indexOf("|"));
       }
       const remaining = await runZinn(["task", "list", "--all", "--json"], directory);
-      expect(JSON.parse(remaining.stdout).map((entry: { key: string }) => entry.key)).toEqual(["APP-2"]);
+      expect(JSON.parse(remaining.stdout).map((entry: { key: string }) => entry.key)).toEqual([
+        "APP-2",
+      ]);
       const single = await runZinn(["task", "delete", "APP-2", "--yes", "--json"], directory);
       expect(single.code).toBe(0);
       resultSchemas.Task.parse(JSON.parse(single.stdout));
-      expect(JSON.parse(single.stdout)).toEqual(before.find((entry: { key: string }) => entry.key === "APP-2"));
+      expect(JSON.parse(single.stdout)).toEqual(
+        before.find((entry: { key: string }) => entry.key === "APP-2"),
+      );
     });
   }
 });
 
 test("bulk task delete refuses missing and repeated keys before requesting confirmation", async () => {
-  await withIsolatedZinnDir(async directory => {
+  await withIsolatedZinnDir(async (directory) => {
     await seed(directory);
     const before = snapshot(directory);
     for (const keys of [
@@ -87,7 +100,9 @@ test("bulk task delete refuses missing and repeated keys before requesting confi
         expect(result.stderr).not.toContain("[y/N]");
         if (flags.includes("--json")) {
           const failure = errorDocumentSchema.parse(JSON.parse(result.stderr)).error;
-          expect(failure.code).toBe(keys.at(-1) === "APP-99" || keys.at(-1) === "MISSING-1" ? "not_found" : "invalid_input");
+          expect(failure.code).toBe(
+            keys.at(-1) === "APP-99" || keys.at(-1) === "MISSING-1" ? "not_found" : "invalid_input",
+          );
           expect(failure.details?.reason).not.toBe("confirmation_required");
         } else {
           expect(result.stderr).not.toContain("--yes");
@@ -99,7 +114,7 @@ test("bulk task delete refuses missing and repeated keys before requesting confi
 });
 
 test("bulk task delete requires --yes in JSON and without a terminal", async () => {
-  await withIsolatedZinnDir(async directory => {
+  await withIsolatedZinnDir(async (directory) => {
     await seed(directory);
     const before = snapshot(directory);
     for (const flags of [[], ["--json"]]) {
@@ -112,29 +127,35 @@ test("bulk task delete requires --yes in JSON and without a terminal", async () 
   });
 });
 
-test.serial("bulk task delete asks once for every key and preserves data on decline, EOF and interruption", async () => {
-  await withIsolatedZinnDir(async directory => {
-    await seed(directory);
-    const before = snapshot(directory);
-    const args = ["task", "delete", "app-1", "OTHER-1"];
-    const options = { env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory }, cwd: directory };
-    const stderrPath = join(directory, "confirmation.stderr");
-    for (const input of ["n\n", "\n", "\x04"]) {
-      const result = await runCliInTerminal(args, { ...options, input, stderrPath });
-      expect(result.code).toBe(0);
-      const prompt = readFileSync(stderrPath, "utf8");
-      expect(prompt).toContain("APP-1");
-      expect(prompt).toContain("OTHER-1");
-      expect(prompt.match(/\[y\/N\]/g)).toHaveLength(1);
+test.serial(
+  "bulk task delete asks once for every key and preserves data on decline, EOF and interruption",
+  async () => {
+    await withIsolatedZinnDir(async (directory) => {
+      await seed(directory);
+      const before = snapshot(directory);
+      const args = ["task", "delete", "app-1", "OTHER-1"];
+      const options = { env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory }, cwd: directory };
+      const stderrPath = join(directory, "confirmation.stderr");
+      for (const input of ["n\n", "\n", "\x04"]) {
+        const result = await runCliInTerminal(args, { ...options, input, stderrPath });
+        expect(result.code).toBe(0);
+        const prompt = readFileSync(stderrPath, "utf8");
+        expect(prompt).toContain("APP-1");
+        expect(prompt).toContain("OTHER-1");
+        expect(prompt.match(/\[y\/N\]/g)).toHaveLength(1);
+        expect(snapshot(directory)).toEqual(before);
+      }
+      const interrupted = await runCliInTerminal(args, {
+        ...options,
+        input: "\x03",
+        inputWhen: "[y/N]",
+      });
+      expect(interrupted.code).toBe(130);
       expect(snapshot(directory)).toEqual(before);
-    }
-    const interrupted = await runCliInTerminal(args, { ...options, input: "\x03", inputWhen: "[y/N]" });
-    expect(interrupted.code).toBe(130);
-    expect(snapshot(directory)).toEqual(before);
-    const accepted = await runCliInTerminal(args, { ...options, input: "Y\n", stderrPath });
-    expect(accepted.code).toBe(0);
-    expect(readFileSync(stderrPath, "utf8").match(/\[y\/N\]/g)).toHaveLength(1);
-    expect(snapshot(directory).task).toHaveLength(1);
-  });
-});
-
+      const accepted = await runCliInTerminal(args, { ...options, input: "Y\n", stderrPath });
+      expect(accepted.code).toBe(0);
+      expect(readFileSync(stderrPath, "utf8").match(/\[y\/N\]/g)).toHaveLength(1);
+      expect(snapshot(directory).task).toHaveLength(1);
+    });
+  },
+);

@@ -65,7 +65,9 @@ export function planSections(
   // Spare rows go back to the lowest rank first: a shortened section grows, a dropped one returns.
   const byRank = (a: PlannedSection, b: PlannedSection) =>
     a.section.rank - b.section.rank || shown.indexOf(a) - shown.indexOf(b);
-  const candidates = shown.filter((entry) => dropped.includes(entry) || entry.form === "short").sort(byRank);
+  const candidates = shown
+    .filter((entry) => dropped.includes(entry) || entry.form === "short")
+    .sort(byRank);
   for (const entry of candidates) {
     const isDropped = !plan.includes(entry);
     const used = isDropped ? 0 : measure(entry.section, entry.form);
@@ -89,7 +91,8 @@ export function planItems(
 ): ViewItem[] {
   let kept = items.filter((item) => widthOf(item) > 0);
   const width = () =>
-    kept.reduce((sum, item) => sum + widthOf(item), 0) + Math.max(0, kept.length - 1) * separatorWidth;
+    kept.reduce((sum, item) => sum + widthOf(item), 0) +
+    Math.max(0, kept.length - 1) * separatorWidth;
   while (width() > columns) {
     const droppable = kept.filter((item) => item.rank > 0);
     if (droppable.length === 0) {
@@ -125,7 +128,9 @@ export function claimSessionTarget(
     return undefined;
   }
   const candidates = [claim.sessionId, claim.threadId];
-  const target = candidates.find((id): id is string => id !== null && id.startsWith(OPENCODE_SESSION_PREFIX));
+  const target = candidates.find(
+    (id): id is string => id !== null && id.startsWith(OPENCODE_SESSION_PREFIX),
+  );
   if (target === undefined) {
     return undefined;
   }

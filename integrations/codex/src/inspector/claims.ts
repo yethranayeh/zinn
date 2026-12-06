@@ -29,9 +29,8 @@ export function presentInspectorClaim(
   const knownPerson = holderId === null && claim.actor_kind === "human";
   return {
     state: claim.state,
-    ownership: knownPerson || chatId !== undefined
-      ? holderId === chatId ? "chat" : "other"
-      : "unknown",
+    ownership:
+      knownPerson || chatId !== undefined ? (holderId === chatId ? "chat" : "other") : "unknown",
     holder: claim.actor_name ? `${claim.actor_name} (${claim.actor_kind})` : claim.actor_kind,
     ...(claim.actor_name ? { holderName: claim.actor_name } : {}),
     sessionId: claim.actor_session_id,
@@ -42,6 +41,9 @@ export function presentInspectorClaim(
   };
 }
 
-export function isLiveClaim(claim: InspectorClaim | null | undefined, now: number): claim is InspectorClaim {
+export function isLiveClaim(
+  claim: InspectorClaim | null | undefined,
+  now: number,
+): claim is InspectorClaim {
   return claim?.state === "live" && claim.expiresAt > now;
 }

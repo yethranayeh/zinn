@@ -249,7 +249,8 @@ test("changelog and its Markdown twin list every release entry, newest first", a
         // A GitHub line lists each plugin at the release commit, one indented `name: version` line each.
         const githubPackages = (folder: string) => {
           const commit = field("commit")!;
-          const pluginBlock = frontmatter.match(/^plugins:\r?\n((?:[ \t]+\S.*\r?\n?)+)/m)?.[1] ?? "";
+          const pluginBlock =
+            frontmatter.match(/^plugins:\r?\n((?:[ \t]+\S.*\r?\n?)+)/m)?.[1] ?? "";
           const plugins = [...pluginBlock.matchAll(/^[ \t]+([\w-]+): "?([\d.]+)"?/gm)];
           expect(commit).toMatch(/^[0-9a-f]{40}$/);
           expect(plugins.length).toBeGreaterThan(0);
@@ -269,7 +270,12 @@ test("changelog and its Markdown twin list every release entry, newest first", a
           lineLabel: lineInfo.label,
           packages:
             "npm" in lineInfo
-              ? [{ label: `@zinn-dev/${lineInfo.npm} ${version}`, url: npmUrl(lineInfo.npm, version) }]
+              ? [
+                  {
+                    label: `@zinn-dev/${lineInfo.npm} ${version}`,
+                    url: npmUrl(lineInfo.npm, version),
+                  },
+                ]
               : githubPackages(lineInfo.github),
         };
       }),
@@ -389,11 +395,17 @@ test.each(docsSources)(
     expect(html).toContain(`rel="canonical" href="https://zinn.sh/${page}/"`);
     const markdown = await expectMarkdownTwin(page, source);
     const sourceText = await Bun.file(join(contentDirectory, source)).text();
-    for (const [, , title] of sourceText.matchAll(/<TypeShape\b[^>]*\btitle=(["'])(.+?)\1[^>]*\/>/g)) {
+    for (const [, , title] of sourceText.matchAll(
+      /<TypeShape\b[^>]*\btitle=(["'])(.+?)\1[^>]*\/>/g,
+    )) {
       const htmlBlock = html.match(
-        new RegExp(`<pre\\b[^>]*aria-label="${title}"[^>]*>[\\s\\S]*?<span class="whitespace-pre">([\\s\\S]*?)</span>`),
+        new RegExp(
+          `<pre\\b[^>]*aria-label="${title}"[^>]*>[\\s\\S]*?<span class="whitespace-pre">([\\s\\S]*?)</span>`,
+        ),
       )?.[1];
-      const markdownBlock = markdown.match(new RegExp(`\`\`\`ts title="${title}"\\n([\\s\\S]*?)\\n\`\`\``))?.[1];
+      const markdownBlock = markdown.match(
+        new RegExp(`\`\`\`ts title="${title}"\\n([\\s\\S]*?)\\n\`\`\``),
+      )?.[1];
       expect(markdownBlock).toBeDefined();
       expect(decodeHtmlText(htmlBlock!)).toBe(markdownBlock!);
     }
@@ -682,7 +694,10 @@ test("every same-site section link on a sitemap page reaches its heading", async
       // The browser marks the first match on the page, so the phrase must occur once, inside the section
       const phrase = decodeURIComponent(directive.replace(/^text=/, ""));
       const nextHeading = targetHtml.slice(anchorAt).search(/<h[1-6][^>]*\sid="/);
-      const sectionHtml = targetHtml.slice(anchorAt, nextHeading < 0 ? undefined : anchorAt + nextHeading);
+      const sectionHtml = targetHtml.slice(
+        anchorAt,
+        nextHeading < 0 ? undefined : anchorAt + nextHeading,
+      );
       const occurrences = (text: string) => text.split(phrase).length - 1;
       if (occurrences(pageText(targetHtml)) !== 1 || occurrences(pageText(sectionHtml)) !== 1) {
         broken.push(`${pathname} -> ${targetPath}#${fragment}:~:${directive}`);
@@ -695,50 +710,56 @@ test("every same-site section link on a sitemap page reaches its heading", async
 // The graph of steerdown's judgments is kept out of the repository. Builds without it emit no further reading data.
 const hasSteerdownGraph = existsSync(join(docsDirectory, "steerdown.graph.json"));
 
-test.skipIf(!hasSteerdownGraph)("every page with a table of contents has further reading data whose links reach their headings", async () => {
-  const sitemap = await (await server.fetch("/sitemap-0.xml")).text();
-  const pathnames = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
-    (match) => new URL(match[1]!).pathname,
-  );
-  const missing: string[] = [];
-  const broken: string[] = [];
-  const targetPages = new Map<string, Promise<string>>();
-  // Targets repeat across pages, so fetch each target page once.
-  const targetPage = (path: string) => {
-    let page = targetPages.get(path);
-    if (page === undefined) {
-      page = server.fetch(path).then((response) => response.text());
-      targetPages.set(path, page);
-    }
-    return page;
-  };
-  let pagesWithContents = 0;
-  for (const pathname of pathnames) {
-    const html = await (await server.fetch(pathname)).text();
-    if (!html.includes("data-further-reading")) {
-      continue;
-    }
-    pagesWithContents++;
-    // steerdown emit writes a page's data at the page's path under /steerdown, as index.json.
-    const dataPath = `/steerdown${pathname}index.json`;
-    const response = await server.fetch(dataPath);
-    if (response.status !== 200 || !(response.headers.get("Content-Type") ?? "").includes("application/json")) {
-      missing.push(dataPath);
-      continue;
-    }
-    const data = (await response.json()) as { targets: Array<[string, string, string]> };
-    for (const [url] of data.targets) {
-      const [targetPath, fragment] = url.split("#");
-      const targetHtml = await targetPage(targetPath!);
-      if (fragment && !targetHtml.includes(`id="${fragment}"`)) {
-        broken.push(`${pathname} -> ${url}`);
+test.skipIf(!hasSteerdownGraph)(
+  "every page with a table of contents has further reading data whose links reach their headings",
+  async () => {
+    const sitemap = await (await server.fetch("/sitemap-0.xml")).text();
+    const pathnames = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      (match) => new URL(match[1]!).pathname,
+    );
+    const missing: string[] = [];
+    const broken: string[] = [];
+    const targetPages = new Map<string, Promise<string>>();
+    // Targets repeat across pages, so fetch each target page once.
+    const targetPage = (path: string) => {
+      let page = targetPages.get(path);
+      if (page === undefined) {
+        page = server.fetch(path).then((response) => response.text());
+        targetPages.set(path, page);
+      }
+      return page;
+    };
+    let pagesWithContents = 0;
+    for (const pathname of pathnames) {
+      const html = await (await server.fetch(pathname)).text();
+      if (!html.includes("data-further-reading")) {
+        continue;
+      }
+      pagesWithContents++;
+      // steerdown emit writes a page's data at the page's path under /steerdown, as index.json.
+      const dataPath = `/steerdown${pathname}index.json`;
+      const response = await server.fetch(dataPath);
+      if (
+        response.status !== 200 ||
+        !(response.headers.get("Content-Type") ?? "").includes("application/json")
+      ) {
+        missing.push(dataPath);
+        continue;
+      }
+      const data = (await response.json()) as { targets: Array<[string, string, string]> };
+      for (const [url] of data.targets) {
+        const [targetPath, fragment] = url.split("#");
+        const targetHtml = await targetPage(targetPath!);
+        if (fragment && !targetHtml.includes(`id="${fragment}"`)) {
+          broken.push(`${pathname} -> ${url}`);
+        }
       }
     }
-  }
-  expect(pagesWithContents).toBeGreaterThan(0);
-  expect(missing).toEqual([]);
-  expect(broken).toEqual([]);
-});
+    expect(pagesWithContents).toBeGreaterThan(0);
+    expect(missing).toEqual([]);
+    expect(broken).toEqual([]);
+  },
+);
 
 test("the further reading debug view is built only outside the production site", async () => {
   const isProductionBuild = process.env.SITE_TEST_ENV === "production";
@@ -923,9 +944,7 @@ test("the integration gallery groups each entry under its workflow or theme head
   const html = await (await server.fetch(integrationsHub.path)).text();
   const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? "";
   const headingStarts = integrationGroups.map(({ id, title }) => {
-    const heading = main.match(
-      new RegExp(`<h2\\b[^>]*id="${id}-heading"[^>]*>([\\s\\S]*?)</h2>`),
-    );
+    const heading = main.match(new RegExp(`<h2\\b[^>]*id="${id}-heading"[^>]*>([\\s\\S]*?)</h2>`));
     expect(heading?.[1]?.trim()).toBe(title);
     return heading!.index!;
   });
@@ -988,7 +1007,9 @@ test("integration routes expose the gallery, Markdown and canonical theme downlo
 
 test("hub cards and the first gallery scene render both appearances for the site theme", async () => {
   const hub = await (await server.fetch("/integrations")).text();
-  const themedEntries = integrations.filter((entry) => entry.image && typeof entry.image.src !== "string");
+  const themedEntries = integrations.filter(
+    (entry) => entry.image && typeof entry.image.src !== "string",
+  );
   expect(themedEntries.length).toBeGreaterThan(0);
   for (const entry of themedEntries) {
     for (const url of Object.values(entry.image!.src as Record<string, string>)) {
@@ -1030,7 +1051,8 @@ test("Claude Code page and its Markdown twin carry the screenshots and the setup
 test("Shared input rules relays the leading-dash error, and its Markdown twin keeps the line", async () => {
   const html = await (await server.fetch("/docs/cli/conventions")).text();
   const markdown = await (await server.fetch("/docs/cli/conventions.md")).text();
-  const line = 'Option "--description" is followed by "- Bring waffles.", which begins with a dash.';
+  const line =
+    'Option "--description" is followed by "- Bring waffles.", which begins with a dash.';
   expect(html).toContain(">stderr<");
   expect(html).toContain(line.replaceAll('"', "&quot;"));
   expect(markdown).toContain(`> **stderr:** \`${line}`);

@@ -1,10 +1,10 @@
 .halftone-mask {
-	mask: url("/art/halftone-ramp.svg") repeat-x;
-	mask-size: 86px 128px;
+  mask: url("/art/halftone-ramp.svg") repeat-x;
+  mask-size: 86px 128px;
 }
 
 @media (width >= theme(--breakpoint-md)) {
-	.halftone-mask {
-		mask-size: 128px 192px;
-	}
+  .halftone-mask {
+    mask-size: 128px 192px;
+  }
 }

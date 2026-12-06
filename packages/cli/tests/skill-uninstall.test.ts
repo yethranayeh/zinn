@@ -16,7 +16,14 @@ function writeSkillCopy(base: string) {
 }
 
 /** Gives each test its own HOME and working folder, with the stub npx first on PATH */
-async function withUninstallFolders(run: (folders: { home: string; work: string; env: Record<string, string>; argsPath: string }) => Promise<void>) {
+async function withUninstallFolders(
+  run: (folders: {
+    home: string;
+    work: string;
+    env: Record<string, string>;
+    argsPath: string;
+  }) => Promise<void>,
+) {
   await withIsolatedZinnDir(async (dir) => {
     const root = realpathSync(dir);
     const home = join(root, "home");
@@ -64,7 +71,10 @@ test("skill uninstall --json lists a home copy the skills CLI removed", async ()
   await withUninstallFolders(async ({ home, work, env }) => {
     const agentsSkills = join(home, ".agents", "skills");
     const path = writeSkillCopy(agentsSkills);
-    const result = await runZinn(["skill", "uninstall", "--json"], work, { ...env, STUB_NPX_REMOVE: join(agentsSkills, "zinn") });
+    const result = await runZinn(["skill", "uninstall", "--json"], work, {
+      ...env,
+      STUB_NPX_REMOVE: join(agentsSkills, "zinn"),
+    });
 
     expect(result.code, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({ removed: [{ path, scope: "home" }] });
@@ -75,7 +85,10 @@ test("skill uninstall --project --json lists a project copy the skills CLI remov
   await withUninstallFolders(async ({ work, env }) => {
     const agentsSkills = join(work, ".agents", "skills");
     const path = writeSkillCopy(agentsSkills);
-    const result = await runZinn(["skill", "uninstall", "--project", "--json"], work, { ...env, STUB_NPX_REMOVE: join(agentsSkills, "zinn") });
+    const result = await runZinn(["skill", "uninstall", "--project", "--json"], work, {
+      ...env,
+      STUB_NPX_REMOVE: join(agentsSkills, "zinn"),
+    });
 
     expect(result.code, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({ removed: [{ path, scope: "project" }] });
@@ -89,7 +102,10 @@ test("skill uninstall --json lists a copy reached through an agent link once, by
     const claudeSkills = join(home, ".claude", "skills");
     mkdirSync(claudeSkills, { recursive: true });
     symlinkSync(join(agentsSkills, "zinn"), join(claudeSkills, "zinn"), "dir");
-    const result = await runZinn(["skill", "uninstall", "--json"], work, { ...env, STUB_NPX_REMOVE: join(agentsSkills, "zinn") });
+    const result = await runZinn(["skill", "uninstall", "--json"], work, {
+      ...env,
+      STUB_NPX_REMOVE: join(agentsSkills, "zinn"),
+    });
 
     expect(result.code, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({ removed: [{ path, scope: "home" }] });

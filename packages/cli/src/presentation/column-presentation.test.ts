@@ -33,10 +33,12 @@ test("column mutation rows include the project only when requested", () => {
 test("column rows append a positive archived total and omit a zero total", () => {
   withEnvironment({ FORCE_COLOR: "0" }, () => {
     const columns = [{ name: "Done", taskCount: 2 }];
-    expect(formatColumnList(columns, { showsTaskCounts: true, archivedTaskCount: 1 }))
-      .toBe("Done     | 2\nArchived | 1");
-    expect(formatColumnList(columns, { showsTaskCounts: true, archivedTaskCount: 0 }))
-      .toBe("Done | 2");
+    expect(formatColumnList(columns, { showsTaskCounts: true, archivedTaskCount: 1 })).toBe(
+      "Done     | 2\nArchived | 1",
+    );
+    expect(formatColumnList(columns, { showsTaskCounts: true, archivedTaskCount: 0 })).toBe(
+      "Done | 2",
+    );
   });
 });
 

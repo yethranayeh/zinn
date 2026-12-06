@@ -118,10 +118,7 @@ test("a clean run drops nothing", () => {
   expect(analysis.droppedRounds).toEqual([]);
   expect(analysis.droppedBlocks).toEqual([]);
   expect(analysis.workloads[0]!.cleanRounds).toBe(5);
-  expect(analysis.workloads[0]!.cleanMedianMj).toBeCloseTo(
-    analysis.workloads[0]!.medianMj,
-    5,
-  );
+  expect(analysis.workloads[0]!.cleanMedianMj).toBeCloseTo(analysis.workloads[0]!.medianMj, 5);
 });
 
 test("fewer than four clean rounds marks the workload for a rerun", () => {
@@ -148,7 +145,11 @@ test("a contaminated block drops its whole round", () => {
   expect(analysis.droppedRounds).toEqual([3]);
   expect(analysis.droppedBlocks).toEqual([]);
   expect(analysis.contaminatedBlocks).toHaveLength(1);
-  expect(analysis.blocks.find((block) => block.round === 3 && block.kind === "idle")?.contamination).toBe("load");
-  expect(analysis.blocks.filter((block) => block.round === 3).every((block) => block.dropped)).toBe(true);
+  expect(
+    analysis.blocks.find((block) => block.round === 3 && block.kind === "idle")?.contamination,
+  ).toBe("load");
+  expect(analysis.blocks.filter((block) => block.round === 3).every((block) => block.dropped)).toBe(
+    true,
+  );
   expect(analysis.workloads[0]!.cleanRounds).toBe(4);
 });

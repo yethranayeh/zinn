@@ -32,14 +32,11 @@ test("the default plan is node plus four commands at 100 and list at 10000", () 
 });
 
 test("command and size overrides make a cross product plus node", () => {
-  expect(
-    planFor([
-      "energy",
-      "0.44.0",
-      "--commands",
-      "view,list",
-      "--sizes",
-      "100,1000",
-    ]),
-  ).toEqual(["node", "list@100", "list@1000", "view@100", "view@1000"]);
+  expect(planFor(["energy", "0.44.0", "--commands", "view,list", "--sizes", "100,1000"])).toEqual([
+    "node",
+    "list@100",
+    "list@1000",
+    "view@100",
+    "view@1000",
+  ]);
 });

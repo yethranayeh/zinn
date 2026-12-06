@@ -5,7 +5,9 @@ import { MIGRATIONS } from "./registry";
 import { createSchema, readSchemaVersion, upgradeSchema } from "./runner";
 import { seedBaseline, snapshot, withDatabase } from "./testing";
 
-const previousMigrations = MIGRATIONS.filter(({ version }) => version < columnCategoryMigration.version);
+const previousMigrations = MIGRATIONS.filter(
+  ({ version }) => version < columnCategoryMigration.version,
+);
 const throughCategory = [...previousMigrations, columnCategoryMigration];
 
 test("category migration assigns categories by default column names and todo to any other name", () => {
@@ -27,9 +29,13 @@ test("category migration assigns categories by default column names and todo to 
 
     expect(readSchemaVersion(db)).toBe(columnCategoryMigration.version);
     expect(db.query("PRAGMA table_info(project_column)").all().at(-1)).toMatchObject({
-      name: "category", type: "TEXT", notnull: 1,
+      name: "category",
+      type: "TEXT",
+      notnull: 1,
     });
-    expect(db.query("SELECT name, category FROM project_column ORDER BY project_id, column_order").all()).toEqual([
+    expect(
+      db.query("SELECT name, category FROM project_column ORDER BY project_id, column_order").all(),
+    ).toEqual([
       // The baseline seed's columns.
       { name: "Todo", category: "todo" },
       { name: "Done", category: "done" },
@@ -44,13 +50,17 @@ test("category migration assigns categories by default column names and todo to 
       { name: "In  Progress", category: "todo" },
       { name: "Canceled", category: "todo" },
     ]);
-    const preservedRows = Object.fromEntries(Object.entries(after.rows).map(([table, rows]) => [
-      table,
-      table === "project_column" ? rows.map((row) => {
-        const { category, ...previous } = row as Record<string, unknown>;
-        return previous;
-      }) : rows,
-    ]));
+    const preservedRows = Object.fromEntries(
+      Object.entries(after.rows).map(([table, rows]) => [
+        table,
+        table === "project_column"
+          ? rows.map((row) => {
+              const { category, ...previous } = row as Record<string, unknown>;
+              return previous;
+            })
+          : rows,
+      ]),
+    );
     expect(preservedRows).toEqual(before.rows);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(db.query("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
@@ -73,7 +83,9 @@ test("a failed category migration rolls back its column, version and rows", () =
         throw new Error("planned category failure");
       },
     };
-    expect(() => upgradeSchema(db, [...previousMigrations, failingMigration])).toThrow("planned category failure");
+    expect(() => upgradeSchema(db, [...previousMigrations, failingMigration])).toThrow(
+      "planned category failure",
+    );
     expect(snapshot(db)).toEqual(before);
   });
 });

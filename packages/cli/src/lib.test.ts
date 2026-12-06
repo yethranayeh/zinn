@@ -6,7 +6,18 @@ import { ReadOnlyDatabaseError, TextEditMatchError } from "@zinn-dev/core";
 import { parseArgs } from "node:util";
 
 import { withEnvironment } from "../../core/src/testing";
-import { boundParserMessage, diagnostic, flushDiagnostics, prepareOutput, setOutputMode, failureMessage, UsageError, validatePositionals, renameFlag, parseArgsFailure } from "./lib";
+import {
+  boundParserMessage,
+  diagnostic,
+  flushDiagnostics,
+  prepareOutput,
+  setOutputMode,
+  failureMessage,
+  UsageError,
+  validatePositionals,
+  renameFlag,
+  parseArgsFailure,
+} from "./lib";
 import { isColorEnabled } from "./presentation/color";
 
 test("parser repairs stay complete through the message limit and become guidance above it", () => {
@@ -15,7 +26,9 @@ test("parser repairs stay complete through the message limit and become guidance
     try {
       parseArgs({ args, options: { description: { type: "string" } }, allowPositionals: true });
     } catch (error) {
-      return parseArgsFailure(error, args, () => undefined, ["task", "create"], { description: { type: "string" } })!.message;
+      return parseArgsFailure(error, args, () => undefined, ["task", "create"], {
+        description: { type: "string" },
+      })!.message;
     }
     throw new Error("Expected a parser refusal");
   };
@@ -73,12 +86,33 @@ test("bounded parser reasons keep a complete recovery command", () => {
 
 test("flag corrections preserve option values and words after the option terminator", () => {
   const args = [
-    "--title=--status", "--description", "--status=Done", "--status", "In Progress",
-    "--status=Done", "--", "--status", "--status=Done",
+    "--title=--status",
+    "--description",
+    "--status=Done",
+    "--status",
+    "In Progress",
+    "--status=Done",
+    "--",
+    "--status",
+    "--status=Done",
   ];
-  expect(renameFlag(args, { title: { type: "string" }, description: { type: "string" } }, "status", "column")).toEqual([
-    "--title=--status", "--description", "--status=Done", "--column", "In Progress",
-    "--column=Done", "--", "--status", "--status=Done",
+  expect(
+    renameFlag(
+      args,
+      { title: { type: "string" }, description: { type: "string" } },
+      "status",
+      "column",
+    ),
+  ).toEqual([
+    "--title=--status",
+    "--description",
+    "--status=Done",
+    "--column",
+    "In Progress",
+    "--column=Done",
+    "--",
+    "--status",
+    "--status=Done",
   ]);
 });
 
@@ -167,7 +201,9 @@ test("a text edit that matches several places points at --all, and one that matc
 });
 
 test("validatePositionals names the first missing word, or the first word past the most it takes", () => {
-  const form = (...positionals: Array<Pick<PositionalInput, "name" | "min" | "max">>): InputForm => ({
+  const form = (
+    ...positionals: Array<Pick<PositionalInput, "name" | "min" | "max">>
+  ): InputForm => ({
     id: "default",
     positionals: positionals.map((positional) => ({ ...positional, value: { kind: "text" } })),
   });
@@ -180,13 +216,17 @@ test("validatePositionals names the first missing word, or the first word past t
   expect(() => validatePositionals(["SHOP"], projectColumnForm)).toThrow(UsageError);
   expect(() => validatePositionals(["SHOP"], projectColumnForm)).toThrow("<column-name>");
   expect(() => validatePositionals([], projectColumnForm)).toThrow("<project-key>");
-  expect(() => validatePositionals(["SHOP", "Needs", "Review", "Now"], projectColumnForm)).toThrow('"Review"');
+  expect(() => validatePositionals(["SHOP", "Needs", "Review", "Now"], projectColumnForm)).toThrow(
+    '"Review"',
+  );
 
   // ? min 0 makes a word optional and max null makes it repeat, as [<project-key>] and <task-key>... in usage lines.
   const optionalProjectKey = form({ name: "project-key", min: 0, max: 1 });
   expect(() => validatePositionals([], optionalProjectKey)).not.toThrow();
   expect(() => validatePositionals(["SHOP", "extra"], optionalProjectKey)).toThrow('"extra"');
-  expect(() => validatePositionals(["A-1", "A-2", "A-3"], form({ name: "task-key", min: 1, max: null }))).not.toThrow();
+  expect(() =>
+    validatePositionals(["A-1", "A-2", "A-3"], form({ name: "task-key", min: 1, max: null })),
+  ).not.toThrow();
   expect(() =>
     validatePositionals(
       ["A-1"],

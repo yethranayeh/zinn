@@ -2,7 +2,14 @@ import type { Database } from "../sqlite/database";
 import type { Migration } from "./registry";
 
 import { expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 
 import { openDatabase } from "#sqlite";
@@ -20,7 +27,12 @@ const PLENTY_OF_SPACE = { availableBytes: 2 ** 40, blockBytes: 4096, device: 1 }
 const UNSEARCHABLE_DIRECTORY_MODE = 0o600;
 const WRITABLE_DIRECTORY_MODE = 0o700;
 
-const upgradeTask: Migration = { version: 2, name: "rebuild task", rebuilds: ["task"], apply: rebuildTask };
+const upgradeTask: Migration = {
+  version: 2,
+  name: "rebuild task",
+  rebuilds: ["task"],
+  apply: rebuildTask,
+};
 const options = (directory: string, migrations: ReadonlyArray<Migration>) => ({
   backup: { directory: join(directory, "backups"), client: "test", version: "1.2.3" },
   migrations,
@@ -61,7 +73,10 @@ const ACTOR = { name: "Test Human", email: null, kind: "human" as const, session
 function atVersion(version: number) {
   return (db: Database) => {
     seedBaseline(db);
-    upgradeSchema(db, MIGRATIONS.filter((migration) => migration.version <= version));
+    upgradeSchema(
+      db,
+      MIGRATIONS.filter((migration) => migration.version <= version),
+    );
   };
 }
 
@@ -70,7 +85,9 @@ function readUpgradeEvents(path: string) {
 
   try {
     return db
-      .query<Record<string, unknown>, []>("SELECT * FROM activity WHERE entity_type = 'database' ORDER BY rowid")
+      .query<Record<string, unknown>, []>(
+        "SELECT * FROM activity WHERE entity_type = 'database' ORDER BY rowid",
+      )
       .all()
       .map((row) => ({ ...row, changes: JSON.parse(String(row.changes)) }));
   } finally {
@@ -102,7 +119,11 @@ test("classifies every state without creating anything", () => {
       seedBaseline(db);
       db.exec("PRAGMA user_version = 0");
     });
-    expect(classifyDatabase(unmarked, [])).toEqual({ state: "unmarked", version: 0, latestVersion: 1 });
+    expect(classifyDatabase(unmarked, [])).toEqual({
+      state: "unmarked",
+      version: 0,
+      latestVersion: 1,
+    });
 
     const databaseDirectory = join(directory, "database");
     mkdirSync(databaseDirectory);
@@ -117,7 +138,11 @@ test("classifies every state without creating anything", () => {
     const newerDir = join(directory, "newer");
     mkdirSync(newerDir);
     const newer = withDatabase(newerDir, versionedAt(5));
-    expect(classifyDatabase(newer, [upgradeTask])).toEqual({ state: "newer", version: 5, latestVersion: 2 });
+    expect(classifyDatabase(newer, [upgradeTask])).toEqual({
+      state: "newer",
+      version: 5,
+      latestVersion: 2,
+    });
 
     expect(readdirSync(directory).sort()).toEqual(["database", "empty", "newer", "unmarked"]);
   });
@@ -128,14 +153,20 @@ test("a path below a regular file or an inaccessible directory is refused", () =
     const file = join(directory, "file");
     writeFileSync(file, "not a folder");
     expect(() => classifyDatabase(resolveDatabasePath(join(file, "zinn.sqlite")), [])).toThrow(
-      expect.objectContaining({ kind: "storage", facts: { entity: "database", databasePath: join(file, "zinn.sqlite") }, cause: expect.objectContaining({ code: "ENOTDIR" }) }),
+      expect.objectContaining({
+        kind: "storage",
+        facts: { entity: "database", databasePath: join(file, "zinn.sqlite") },
+        cause: expect.objectContaining({ code: "ENOTDIR" }),
+      }),
     );
 
     const unsearchable = join(directory, "unsearchable");
     mkdirSync(unsearchable);
     chmodSync(unsearchable, UNSEARCHABLE_DIRECTORY_MODE);
     try {
-      expect(() => classifyDatabase(resolveDatabasePath(join(unsearchable, "zinn.sqlite")), [])).toThrow();
+      expect(() =>
+        classifyDatabase(resolveDatabasePath(join(unsearchable, "zinn.sqlite")), []),
+      ).toThrow();
     } finally {
       chmodSync(unsearchable, WRITABLE_DIRECTORY_MODE);
     }
@@ -158,7 +189,9 @@ test("an empty database is refused and left empty", () => {
     const path = withDatabase(directory, () => {});
     const before = snapshotOf(path);
 
-    expect(() => migrateDatabase(path, options(directory, [upgradeTask]))).toThrow(MigrationRefusedError);
+    expect(() => migrateDatabase(path, options(directory, [upgradeTask]))).toThrow(
+      MigrationRefusedError,
+    );
     expect(snapshotOf(path)).toEqual(before);
     expect(existsSync(join(directory, "backups"))).toBe(false);
   });
@@ -173,7 +206,14 @@ test("an unmarked database is refused and keeps schema, data and version", () =>
     const before = snapshotOf(path);
 
     expect(() => migrateDatabase(path, options(directory, [upgradeTask]))).toThrow(
-      expect.objectContaining({ kind: "conflict", facts: expect.objectContaining({ reason: "unmarked_database", schemaVersion: 0, databasePath: path }) }),
+      expect.objectContaining({
+        kind: "conflict",
+        facts: expect.objectContaining({
+          reason: "unmarked_database",
+          schemaVersion: 0,
+          databasePath: path,
+        }),
+      }),
     );
     expect(snapshotOf(path)).toEqual(before);
     expect(existsSync(join(directory, "backups"))).toBe(false);
@@ -186,7 +226,16 @@ test("a newer database is refused with both versions and the running build, and 
     const before = snapshotOf(path);
 
     expect(() => migrateDatabase(path, options(directory, [upgradeTask]))).toThrow(
-      expect.objectContaining({ kind: "conflict", facts: expect.objectContaining({ reason: "newer_database", schemaVersion: 7, supportedSchemaVersion: 2, databasePath: path }), message: expect.stringMatching(/(?=.*test)(?=.*1\.2\.3)/s) }),
+      expect.objectContaining({
+        kind: "conflict",
+        facts: expect.objectContaining({
+          reason: "newer_database",
+          schemaVersion: 7,
+          supportedSchemaVersion: 2,
+          databasePath: path,
+        }),
+        message: expect.stringMatching(/(?=.*test)(?=.*1\.2\.3)/s),
+      }),
     );
     expect(snapshotOf(path)).toEqual(before);
     expect(existsSync(join(directory, "backups"))).toBe(false);
@@ -310,11 +359,15 @@ test("ZINN-662: a failing event insert rolls the upgrade back", () => {
       name: "refuse activity",
       rebuilds: [],
       apply(db) {
-        db.exec("CREATE TRIGGER refuse_activity BEFORE INSERT ON activity BEGIN SELECT RAISE(ABORT, 'activity refused'); END");
+        db.exec(
+          "CREATE TRIGGER refuse_activity BEFORE INSERT ON activity BEGIN SELECT RAISE(ABORT, 'activity refused'); END",
+        );
       },
     };
 
-    expect(() => migrateDatabase(path, options(directory, [...MIGRATIONS, refusesActivity]))).toThrow("activity refused");
+    expect(() =>
+      migrateDatabase(path, options(directory, [...MIGRATIONS, refusesActivity])),
+    ).toThrow("activity refused");
     expect(snapshotOf(path)).toEqual(before);
   });
 });

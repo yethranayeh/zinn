@@ -42,9 +42,7 @@ export function renewalsDue(
     const renewedAt = Math.max(claim.renewedAt, local ?? claim.renewedAt);
     const leaseExpiry = renewedAt + claim.leaseMs;
     const expiresAt =
-      local === undefined
-        ? claim.expiresAt
-        : Math.max(claim.expiresAt ?? leaseExpiry, leaseExpiry);
+      local === undefined ? claim.expiresAt : Math.max(claim.expiresAt ?? leaseExpiry, leaseExpiry);
     if (expiresAt !== null && expiresAt <= now) {
       continue;
     }

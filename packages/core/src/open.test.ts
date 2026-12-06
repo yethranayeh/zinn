@@ -1,7 +1,16 @@
 import { openDatabase } from "#sqlite";
 import { expect, spyOn, test } from "bun:test";
 import { strict as assert } from "node:assert";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,19 +29,26 @@ import { withEnvironment } from "./testing";
 
 const actor = { name: "Test Human", email: null, kind: "human" as const };
 function describeError(error: unknown) {
-  if (!(error instanceof Error)) { throw error; }
+  if (!(error instanceof Error)) {
+    throw error;
+  }
   return {
-    name: error.name, message: error.message,
+    name: error.name,
+    message: error.message,
     ...(error instanceof CoreError ? { kind: error.kind, facts: error.facts } : {}),
     ...(error instanceof ReadOnlyDatabaseError ? { reason: error.reason } : {}),
   };
 }
 function withLocation<T>(location: Location, check: () => T): T {
-  return withEnvironment({ HOME: location.home, ZINN_DIR: location.zinnDir }, () => {
-    expect(getStorage().directory).toBe(mainDirOf(location));
-    expect(getStorage().databasePath.startsWith(TEST_PROCESS_DEFAULT_DIR)).toBe(false);
-    return check();
-  }, location.cwd ?? location.home);
+  return withEnvironment(
+    { HOME: location.home, ZINN_DIR: location.zinnDir },
+    () => {
+      expect(getStorage().directory).toBe(mainDirOf(location));
+      expect(getStorage().databasePath.startsWith(TEST_PROCESS_DEFAULT_DIR)).toBe(false);
+      return check();
+    },
+    location.cwd ?? location.home,
+  );
 }
 function configureCore(openCase: OpenCase) {
   core.configureDatabase({ ...TEST_CLIENT, release: openCase.clientRelease ?? "source", actor });
@@ -40,25 +56,45 @@ function configureCore(openCase: OpenCase) {
 function runOpen(location: Location, openCase: OpenCase) {
   const mutableMigrations = MIGRATIONS as Migration[];
   const originalMigrations = [...MIGRATIONS];
-  const releaseSpy = openCase.coreRelease === undefined ? null : spyOn(release, "readCoreReleaseMode").mockReturnValue(openCase.coreRelease);
+  const releaseSpy =
+    openCase.coreRelease === undefined
+      ? null
+      : spyOn(release, "readCoreReleaseMode").mockReturnValue(openCase.coreRelease);
   if (openCase.migration !== undefined) {
     mutableMigrations.push({
-      version: TEST_MIGRATION_VERSION, name: "test migration", rebuilds: [], apply: (db) => {
-        if (openCase.migration === "fails") { throw new Error("planned migration failure"); }
+      version: TEST_MIGRATION_VERSION,
+      name: "test migration",
+      rebuilds: [],
+      apply: (db) => {
+        if (openCase.migration === "fails") {
+          throw new Error("planned migration failure");
+        }
         db.exec("CREATE TABLE test_addition (id TEXT PRIMARY KEY)");
-      }
+      },
     });
   }
   try {
     return withLocation(location, () => {
       configureCore(openCase);
-      const outcome: { projects?: string[]; wrote?: boolean; readError?: ReturnType<typeof describeError>; writeError?: ReturnType<typeof describeError> } = {};
-      try { outcome.projects = core.project.getAll().map((match) => match.key); }
-      catch (error) { outcome.readError = describeError(error); }
+      const outcome: {
+        projects?: string[];
+        wrote?: boolean;
+        readError?: ReturnType<typeof describeError>;
+        writeError?: ReturnType<typeof describeError>;
+      } = {};
+      try {
+        outcome.projects = core.project.getAll().map((match) => match.key);
+      } catch (error) {
+        outcome.readError = describeError(error);
+      }
       const { createKey = "NEW" } = openCase;
       if (createKey !== null) {
-        try { core.project.create({ key: createKey }, actor); outcome.wrote = true; }
-        catch (error) { outcome.writeError = describeError(error); }
+        try {
+          core.project.create({ key: createKey }, actor);
+          outcome.wrote = true;
+        } catch (error) {
+          outcome.writeError = describeError(error);
+        }
       }
       return outcome;
     });
@@ -158,11 +194,7 @@ type OpenCase = {
 };
 
 /** Sets up the child's core for an OpenCase, leaving `core`, `actor` and `describeError` in scope. */
-function coreSetup({
-  coreRelease,
-  clientRelease = "source",
-  migration,
-}: OpenCase) {
+function coreSetup({ coreRelease, clientRelease = "source", migration }: OpenCase) {
   const migrations = {
     "adds a table": `{ version: registry.latestVersion(registry.MIGRATIONS) + 1, name: "add test_addition", rebuilds: [], apply: (db) => db.exec("CREATE TABLE test_addition (id TEXT PRIMARY KEY)") }`,
     fails: `{ version: registry.latestVersion(registry.MIGRATIONS) + 1, name: "fail on purpose", rebuilds: [], apply: () => { throw new Error("planned migration failure"); } }`,
@@ -262,7 +294,12 @@ function projectKeys(mainDir: string) {
 test("a default-database fixture resolves inside the test's HOME, and ZINN_DIR still overrides it", () => {
   withHome((home) => {
     const defaultDir = join(home, ".zinn");
-    expect<{ DB_PATH: string; MAIN_DIR: string }>(withLocation({ home }, () => ({ DB_PATH: getStorage().databasePath, MAIN_DIR: getStorage().directory }))).toEqual({
+    expect<{ DB_PATH: string; MAIN_DIR: string }>(
+      withLocation({ home }, () => ({
+        DB_PATH: getStorage().databasePath,
+        MAIN_DIR: getStorage().directory,
+      })),
+    ).toEqual({
       DB_PATH: databasePath(defaultDir),
       MAIN_DIR: defaultDir,
     });
@@ -318,7 +355,9 @@ function expectOlderReadOnly(location: Location, openCase: OpenCase) {
   expect(outcome.writeError!.reason).toBe("older");
   expect(outcome.writeError!.message).toContain(realpathSync(databasePath(mainDir)));
   expect(outcome.writeError!.facts).toMatchObject({
-    databasePath: realpathSync(databasePath(mainDir)), schemaVersion: 1, supportedSchemaVersion: TEST_MIGRATION_VERSION,
+    databasePath: realpathSync(databasePath(mainDir)),
+    schemaVersion: 1,
+    supportedSchemaVersion: TEST_MIGRATION_VERSION,
   });
   expect(readDatabase(mainDir)).toEqual(before);
   expect(backupsOf(mainDir)).toEqual([]);
@@ -385,7 +424,9 @@ test("an older isolated database with a dangling backups link fails before chang
 
     const outcome = runOpen(location, { migration: "adds a table" });
 
-    expect(outcome.readError?.message).toContain(`Cannot resolve the backup folder ${backupDirectory}`);
+    expect(outcome.readError?.message).toContain(
+      `Cannot resolve the backup folder ${backupDirectory}`,
+    );
     expect(outcome.readError?.message).not.toContain("Cannot resolve the database path");
     expect(readDatabase(location.zinnDir)).toEqual(before);
     expect(backupsOf(location.zinnDir)).toEqual([]);
@@ -433,9 +474,15 @@ function settingsLocation(home: string, file: "local" | "global"): Location {
   mkdirSync(join(home, ".zinn"), { recursive: true });
 
   if (file === "local") {
-    writeFileSync(join(repository, "zinn.local.json"), JSON.stringify({ storage: { directory: "../local-store" } }));
+    writeFileSync(
+      join(repository, "zinn.local.json"),
+      JSON.stringify({ storage: { directory: "../local-store" } }),
+    );
   } else {
-    writeFileSync(join(home, ".zinn", "settings.json"), JSON.stringify({ storage: { directory: "~/global-store" } }));
+    writeFileSync(
+      join(home, ".zinn", "settings.json"),
+      JSON.stringify({ storage: { directory: "~/global-store" } }),
+    );
   }
 
   return { home, store, cwd: repository };
@@ -486,46 +533,66 @@ function databaseEntryAttempts() {
     }
   }
   return errors;
-
 }
 
 test.each([
   { problem: "invalid JSON", content: '{ "storage": ', facts: { reason: "invalid_json" } },
-  { problem: "an unknown key", content: JSON.stringify({ storge: { directory: "store" } }), facts: { reason: "invalid_settings", field: [] } },
-  { problem: "a wrong type", content: JSON.stringify({ storage: { directory: 42 } }), facts: { reason: "invalid_settings", field: ["storage", "directory"] } },
-])("a settings file with $problem fails every way into the database before any folder or database is created", ({ content, facts }) => {
-  withHome((home) => {
-    const repository = join(home, "repository");
-    const settingsPath = join(repository, "zinn.local.json");
-    mkdirSync(join(repository, ".git"), { recursive: true });
-    writeFileSync(settingsPath, content);
-    const before = listTree(repository);
+  {
+    problem: "an unknown key",
+    content: JSON.stringify({ storge: { directory: "store" } }),
+    facts: { reason: "invalid_settings", field: [] },
+  },
+  {
+    problem: "a wrong type",
+    content: JSON.stringify({ storage: { directory: 42 } }),
+    facts: { reason: "invalid_settings", field: ["storage", "directory"] },
+  },
+])(
+  "a settings file with $problem fails every way into the database before any folder or database is created",
+  ({ content, facts }) => {
+    withHome((home) => {
+      const repository = join(home, "repository");
+      const settingsPath = join(repository, "zinn.local.json");
+      mkdirSync(join(repository, ".git"), { recursive: true });
+      writeFileSync(settingsPath, content);
+      const before = listTree(repository);
 
-    for (const zinnDir of [undefined, join(home, "isolated")]) {
-      const selectedSettingsPath = zinnDir === undefined
-        ? realpathSync(settingsPath)
-        : join(zinnDir, "settings.json");
-      if (zinnDir !== undefined) {
-        mkdirSync(zinnDir);
-        writeFileSync(selectedSettingsPath, content);
+      for (const zinnDir of [undefined, join(home, "isolated")]) {
+        const selectedSettingsPath =
+          zinnDir === undefined ? realpathSync(settingsPath) : join(zinnDir, "settings.json");
+        if (zinnDir !== undefined) {
+          mkdirSync(zinnDir);
+          writeFileSync(selectedSettingsPath, content);
+        }
+        const selectedStoreBefore = zinnDir === undefined ? [] : listTree(zinnDir);
+        const errors = withEnvironment(
+          { HOME: home, ZINN_DIR: zinnDir },
+          databaseEntryAttempts,
+          repository,
+        );
+        expect(Object.keys(errors)).toHaveLength(6);
+        for (const [attempt, error] of Object.entries(errors)) {
+          expect({ attempt, error }).toMatchObject({
+            attempt,
+            error: {
+              kind: "input",
+              facts: { ...facts, settingsPath: selectedSettingsPath },
+              message: expect.stringContaining(selectedSettingsPath),
+            },
+          });
+        }
+        // ? Bun keeps its own cache in the HOME, so only the store folders and the repository are checked.
+        expect(existsSync(join(home, ".zinn"))).toBe(false);
+        if (zinnDir === undefined) {
+          expect(existsSync(join(home, "isolated"))).toBe(false);
+        } else {
+          expect(listTree(zinnDir)).toEqual(selectedStoreBefore);
+        }
+        expect(listTree(repository)).toEqual(before);
       }
-      const selectedStoreBefore = zinnDir === undefined ? [] : listTree(zinnDir);
-      const errors = withEnvironment({ HOME: home, ZINN_DIR: zinnDir }, databaseEntryAttempts, repository);
-      expect(Object.keys(errors)).toHaveLength(6);
-      for (const [attempt, error] of Object.entries(errors)) {
-        expect({ attempt, error }).toMatchObject({ attempt, error: { kind: "input", facts: { ...facts, settingsPath: selectedSettingsPath }, message: expect.stringContaining(selectedSettingsPath) } });
-      }
-      // ? Bun keeps its own cache in the HOME, so only the store folders and the repository are checked.
-      expect(existsSync(join(home, ".zinn"))).toBe(false);
-      if (zinnDir === undefined) {
-        expect(existsSync(join(home, "isolated"))).toBe(false);
-      } else {
-        expect(listTree(zinnDir)).toEqual(selectedStoreBefore);
-      }
-      expect(listTree(repository)).toEqual(before);
-    }
-  });
-});
+    });
+  },
+);
 
 test("a failed automatic upgrade fails the command and leaves the database as it was", () => {
   withHome((home) => {
@@ -558,7 +625,10 @@ test.each([
       expect(outcome.writeError!.name).toBe("ReadOnlyDatabaseError");
       expect(outcome.writeError!.reason).toBe("newer");
       expect(outcome.writeError!.message).toContain(realpathSync(databasePath(mainDir)));
-      expect(outcome.writeError!.facts).toMatchObject({ schemaVersion: NEWER_VERSION, supportedSchemaVersion: latestVersion(MIGRATIONS) });
+      expect(outcome.writeError!.facts).toMatchObject({
+        schemaVersion: NEWER_VERSION,
+        supportedSchemaVersion: latestVersion(MIGRATIONS),
+      });
       for (const fact of ["test", "1.0.0", "/test/zinn"]) {
         expect(outcome.writeError!.message).toContain(fact);
       }
@@ -577,7 +647,10 @@ test("an unmarked database is refused for reads and writes by published and sour
 
     expect(refused.readError!.name).toBe("UnmarkedDatabaseError");
     expect(refused.readError!.message).toContain(databasePath(mainDir));
-    expect(refused.readError!.facts).toMatchObject({ reason: "unmarked_database", schemaVersion: 0 });
+    expect(refused.readError!.facts).toMatchObject({
+      reason: "unmarked_database",
+      schemaVersion: 0,
+    });
     expect(refused.writeError!.name).toBe("UnmarkedDatabaseError");
 
     const source = runOpen({ home }, {});
@@ -613,18 +686,54 @@ test("an unmarked database missing tables gets none created, even when a write i
 function operationsWalk() {
   const { project, column, task, comment, label, relation } = core;
   const { label: taskLabel, ...taskOperations } = task;
-  const objects = { project, column, task: taskOperations, "task.label": taskLabel, comment, label, relation };
+  const objects = {
+    project,
+    column,
+    task: taskOperations,
+    "task.label": taskLabel,
+    comment,
+    label,
+    relation,
+  };
 
   const reads: Record<string, Record<string, () => unknown>> = {
-    project: { getById: () => project.getById("p1"), getByKey: () => project.getByKey("APP"), getAll: () => project.getAll(), getAllWithTaskCounts: () => project.getAllWithTaskCounts(), standardizeKey: () => project.standardizeKey("app") },
-    column: { inspect: () => column.inspect({ taskKeys: ["APP-1"] }), getById: () => column.getById("c1"), getByName: () => column.getByName("APP", "Todo"), getAllByProjectKey: () => column.getAllByProjectKey("APP"), getTaskCountsByProjectKey: () => column.getTaskCountsByProjectKey("APP") },
-    task: { getAll: () => task.getAll({}), getPage: () => task.getPage({}), next: () => task.next(), getByKey: () => task.getByKey("APP-1"), search: () => task.search({ query: "First" }), activity: () => task.activity("APP-1"), blame: () => task.blame("APP-1") },
-    "task.label": { getAll: () => task.label.getAll("APP-1"), getAllByTaskIds: () => task.label.getAllByTaskIds([task.getByKey("APP-1").id]) },
+    project: {
+      getById: () => project.getById("p1"),
+      getByKey: () => project.getByKey("APP"),
+      getAll: () => project.getAll(),
+      getAllWithTaskCounts: () => project.getAllWithTaskCounts(),
+      standardizeKey: () => project.standardizeKey("app"),
+    },
+    column: {
+      inspect: () => column.inspect({ taskKeys: ["APP-1"] }),
+      getById: () => column.getById("c1"),
+      getByName: () => column.getByName("APP", "Todo"),
+      getAllByProjectKey: () => column.getAllByProjectKey("APP"),
+      getTaskCountsByProjectKey: () => column.getTaskCountsByProjectKey("APP"),
+    },
+    task: {
+      getAll: () => task.getAll({}),
+      getPage: () => task.getPage({}),
+      next: () => task.next(),
+      getByKey: () => task.getByKey("APP-1"),
+      search: () => task.search({ query: "First" }),
+      activity: () => task.activity("APP-1"),
+      blame: () => task.blame("APP-1"),
+    },
+    "task.label": {
+      getAll: () => task.label.getAll("APP-1"),
+      getAllByTaskIds: () => task.label.getAllByTaskIds([task.getByKey("APP-1").id]),
+    },
     comment: { getByKey: () => comment.getByKey("APP-1#1"), getAll: () => comment.getAll("APP-1") },
     label: { getAll: () => label.getAll(), getByName: () => label.getByName("bug") },
     relation: {
       getAll: () => relation.getAll("APP-1"),
-      getConflicts: () => relation.getConflicts({ sourceTaskKey: "APP-1", targetTaskKey: "APP-3", relation_type: "related" }),
+      getConflicts: () =>
+        relation.getConflicts({
+          sourceTaskKey: "APP-1",
+          targetTaskKey: "APP-3",
+          relation_type: "related",
+        }),
     },
   };
   const mutations: Record<string, Record<string, () => unknown>> = {
@@ -636,7 +745,8 @@ function operationsWalk() {
     column: {
       create: () => column.create({ projectKey: "APP", name: "Blocked", category: "todo" }, actor),
       edit: () => column.edit({ projectKey: "APP", columnName: "Todo", name: "Later" }, actor),
-      order: () => column.order({ projectKey: "APP", columnName: "Todo", direction: "last" }, actor),
+      order: () =>
+        column.order({ projectKey: "APP", columnName: "Todo", direction: "last" }, actor),
       delete: () => column.delete({ projectKey: "APP", columnName: "Todo" }, actor),
     },
     task: {
@@ -671,8 +781,16 @@ function operationsWalk() {
       delete: () => label.delete({ name: "unused" }, actor),
     },
     relation: {
-      create: () => relation.create({ sourceTaskKey: "APP-1", targetTaskKey: "APP-3", relation_type: "related" }, actor),
-      delete: () => relation.delete({ sourceTaskKey: "APP-1", targetTaskKey: "APP-2", relation_type: "subtask" }, actor),
+      create: () =>
+        relation.create(
+          { sourceTaskKey: "APP-1", targetTaskKey: "APP-3", relation_type: "related" },
+          actor,
+        ),
+      delete: () =>
+        relation.delete(
+          { sourceTaskKey: "APP-1", targetTaskKey: "APP-2", relation_type: "subtask" },
+          actor,
+        ),
     },
   };
 
@@ -719,13 +837,16 @@ function operationsWalk() {
     rawWrite = error.code;
   }
 
-  const mutationCount = Object.entries(objects).reduce((count, [name, object]) =>
-    count + Object.entries(object).filter(([key, value]) =>
-      typeof value === "function" && !(key in reads[name]!),
-    ).length, 0);
+  const mutationCount = Object.entries(objects).reduce(
+    (count, [name, object]) =>
+      count +
+      Object.entries(object).filter(
+        ([key, value]) => typeof value === "function" && !(key in reads[name]!),
+      ).length,
+    0,
+  );
 
   return { unlisted, outcomes, readErrors, rawWrite, mutationCount };
-
 }
 
 test("every core mutation is refused before any SQL runs on a read-only database, while every read works", () => {
@@ -735,7 +856,10 @@ test("every core mutation is refused before any SQL runs on a read-only database
     createCurrentDatabase(mainDir);
     withDatabase(mainDir, (db) => db.exec(`PRAGMA user_version = ${NEWER_VERSION}`));
     const before = readDatabase(mainDir);
-    const result = withLocation({ home }, () => { configureCore({}); return operationsWalk(); });
+    const result = withLocation({ home }, () => {
+      configureCore({});
+      return operationsWalk();
+    });
 
     expect(result.unlisted).toEqual([]);
     expect(Object.keys(result.outcomes)).toHaveLength(result.mutationCount);

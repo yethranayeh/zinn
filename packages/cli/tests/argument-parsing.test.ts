@@ -7,7 +7,14 @@ import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { parseRoutes } from "../src/routes/router";
 import { routes } from "../src/routes/routes";
-import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir, withoutTelemetry, withTestDb } from "../test-helpers";
+import {
+  CLI_PATH,
+  runProcessAsync,
+  runZinn,
+  withIsolatedZinnDir,
+  withoutTelemetry,
+  withTestDb,
+} from "../test-helpers";
 import { runCliInTerminal } from "../testing";
 
 const parsedRoutes = parseRoutes(routes);
@@ -53,7 +60,11 @@ const commandWords: Record<string, CommandWords> = {
   "project column edit": { words: ["SHOP", "Later"], required: 2 },
   "project column order": { words: ["SHOP", "TODO", "first"], required: 3 },
   "project column delete": { words: ["SHOP", "TODO"], required: 2 },
-  "task create": { words: ["SHOP"], required: 1, repeatableFlags: ["label", "depends-on", "related"] },
+  "task create": {
+    words: ["SHOP"],
+    required: 1,
+    repeatableFlags: ["label", "depends-on", "related"],
+  },
   "task list": { words: ["SHOP"], required: 0, repeatableFlags: ["label"] },
   "task search": { words: ["refine", "SHOP"], required: 1, repeatableFlags: ["label"] },
   "task next": { words: ["SHOP"], required: 0 },
@@ -83,8 +94,16 @@ const commandWords: Record<string, CommandWords> = {
   "label view": { words: ["bug"], required: 1 },
   "label edit": { words: ["bug"], required: 1 },
   "label delete": { words: ["bug"], required: 1 },
-  "activity list": { words: [], required: 0, repeatableFlags: ["action", "changed", "changed-text"] },
-  "activity wait": { words: [], required: 0, repeatableFlags: ["action", "changed", "changed-text"] },
+  "activity list": {
+    words: [],
+    required: 0,
+    repeatableFlags: ["action", "changed", "changed-text"],
+  },
+  "activity wait": {
+    words: [],
+    required: 0,
+    repeatableFlags: ["action", "changed", "changed-text"],
+  },
   "activity view": { words: ["019abcdf"], required: 1 },
   info: { words: [], required: 0 },
   doctor: { words: [], required: 0 },
@@ -223,7 +242,9 @@ test("each command's repeatable flags are the options its input declares multipl
 test("every flag followed by <value> in a usage line refuses a separate value that begins with a dash, showing it joined with =", async () => {
   await withIsolatedZinnDir(async (dir) => {
     for (const [command, { words }] of Object.entries(commandWords)) {
-      const valueFlags = [...commandUsages.get(command)!.matchAll(/(--[a-z-]+) </g)].map(([, flag]) => flag!);
+      const valueFlags = [...commandUsages.get(command)!.matchAll(/(--[a-z-]+) </g)].map(
+        ([, flag]) => flag!,
+      );
       for (const flag of valueFlags) {
         const result = await runZinn([...command.split(" "), ...words, flag, "- item"], dir);
         expect(result.code).toBe(1);
@@ -253,7 +274,10 @@ test("every command refuses a word that begins with a single dash, showing the c
 test("the command shown for a word that begins with a single dash runs as shown, keeping --json before --", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["project", "create", "SHOP"], dir);
-    const refused = await runZinn(["project", "column", "create", "--category", "todo", "SHOP", "-later", "--json"], dir);
+    const refused = await runZinn(
+      ["project", "column", "create", "--category", "todo", "SHOP", "-later", "--json"],
+      dir,
+    );
     expect(refused.code).toBe(1);
     expect(refused.stdout).toBe("");
 
@@ -261,7 +285,8 @@ test("the command shown for a word that begins with a single dash runs as shown,
     expect(error.help).toContain("Usage: zinn project column create");
     const shownArgs = error.message.match(/zinn (.*)$/)[1];
     const proc = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH], {
-      env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir,
+      env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
+      cwd: dir,
     });
     expect(proc.code).toBe(0);
     expect(JSON.parse(proc.stdout)).toMatchObject({ name: "-later" });
@@ -291,19 +316,29 @@ for (const command of relationSuggestionCommands) {
       const words = command.command.split(" ");
       const isCreating = command.effects.domain !== "delete";
       const flags = Object.keys(command.guessedFlags ?? {});
-      expect(new Set(flags.map((flag) => expectedRelationTypes[flag]))).toEqual(new Set(relationTypeSchema.options));
-      const snapshot = () => withTestDb(dir, (db) => ({
-        tasks: db.query("SELECT * FROM task ORDER BY id").all(),
-        relations: db.query("SELECT * FROM task_relations ORDER BY id").all(),
-        activity: db.query("SELECT * FROM activity ORDER BY id").all(),
-      }));
+      expect(new Set(flags.map((flag) => expectedRelationTypes[flag]))).toEqual(
+        new Set(relationTypeSchema.options),
+      );
+      const snapshot = () =>
+        withTestDb(dir, (db) => ({
+          tasks: db.query("SELECT * FROM task ORDER BY id").all(),
+          relations: db.query("SELECT * FROM task_relations ORDER BY id").all(),
+          activity: db.query("SELECT * FROM activity ORDER BY id").all(),
+        }));
 
       for (const flag of flags) {
         const type = expectedRelationTypes[flag]!;
         for (const flagArgs of [[flag, "LINK-2"], [`${flag}=LINK-2`]]) {
           for (const matchingType of [false, true]) {
             if (!isCreating) {
-              expect((await runZinn(["task", "relation", "create", "LINK-1", "LINK-2", "--type", type], dir)).code).toBe(0);
+              expect(
+                (
+                  await runZinn(
+                    ["task", "relation", "create", "LINK-1", "LINK-2", "--type", type],
+                    dir,
+                  )
+                ).code,
+              ).toBe(0);
             }
             const args = matchingType
               ? [...flagArgs, `--type=${type}`, "--", "LINK-1"]
@@ -316,20 +351,36 @@ for (const command of relationSuggestionCommands) {
             const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
             expect(error.details).toMatchObject({ argument: flag });
             const shownArgs = error.message.match(/zinn ([\s\S]*)$/)![1]!;
-            const corrected = await runProcessAsync([
-              "/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH,
-            ], { env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir });
+            const corrected = await runProcessAsync(
+              ["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
+              { env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir },
+            );
             expect(corrected.code).toBe(0);
             expect(corrected.stderr).toBe("");
             expect(JSON.parse(corrected.stdout)).toMatchObject({
-              type, source: "LINK-1", target: "LINK-2", source_task_id: sourceId, target_task_id: targetId,
+              type,
+              source: "LINK-1",
+              target: "LINK-2",
+              source_task_id: sourceId,
+              target_task_id: targetId,
             });
             const after = snapshot();
             if (isCreating) {
-              expect(after.relations).toEqual([expect.objectContaining({
-                source_task_id: sourceId, target_task_id: targetId, relation_type: type,
-              })]);
-              expect((await runZinn(["task", "relation", "delete", "LINK-1", "LINK-2", "--type", type], dir)).code).toBe(0);
+              expect(after.relations).toEqual([
+                expect.objectContaining({
+                  source_task_id: sourceId,
+                  target_task_id: targetId,
+                  relation_type: type,
+                }),
+              ]);
+              expect(
+                (
+                  await runZinn(
+                    ["task", "relation", "delete", "LINK-1", "LINK-2", "--type", type],
+                    dir,
+                  )
+                ).code,
+              ).toBe(0);
             } else {
               expect(after.relations).toEqual([]);
             }
@@ -365,7 +416,9 @@ for (const command of relationSuggestionCommands) {
       }
       const help = await runZinn([...words, "--help"], dir);
       expect(help.code).toBe(0);
-      expect(help.stdout.split("\n")[0]).toContain(`--type {${relationTypeSchema.options.join("|")}}`);
+      expect(help.stdout.split("\n")[0]).toContain(
+        `--type {${relationTypeSchema.options.join("|")}}`,
+      );
     });
   });
 }
@@ -388,38 +441,59 @@ for (const command of [
       const title = "Keep the other task fields";
       const modes = [
         { args: [], expected: body },
-        ...(isEdit ? [
-          { args: ["--append"], expected: `${initialText}\n\n${body}` },
-          { args: ["--replacing=--body", "--all"], expected: initialText.replaceAll("--body", body) },
-        ] : []),
+        ...(isEdit
+          ? [
+              { args: ["--append"], expected: `${initialText}\n\n${body}` },
+              {
+                args: ["--replacing=--body", "--all"],
+                expected: initialText.replaceAll("--body", body),
+              },
+            ]
+          : []),
       ];
-      const snapshot = () => withTestDb(dir, (db) => ({
-        tasks: db.query("SELECT * FROM task ORDER BY id").all(),
-        comments: db.query("SELECT * FROM comment ORDER BY id").all(),
-        activity: db.query("SELECT * FROM activity ORDER BY id").all(),
-      }));
+      const snapshot = () =>
+        withTestDb(dir, (db) => ({
+          tasks: db.query("SELECT * FROM task ORDER BY id").all(),
+          comments: db.query("SELECT * FROM comment ORDER BY id").all(),
+          activity: db.query("SELECT * FROM activity ORDER BY id").all(),
+        }));
 
       for (const mode of modes) {
-        const textArgs = [canonicalFlag, "--body"].flatMap((flag) => [[flag, body], [`${flag}=${body}`]]);
+        const textArgs = [canonicalFlag, "--body"].flatMap((flag) => [
+          [flag, body],
+          [`${flag}=${body}`],
+        ]);
         for (const bodyArgs of textArgs) {
-          const seed = await runZinn([
-            "task", "create", "SHOP", "--title", "Seed task", "--description", initialText, "--json",
-          ], dir);
+          const seed = await runZinn(
+            [
+              "task",
+              "create",
+              "SHOP",
+              "--title",
+              "Seed task",
+              "--description",
+              initialText,
+              "--json",
+            ],
+            dir,
+          );
           expect(seed.code).toBe(0);
           const taskKey = JSON.parse(seed.stdout).key;
           let target = isEdit || isComment ? taskKey : "SHOP";
           if (isEdit && isComment) {
-            const comment = await runZinn([
-              "task", "comment", "create", taskKey, "--text", initialText, "--json",
-            ], dir);
+            const comment = await runZinn(
+              ["task", "comment", "create", taskKey, "--text", initialText, "--json"],
+              dir,
+            );
             expect(comment.code).toBe(0);
             target = JSON.parse(comment.stdout).key;
           }
 
           const otherFlags = isComment ? [] : ["--title", title, "--priority", "high"];
-          const written = await runZinn([
-            ...command, target, ...otherFlags, ...bodyArgs, ...mode.args, "--json",
-          ], dir);
+          const written = await runZinn(
+            [...command, target, ...otherFlags, ...bodyArgs, ...mode.args, "--json"],
+            dir,
+          );
           expect(written.code).toBe(0);
           expect(written.stderr).toBe("");
           const result = JSON.parse(written.stdout);
@@ -427,9 +501,10 @@ for (const command of [
           if (!isComment) {
             expect(result).toMatchObject({ title, priority: "high" });
           }
-          const viewed = await runZinn([
-            "task", ...(isComment ? ["comment"] : []), "view", result.key, "--json",
-          ], dir);
+          const viewed = await runZinn(
+            ["task", ...(isComment ? ["comment"] : []), "view", result.key, "--json"],
+            dir,
+          );
           expect(viewed.code).toBe(0);
           expect(JSON.parse(viewed.stdout)[textField]).toBe(mode.expected);
         }
@@ -446,14 +521,19 @@ for (const command of [
         [["--body"], "--body"],
         [["--body", "- item"], "--body"],
       ] as const) {
-        const refused = await runZinn([...command, seedTarget, ...titleArgs, ...extraArgs, "--json"], dir);
+        const refused = await runZinn(
+          [...command, seedTarget, ...titleArgs, ...extraArgs, "--json"],
+          dir,
+        );
         expect(refused.code).toBe(1);
         expect(refused.stdout).toBe("");
         const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
         expect(error.details?.argument).toBe(argument);
         if (argument === canonicalFlag) {
           // A repeated input names the spellings the caller typed.
-          const typedFlags = extraArgs.filter((word) => word.startsWith("--")).map((word) => word.split("=")[0]!);
+          const typedFlags = extraArgs
+            .filter((word) => word.startsWith("--"))
+            .map((word) => word.split("=")[0]!);
           for (const flag of typedFlags) {
             expect(error.message).toContain(`"${flag}"`);
           }
@@ -501,13 +581,32 @@ test("a guessed --status on task create suggests --column and preserves the othe
     ];
     for (const { statusArgs, projectAfterOptions, json } of cases) {
       const before = (await runZinn(["task", "list", "SHOP", "--json"], dir)).stdout;
-      const activityBefore = await runZinn(["activity", "list", "--project", "SHOP", "--json"], dir);
+      const activityBefore = await runZinn(
+        ["activity", "list", "--project", "SHOP", "--json"],
+        dir,
+      );
       expect(activityBefore.code).toBe(0);
-      const refused = await runZinn([
-        "task", "create", ...(projectAfterOptions ? [] : ["SHOP"]), "--title", title, "--body", description,
-        ...statusArgs, "--label", "bug", "--label", "urgent", "--priority", "high", ...(json ? ["--json"] : []),
-        ...(projectAfterOptions ? ["--", "SHOP"] : []),
-      ], dir);
+      const refused = await runZinn(
+        [
+          "task",
+          "create",
+          ...(projectAfterOptions ? [] : ["SHOP"]),
+          "--title",
+          title,
+          "--body",
+          description,
+          ...statusArgs,
+          "--label",
+          "bug",
+          "--label",
+          "urgent",
+          "--priority",
+          "high",
+          ...(json ? ["--json"] : []),
+          ...(projectAfterOptions ? ["--", "SHOP"] : []),
+        ],
+        dir,
+      );
       expect(refused.code).toBe(1);
       expect(refused.stdout).toBe("");
       expect((await runZinn(["task", "list", "SHOP", "--json"], dir)).stdout).toBe(before);
@@ -523,13 +622,21 @@ test("a guessed --status on task create suggests --column and preserves the othe
         message = error.message;
       }
       const shownArgs = message.match(/zinn (task create [\s\S]*)$/)![1]!;
-      const created = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0"${json ? "" : " --json"} ${shownArgs}`, CLI_PATH], {
-        env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir,
-      });
+      const created = await runProcessAsync(
+        ["/bin/sh", "-c", `exec bun "$0"${json ? "" : " --json"} ${shownArgs}`, CLI_PATH],
+        {
+          env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
+          cwd: dir,
+        },
+      );
       expect(created.code).toBe(0);
       expect(created.stderr).toBe("");
       expect(JSON.parse(created.stdout)).toMatchObject({
-        title, description, column: "Doing", priority: "high", labels: ["bug", "urgent"],
+        title,
+        description,
+        column: "Doing",
+        priority: "high",
+        labels: ["bug", "urgent"],
       });
     }
   });
@@ -538,9 +645,17 @@ test("a guessed --status on task create suggests --column and preserves the othe
 test("task commands with a column filter point --status to --column", async () => {
   await withIsolatedZinnDir(async (dir) => {
     expect((await runZinn(["project", "create", "SHOP"], dir)).code).toBe(0);
-    expect((await runZinn(["task", "create", "SHOP", "--title", "refine the numbers", "--column", "Doing"], dir)).code).toBe(0);
-    const filterCommands = parseRoutes(routes).filter(({ command, input, effects }) =>
-      command.startsWith("task ") && "column" in input.options && effects.domain === "read",
+    expect(
+      (
+        await runZinn(
+          ["task", "create", "SHOP", "--title", "refine the numbers", "--column", "Doing"],
+          dir,
+        )
+      ).code,
+    ).toBe(0);
+    const filterCommands = parseRoutes(routes).filter(
+      ({ command, input, effects }) =>
+        command.startsWith("task ") && "column" in input.options && effects.domain === "read",
     );
     expect(filterCommands.length).toBeGreaterThan(0);
     for (const { command } of filterCommands) {
@@ -555,9 +670,13 @@ test("task commands with a column filter point --status to --column", async () =
         expect(error.details).toMatchObject({ argument: "--status", reason: "unknown_option" });
         expect(error.help).toBe(commandUsages.get(command));
         const shownArgs = error.message.match(/zinn (.*)$/)![1]!;
-        const corrected = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH], {
-          env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir,
-        });
+        const corrected = await runProcessAsync(
+          ["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
+          {
+            env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
+            cwd: dir,
+          },
+        );
         expect(corrected).toEqual(expected);
       }
     }
@@ -572,10 +691,11 @@ test("task commands with a column filter point --status to --column", async () =
 
 test("guessed flag corrections survive either end of a pipe and keep complete JSON usage", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const shellRun = (script: string, args: string[]) => runProcessAsync(
-      ["/bin/sh", "-c", script, process.execPath, CLI_PATH, ...args],
-      { env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir },
-    );
+    const shellRun = (script: string, args: string[]) =>
+      runProcessAsync(["/bin/sh", "-c", script, process.execPath, CLI_PATH, ...args], {
+        env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
+        cwd: dir,
+      });
     const searchArgs = (text: string) => ["task", "search", text, "SHOP", "--status", "Doing"];
     const probe = "😀'x";
     const short = await runZinn(searchArgs(probe), dir);
@@ -590,8 +710,18 @@ test("guessed flag corrections survive either end of a pipe and keep complete JS
     const cases = [
       { args: searchArgs(probe), facts: ["zinn task search", "--column Doing"], hasUsage: false },
       { args: searchArgs(atLimit + "x"), facts: ["--column"], omits: atLimit, hasUsage: false },
-      { args: ["task", "edit", "SHOP-1", "--status", longValue], facts: ["task move"], omits: longValue, hasUsage: false },
-      { args: ["task", "relation", "create", "SHOP-1", `--depends-on=${longValue}`], facts: ["--type dependency"], omits: longValue, hasUsage: false },
+      {
+        args: ["task", "edit", "SHOP-1", "--status", longValue],
+        facts: ["task move"],
+        omits: longValue,
+        hasUsage: false,
+      },
+      {
+        args: ["task", "relation", "create", "SHOP-1", `--depends-on=${longValue}`],
+        facts: ["--type dependency"],
+        omits: longValue,
+        hasUsage: false,
+      },
       { args: ["task", "search", "test", "--bogus"], facts: ["--bogus"], hasUsage: true },
     ];
     for (const { args, facts, omits, hasUsage } of cases) {
@@ -601,7 +731,10 @@ test("guessed flag corrections survive either end of a pipe and keep complete JS
       expect(text.stderr.includes("Usage:")).toBe(hasUsage);
       const lines = text.stderr.trimEnd().split("\n");
       expect(lines.length === 1).toBe(!hasUsage);
-      for (const [filter, line] of [["head", lines[0]], ["tail", lines.at(-1)]]) {
+      for (const [filter, line] of [
+        ["head", lines[0]],
+        ["tail", lines.at(-1)],
+      ]) {
         const piped = await shellRun(`"$0" "$@" 2>&1 | ${filter} -1`, args);
         expect(piped).toEqual({ code: 0, stdout: `${line}\n`, stderr: "" });
         if (!hasUsage || filter === "head") {
@@ -613,13 +746,19 @@ test("guessed flag corrections survive either end of a pipe and keep complete JS
           }
         }
       }
-      expect(await shellRun('exec "$0" "$@" 2>/dev/null', args)).toEqual({ code: 1, stdout: "", stderr: "" });
+      expect(await shellRun('exec "$0" "$@" 2>/dev/null', args)).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: "",
+      });
 
       const json = await runZinn([...args, "--json"], dir);
       expect(json.code).toBe(1);
       expect(json.stdout).toBe("");
       const { error } = errorDocumentSchema.parse(JSON.parse(json.stderr));
-      expect(error.help).toBe(commandUsages.get(args.slice(0, args[1] === "relation" ? 3 : 2).join(" ")));
+      expect(error.help).toBe(
+        commandUsages.get(args.slice(0, args[1] === "relation" ? 3 : 2).join(" ")),
+      );
       expect(error.message.replace(" --json", "")).toBe(text.stderr.split("\n\n")[0]!.trimEnd());
     }
     expect(existsSync(join(dir, "data"))).toBe(false);
@@ -631,16 +770,29 @@ test("a guessed --status or --column on task edit or task move suggests the task
     await runZinn(["project", "create", "SHOP"], dir);
     await runZinn(["task", "create", "SHOP", "--title", "First"], dir);
     await runZinn(["task", "create", "SHOP", "--title", "Second"], dir);
-    const readColumns = () => withTestDb(dir, (db) =>
-      db.query<{ column: string }, []>(
-        "SELECT project_column.name AS column FROM task JOIN project_column ON project_column.id = task.column_id ORDER BY task.id",
-      ).all().map(({ column }) => column),
-    );
+    const readColumns = () =>
+      withTestDb(dir, (db) =>
+        db
+          .query<{ column: string }, []>(
+            "SELECT project_column.name AS column FROM task JOIN project_column ON project_column.id = task.column_id ORDER BY task.id",
+          )
+          .all()
+          .map(({ column }) => column),
+      );
 
     const cases: Array<[string[], string[]]> = [
-      [["task", "edit", "SHOP-1", "--status", "Doing"], ["Doing", "Backlog"]],
-      [["task", "edit", "SHOP-1", "--title", "Renamed", "--column=Done"], ["Done", "Backlog"]],
-      [["task", "move", "SHOP-1", "SHOP-2", "--column", "TODO"], ["TODO", "TODO"]],
+      [
+        ["task", "edit", "SHOP-1", "--status", "Doing"],
+        ["Doing", "Backlog"],
+      ],
+      [
+        ["task", "edit", "SHOP-1", "--title", "Renamed", "--column=Done"],
+        ["Done", "Backlog"],
+      ],
+      [
+        ["task", "move", "SHOP-1", "SHOP-2", "--column", "TODO"],
+        ["TODO", "TODO"],
+      ],
     ];
     for (const [args, columnsAfter] of cases) {
       const before = readColumns();
@@ -652,9 +804,13 @@ test("a guessed --status or --column on task edit or task move suggests the task
       const { error } = JSON.parse(refused.stderr);
       expect(error.help).toContain(`Usage: zinn ${args.slice(0, 2).join(" ")}`);
       const shownArgs = error.message.match(/zinn (task move .*)$/)[1];
-      const proc = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH], {
-        env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir,
-      });
+      const proc = await runProcessAsync(
+        ["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
+        {
+          env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
+          cwd: dir,
+        },
+      );
       expect(proc.code).toBe(0);
       expect(() => JSON.parse(proc.stdout)).not.toThrow();
       expect(readColumns()).toEqual(columnsAfter);
@@ -665,7 +821,9 @@ test("a guessed --status or --column on task edit or task move suggests the task
 test("every flag followed by <value> in a usage line fails without its value, showing the usage line", async () => {
   await withIsolatedZinnDir(async (dir) => {
     for (const [command, { words }] of Object.entries(commandWords)) {
-      const valueFlags = [...commandUsages.get(command)!.matchAll(/(--[a-z-]+) </g)].map(([, flag]) => flag!);
+      const valueFlags = [...commandUsages.get(command)!.matchAll(/(--[a-z-]+) </g)].map(
+        ([, flag]) => flag!,
+      );
       for (const flag of valueFlags) {
         const result = await runZinn([...command.split(" "), ...words, flag], dir);
         expect(result.code).toBe(1);
@@ -681,7 +839,10 @@ test("every flag followed by <value> in a usage line fails without its value, sh
 test("the command shown for a value that begins with a dash runs as shown", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["project", "create", "SHOP"], dir);
-    const refused = await runZinn(["task", "create", "SHOP", "--title", "Fix it's bug", "--description", "- item", "--json"], dir);
+    const refused = await runZinn(
+      ["task", "create", "SHOP", "--title", "Fix it's bug", "--description", "- item", "--json"],
+      dir,
+    );
     expect(refused.code).toBe(1);
     expect(refused.stdout).toBe("");
     expect(JSON.parse((await runZinn(["task", "list", "SHOP", "--json"], dir)).stdout)).toEqual([]);
@@ -690,7 +851,8 @@ test("the command shown for a value that begins with a dash runs as shown", asyn
     expect(error.help).toContain("Usage: zinn task create");
     const shownArgs = error.message.match(/zinn (.*)$/)[1];
     const proc = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH], {
-      env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir,
+      env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
+      cwd: dir,
     });
     expect(proc.code).toBe(0);
     expect(JSON.parse(proc.stdout)).toMatchObject({ title: "Fix it's bug", description: "- item" });
@@ -701,7 +863,10 @@ test("the command shown for several values that begin with a dash joins each of 
   // ZINN-617
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["project", "create", "SHOP"], dir);
-    const refused = await runZinn(["task", "create", "SHOP", "--title", "- first", "--description", "- second", "--json"], dir);
+    const refused = await runZinn(
+      ["task", "create", "SHOP", "--title", "- first", "--description", "- second", "--json"],
+      dir,
+    );
     expect(refused.code).toBe(1);
     expect(refused.stdout).toBe("");
 
@@ -710,7 +875,8 @@ test("the command shown for several values that begin with a dash joins each of 
     expect(error.message).toContain("--description='- second'");
     const shownArgs = error.message.match(/zinn (.*)$/)[1];
     const proc = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH], {
-      env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir,
+      env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
+      cwd: dir,
     });
     expect(proc.code).toBe(0);
     expect(JSON.parse(proc.stdout)).toMatchObject({ title: "- first", description: "- second" });
@@ -721,12 +887,58 @@ test("long parser and routing errors bound both output modes without changing er
   await withIsolatedZinnDir(async (directory) => {
     const longText = "x".repeat(1300);
     const cases = [
-      { args: ["task", "create", "APP", "--title", "Kept", "--description", `- ${longText}`], argument: "--description", facts: ["--description", "="], repair: true },
-      { args: ["task", "create", "APP", "--title", longText, "--description", "- item"], argument: "--description", facts: ["--description", "="], repair: true },
-      { args: ["task", "create", "APP", "--title", "'".repeat(300), "--description", "- item"], argument: "--description", facts: ["--description", "="], repair: true },
-      { args: ["task", "create", "APP", "--title", "Kept", "--description", "- 😀\n".repeat(400)], argument: "--description", facts: ["--description", "="], repair: true },
-      { args: ["task", "create", "APP", "--title", "Kept", "--description", `- ${"e\u0301".repeat(700)}`], argument: "--description", facts: ["--description", "="], repair: true },
-      { args: ["task", "create", "APP", "--title", "Kept", "--description", `- ${"👨‍👩‍👧‍👦".repeat(200)}`], argument: "--description", facts: ["--description", "="], repair: true },
+      {
+        args: ["task", "create", "APP", "--title", "Kept", "--description", `- ${longText}`],
+        argument: "--description",
+        facts: ["--description", "="],
+        repair: true,
+      },
+      {
+        args: ["task", "create", "APP", "--title", longText, "--description", "- item"],
+        argument: "--description",
+        facts: ["--description", "="],
+        repair: true,
+      },
+      {
+        args: ["task", "create", "APP", "--title", "'".repeat(300), "--description", "- item"],
+        argument: "--description",
+        facts: ["--description", "="],
+        repair: true,
+      },
+      {
+        args: ["task", "create", "APP", "--title", "Kept", "--description", "- 😀\n".repeat(400)],
+        argument: "--description",
+        facts: ["--description", "="],
+        repair: true,
+      },
+      {
+        args: [
+          "task",
+          "create",
+          "APP",
+          "--title",
+          "Kept",
+          "--description",
+          `- ${"e\u0301".repeat(700)}`,
+        ],
+        argument: "--description",
+        facts: ["--description", "="],
+        repair: true,
+      },
+      {
+        args: [
+          "task",
+          "create",
+          "APP",
+          "--title",
+          "Kept",
+          "--description",
+          `- ${"👨‍👩‍👧‍👦".repeat(200)}`,
+        ],
+        argument: "--description",
+        facts: ["--description", "="],
+        repair: true,
+      },
       { args: ["task", "search", `-${longText}`], facts: ["--"], repair: true },
       { args: ["task", "search", `-${longText}`, "--unknown"], facts: ["--"] },
       { args: ["project", "list", `--${longText}`], argument: `--${longText}`, facts: ["--"] },
@@ -746,7 +958,9 @@ test("long parser and routing errors bound both output modes without changing er
       expect(error.code).toBe("invalid_input");
       expect(error.message.length).toBeLessThanOrEqual(1024);
       expect(error.message.isWellFormed()).toBe(true);
-      expect(text.stderr).toBe(`${error.message}${error.help === undefined ? "" : `\n\n${error.help}`}\n`);
+      expect(text.stderr).toBe(
+        `${error.message}${error.help === undefined ? "" : `\n\n${error.help}`}\n`,
+      );
       if (argument !== undefined) {
         expect(error.details?.argument).toBe(argument);
       }
@@ -768,17 +982,30 @@ test("long parser and routing errors bound both output modes without changing er
 test("oversized column repair commands retain quoting guidance and leave existing data intact", async () => {
   await withIsolatedZinnDir(async (directory) => {
     await runZinn(["project", "create", "APP"], directory);
-    await runZinn(["project", "column", "create", "APP", "In Progress", "--category", "in_progress"], directory);
+    await runZinn(
+      ["project", "column", "create", "APP", "In Progress", "--category", "in_progress"],
+      directory,
+    );
     const before = await runZinn(["project", "view", "APP", "--json"], directory);
     const activityBefore = await runZinn(["activity", "list", "--json"], directory);
-    const args = ["task", "create", "APP", "--title", "x".repeat(1300), "--column", "In", "Progress"];
+    const args = [
+      "task",
+      "create",
+      "APP",
+      "--title",
+      "x".repeat(1300),
+      "--column",
+      "In",
+      "Progress",
+    ];
     for (const flags of [[], ["--json"]]) {
       const refused = await runZinn([...args, ...flags], directory);
       expect(refused.code).toBe(1);
       expect(refused.stdout).toBe("");
-      const message = flags.length === 0
-        ? refused.stderr.split("\n\n")[0]!
-        : errorDocumentSchema.parse(JSON.parse(refused.stderr)).error.message;
+      const message =
+        flags.length === 0
+          ? refused.stderr.split("\n\n")[0]!
+          : errorDocumentSchema.parse(JSON.parse(refused.stderr)).error.message;
       expect(message.length).toBeLessThanOrEqual(1024);
       expect(message).toMatch(/quot/i);
       expect(message).toMatch(/column/i);
@@ -787,7 +1014,9 @@ test("oversized column repair commands retain quoting guidance and leave existin
     }
     expect(await runZinn(["project", "view", "APP", "--json"], directory)).toEqual(before);
     expect(await runZinn(["activity", "list", "--json"], directory)).toEqual(activityBefore);
-    expect(JSON.parse((await runZinn(["task", "list", "APP", "--json"], directory)).stdout)).toEqual([]);
+    expect(
+      JSON.parse((await runZinn(["task", "list", "APP", "--json"], directory)).stdout),
+    ).toEqual([]);
   });
 });
 
@@ -796,11 +1025,12 @@ test("project list, project view, the project column commands, task view and tas
     await runZinn(["project", "create", "SHOP"], dir);
     await runZinn(["task", "create", "SHOP", "--title", "First"], dir);
     await runZinn(["task", "create", "SHOP", "--title", "Second"], dir);
-    const read = () => withTestDb(dir, (db) => ({
-      columns: db.query("SELECT * FROM project_column ORDER BY id").all(),
-      tasks: db.query("SELECT * FROM task ORDER BY id").all(),
-      activity: db.query("SELECT * FROM activity ORDER BY id").all(),
-    }));
+    const read = () =>
+      withTestDb(dir, (db) => ({
+        columns: db.query("SELECT * FROM project_column ORDER BY id").all(),
+        tasks: db.query("SELECT * FROM task ORDER BY id").all(),
+        activity: db.query("SELECT * FROM activity ORDER BY id").all(),
+      }));
     const before = read();
     // ? ZINN-51: an unknown option is named; an extra word is named and shown with the usage line;
     // ? a missing word shows the usage line. A -- in front or at the end adds no word, and a second -- is a word.
@@ -812,12 +1042,21 @@ test("project list, project view, the project column commands, task view and tas
     const casesByCommand: Record<string, RejectedCases> = {
       "project list": {
         unknownOption: [["--bogus"], "--bogus"],
-        extraWords: [[["extra"], "extra"], [["--", "extra"], "extra"], [["extra", "--"], "extra"], [["--", "--"], "--"]],
+        extraWords: [
+          [["extra"], "extra"],
+          [["--", "extra"], "extra"],
+          [["extra", "--"], "extra"],
+          [["--", "--"], "--"],
+        ],
         missingWords: [],
       },
       "project view": {
         unknownOption: [["SHOP", "--bogus"], "--bogus"],
-        extraWords: [[["SHOP", "extra"], "extra"], [["--", "SHOP", "extra"], "extra"], [["SHOP", "--", "--"], "--"]],
+        extraWords: [
+          [["SHOP", "extra"], "extra"],
+          [["--", "SHOP", "extra"], "extra"],
+          [["SHOP", "--", "--"], "--"],
+        ],
         missingWords: [[], ["--"]],
       },
       "project column create": {
@@ -831,7 +1070,11 @@ test("project list, project view, the project column commands, task view and tas
       },
       "project column list": {
         unknownOption: [["SHOP", "--counts"], "--counts"],
-        extraWords: [[["SHOP", "extra"], "extra"], [["--", "SHOP", "extra"], "extra"], [["SHOP", "--", "--"], "--"]],
+        extraWords: [
+          [["SHOP", "extra"], "extra"],
+          [["--", "SHOP", "extra"], "extra"],
+          [["SHOP", "--", "--"], "--"],
+        ],
         missingWords: [[], ["--"]],
       },
       "project column order": {
@@ -842,11 +1085,21 @@ test("project list, project view, the project column commands, task view and tas
           [["--", "SHOP", "TODO", "first", "Done"], "Done"],
           [["SHOP", "TODO", "first", "--", "--"], "--"],
         ],
-        missingWords: [[], ["SHOP", "TODO"], ["SHOP", "TODO", "before"], ["--", "SHOP", "TODO"], ["SHOP", "TODO", "after", "--"]],
+        missingWords: [
+          [],
+          ["SHOP", "TODO"],
+          ["SHOP", "TODO", "before"],
+          ["--", "SHOP", "TODO"],
+          ["SHOP", "TODO", "after", "--"],
+        ],
       },
       "task view": {
         unknownOption: [["SHOP-1", "--bogus"], "--bogus"],
-        extraWords: [[["SHOP-1", "SHOP-2"], "SHOP-2"], [["--", "SHOP-1", "SHOP-2"], "SHOP-2"], [["SHOP-1", "--", "--"], "--"]],
+        extraWords: [
+          [["SHOP-1", "SHOP-2"], "SHOP-2"],
+          [["--", "SHOP-1", "SHOP-2"], "SHOP-2"],
+          [["SHOP-1", "--", "--"], "--"],
+        ],
         missingWords: [[], ["--"]],
       },
       "task order": {
@@ -857,11 +1110,19 @@ test("project list, project view, the project column commands, task view and tas
           [["--", "SHOP-1", "top", "SHOP-2"], "SHOP-2"],
           [["SHOP-1", "top", "--", "--"], "--"],
         ],
-        missingWords: [[], ["SHOP-1"], ["SHOP-1", "before"], ["--", "SHOP-1"], ["SHOP-1", "after", "--"]],
+        missingWords: [
+          [],
+          ["SHOP-1"],
+          ["SHOP-1", "before"],
+          ["--", "SHOP-1"],
+          ["SHOP-1", "after", "--"],
+        ],
       },
     };
 
-    for (const [command, { unknownOption, extraWords, missingWords }] of Object.entries(casesByCommand)) {
+    for (const [command, { unknownOption, extraWords, missingWords }] of Object.entries(
+      casesByCommand,
+    )) {
       const usage = `Usage: zinn ${command}`;
       const rejections = [
         { args: unknownOption[0], facts: [unknownOption[1]] },
@@ -880,7 +1141,10 @@ test("project list, project view, the project column commands, task view and tas
     }
 
     // ? An unknown direction shows both usage lines, so the valid directions are listed.
-    for (const args of [["project", "column", "order", "SHOP", "TODO", "sideways"], ["task", "order", "SHOP-1", "sideways"]]) {
+    for (const args of [
+      ["project", "column", "order", "SHOP", "TODO", "sideways"],
+      ["task", "order", "SHOP-1", "sideways"],
+    ]) {
       const result = await runZinn(args, dir);
       expect(result.code).toBe(1);
       expect(result.stdout).toBe("");
@@ -898,9 +1162,18 @@ test("a -- in front of the words or at the end leaves a valid command working", 
     await runZinn(["task", "create", "SHOP", "--title", "Second"], dir);
 
     const sameAsWithout: Array<[string[], string[]]> = [
-      [["task", "view", "--", "SHOP-1"], ["task", "view", "SHOP-1"]],
-      [["project", "view", "SHOP", "--"], ["project", "view", "SHOP"]],
-      [["project", "column", "list", "--", "SHOP"], ["project", "column", "list", "SHOP"]],
+      [
+        ["task", "view", "--", "SHOP-1"],
+        ["task", "view", "SHOP-1"],
+      ],
+      [
+        ["project", "view", "SHOP", "--"],
+        ["project", "view", "SHOP"],
+      ],
+      [
+        ["project", "column", "list", "--", "SHOP"],
+        ["project", "column", "list", "SHOP"],
+      ],
     ];
     for (const [withSeparator, withoutSeparator] of sameAsWithout) {
       const result = await runZinn(withSeparator, dir);
@@ -921,14 +1194,15 @@ test("delete commands reject invalid keys and repeated --yes without deleting an
     await runZinn(["task", "create", "A", "--title", "Second"], dir);
     await runZinn(["task", "comment", "create", "A-1", "--text", "Note"], dir);
     await runZinn(["label", "create", "bug"], dir);
-    const read = () => withTestDb(dir, (db) => ({
-      projects: db.query("SELECT * FROM project ORDER BY id").all(),
-      columns: db.query("SELECT * FROM project_column ORDER BY id").all(),
-      tasks: db.query("SELECT * FROM task ORDER BY id").all(),
-      comments: db.query("SELECT * FROM comment ORDER BY id").all(),
-      labels: db.query("SELECT * FROM label ORDER BY id").all(),
-      activity: db.query("SELECT * FROM activity ORDER BY id").all(),
-    }));
+    const read = () =>
+      withTestDb(dir, (db) => ({
+        projects: db.query("SELECT * FROM project ORDER BY id").all(),
+        columns: db.query("SELECT * FROM project_column ORDER BY id").all(),
+        tasks: db.query("SELECT * FROM task ORDER BY id").all(),
+        comments: db.query("SELECT * FROM comment ORDER BY id").all(),
+        labels: db.query("SELECT * FROM label ORDER BY id").all(),
+        activity: db.query("SELECT * FROM activity ORDER BY id").all(),
+      }));
     const before = read();
     // ? Each case lists the facts its error carries.
     const cases: Array<[string[], ...string[]]> = [
@@ -975,7 +1249,9 @@ test("--plain preserves JSON output on success and failure", async () => {
     const env = { FORCE_COLOR: "1" };
     const capabilities = await runZinn(["capabilities", "--json"], dir, env);
     expect(capabilities.code).toBe(0);
-    expect(JSON.parse(capabilities.stdout).invocation.routerOptions.plain).toEqual({ type: "boolean" });
+    expect(JSON.parse(capabilities.stdout).invocation.routerOptions.plain).toEqual({
+      type: "boolean",
+    });
     expect(await runZinn(["--plain", "capabilities", "--json"], dir, env)).toEqual(capabilities);
 
     const invalidArgs = ["task", "view", "APP-1", "APP-2", "--json"];
@@ -1055,17 +1331,37 @@ test("task and comment key numbers are capped at 15 digits", async () => {
 
     // 16+ digits: rejected as a malformed key, never rounded and looked up.
     const invalidTask = await runZinn(["--json", "task", "view", `CAP-${tooManyDigits}`], testDir);
-    expect(errorDocumentSchema.parse(JSON.parse(invalidTask.stderr)).error).toMatchObject({ code: "invalid_input", message: expect.stringContaining(`CAP-${tooManyDigits}`), details: { field: ["taskKey"] } });
+    expect(errorDocumentSchema.parse(JSON.parse(invalidTask.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining(`CAP-${tooManyDigits}`),
+      details: { field: ["taskKey"] },
+    });
 
-    const invalidComment = await runZinn(["--json", "task", "comment", "edit", `CAP-1#${tooManyDigits}`, "--text", "x"], testDir);
-    expect(errorDocumentSchema.parse(JSON.parse(invalidComment.stderr)).error).toMatchObject({ code: "invalid_input", message: expect.stringContaining(`CAP-1#${tooManyDigits}`), details: { field: ["commentKey"] } });
+    const invalidComment = await runZinn(
+      ["--json", "task", "comment", "edit", `CAP-1#${tooManyDigits}`, "--text", "x"],
+      testDir,
+    );
+    expect(errorDocumentSchema.parse(JSON.parse(invalidComment.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining(`CAP-1#${tooManyDigits}`),
+      details: { field: ["commentKey"] },
+    });
 
     // Exactly 15 digits: still a well-formed key (an exact JS integer), just not found.
     const missingTask = await runZinn(["--json", "task", "view", `CAP-${fifteenDigits}`], testDir);
-    expect(errorDocumentSchema.parse(JSON.parse(missingTask.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "task", key: `CAP-${fifteenDigits}` } });
+    expect(errorDocumentSchema.parse(JSON.parse(missingTask.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "task", key: `CAP-${fifteenDigits}` },
+    });
 
-    const missingComment = await runZinn(["--json", "task", "comment", "edit", `CAP-1#${fifteenDigits}`, "--text", "x"], testDir);
-    expect(errorDocumentSchema.parse(JSON.parse(missingComment.stderr)).error).toMatchObject({ code: "not_found", details: { entity: "comment", key: `CAP-1#${fifteenDigits}` } });
+    const missingComment = await runZinn(
+      ["--json", "task", "comment", "edit", `CAP-1#${fifteenDigits}`, "--text", "x"],
+      testDir,
+    );
+    expect(errorDocumentSchema.parse(JSON.parse(missingComment.stderr)).error).toMatchObject({
+      code: "not_found",
+      details: { entity: "comment", key: `CAP-1#${fifteenDigits}` },
+    });
   });
 });
 
@@ -1076,10 +1372,16 @@ test("empty-string arguments are rejected", async () => {
 
     const blankTitle = await runZinn(["--json", "task", "create", "EMPTY", "--title", ""], testDir);
     expect(blankTitle.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(blankTitle.stderr)).error).toMatchObject({ code: "invalid_input", details: { field: ["title"] } });
+    expect(errorDocumentSchema.parse(JSON.parse(blankTitle.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { field: ["title"] },
+    });
 
     const blankProject = await runZinn(["--json", "project", "create", "", "--name", ""], testDir);
     expect(blankProject.code).toBe(1);
-    expect(errorDocumentSchema.parse(JSON.parse(blankProject.stderr)).error).toMatchObject({ code: "invalid_input", details: { field: ["key"] } });
+    expect(errorDocumentSchema.parse(JSON.parse(blankProject.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: { field: ["key"] },
+    });
   });
 });

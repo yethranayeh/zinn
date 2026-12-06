@@ -10,13 +10,9 @@ test.each([
   expect(toIsoDate(authored)).toBe(iso);
 });
 
-test.each([
-  "29.02.2026",
-  "31.04.2026",
-  "00.10.2026",
-  "18.13.2026",
-  "2026-10-18",
-  "1.1.2026",
-])("page date rejects invalid or unsupported input %s", (date) => {
-  expect(pageDate.safeParse(date).success).toBe(false);
-});
+test.each(["29.02.2026", "31.04.2026", "00.10.2026", "18.13.2026", "2026-10-18", "1.1.2026"])(
+  "page date rejects invalid or unsupported input %s",
+  (date) => {
+    expect(pageDate.safeParse(date).success).toBe(false);
+  },
+);

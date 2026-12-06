@@ -1,5 +1,5 @@
 {
-	"extends": "astro/tsconfigs/strict",
-	"include": [".astro/types.d.ts", "src/**/*", "foundry/**/*"],
-	"exclude": ["dist", "dist-foundry", "concepts"]
+  "extends": "astro/tsconfigs/strict",
+  "include": [".astro/types.d.ts", "src/**/*", "foundry/**/*"],
+  "exclude": ["dist", "dist-foundry", "concepts"]
 }

@@ -1,6 +1,14 @@
 import { expect, test } from "bun:test";
 import { strict as assert } from "node:assert";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,7 +56,9 @@ test("ZINN_DIR gives an env store in that folder, with its paths inside it", () 
   const home = join(tmpdir(), "zinn-constant-unused-home");
   const directory = join(tmpdir(), "zinn-constant-store");
 
-  expect(resolveStorage({ cwd: home, env: { ZINN_DIR: directory, NODE_ENV: "test" }, home })).toEqual({
+  expect(
+    resolveStorage({ cwd: home, env: { ZINN_DIR: directory, NODE_ENV: "test" }, home }),
+  ).toEqual({
     directory,
     source: "env",
     settingsPath: null,
@@ -94,7 +104,10 @@ test("importing core resolves nothing, so a ZINN_DIR set after the import is the
 
   try {
     // ? Without ZINN_DIR at import, an eager resolution would throw the test-run refusal for this HOME.
-    const result = Bun.spawnSync([process.execPath, importFixture, "environment", later], { env: { ...childEnvironment, NODE_ENV: "test", HOME: USER_HOME }, cwd: directory });
+    const result = Bun.spawnSync([process.execPath, importFixture, "environment", later], {
+      env: { ...childEnvironment, NODE_ENV: "test", HOME: USER_HOME },
+      cwd: directory,
+    });
 
     expect(result.stderr.toString()).toBe("");
     expect(result.exitCode).toBe(0);
@@ -117,17 +130,21 @@ test("a snapshot keeps the first working folder, resolves its database path and 
   symlinkSync(store, join(directory, "link"), "dir");
 
   try {
-    withEnvironment({ ZINN_DIR: "link" }, () => {
-      getStorage();
-      process.chdir(elsewhere);
-      const storage = getStorage();
+    withEnvironment(
+      { ZINN_DIR: "link" },
+      () => {
+        getStorage();
+        process.chdir(elsewhere);
+        const storage = getStorage();
 
-      expect(storage.directory).toBe(join(directory, "link"));
-      expect<string>(storage.databasePath).toBe(join(store, "data", "zinn.sqlite"));
-      expect(storage.dataDirectory).toBe(join(store, "data"));
-      expect(storage.backupDirectory).toBe(join(directory, "link", "backups"));
-      expect<string>(getBackupStorage(storage).backupDirectory).toBe(join(store, "backups"));
-    }, directory);
+        expect(storage.directory).toBe(join(directory, "link"));
+        expect<string>(storage.databasePath).toBe(join(store, "data", "zinn.sqlite"));
+        expect(storage.dataDirectory).toBe(join(store, "data"));
+        expect(storage.backupDirectory).toBe(join(directory, "link", "backups"));
+        expect<string>(getBackupStorage(storage).backupDirectory).toBe(join(store, "backups"));
+      },
+      directory,
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -144,10 +161,12 @@ test("a dangling backups link does not refuse the store, and resolving the folde
 
       expect(getStorage().backupDirectory).toBe(join(store, "backups"));
       expect<string>(getStorage().databasePath).toBe(join(store, "data", "zinn.sqlite"));
-      expect(() => getBackupStorage()).toThrow(expect.objectContaining({
-        kind: "storage",
-        facts: { entity: "backup", backupDirectory: join(store, "backups") },
-      }));
+      expect(() => getBackupStorage()).toThrow(
+        expect.objectContaining({
+          kind: "storage",
+          facts: { entity: "backup", backupDirectory: join(store, "backups") },
+        }),
+      );
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -185,23 +204,27 @@ test("a refused store is not cached, and its mkdir hint handles spaces and shell
   const selected = join(directory, "store with ' quote");
 
   try {
-    withEnvironment({ ZINN_DIR: selected }, () => {
-      let refusal: unknown;
-      try {
-        getStorage();
-      } catch (error) {
-        refusal = error;
-      }
-      assert.ok(refusal instanceof CoreError);
-      assert.equal(refusal.kind, "storage");
-      assert.equal(refusal.facts.reason, "invalid_storage");
-      assert.equal(refusal.facts.path, selected);
-      assert.equal(existsSync(selected), false);
-      const command = refusal.message.match(/`(mkdir -p [^`]+)`/)![1]!;
-      assert.equal(Bun.spawnSync(["/bin/sh", "-c", command]).exitCode, 0);
-      assert.equal(getStorage().directory, selected);
-      assert.equal(existsSync(getStorage().dataDirectory), false);
-    }, directory);
+    withEnvironment(
+      { ZINN_DIR: selected },
+      () => {
+        let refusal: unknown;
+        try {
+          getStorage();
+        } catch (error) {
+          refusal = error;
+        }
+        assert.ok(refusal instanceof CoreError);
+        assert.equal(refusal.kind, "storage");
+        assert.equal(refusal.facts.reason, "invalid_storage");
+        assert.equal(refusal.facts.path, selected);
+        assert.equal(existsSync(selected), false);
+        const command = refusal.message.match(/`(mkdir -p [^`]+)`/)![1]!;
+        assert.equal(Bun.spawnSync(["/bin/sh", "-c", command]).exitCode, 0);
+        assert.equal(getStorage().directory, selected);
+        assert.equal(existsSync(getStorage().dataDirectory), false);
+      },
+      directory,
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -325,7 +348,9 @@ test("~ and ~/ in storage.directory start at the given home, and any other value
     rmSync(localFile);
     writeSettings(globalFile, storageSettings("~/from-global"));
 
-    expect(resolveStorage({ cwd: repository, env: {}, home }).directory).toBe(join(home, "from-global"));
+    expect(resolveStorage({ cwd: repository, env: {}, home }).directory).toBe(
+      join(home, "from-global"),
+    );
   });
 });
 
@@ -337,7 +362,9 @@ test("an invalid codebase settings file fails without ZINN_DIR and is ignored wi
     expect(() => resolveStorage({ cwd: repository, env: {}, home })).toThrow(localFile);
 
     const zinnDirectory = join(root, "env-store");
-    expect(resolveStorage({ cwd: repository, env: { ZINN_DIR: zinnDirectory }, home }).directory).toBe(zinnDirectory);
+    expect(
+      resolveStorage({ cwd: repository, env: { ZINN_DIR: zinnDirectory }, home }).directory,
+    ).toBe(zinnDirectory);
     expect(existsSync(zinnDirectory)).toBe(false);
   });
 });
@@ -349,9 +376,9 @@ test("invalid settings in the ZINN_DIR directory fail with that file's path", ()
     const settingsFile = join(zinnDirectory, "settings.json");
     writeSettings(settingsFile, { defaultProject: 42 });
 
-    expect(() => resolveStorage({ cwd: repository, env: { ZINN_DIR: zinnDirectory }, home })).toThrow(
-      settingsFile,
-    );
+    expect(() =>
+      resolveStorage({ cwd: repository, env: { ZINN_DIR: zinnDirectory }, home }),
+    ).toThrow(settingsFile);
     expect(existsSync(join(zinnDirectory, "data"))).toBe(false);
   });
 });
@@ -365,15 +392,11 @@ test("a test run refuses a store chosen by a settings file outside the temporary
 
     writeSettings(globalFile, storageSettings(outside));
     expect(() => resolveStorage({ cwd: repository, env: testRun, home })).toThrow(globalFile);
-    expect(() => resolveStorage({ cwd: repository, env: testRun, home })).toThrow(
-      outside,
-    );
+    expect(() => resolveStorage({ cwd: repository, env: testRun, home })).toThrow(outside);
 
     writeSettings(localFile, storageSettings(outside));
     expect(() => resolveStorage({ cwd: repository, env: testRun, home })).toThrow(localFile);
-    expect(() => resolveStorage({ cwd: repository, env: testRun, home })).toThrow(
-      outside,
-    );
+    expect(() => resolveStorage({ cwd: repository, env: testRun, home })).toThrow(outside);
     expect(existsSync(outside)).toBe(false);
   });
 });
@@ -403,7 +426,10 @@ test("importing core reads no settings file, so a zinn.local.json written after 
     mkdirSync(join(repository, "store"));
 
     // ? The child starts in an empty folder, then writes the file and moves into the repository.
-    const result = Bun.spawnSync([process.execPath, importFixture, "settings", localFile, repository], { env: { ...childEnvironment, NODE_ENV: "test", HOME: home }, cwd: home });
+    const result = Bun.spawnSync(
+      [process.execPath, importFixture, "settings", localFile, repository],
+      { env: { ...childEnvironment, NODE_ENV: "test", HOME: home }, cwd: home },
+    );
 
     expect(result.stderr.toString()).toBe("");
     expect(result.exitCode).toBe(0);

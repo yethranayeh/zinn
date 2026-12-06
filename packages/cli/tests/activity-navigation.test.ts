@@ -8,8 +8,18 @@ import { runProcessAsync, runZinn, withIsolatedZinnDir } from "../test-helpers";
 // from history outside the displayed page, so later read changes are checked against it.
 
 type FixtureIds = Record<
-  | "oldProject" | "newProject" | "old1" | "old2" | "old3"
-  | "new1" | "new2" | "new3" | "new4" | "new5" | "extraColumn" | "stagingColumn",
+  | "oldProject"
+  | "newProject"
+  | "old1"
+  | "old2"
+  | "old3"
+  | "new1"
+  | "new2"
+  | "new3"
+  | "new4"
+  | "new5"
+  | "extraColumn"
+  | "stagingColumn",
   string
 >;
 
@@ -49,7 +59,10 @@ const FIXTURE_SCRIPT = `
 `;
 
 async function withNavigationFixture(
-  run: (fixture: { ids: FixtureIds; rows: (...flags: Array<string>) => Promise<Array<Row>> }) => Promise<void>,
+  run: (fixture: {
+    ids: FixtureIds;
+    rows: (...flags: Array<string>) => Promise<Array<Row>>;
+  }) => Promise<void>,
 ) {
   await withIsolatedZinnDir(async (directory) => {
     const built = await runProcessAsync([process.execPath, "--eval", FIXTURE_SCRIPT], {
@@ -66,7 +79,10 @@ async function withNavigationFixture(
       expect(json.code, json.stderr).toBe(0);
       expect(text.code, text.stderr).toBe(0);
       const events: Array<Activity> = JSON.parse(json.stdout);
-      const blocks = text.stdout.trimEnd().split(/\n(?=\S)/).filter((block) => block.length > 0);
+      const blocks = text.stdout
+        .trimEnd()
+        .split(/\n(?=\S)/)
+        .filter((block) => block.length > 0);
       expect(blocks).toHaveLength(events.length);
       return blocks.map((block, index) => {
         const [first, ...continuation] = block.split("\n");
@@ -170,7 +186,8 @@ test("global pages take reused-key and deleted-task evidence from the whole data
     expect(showsTaskId(deletedEdit!)).toBe(true);
 
     // Every page of a global walk shows each event as the unlimited list does, apart from column padding.
-    const normalize = (row: Row) => [row.identity, ...row.continuation].map((line) => line.replace(/\s+/g, " ").trim());
+    const normalize = (row: Row) =>
+      [row.identity, ...row.continuation].map((line) => line.replace(/\s+/g, " ").trim());
     const expected = new Map(all.map((row) => [row.event.id, normalize(row)]));
     const walked: Array<string> = [];
     let cursor: Array<string> = [];
@@ -198,7 +215,9 @@ test("task selections add the task ID line for reused keys and always for exact 
 
     const lifetimes = await rows("--task", "APP-1", "--show-deleted");
     const taskRows = lifetimes.filter((row) => row.event.entity_type === "task");
-    expect(new Set(taskRows.map((row) => row.event.entity_id))).toEqual(new Set([ids.old1, ids.new1]));
+    expect(new Set(taskRows.map((row) => row.event.entity_id))).toEqual(
+      new Set([ids.old1, ids.new1]),
+    );
     for (const row of taskRows) {
       expect(showsTaskId(row)).toBe(true);
       expect(isDeleted(row)).toBe(row.event.entity_id === ids.old1);
@@ -218,7 +237,10 @@ test("task selections add the task ID line for reused keys and always for exact 
 test("project selections name deleted projects and columns from their snapshots and global output does not", async () => {
   await withNavigationFixture(async ({ ids, rows }) => {
     // The project deletion's column snapshot is newer than the column's own create event.
-    for (const selector of [["--project-id", ids.oldProject], ["--project", "APP", "--show-deleted"]]) {
+    for (const selector of [
+      ["--project-id", ids.oldProject],
+      ["--project", "APP", "--show-deleted"],
+    ]) {
       const [extra] = await rows(...selector, "--session", "old-column-edit");
       expect(extra!.event.entity_id).toBe(ids.extraColumn);
       expect(extra!.identity).toContain("Extra renamed");
@@ -249,7 +271,10 @@ test("project selections name deleted projects and columns from their snapshots 
 
 test("a project deletion lists the tasks it removed under project selections only", async () => {
   await withNavigationFixture(async ({ ids, rows }) => {
-    for (const selector of [["--project-id", ids.oldProject], ["--project", "APP", "--show-deleted"]]) {
+    for (const selector of [
+      ["--project-id", ids.oldProject],
+      ["--project", "APP", "--show-deleted"],
+    ]) {
       const [deletion] = await rows(...selector, "--session", "old-project-delete");
       expect(deletion!.event).toMatchObject({ entity_id: ids.oldProject, action: "delete" });
       const lines = deletion!.continuation.join("\n");
@@ -272,8 +297,17 @@ test("project navigation keeps evidence from outside the page and the filters on
     expect(isDeleted(filtered!)).toBe(true);
     expect(showsTaskId(filtered!)).toBe(true);
 
-    const [deletion] = (await rows("--task-id", ids.new3, "--action", "delete")).map((row) => row.event);
-    const [continued] = await rows("--project", "APP", "--starting-after", deletion!.id, "--limit", "1");
+    const [deletion] = (await rows("--task-id", ids.new3, "--action", "delete")).map(
+      (row) => row.event,
+    );
+    const [continued] = await rows(
+      "--project",
+      "APP",
+      "--starting-after",
+      deletion!.id,
+      "--limit",
+      "1",
+    );
     expect(continued!.event.id).toBe(filtered!.event.id);
     expect(continued!.identity).toContain("APP-3");
     expect(showsTaskId(continued!)).toBe(true);
@@ -282,9 +316,16 @@ test("project navigation keeps evidence from outside the page and the filters on
     expect(globalContinued!.identity).toContain("APP-3");
 
     // Every page of a project walk shows each event as the unlimited list does, apart from column padding.
-    const normalize = (row: Row) => [row.identity, ...row.continuation].map((line) => line.replace(/\s+/g, " ").trim());
-    for (const selector of [["--project", "APP"], ["--project", "APP", "--show-deleted"], ["--project-id", ids.oldProject]]) {
-      const expected = new Map((await rows(...selector)).map((row) => [row.event.id, normalize(row)]));
+    const normalize = (row: Row) =>
+      [row.identity, ...row.continuation].map((line) => line.replace(/\s+/g, " ").trim());
+    for (const selector of [
+      ["--project", "APP"],
+      ["--project", "APP", "--show-deleted"],
+      ["--project-id", ids.oldProject],
+    ]) {
+      const expected = new Map(
+        (await rows(...selector)).map((row) => [row.event.id, normalize(row)]),
+      );
       const walked: Array<string> = [];
       let cursor: Array<string> = [];
       do {
@@ -303,7 +344,11 @@ test("project navigation keeps evidence from outside the page and the filters on
 // ZINN-413: a page reads only its selection and the identity evidence its events need.
 test("activity pages and their text navigation read no unrelated history", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const result = await runProcessAsync([process.execPath, "--eval", `
+    const result = await runProcessAsync(
+      [
+        process.execPath,
+        "--eval",
+        `
       import { strict as assert } from "node:assert";
       import { spyOn } from "bun:test";
       import { activity, project, task } from ${JSON.stringify(CORE_PATH)};
@@ -344,7 +389,10 @@ test("activity pages and their text navigation read no unrelated history", async
         const rowsRead = reads.flatMap((read) => read.mock.results).reduce((total, { value }) => total + value.length, 0);
         assert.ok(rowsRead < unrelatedDeletions, JSON.stringify(selection) + " read " + rowsRead + " rows");
       }
-    `], { cwd: directory, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory } });
+    `,
+      ],
+      { cwd: directory, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory } },
+    );
     expect(result.code, result.stderr).toBe(0);
   });
 });
@@ -352,7 +400,11 @@ test("activity pages and their text navigation read no unrelated history", async
 // ZINN-478: a page reads deleted task identities for all its keys at once.
 test("a global deletion page reads task deletions once for all its keys", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const result = await runProcessAsync([process.execPath, "--eval", `
+    const result = await runProcessAsync(
+      [
+        process.execPath,
+        "--eval",
+        `
       import { strict as assert } from "node:assert";
       import { spyOn } from "bun:test";
       import { activity, project, task } from ${JSON.stringify(CORE_PATH)};
@@ -374,7 +426,10 @@ test("a global deletion page reads task deletions once for all its keys", async 
       const presented = presentActivities(page);
       assert.equal(deletionReads.mock.calls.length, 1);
       assert.deepEqual(presented.filter((entry) => entry.navigation.distinguishesTaskId).map((entry) => entry.navigation.name), ["APP-1"]);
-    `], { cwd: directory, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory } });
+    `,
+      ],
+      { cwd: directory, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory } },
+    );
     expect(result.code, result.stderr).toBe(0);
   });
 });
@@ -382,7 +437,11 @@ test("a global deletion page reads task deletions once for all its keys", async 
 // ZINN-478: a project page and its navigation share one membership read until the database changes.
 test("a project page resolves membership once and again after any write", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const result = await runProcessAsync([process.execPath, "--eval", `
+    const result = await runProcessAsync(
+      [
+        process.execPath,
+        "--eval",
+        `
       import { strict as assert } from "node:assert";
       import { execFileSync } from "node:child_process";
       import { spyOn } from "bun:test";
@@ -406,7 +465,10 @@ test("a project page resolves membership once and again after any write", async 
       assert.ok(page().some((event) => event.changes?.title === "Two"));
       execFileSync(process.execPath, [${JSON.stringify(join(import.meta.dir, "../index.ts"))}, "task", "create", "APP", "--title", "Three"], { env: process.env });
       assert.ok(page().some((event) => event.changes?.title === "Three"));
-    `], { cwd: directory, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory } });
+    `,
+      ],
+      { cwd: directory, env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory } },
+    );
     expect(result.code, result.stderr).toBe(0);
   });
 });

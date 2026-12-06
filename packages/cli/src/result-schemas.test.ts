@@ -28,8 +28,14 @@ test("every generated definition compiles, and every reference resolves locally"
       if (key === "$ref") {
         expect(typeof child).toBe("string");
         expect((child as string).startsWith("#/definitions/")).toBe(true);
-        const resolved = (child as string).slice(2).split("/").reduce<unknown>((node, part) =>
-          (node as Record<string, unknown>)[part.replaceAll("~1", "/").replaceAll("~0", "~")], document);
+        const resolved = (child as string)
+          .slice(2)
+          .split("/")
+          .reduce<unknown>(
+            (node, part) =>
+              (node as Record<string, unknown>)[part.replaceAll("~1", "/").replaceAll("~0", "~")],
+            document,
+          );
         expect(resolved).toBeDefined();
       } else {
         checkReferences(child);
@@ -48,12 +54,16 @@ test("project list requires nested integer counts without changing the project c
   expect(validate([{ ...project, activeTaskCount: 12, archivedTaskCount: 4 }])).toBe(false);
   for (const field of Object.keys(resultSchemas.ProjectList.element.shape.taskCounts.shape)) {
     for (const value of [undefined, null, -1, 0.5, "1"]) {
-      expect(validate([{ ...project, taskCounts: { active: 0, archived: 0, [field]: value } }])).toBe(false);
+      expect(
+        validate([{ ...project, taskCounts: { active: 0, archived: 0, [field]: value } }]),
+      ).toBe(false);
     }
   }
   expect(validate([{ ...project, taskCounts: { active: 0, archived: 0, total: 0 } }])).toBe(false);
   expect(resultSchemas.Project.safeParse(project).success).toBe(true);
-  expect(resultSchemas.Project.safeParse({ ...project, taskCounts: { active: 0, archived: 0 } }).success).toBe(false);
+  expect(
+    resultSchemas.Project.safeParse({ ...project, taskCounts: { active: 0, archived: 0 } }).success,
+  ).toBe(false);
 });
 
 test("recursive and shared definitions remain resolvable after embedding", () => {
@@ -80,7 +90,26 @@ test("unsupported schema conversions fail instead of emitting an unconstrained r
 });
 
 test("wire schemas distinguish null, omission, history and mutation cardinality", () => {
-  const task = { id: "task-id", key: "APP-1", project_id: "project-id", status: "Active", column: "Backlog", column_id: "column-id", is_first: true, is_last: false, column_category: "backlog", title: "One", description: null, priority: null, due_at: null, labels: [], label_ids: [], created_at: 1, updated_at: 2, claim: null };
+  const task = {
+    id: "task-id",
+    key: "APP-1",
+    project_id: "project-id",
+    status: "Active",
+    column: "Backlog",
+    column_id: "column-id",
+    is_first: true,
+    is_last: false,
+    column_category: "backlog",
+    title: "One",
+    description: null,
+    priority: null,
+    due_at: null,
+    labels: [],
+    label_ids: [],
+    created_at: 1,
+    updated_at: 2,
+    claim: null,
+  };
   function accepts(name: string, value: unknown) {
     return ajv.getSchema(`results#/definitions/${name}`)!(value);
   }
@@ -127,9 +156,24 @@ test("wire schemas distinguish null, omission, history and mutation cardinality"
 
 test("raw changes remain open while activity and administrative objects are closed", () => {
   const activity = {
-    id: "event", created_at: 1, actor_name: null, actor_email: null, actor_kind: "agent",
-    actor_source: null, actor_session_id: null, actor_thread_id: null, actor_agent: null,
-    actor_model: null, actor_effort: null, actor_client: null, actor_directory: null, entity_type: "task", entity_id: "task-id", task_key: null, action: "order", changes: null,
+    id: "event",
+    created_at: 1,
+    actor_name: null,
+    actor_email: null,
+    actor_kind: "agent",
+    actor_source: null,
+    actor_session_id: null,
+    actor_thread_id: null,
+    actor_agent: null,
+    actor_model: null,
+    actor_effort: null,
+    actor_client: null,
+    actor_directory: null,
+    entity_type: "task",
+    entity_id: "task-id",
+    task_key: null,
+    action: "order",
+    changes: null,
   };
   const validate = ajv.getSchema("results#/definitions/Activity")!;
   expect(validate(activity)).toBe(true);
@@ -137,7 +181,9 @@ test("raw changes remain open while activity and administrative objects are clos
   expect(validate({ ...activity, task_key: 1 })).toBe(false);
   const { task_key, ...withoutKey } = activity;
   expect(validate(withoutKey)).toBe(false);
-  expect(validate({ ...activity, changes: { future: { values: [null, true, 2, "x"] } } })).toBe(true);
+  expect(validate({ ...activity, changes: { future: { values: [null, true, 2, "x"] } } })).toBe(
+    true,
+  );
   for (const changes of [[], "text", 3]) {
     expect(validate({ ...activity, changes })).toBe(false);
   }
@@ -146,7 +192,12 @@ test("raw changes remain open while activity and administrative objects are clos
   const { changes, ...omitted } = activity;
   expect(validate(omitted)).toBe(false);
   const restore = ajv.getSchema("results#/definitions/Restore")!;
-  const restored = { databasePath: "/store/data/zinn.sqlite", previousVersion: 0, restoredVersion: 2, backupPath: null };
+  const restored = {
+    databasePath: "/store/data/zinn.sqlite",
+    previousVersion: 0,
+    restoredVersion: 2,
+    backupPath: null,
+  };
   expect(restore(restored)).toBe(true);
   expect(restore({ ...restored, backupPath: undefined })).toBe(false);
   expect(restore({ ...restored, previousVersion: null })).toBe(false);
@@ -177,33 +228,62 @@ test("stored vocabularies accept unknown strings while input enums stay closed",
 
 test("blame requires nullable event projections and closes every nested result object", () => {
   const attribution = {
-    id: "event", created_at: 0, actor_name: null, actor_email: null, actor_kind: "agent",
-    actor_source: null, actor_session_id: null, actor_thread_id: null, actor_agent: null,
-    actor_model: null, actor_effort: null, actor_client: null, actor_directory: null,
+    id: "event",
+    created_at: 0,
+    actor_name: null,
+    actor_email: null,
+    actor_kind: "agent",
+    actor_source: null,
+    actor_session_id: null,
+    actor_thread_id: null,
+    actor_agent: null,
+    actor_model: null,
+    actor_effort: null,
+    actor_client: null,
+    actor_directory: null,
   };
   const blamed = <T>(value: T) => ({ value, attribution });
   const result = {
     task: { id: "task", key: "APP-1" },
     fields: {
-      title: blamed("Title"), column: blamed({ id: "column", name: "Backlog" }),
-      priority: blamed(null), due_at: blamed(null), labels: blamed([{ id: "label", name: "chosen" }]),
+      title: blamed("Title"),
+      column: blamed({ id: "column", name: "Backlog" }),
+      priority: blamed(null),
+      due_at: blamed(null),
+      labels: blamed([{ id: "label", name: "chosen" }]),
       parent: blamed(null),
     },
-    relations: [{ id: "relation", type: "related", direction: null, task: { id: "other", key: "APP-2" }, attribution }],
+    relations: [
+      {
+        id: "relation",
+        type: "related",
+        direction: null,
+        task: { id: "other", key: "APP-2" },
+        attribution,
+      },
+    ],
     description: [{ line: 1, text: "", attribution }],
   };
   const validate = ajv.getSchema("results#/definitions/TaskBlame")!;
   expect(validate(result)).toBe(true);
-  expect(validate({ ...result, description: [{ line: 1, text: "", attribution: null }] })).toBe(true);
+  expect(validate({ ...result, description: [{ line: 1, text: "", attribution: null }] })).toBe(
+    true,
+  );
   for (const field of Object.keys(attribution)) {
     const incomplete = { ...attribution } as Record<string, unknown>;
     delete incomplete[field];
-    expect(validate({ ...result, description: [{ line: 1, text: "", attribution: incomplete }] })).toBe(false);
+    expect(
+      validate({ ...result, description: [{ line: 1, text: "", attribution: incomplete }] }),
+    ).toBe(false);
   }
   for (const attribution of [{ ...result.description[0]!.attribution, changes: {} }, undefined]) {
     expect(validate({ ...result, description: [{ line: 1, text: "", attribution }] })).toBe(false);
   }
-  expect(validate({ ...result, fields: { ...result.fields, title: { value: "Title" } } })).toBe(false);
+  expect(validate({ ...result, fields: { ...result.fields, title: { value: "Title" } } })).toBe(
+    false,
+  );
   expect(validate({ ...result, task: { ...result.task, title: "extra" } })).toBe(false);
-  expect(validate({ ...result, description: [{ line: 0, text: "", attribution: null }] })).toBe(false);
+  expect(validate({ ...result, description: [{ line: 0, text: "", attribution: null }] })).toBe(
+    false,
+  );
 });

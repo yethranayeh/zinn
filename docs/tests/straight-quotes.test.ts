@@ -7,12 +7,16 @@ const curlyQuotes = /[‘’“”]/;
 const sourceFolders = ["src/content", "src/releases", "src/pages", "src/components"];
 const sourceExtensions = [".mdx", ".md", ".astro", ".ts"];
 
-const sourceFiles = (await Promise.all(sourceFolders.map(async (folder) => {
-  const directory = join(import.meta.dir, "..", folder);
-  return (await readdir(directory, { recursive: true }))
-    .filter((file) => sourceExtensions.some((extension) => file.endsWith(extension)))
-    .map((file) => `${folder}/${file}`);
-}))).flat();
+const sourceFiles = (
+  await Promise.all(
+    sourceFolders.map(async (folder) => {
+      const directory = join(import.meta.dir, "..", folder);
+      return (await readdir(directory, { recursive: true }))
+        .filter((file) => sourceExtensions.some((extension) => file.endsWith(extension)))
+        .map((file) => `${folder}/${file}`);
+    }),
+  )
+).flat();
 
 test("the source folders hold files to check", () => {
   expect(sourceFiles.length).toBeGreaterThan(0);

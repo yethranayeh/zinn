@@ -163,7 +163,8 @@ const clean = (v: string | undefined): string | null =>
   v !== undefined && v.trim() !== "" ? v.trim() : null;
 
 /** A fault the person should read: the engine is not the installed one, the key map did not load, the log failed. */
-const hasProblem = (): boolean => restartPrefix !== "" || mapFailed || logFailed || viewsProblem() !== null;
+const hasProblem = (): boolean =>
+  restartPrefix !== "" || mapFailed || logFailed || viewsProblem() !== null;
 const statusNow = () => ({
   look: cfg?.look ?? "off",
   enabled: cfg?.enabled ?? true,
@@ -291,7 +292,10 @@ async function armExpiry($: Dollar): Promise<void> {
   if (at === null) {
     return;
   }
-  const next = nextExpiry([...map.keys.values()].map((i) => i.claim), at);
+  const next = nextExpiry(
+    [...map.keys.values()].map((i) => i.claim),
+    at,
+  );
   if (next === null) {
     return;
   }
@@ -318,7 +322,10 @@ async function armAlerts($: Dollar): Promise<void> {
     alertTimer = null;
     return;
   }
-  const [me, at] = await Promise.all([$.session.id().catch(() => null), $.clock.now().catch(() => null)]);
+  const [me, at] = await Promise.all([
+    $.session.id().catch(() => null),
+    $.clock.now().catch(() => null),
+  ]);
   // The timer is replaced in one synchronous step, so two overlapping calls leave one timer.
   alertTimer?.cancel();
   alertTimer = null;
@@ -358,7 +365,11 @@ async function giveAlerts($: Dollar): Promise<void> {
  * Names the claims this session still holds as it ends, leaving out the `settled` ones, and keeps them in the
  * plugin's store for the next conversation: the screen is cleared or torn down after this hook. Never throws.
  */
-async function noticeHeldAtEnd($: Dollar, sessionId: string, settled: ReadonlySet<string>): Promise<void> {
+async function noticeHeldAtEnd(
+  $: Dollar,
+  sessionId: string,
+  settled: ReadonlySet<string>,
+): Promise<void> {
   if (map === null || cfg === null || !cfg.claimNotices || !cfg.enabled) {
     return;
   }
@@ -390,7 +401,11 @@ async function reportLeftHeld($: Dollar): Promise<void> {
     return;
   }
   try {
-    const [me, at, names] = await Promise.all([$.session.id().catch(() => null), $.clock.now(), $.store.keys()]);
+    const [me, at, names] = await Promise.all([
+      $.session.id().catch(() => null),
+      $.clock.now(),
+      $.store.keys(),
+    ]);
     for (const name of names.filter((n) => n.startsWith(LEFT_HELD_PREFIX))) {
       const record = leftHeldOf(await $.store.get(name));
       const isOtherDatabase = record !== null && record.database !== sessionDatabase();
@@ -404,7 +419,8 @@ async function reportLeftHeld($: Dollar): Promise<void> {
       }
       const keys = stillHeld(record, map.keys, at);
       if (keys.length > 0) {
-        const holder = record.sessionId === clearedId ? "the cleared conversation" : "an earlier session";
+        const holder =
+          record.sessionId === clearedId ? "the cleared conversation" : "an earlier session";
         $.ui.toast(endNoticeText(keys, map.keys, at, undefined, holder));
       }
     }
@@ -418,7 +434,10 @@ async function refreshHeld($: Dollar): Promise<void> {
   if (map === null || cfg === null || !cfg.footerLabel || !cfg.footerClaim) {
     return;
   }
-  const [me, at] = await Promise.all([$.session.id().catch(() => null), $.clock.now().catch(() => null)]);
+  const [me, at] = await Promise.all([
+    $.session.id().catch(() => null),
+    $.clock.now().catch(() => null),
+  ]);
   if (at === null) {
     return;
   }
@@ -775,7 +794,10 @@ async function refreshRound($: Dollar, full: boolean, keys: string[]): Promise<v
     if (moved.length > 0) {
       $.ui.toast(toastText(moved));
     }
-    const [me, at] = await Promise.all([$.session.id().catch(() => null), $.clock.now().catch(() => 0)]);
+    const [me, at] = await Promise.all([
+      $.session.id().catch(() => null),
+      $.clock.now().catch(() => 0),
+    ]);
     const taken = claimedAway(prev.keys, map.keys, mentioned, me, at);
     if (taken.length > 0) {
       $.ui.toast(claimToastText(taken));
@@ -786,7 +808,11 @@ async function refreshRound($: Dollar, full: boolean, keys: string[]): Promise<v
 }
 
 /** Folds task rows into `base` as the new map, then re-arms what follows the map and publishes it. */
-async function foldViews($: Dollar, base: KeyMap, results: ReadonlyMap<string, ViewResult>): Promise<void> {
+async function foldViews(
+  $: Dollar,
+  base: KeyMap,
+  results: ReadonlyMap<string, ViewResult>,
+): Promise<void> {
   map = applyViews(base, results);
   void armExpiry($);
   void refreshHeld($);
@@ -797,7 +823,10 @@ async function foldViews($: Dollar, base: KeyMap, results: ReadonlyMap<string, V
 }
 
 /** The environment of a claim write. Claude Code's own process has no session variable, so the write names the session itself. */
-async function claimEnv($: Dollar, sessionId: string): Promise<{ ZINN_CLIENT: string; ZINN_SESSION_ID: string }> {
+async function claimEnv(
+  $: Dollar,
+  sessionId: string,
+): Promise<{ ZINN_CLIENT: string; ZINN_SESSION_ID: string }> {
   return { ...(await zinnEnv($, "claims")), ZINN_SESSION_ID: sessionId };
 }
 
@@ -840,7 +869,10 @@ async function renewClaims($: Dollar): Promise<void> {
   }
   renewing = true;
   try {
-    const [me, at] = await Promise.all([$.session.id().catch(() => null), $.clock.now().catch(() => null)]);
+    const [me, at] = await Promise.all([
+      $.session.id().catch(() => null),
+      $.clock.now().catch(() => null),
+    ]);
     if (me === null || at === null) {
       return;
     }
@@ -895,7 +927,10 @@ async function releaseClaimsAtEnd(
       return settled;
     }
     const results = await Promise.all(
-      keys.map(async (key) => ({ key, res: await runClaimWrite($, "release", key, env, timeoutMs) })),
+      keys.map(async (key) => ({
+        key,
+        res: await runClaimWrite($, "release", key, env, timeoutMs),
+      })),
     );
     for (const { key, res } of results) {
       if (res.kind !== "failed") {
@@ -1044,7 +1079,9 @@ export const registerMentions = (on: On, options: PluginOptions): void => {
     alertTimer = null;
     // Turning this plugin off ends its hooks, not the session, so the claims stay to the lease.
     const pluginTurnedOff = e.reason === "unload";
-    const settled = pluginTurnedOff ? new Set<string>() : await releaseClaimsAtEnd($, e.sessionId, next.budget);
+    const settled = pluginTurnedOff
+      ? new Set<string>()
+      : await releaseClaimsAtEnd($, e.sessionId, next.budget);
     clearedId = e.reason === "clear" ? e.sessionId : null;
     await noticeHeldAtEnd($, e.sessionId, settled);
     await flush($, [JSON.stringify({ ev: "end", own: stats(ownTimes), decorated })]).catch(
@@ -1166,10 +1203,16 @@ export const registerMentions = (on: On, options: PluginOptions): void => {
       if (cfg === null || !cfg.enabled || hasFooterLabel(e.props.modes)) {
         return next(e);
       }
-      const drawn = next({ ...e, props: { ...e.props, modes: [...e.props.modes, footerLabelText(hasProblem())] } });
+      const drawn = next({
+        ...e,
+        props: { ...e.props, modes: [...e.props.modes, footerLabelText(hasProblem())] },
+      });
       // The claim mark is the CLI's (hooks/views.ts). Without a usable description, no mark is drawn.
       const views = viewsNow();
-      const claim = cfg.footerClaim && views.state === "ready" ? footerClaimSpans(held, views.views.claimHolder.thisSession.glyph) : [];
+      const claim =
+        cfg.footerClaim && views.state === "ready"
+          ? footerClaimSpans(held, views.views.claimHolder.thisSession.glyph)
+          : [];
       if (claim.length === 0) {
         return drawn;
       }
@@ -1178,7 +1221,17 @@ export const registerMentions = (on: On, options: PluginOptions): void => {
       return (
         <Box flexDirection="row">
           {await drawn}
-          {claim.map((sp, i) => (sp.color === undefined ? <T key={String(i)} dimColor>{sp.s}</T> : <T key={String(i)} color={sp.color}>{sp.s}</T>))}
+          {claim.map((sp, i) =>
+            sp.color === undefined ? (
+              <T key={String(i)} dimColor>
+                {sp.s}
+              </T>
+            ) : (
+              <T key={String(i)} color={sp.color}>
+                {sp.s}
+              </T>
+            ),
+          )}
         </Box>
       );
     });

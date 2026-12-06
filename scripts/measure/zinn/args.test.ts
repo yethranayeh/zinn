@@ -86,10 +86,7 @@ test("options also accept an equals sign", () => {
 });
 
 test("repeated sizes are measured once", () => {
-  expect(timeArguments(["time", "0.44.0", "--sizes", "100,100,1000"]).sizes).toEqual([
-    100,
-    1_000,
-  ]);
+  expect(timeArguments(["time", "0.44.0", "--sizes", "100,100,1000"]).sizes).toEqual([100, 1_000]);
 });
 
 test("disk takes only a release version", () => {

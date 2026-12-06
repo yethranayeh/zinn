@@ -61,7 +61,8 @@ export function parseArguments(args: readonly string[]): ParsedArguments {
     if (args.length !== 3 && args.length !== 4) {
       return {
         kind: "error",
-        message: "energy-analyze needs a power plist, a blocks tsv and optionally a session samples tsv",
+        message:
+          "energy-analyze needs a power plist, a blocks tsv and optionally a session samples tsv",
       };
     }
     const [, powerPath, blocksPath, samplesPath] = args;

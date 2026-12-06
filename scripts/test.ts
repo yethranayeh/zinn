@@ -63,7 +63,13 @@ export type FailedTest = {
 };
 export type RunResults = { passed: number; failed: Array<FailedTest> };
 type TestCase = FailedTest & { outcome: "passed" | "failed" | "skipped" };
-export type SlowTest = { file: string; line?: number; name: string; seconds: number; limitSeconds: number };
+export type SlowTest = {
+  file: string;
+  line?: number;
+  name: string;
+  seconds: number;
+  limitSeconds: number;
+};
 type LockHolder = { pid: number; runId: string; startedAt: string; command: string };
 type TestSelection = { arguments: Array<string>; wholeFile?: string };
 
@@ -249,14 +255,20 @@ export function readTestTimeouts(source: string) {
   const constants = new Map<string, number>();
   const calls: Array<{ line: number; timeout: ts.Expression }> = [];
   const visit = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer !== undefined
+    ) {
       const isConstant = (ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const) !== 0;
       if (isConstant && ts.isNumericLiteral(node.initializer)) {
         constants.set(node.name.text, Number(node.initializer.text));
       }
     }
     const isTestCall =
-      ts.isCallExpression(node) && node.arguments.length >= 3 && ["test", "it"].includes(rootName(node.expression) ?? "");
+      ts.isCallExpression(node) &&
+      node.arguments.length >= 3 &&
+      ["test", "it"].includes(rootName(node.expression) ?? "");
     if (isTestCall) {
       const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
       calls.push({ line, timeout: node.arguments[2]! });
@@ -301,13 +313,16 @@ export function findNearTimeouts(
       timeouts = readTestTimeouts(readSource(test.file));
       timeoutsByFile.set(test.file, timeouts);
     }
-    const limitMs = (test.line === undefined ? undefined : timeouts.get(test.line)) ?? defaultTimeoutMs;
+    const limitMs =
+      (test.line === undefined ? undefined : timeouts.get(test.line)) ?? defaultTimeoutMs;
     if (test.seconds * 1000 > limitMs * NEAR_TIMEOUT_SHARE) {
       const { file, line, name, seconds } = test;
       slow.push({ file, line, name, seconds, limitSeconds: limitMs / 1000 });
     }
   }
-  return slow.sort((first, second) => second.seconds / second.limitSeconds - first.seconds / first.limitSeconds);
+  return slow.sort(
+    (first, second) => second.seconds / second.limitSeconds - first.seconds / first.limitSeconds,
+  );
 }
 
 function escapeRegExp(text: string) {
@@ -493,9 +508,7 @@ export function formatSummary(summary: Summary) {
       `${run} ended with exit code ${exitCode} and wrote no junit.xml. The console output is in output.log.`,
     );
   } else if (results.failed.length > 0) {
-    lines.push(
-      `${run} failed: ${results.failed.length} failed, ${results.passed} passed.`,
-    );
+    lines.push(`${run} failed: ${results.failed.length} failed, ${results.passed} passed.`);
     for (const test of results.failed) {
       const outcome = test.timedOut ? "timed out" : "failed   ";
       lines.push(

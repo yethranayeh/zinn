@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -16,30 +24,42 @@ function run(command: string[], env = process.env) {
   return result.stdout.toString();
 }
 
-test("emitted core works on both runtimes and its declarations need no Bun types", () => {
-  // A development build must discard identity left by an earlier release build.
-  mkdirSync(join(outputDirectory, "src"), { recursive: true });
-  writeFileSync(join(outputDirectory, "src/release-identity.js"), 'export const RELEASE_MODE = "published";');
-  writeFileSync(join(outputDirectory, "package.json"), '{"version":"1.0.0","type":"module"}');
-  run(["bun", "run", "--cwd", packageDirectory, "build"]);
-  const directory = mkdtempSync(join(tmpdir(), "zinn-core-build-"));
-  const outputUrl = (path: string) => pathToFileURL(join(outputDirectory, path)).href;
+test(
+  "emitted core works on both runtimes and its declarations need no Bun types",
+  () => {
+    // A development build must discard identity left by an earlier release build.
+    mkdirSync(join(outputDirectory, "src"), { recursive: true });
+    writeFileSync(
+      join(outputDirectory, "src/release-identity.js"),
+      'export const RELEASE_MODE = "published";',
+    );
+    writeFileSync(join(outputDirectory, "package.json"), '{"version":"1.0.0","type":"module"}');
+    run(["bun", "run", "--cwd", packageDirectory, "build"]);
+    const directory = mkdtempSync(join(tmpdir(), "zinn-core-build-"));
+    const outputUrl = (path: string) => pathToFileURL(join(outputDirectory, path)).href;
 
-  try {
-    // Reuse the adapter contract against the emitted wrapper, including its error class.
-    const contractSource = readFileSync(join(packageDirectory, "src/sqlite/contract.ts"), "utf8")
-      .replaceAll('"./database.ts"', JSON.stringify(outputUrl("src/sqlite/database.js")));
-    const contract = new Bun.Transpiler({ loader: "ts" }).transformSync(contractSource);
-    writeFileSync(join(directory, "contract.mjs"), contract);
+    try {
+      // Reuse the adapter contract against the emitted wrapper, including its error class.
+      const contractSource = readFileSync(
+        join(packageDirectory, "src/sqlite/contract.ts"),
+        "utf8",
+      ).replaceAll('"./database.ts"', JSON.stringify(outputUrl("src/sqlite/database.js")));
+      const contract = new Bun.Transpiler({ loader: "ts" }).transformSync(contractSource);
+      writeFileSync(join(directory, "contract.mjs"), contract);
 
-    const pathChecksSource = readFileSync(join(packageDirectory, "testing/database-path.ts"), "utf8")
-      .replaceAll('"../src/database-path.ts"', JSON.stringify(outputUrl("src/database-path.js")))
-      .replaceAll('"../src/errors.ts"', JSON.stringify(outputUrl("src/errors.js")));
-    const pathChecks = new Bun.Transpiler({ loader: "ts" }).transformSync(pathChecksSource);
-    writeFileSync(join(directory, "database-path-checks.mjs"), pathChecks);
+      const pathChecksSource = readFileSync(
+        join(packageDirectory, "testing/database-path.ts"),
+        "utf8",
+      )
+        .replaceAll('"../src/database-path.ts"', JSON.stringify(outputUrl("src/database-path.js")))
+        .replaceAll('"../src/errors.ts"', JSON.stringify(outputUrl("src/errors.js")));
+      const pathChecks = new Bun.Transpiler({ loader: "ts" }).transformSync(pathChecksSource);
+      writeFileSync(join(directory, "database-path-checks.mjs"), pathChecks);
 
-    const runtimeCheck = join(directory, "runtime.test.mjs");
-    writeFileSync(runtimeCheck, `
+      const runtimeCheck = join(directory, "runtime.test.mjs");
+      writeFileSync(
+        runtimeCheck,
+        `
       import { test } from "node:test";
       import { strict as assert } from "node:assert";
       import { mkdirSync } from "node:fs";
@@ -164,45 +184,58 @@ test("emitted core works on both runtimes and its declarations need no Bun types
         assert.deepEqual(db.query("PRAGMA foreign_key_check").all(), []);
         db.close();
       });
-    `);
+    `,
+      );
 
-    run(["bun", "test", runtimeCheck]);
-    run(["bun", "run", "test:node", runtimeCheck]);
+      run(["bun", "test", runtimeCheck]);
+      run(["bun", "run", "test:node", runtimeCheck]);
 
-    // The installed-package check runs these same files against the packed package before publishing.
-    const installedCore = join(directory, "node_modules/@zinn-dev/core");
-    mkdirSync(dirname(installedCore), { recursive: true });
-    symlinkSync(outputDirectory, installedCore, "junction");
-    const installedCheck = join(directory, "runtime.mjs");
-    copyFileSync(join(packageChecksDirectory, "runtime.mjs"), installedCheck);
-    for (const runtime of ["bun", "node"]) {
-      const env = { ...process.env, ZINN_DIR: join(directory, `installed-store-${runtime}`) };
-      mkdirSync(env.ZINN_DIR);
-      expect(JSON.parse(run([runtime, installedCheck], env)).adapter).toBe(runtime);
+      // The installed-package check runs these same files against the packed package before publishing.
+      const installedCore = join(directory, "node_modules/@zinn-dev/core");
+      mkdirSync(dirname(installedCore), { recursive: true });
+      symlinkSync(outputDirectory, installedCore, "junction");
+      const installedCheck = join(directory, "runtime.mjs");
+      copyFileSync(join(packageChecksDirectory, "runtime.mjs"), installedCheck);
+      for (const runtime of ["bun", "node"]) {
+        const env = { ...process.env, ZINN_DIR: join(directory, `installed-store-${runtime}`) };
+        mkdirSync(env.ZINN_DIR);
+        expect(JSON.parse(run([runtime, installedCheck], env)).adapter).toBe(runtime);
+      }
+
+      copyFileSync(join(packageChecksDirectory, "consumer.mts"), join(directory, "consumer.mts"));
+      const consumerConfig = join(directory, "tsconfig.json");
+      writeFileSync(
+        consumerConfig,
+        JSON.stringify({
+          compilerOptions: {
+            target: "ES2023",
+            // Zod's declarations reference the standard URL type.
+            lib: ["ES2023", "DOM"],
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            strict: true,
+            skipLibCheck: false,
+            noEmit: true,
+            types: [],
+            paths: { "@zinn-dev/core": [join(outputDirectory, "index.d.ts")] },
+          },
+          files: ["consumer.mts"],
+        }),
+      );
+      const checkedFiles = run([
+        "bunx",
+        "--no-install",
+        "tsc",
+        "-p",
+        consumerConfig,
+        "--listFiles",
+      ]);
+      expect(checkedFiles).not.toContain("bun-types");
+      expect(checkedFiles).not.toContain("@types/bun");
+      expect(checkedFiles).not.toContain("@types/node");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
-
-    copyFileSync(join(packageChecksDirectory, "consumer.mts"), join(directory, "consumer.mts"));
-    const consumerConfig = join(directory, "tsconfig.json");
-    writeFileSync(consumerConfig, JSON.stringify({
-      compilerOptions: {
-        target: "ES2023",
-        // Zod's declarations reference the standard URL type.
-        lib: ["ES2023", "DOM"],
-        module: "NodeNext",
-        moduleResolution: "NodeNext",
-        strict: true,
-        skipLibCheck: false,
-        noEmit: true,
-        types: [],
-        paths: { "@zinn-dev/core": [join(outputDirectory, "index.d.ts")] },
-      },
-      files: ["consumer.mts"],
-    }));
-    const checkedFiles = run(["bunx", "--no-install", "tsc", "-p", consumerConfig, "--listFiles"]);
-    expect(checkedFiles).not.toContain("bun-types");
-    expect(checkedFiles).not.toContain("@types/bun");
-    expect(checkedFiles).not.toContain("@types/node");
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}, BUILD_CHECK_TIMEOUT_MS);
+  },
+  BUILD_CHECK_TIMEOUT_MS,
+);

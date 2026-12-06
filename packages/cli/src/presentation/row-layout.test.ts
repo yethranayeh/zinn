@@ -29,13 +29,17 @@ test("Unicode row cells align separators with and without color", () => {
 
 test("continuation text starts at the last cell's display column", () => {
   withEnvironment({ FORCE_COLOR: "0" }, () => {
-    const lines = formatRows([
-      [{ text: "界" }, { text: "😀" }, { text: "first\nnext" }],
-      [{ text: "A" }, { text: "e\u0301" }, { text: "second" }],
-    ], { indentsContinuationLines: true }).split("\n");
+    const lines = formatRows(
+      [
+        [{ text: "界" }, { text: "😀" }, { text: "first\nnext" }],
+        [{ text: "A" }, { text: "e\u0301" }, { text: "second" }],
+      ],
+      { indentsContinuationLines: true },
+    ).split("\n");
     expect(lines[0]).toBe("界 | 😀 | first");
     expect(lines[1]).toBe("          next");
-    expect(displayWidth(lines[1]!.slice(0, lines[1]!.indexOf("next"))))
-      .toBe(displayWidth(lines[0]!.slice(0, lines[0]!.indexOf("first"))));
+    expect(displayWidth(lines[1]!.slice(0, lines[1]!.indexOf("next")))).toBe(
+      displayWidth(lines[0]!.slice(0, lines[0]!.indexOf("first"))),
+    );
   });
 });

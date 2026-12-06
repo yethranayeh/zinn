@@ -43,7 +43,10 @@ function nonZero(counts: Record<string, number>) {
 
 test("projects outside the allowlist and private text leave no trace in the output", () => {
   withTestStore(() => {
-    const app = project.create({ key: "APP", name: "Orchard Ledger", description: "Plum quarry notes" }, human);
+    const app = project.create(
+      { key: "APP", name: "Orchard Ledger", description: "Plum quarry notes" },
+      human,
+    );
     const hidden = project.create({ key: "HUSH", name: "Velvet Vault" }, human);
     label.create({ name: "label-vermilion" }, human);
     const visible = task.create(
@@ -56,7 +59,10 @@ test("projects outside the allowlist and private text leave no trace in the outp
       human,
     );
     comment.create({ taskKey: visible.key, text: "Comment saffron compass" }, modelAgent);
-    const hiddenTask = task.create({ project_id: hidden.id, title: "Hidden juniper beacon" }, human);
+    const hiddenTask = task.create(
+      { project_id: hidden.id, title: "Hidden juniper beacon" },
+      human,
+    );
     task.move({ taskKey: hiddenTask.key, targetColumn: "Done" }, human);
 
     const output = summarizeProjects(ALLOWED);
@@ -139,9 +145,15 @@ test("column replay of created, moved and deleted tasks sums to the current boar
     const moved = task.create({ project_id: app.id, title: "Moved", columnName: "Backlog" }, human);
     task.move({ taskKey: moved.key, targetColumn: "TODO" }, human);
     task.move({ taskKey: moved.key, targetColumn: "Done" }, human);
-    const deleted = task.create({ project_id: app.id, title: "Deleted", columnName: "Review" }, human);
+    const deleted = task.create(
+      { project_id: app.id, title: "Deleted", columnName: "Review" },
+      human,
+    );
     task.delete(deleted.key, human);
-    const archived = task.create({ project_id: app.id, title: "Archived", columnName: "Backlog" }, human);
+    const archived = task.create(
+      { project_id: app.id, title: "Archived", columnName: "Backlog" },
+      human,
+    );
     task.archive(archived.key, human);
 
     const [stats] = summarizeProjects(ALLOWED).projects;

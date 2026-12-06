@@ -7,8 +7,8 @@ test("compiled panel contains its styles, controls and one portable browser modu
   expect(scripts).toHaveLength(1);
   new Bun.Transpiler({ loader: "js", target: "browser" }).transformSync(scripts[0]![1]!);
   expect(html).not.toMatch(/<(?:script|link|img|source)\b[^>]*(?:src|href)=/);
-  const externalCss = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].flatMap(
-    ([, css]) => [...css!.matchAll(/url\(\s*["']?([^)'"\s]+)/g)]
+  const externalCss = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].flatMap(([, css]) =>
+    [...css!.matchAll(/url\(\s*["']?([^)'"\s]+)/g)]
       .map(([, url]) => url!)
       .filter((url) => !url.startsWith("data:") && !url.startsWith("#")),
   );
@@ -22,7 +22,12 @@ test("compiled panel contains its styles, controls and one portable browser modu
       ([, name, content]) => [name!, content!],
     ),
   );
-  for (const name of ["reference-template", "relation-template", "move-template", "state-template"]) {
+  for (const name of [
+    "reference-template",
+    "relation-template",
+    "move-template",
+    "state-template",
+  ]) {
     expect(templates.get(name)).toMatch(/<button\b/);
   }
   expect(templates.get("separator-template")).toContain('aria-hidden="true"');

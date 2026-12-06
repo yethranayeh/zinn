@@ -6,14 +6,20 @@ import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 async function seed(directory: string) {
   for (const args of [
     ["project", "create", "APP"],
-    ...["First", "Second", "Third", "Fourth"].map(title => ["task", "create", "APP", "--title", title]),
+    ...["First", "Second", "Third", "Fourth"].map((title) => [
+      "task",
+      "create",
+      "APP",
+      "--title",
+      title,
+    ]),
   ]) {
     expect((await runZinn(args, directory)).code).toBe(0);
   }
 }
 
 function snapshot(directory: string) {
-  return withTestDb(directory, db => ({
+  return withTestDb(directory, (db) => ({
     tasks: db.query("SELECT * FROM task ORDER BY id").all(),
     activity: db.query("SELECT * FROM activity ORDER BY id").all(),
   }));
@@ -27,19 +33,31 @@ async function keys(directory: string) {
 
 test("bulk task order reports each step and retains the single-task JSON object", async () => {
   for (const json of [false, true]) {
-    await withIsolatedZinnDir(async directory => {
+    await withIsolatedZinnDir(async (directory) => {
       await seed(directory);
-      expect((await runZinn(["task", "order", "APP-3", "before", "APP-2"], directory)).code).toBe(0);
+      expect((await runZinn(["task", "order", "APP-3", "before", "APP-2"], directory)).code).toBe(
+        0,
+      );
       const before = snapshot(directory);
-      const result = await runZinn(["task", "order", "app-1", "APP-2", "top", ...(json ? ["--json"] : [])], directory);
+      const result = await runZinn(
+        ["task", "order", "app-1", "APP-2", "top", ...(json ? ["--json"] : [])],
+        directory,
+      );
       expect(result.code).toBe(0);
       expect(await keys(directory)).toEqual(["APP-1", "APP-2", "APP-3", "APP-4"]);
       const after = snapshot(directory);
       expect(after.activity.length).toBe(before.activity.length + 1);
       if (json) {
         const value = JSON.parse(result.stdout);
-        expect(value.map((entry: { key: string; changed: boolean }) => ({ key: entry.key, changed: entry.changed })))
-          .toEqual([{ key: "APP-1", changed: false }, { key: "APP-2", changed: true }]);
+        expect(
+          value.map((entry: { key: string; changed: boolean }) => ({
+            key: entry.key,
+            changed: entry.changed,
+          })),
+        ).toEqual([
+          { key: "APP-1", changed: false },
+          { key: "APP-2", changed: true },
+        ]);
         expect(value.every((entry: { id?: string }) => typeof entry.id === "string")).toBe(true);
       } else {
         expect(result.stdout).toContain("APP-1");
@@ -52,7 +70,10 @@ test("bulk task order reports each step and retains the single-task JSON object"
       expect(JSON.parse(single.stdout)).toMatchObject({ key: "APP-1", changed: false });
       const noOps = await runZinn(["task", "order", "APP-1", "APP-2", "top", "--json"], directory);
       expect(noOps.code).toBe(0);
-      expect(JSON.parse(noOps.stdout).map((entry: { changed: boolean }) => entry.changed)).toEqual([false, false]);
+      expect(JSON.parse(noOps.stdout).map((entry: { changed: boolean }) => entry.changed)).toEqual([
+        false,
+        false,
+      ]);
       expect(snapshot(directory)).toEqual(after);
     });
   }
@@ -65,24 +86,31 @@ test("bulk task order accepts all four block placements and separators", async (
     before: { placement: ["before", "APP-3"], order: ["APP-1", "APP-4", "APP-2", "APP-3"] },
     after: { placement: ["after", "APP-3"], order: ["APP-1", "APP-3", "APP-4", "APP-2"] },
   };
-  const input = parsedRoutes.find(route => route.command === "task order")!.input;
-  const directions = input.forms.filter(form => form.positionals[0]!.max === null)
-    .flatMap(form => form.positionals.find(item => item.name === "direction")!.value.choices!);
+  const input = parsedRoutes.find((route) => route.command === "task order")!.input;
+  const directions = input.forms
+    .filter((form) => form.positionals[0]!.max === null)
+    .flatMap((form) => form.positionals.find((item) => item.name === "direction")!.value.choices!);
   for (const direction of directions) {
     expect(cases[direction]).toBeDefined();
     const { placement, order } = cases[direction]!;
-    await withIsolatedZinnDir(async directory => {
+    await withIsolatedZinnDir(async (directory) => {
       await seed(directory);
-      const result = await runZinn(["--json", "task", "order", "--", "APP-4", "APP-2", ...placement], directory);
+      const result = await runZinn(
+        ["--json", "task", "order", "--", "APP-4", "APP-2", ...placement],
+        directory,
+      );
       expect(result.code).toBe(0);
-      expect(JSON.parse(result.stdout).map((entry: { key: string }) => entry.key)).toEqual(["APP-4", "APP-2"]);
+      expect(JSON.parse(result.stdout).map((entry: { key: string }) => entry.key)).toEqual([
+        "APP-4",
+        "APP-2",
+      ]);
       expect(await keys(directory)).toEqual(order);
     });
   }
 });
 
 test("bulk task order refuses invalid batches without changing tasks or activity", async () => {
-  await withIsolatedZinnDir(async directory => {
+  await withIsolatedZinnDir(async (directory) => {
     await seed(directory);
     for (const args of [
       ["project", "create", "OTHER"],

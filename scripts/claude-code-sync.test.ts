@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { CATEGORY_LOOK, isClosed } from "../integrations/claude-code/zinn/lib/columns.ts";
-import { CLOSED_COLUMN_CATEGORIES, columnCategorySchema } from "../packages/core/src/schemas/column.ts";
+import {
+  CLOSED_COLUMN_CATEGORIES,
+  columnCategorySchema,
+} from "../packages/core/src/schemas/column.ts";
 import { parseViews } from "../integrations/claude-code/zinn/lib/cli-views.ts";
 import { VIEWS } from "../integrations/claude-code/zinn/tests/pane-fixtures.ts";
 import { views } from "../packages/cli/src/views.ts";
