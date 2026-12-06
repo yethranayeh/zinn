@@ -32,7 +32,7 @@ An option reference in a constraint can refer to a command option or a global op
 
 ### Results and schemas
 
-`results` selects a JSON success schema: `always`, `booleanOption` (an absent boolean is false), or `positionalCount` (inclusive bounds, counting supplied occurrences, including repeated keys). Each result declares its `mode`, `stream`, and `exitCode`. A result with `findingsExitCode` can also arrive on stdout with that exit code: `zinn doctor` does so when it reports findings. Mode `json` is one JSON document. Mode `json-lines` belongs to a command that runs until stopped, such as `activity list --follow`: it prints one document per line, and each line matches the selected schema.
+`results` selects a JSON success schema: `always`, `booleanOption` (an absent boolean is false), or `positionalCount` (inclusive bounds, counting supplied occurrences, including repeated keys). Each result declares its `mode`, `stream`, and `exitCode`. A result with `findingsExitCode` can also arrive on stdout with that exit code: `zinn doctor` does so when it reports findings. Mode `json` is one JSON document. Mode `json-lines` belongs to a command that keeps printing as activity arrives, such as `activity list --follow` and `activity wait`: it prints one document per line, and each line matches the selected schema.
 
 A descriptor's `schemaRef`, such as `#/schemas/definitions/TaskList`, resolves against the whole manifest. JSON Schema `$ref` values resolve against the extracted `schemas` document, which uses draft-07. All references are local. The finite `Capabilities` definition describes the manifest without embedding another manifest value.
 

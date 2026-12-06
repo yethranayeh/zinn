@@ -24,7 +24,7 @@ zinn activity list --limit 10
 
 ### Continue toward older events
 
-Use `--starting-after <activity-id>` to continue toward older events, while excluding the cursor event. It accepts the same full IDs and unique prefixes as `activity view`. The cursor event need not match the filters. Keep the same filters when continuing. Without `--limit`, the command returns every remaining match.
+Use `--starting-after <activity-id>` to continue toward older events, while excluding the cursor event. It accepts the same full IDs and unique prefixes as `activity view`. The cursor event need not match the filters. Keep the same filters when continuing. Without `--limit`, the command returns every remaining match. With `--follow`, the flag continues toward newer events instead, as [Follow new activity](#follow-new-activity) describes.
 
 When another matching event exists after a capped page, stderr gives a command to continue with the last returned event's full ID. The command retains the filters and output mode. This hint also appears with `--json`, whose stdout remains an array of full activity records. Scripts can continue with the last event's ID whenever a page contains exactly the requested limit. An empty array marks exhaustion.
 
@@ -34,12 +34,39 @@ When another matching event exists after a capped page, stderr gives a command t
 zinn activity list --follow --changed column=Review
 ```
 
-`--follow` prints activity as any client commits it and runs until stopped. It prints only events committed after it starts, oldest first in commit order. The other filters apply to followed activity as they do to a listing. `--follow` cannot be used with `--limit` or `--starting-after`.
+`--follow` prints activity as any client commits it and runs until stopped. It prints events committed after it starts, oldest first in commit order. The other filters apply to followed activity as they do to a listing. `--follow` cannot be used with `--limit`.
+
+With `--starting-after <activity-id>`, `--follow` first prints the matching events committed after that event in commit order, then keeps following. A follower that restarts this way with the last event it printed misses nothing and repeats nothing. The flag accepts the same IDs as `activity view`, and the cursor event need not match the filters.
 
 <Kbd>Ctrl</Kbd>+<Kbd>C</Kbd> ends a following session. It also ends successfully once the reader of its output has
 closed it, as in `zinn activity list --follow | head -1`, when it writes the next event. It ends with a `conflict` error
 that names the database when its schema changes, including a restore, migration or reindex, or when its file is replaced
 or removed. Run the command again to follow from that point.
+
+## Wait for activity
+
+```sh title="Wait for a comment on a task"
+zinn activity wait --task APP-2 --action comment_create
+```
+
+`activity wait` takes the filters of `activity list` with the same meaning, waits until matching activity is committed, prints every match available at that moment, oldest first, and exits. Without `--starting-after`, the wait starts when the command starts. With `--starting-after <activity-id>`, it waits for activity committed after that event in commit order, and matches already committed print at once. The flag accepts the same IDs as `activity view`, and the cursor event need not match the filters. `--until` filters events by time.
+
+`--for <duration>` sets how long to wait, in whole minutes or hours such as `30m` or `2h`, from `1m` through `24h`. The default is `9m`.
+
+```sh title="Wait, then continue after the last event"
+zinn activity wait --task APP-2 --action comment_create
+zinn activity wait --task APP-2 --action comment_create --starting-after 019abcdf-1234-7abc-8def-0123456789ab
+```
+
+After a match, stderr gives the command that waits for the next one, with `--starting-after` set to the last event printed. A wait loop acts on what a wait prints, then runs the command stderr gave. Activity committed between two waits is not missed, because the next wait starts after the last event the previous one printed. The hint appears with `--json` too, and stdout then holds one JSON record per line.
+
+When `--for` runs out without a match, the command exits with code `1` and the error code `timed_out`. The error's help gives the command that continues, with `--starting-after` set to the newest event at that moment, so a loop continues from there as it does after a match.
+
+<Kbd>Ctrl</Kbd>+<Kbd>C</Kbd> ends a wait. Like a following session, a wait ends with a `conflict` error when the database schema changes or its file is replaced or removed. That error's help also gives the command that continues, with `--starting-after` set to the newest event the wait had read. After a restore that removed that event, the command continues after the newest event created before it, so the next wait prints the activity committed since the restore.
+
+### Wait from an agent
+
+An agent that waits on another agent or a person runs `activity wait` as a background shell call when its host reports when a background call ends, and keeps working meanwhile. It waits in the foreground only when no next step can proceed without the event. It keeps `--for` below the host's time limit for one tool call. The bundled workflow skill gives agents the same guidance.
 
 ## Filter by time
 
@@ -119,7 +146,7 @@ Activity text uses local dates and times with a UTC offset. `activity list` uses
 
 `activity view` preserves full recorded text and line breaks, including unknown change fields.
 
-With `--json`, list returns an array of [activity records](/docs/core/activity#activity-records) and view returns one. With `--follow --json`, list prints each record as one JSON object on its own line.
+With `--json`, list returns an array of [activity records](/docs/core/activity#activity-records) and view returns one. With `--follow --json`, list prints each record as one JSON object on its own line, as `activity wait --json` does.
 
 Every full CLI activity record includes `task_key`, including the records in `task view --history --json`. For a task event, Zinn uses a valid key recorded in that event's create or delete snapshot, or looks up the task by `entity_id` in the database and deletion history. This covers active and archived tasks, individual deletions and tasks included in a project deletion. The field is `null` for non-task events and when the key cannot be recovered.
 

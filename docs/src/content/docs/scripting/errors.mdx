@@ -30,6 +30,7 @@ The error codes are:
 - `not_found` when a required entity or requested file is absent.
 - `conflict` when current state or database compatibility prevents the request.
 - `storage` for filesystem or SQLite operational failures.
+- `timed_out` when `activity wait` reaches its `--for` limit without a match. `error.help` gives the command that continues.
 - `internal` for an unexpected failure.
 
 ## Details and diagnostics
