@@ -871,7 +871,7 @@ async function renewClaims($: Dollar): Promise<void> {
 }
 
 /**
- * Releases the claims this session holds as it ends for any reason, /clear and a resume included (option
+ * Releases the claims this session holds as it ends, /clear and a resume included (option
  * releaseClaims), one `zinn task release` per key, all at once. Each may run only as long as the end's time limit leaves,
  * so a release the limit cuts off is left to the lease. Never throws. Resolves the keys the store answered for.
  */
@@ -1042,7 +1042,9 @@ export const registerMentions = (on: On, options: PluginOptions): void => {
   on("session.end", async ($, e, next) => {
     alertTimer?.cancel();
     alertTimer = null;
-    const settled = await releaseClaimsAtEnd($, e.sessionId, next.budget);
+    // Turning this plugin off ends its hooks, not the session, so the claims stay to the lease.
+    const pluginTurnedOff = e.reason === "unload";
+    const settled = pluginTurnedOff ? new Set<string>() : await releaseClaimsAtEnd($, e.sessionId, next.budget);
     clearedId = e.reason === "clear" ? e.sessionId : null;
     await noticeHeldAtEnd($, e.sessionId, settled);
     await flush($, [JSON.stringify({ ev: "end", own: stats(ownTimes), decorated })]).catch(
