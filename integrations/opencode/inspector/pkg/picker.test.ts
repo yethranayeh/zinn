@@ -3,6 +3,7 @@ import { pickerOptions } from "./picker.ts";
 import type { TaskSummary } from "./types.ts";
 
 const summary = (over: Partial<TaskSummary> = {}): TaskSummary => ({
+  id: "ZTP-1",
   key: "ZTP-1",
   title: "Fix the calibration",
   status: "Active",

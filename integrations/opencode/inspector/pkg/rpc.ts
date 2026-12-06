@@ -14,6 +14,7 @@ export const TaskClaimSchema = Schema.Struct({
 export type TaskClaim = Schema.Schema.Type<typeof TaskClaimSchema>;
 
 export const TaskSchema = Schema.Struct({
+  id: Schema.String,
   key: Schema.String,
   title: Schema.String,
   status: Schema.String,
@@ -56,6 +57,29 @@ export const SessionKeysSchema = Schema.Struct({
   touched: Schema.Array(SessionKeySchema),
 });
 
+export const SessionActivityEventSchema = Schema.Struct({
+  id: Schema.String,
+  at: Schema.Number,
+  action: Schema.String,
+  entityId: Schema.String,
+  taskKey: Schema.NullOr(Schema.String),
+  changes: Schema.NullOr(Schema.Json),
+});
+export type SessionActivityEvent = Schema.Schema.Type<typeof SessionActivityEventSchema>;
+
+export const SessionActivitySchema = Schema.Struct({
+  events: Schema.Array(SessionActivityEventSchema),
+  readAt: Schema.Number,
+  error: Schema.String,
+});
+export type SessionActivity = Schema.Schema.Type<typeof SessionActivitySchema>;
+
+export const SessionActivityInputSchema = Schema.Struct({
+  directory: Schema.String,
+  session: Schema.String,
+  force: Schema.optional(Schema.Boolean),
+});
+
 export const SessionInputSchema = Schema.Struct({
   session: Schema.String,
 });
@@ -76,6 +100,10 @@ export const ZinnSnapshot = Rpc.define({
       input: Schema.toStandardSchemaV1(SessionInputSchema),
       output: Schema.toStandardSchemaV1(SessionKeysSchema),
     },
+    receipt: {
+      input: Schema.toStandardSchemaV1(SessionActivityInputSchema),
+      output: Schema.toStandardSchemaV1(SessionActivitySchema),
+    },
   },
   events: {},
 });
@@ -85,6 +113,17 @@ export function taskMap(tasks: readonly TaskEntry[]): Map<string, TaskEntry> {
   const map = new Map<string, TaskEntry>();
   for (const task of tasks) {
     map.set(task.key, task);
+  }
+  return map;
+}
+
+/** A task lookup by stored task ID, for joining recorded activity to board rows. */
+export function taskMapById(tasks: readonly TaskEntry[]): Map<string, TaskEntry> {
+  const map = new Map<string, TaskEntry>();
+  for (const task of tasks) {
+    if (task.id !== "") {
+      map.set(task.id, task);
+    }
   }
   return map;
 }

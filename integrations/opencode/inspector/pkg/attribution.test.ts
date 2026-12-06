@@ -20,6 +20,7 @@ const T0 = new Date(T0_MS).toISOString();
 
 function taskEntry(key: string, overrides: Partial<TaskEntry> = {}): TaskEntry {
   return {
+    id: key,
     key,
     title: key,
     status: "Active",

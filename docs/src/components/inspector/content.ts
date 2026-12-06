@@ -27,7 +27,7 @@ export const sectionId = (section: InspectorSection): string =>
   section.id ?? section.heading.toLowerCase().replaceAll(" ", "-");
 
 export const inspectorIntroduction =
-  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the active session's task keys.";
+  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the active session's task keys, and a session activity tab opened from the side panel's + menu or the command palette.";
 
 export const inspectorSections: InspectorSection[] = [
   {
@@ -127,6 +127,24 @@ export const inspectorSections: InspectorSection[] = [
     ],
   },
   {
+    heading: "Desktop session activity",
+    id: "desktop-session-activity",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "Open the side panel's + menu and choose **Zinn activity**, or run **Zinn: this session's activity** from the command palette. The tab lists the task changes this conversation recorded, newest first, grouped by task. A group states the task key, title and column once, and each line gives the time and a short description such as `moved Backlog → Done`, `commented` or `+bug`. Recorded project, column and label rows are left out, so the count is task changes.",
+      },
+      {
+        kind: "paragraph",
+        text: "The tab reads activity for the session and for its thread, because OpenCode records a command the conversation ran in its shell under a thread ID, and joins each change to the board by stored task ID, so a reused key cannot borrow another task's name. A task the board does not hold keeps its recorded key and says `not on the board`. At most the newest 25 changes show, and a final line says `+N more` for the rest. A successful read that finds nothing says the conversation has not changed a task. A failed read says it could not read the activity and shows the error. The synced stamp reads the activity again.",
+      },
+      {
+        kind: "paragraph",
+        text: "A closed tab makes no calls. While the tab is open and selected, it reads activity when it opens, at most once a minute, and on each stamp click. While the tab is open it also reads the board at that cadence for task titles and columns, through the same cached read the board summary strip uses, so the two share a read at the shorter of their intervals.",
+      },
+    ],
+  },
+  {
     heading: "Options",
     id: "options",
     blocks: [
@@ -195,6 +213,11 @@ export const inspectorSections: InspectorSection[] = [
             "Desktop session keys",
             "Reads the active session's attribution file every 2 seconds while a session is routed and the strip is shown, at most 1,800 reads per session hour. This is a local file read in the plugin server, not a CLI call, and it does not read the database.",
             "0 on Home and drafts. A routed session with the strip shown keeps reading every 2 seconds.",
+          ],
+          [
+            "Desktop session activity",
+            "One `activity list` for the session and one for its thread when the tab opens, at most one of each per minute while the tab is open and selected, and one of each per stamp click. It also reads the board at that cadence for task titles and columns, through the same cached read the summary strip uses, so the two share a read at the shorter of their intervals.",
+            "0 while the tab is closed. Home and drafts make no reads.",
           ],
           [
             "TUI inspector",

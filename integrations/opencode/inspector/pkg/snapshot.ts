@@ -168,6 +168,7 @@ export const parseTasks = (raw: string): Map<string, TaskEntry> => {
       continue;
     }
     map.set(key, {
+      id: asString(item["id"]) ?? "",
       key,
       title,
       status: asString(item["status"]) ?? "",

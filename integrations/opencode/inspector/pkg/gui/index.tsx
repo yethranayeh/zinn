@@ -2,10 +2,11 @@
 import type { BoardSummary, SessionKey, TaskEntry } from "../rpc.ts";
 import type { Settings } from "./prefs.ts";
 
-import { Plugin, SettingsPage, Slot } from "@opencode/plugin/gui";
+import { Command, MenuItem, Panel, Plugin, SettingsPage, Slot } from "@opencode/plugin/gui";
 import { createSignal } from "solid-js";
 
 import { ZinnSnapshot, taskMap } from "../rpc.ts";
+import { ReceiptPanel } from "./receipt-panel.tsx";
 import { SettingsView } from "./settings.tsx";
 import { BoardStrip } from "./strip.tsx";
 import { keysDue } from "./keys.ts";
@@ -166,6 +167,48 @@ export default Plugin.define({
     };
 
     ctx.add(Slot, () => (settings().summary ? strip : undefined));
+
+    const receiptKey = `${ctx.id}:activity`;
+    const openReceipt = () => {
+      const session = ctx.sessions.current();
+      if (session === undefined) {
+        return;
+      }
+      ctx.layout.open(receiptKey, session);
+    };
+    const receiptTab = { id: "activity", title: "Activity" };
+
+    ctx.add(Panel, {
+      id: "activity",
+      region: "side",
+      width: 360,
+      list: ({ open }) => (open.includes("activity") ? [receiptTab] : []),
+      render: (props) => (
+        <ReceiptPanel
+          ctx={ctx}
+          session={props.session}
+          onOpenDocs={() => ctx.system.openExternal("https://zinn.sh/docs")}
+        />
+      ),
+    });
+
+    ctx.add(MenuItem, {
+      menu: "session.panel",
+      id: "activity",
+      title: "Zinn activity",
+      description: "This chat's recorded changes",
+      icon: "checklist",
+      run: openReceipt,
+    });
+
+    ctx.add(Command, {
+      id: "activity",
+      title: "Zinn: this session's activity",
+      description: "What this chat changed, grouped by task.",
+      keywords: "receipt recap changes activity",
+      section: "session",
+      run: openReceipt,
+    });
 
     ctx.add(SettingsPage, {
       id: "zinn",

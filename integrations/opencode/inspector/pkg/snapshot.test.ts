@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Schema } from "effect";
 
 import packageJson from "../package.json" with { type: "json" };
-import { SnapshotSchema, SessionKeysSchema, activeTaskMap, taskMap } from "./rpc.ts";
+import { SnapshotSchema, SessionKeysSchema, activeTaskMap, taskMap, taskMapById } from "./rpc.ts";
 import type { TaskEntry } from "./rpc.ts";
 import { createSnapshotReader, parseBoard, parseTasks, runZinn, summarize } from "./snapshot.ts";
 
@@ -17,6 +17,7 @@ const BOARD_JSON = JSON.stringify([
 
 function entry(key: string, patch: Partial<TaskEntry> = {}): TaskEntry {
   return {
+    id: key,
     key,
     title: key,
     status: "Active",
@@ -103,6 +104,13 @@ describe("summarize", () => {
 describe("parseTasks", () => {
   test("throws on bad JSON", () => {
     expect(() => parseTasks("no tasks")).toThrow("no JSON");
+  });
+
+  test("keeps each task's stored id", () => {
+    const map = parseTasks(
+      JSON.stringify([{ id: "01a2b3c4", key: "APP-1", title: "One", column: "Todo" }]),
+    );
+    expect(map.get("APP-1")?.id).toBe("01a2b3c4");
   });
 
   test("keeps each task's column category", () => {
@@ -247,6 +255,14 @@ describe("activeTaskMap", () => {
       entry("APP-2", { status: "Archived" }),
     ]);
     expect([...activeTaskMap(map).keys()]).toEqual(["APP-1"]);
+  });
+});
+
+describe("taskMapById", () => {
+  test("keys by stored id and skips an entry with no id", () => {
+    const map = taskMapById([entry("APP-1"), entry("APP-2", { id: "" })]);
+    expect([...map.keys()]).toEqual(["APP-1"]);
+    expect(map.get("APP-1")?.key).toBe("APP-1");
   });
 });
 

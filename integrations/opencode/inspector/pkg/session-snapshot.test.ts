@@ -6,6 +6,7 @@ import { loadSessionSnapshot } from "./session-snapshot.ts";
 
 function task(key: string, status: string): TaskSummary {
   return {
+    id: key,
     key,
     title: key,
     status,
