@@ -33,6 +33,13 @@ export const overview: Array<{ summary: string; uses: Array<OverviewUse> }> = [
     summary: "See the agent and session behind each change",
     uses: [{ command: "activity list" }, { command: "activity view" }],
   },
+  {
+    summary: "Wait for or follow new activity",
+    uses: [
+      { command: "activity wait", flags: ["--for", "--starting-after"] },
+      { command: "activity list", flags: ["--follow", "--starting-after"] },
+    ],
+  },
 ];
 
 export function formatOverview() {
