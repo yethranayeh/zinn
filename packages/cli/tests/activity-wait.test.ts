@@ -1,4 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
+import { renameSync } from "node:fs";
+import { join } from "node:path";
 import { project } from "@zinn-dev/core";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { withTestStore } from "../../core/src/testing.js";
@@ -217,3 +219,39 @@ test("a timeout fails with timed_out and gives the command to continue from the 
     `zinn activity wait --action=delete --for=2m --json --starting-after ${UNMATCHED_EVENT_ID}`,
   );
 });
+
+// ZINN-683
+for (const [stop, change] of [
+  ["a schema change", (directory: string) => withTestDb(directory, (db) => db.run("CREATE TABLE added_by_another_build (id TEXT)"))],
+  ["a replaced database file", (directory: string) => renameSync(join(directory, "data", "zinn.sqlite"), join(directory, "data", "moved.sqlite"))],
+] as const) {
+  test(`a wait stopped by ${stop} fails with conflict and gives the command to continue from the newest event`, async () => {
+    const stopped = withTestStore((directory) => {
+      project.create({ key: "APP" }, actor);
+      let poll!: Parameters<typeof follow.followUntilStopped>[0];
+      const loop = spyOn(follow, "followUntilStopped").mockImplementation((run) => {
+        poll = run;
+        return Promise.resolve();
+      });
+      const originalMode = output.getOutputMode();
+      output.setOutputMode("json");
+      try {
+        const waiting = parsedRoutes.find((route) => route.command === "activity wait")!.run(["--action", "delete"]);
+        const newest = newestEventId(directory);
+        change(directory);
+        return { waiting, newest, polled: poll(new AbortController().signal) };
+      } finally {
+        output.setOutputMode(originalMode);
+        loop.mockRestore();
+      }
+    });
+
+    await stopped.waiting;
+    const failure = await Promise.resolve(stopped.polled).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(CliError);
+    const conflict = failure as CliError;
+    expect(conflict.code).toBe("conflict");
+    expect(conflict.exitCode).toBeUndefined();
+    expect(conflict.help).toContain(`zinn activity wait --action=delete --json --starting-after ${stopped.newest}`);
+  });
+}

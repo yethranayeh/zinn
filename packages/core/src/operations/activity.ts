@@ -72,8 +72,20 @@ export type ActivityFollower = {
   poll: () =>
     | ({ events: Array<Activity> } & ActivityTextMatches)
     | { stopped: ActivityFollowStop; databasePath: string };
-  /** The ID of the newest event the polls have read up to, matching or not, if there is one */
+  /**
+   * ID of the newest event read across polls (matching or not), if any.
+   * Kept after the follower stops so it still points to that event.
+   */
   readLastId: () => string | undefined;
+  /**
+   * Event ID to resume after, or `undefined` if none applies:
+   * - Last read event while it still exists in the DB.
+   * - Newest event at or before that event if a restore removed it, so only
+   *    post-restore activity follows.
+   * - Last read event unchecked after DB file replacement, since
+   *    the old file is unreadable.
+   */
+  readContinueAfter: () => { id: string; isLastRead: boolean } | undefined;
 };
 
 type ActivityListProps = z.output<typeof activityListSchema>;
@@ -462,18 +474,20 @@ export const activity = {
     const databaseFile = readFileIdentity(databasePath);
     const { schemaMarker, ...initial } = readSnapshot(() => {
       prepareSelection(props);
+      const position =
+        startingAfter === undefined
+          ? dbActivity.readLastPosition()
+          : dbActivity.readPosition(activity.getById(startingAfter).id);
 
       return {
         // Unknown when starting after an event, so the first poll reads what followed it.
         dataVersion: startingAfter === undefined ? dbActivity.readDataVersion() : undefined,
-        position:
-          startingAfter === undefined
-            ? dbActivity.readLastPosition()
-            : dbActivity.readPosition(activity.getById(startingAfter).id),
+        position,
+        lastRead: dbActivity.getEventAtPosition(position),
         schemaMarker: dbActivity.readSchemaMarker(),
       };
     });
-    let { dataVersion, position } = initial;
+    let { dataVersion, position, lastRead } = initial;
 
     return {
       poll: () => {
@@ -496,12 +510,29 @@ export const activity = {
             prepareSelection(props);
           query.afterPosition = position;
           position = dbActivity.readLastPosition();
+          lastRead = dbActivity.getEventAtPosition(position);
 
           const { events, textMatches } = selectMatches(fetchCandidates(query));
           return { events, ...attachTextMatches(events, textMatches) };
         });
       },
-      readLastId: () => readSnapshot(() => dbActivity.getIdAtPosition(position)),
+      readLastId: () => lastRead?.id,
+      readContinueAfter: () => {
+        if (lastRead === undefined) {
+          return undefined;
+        }
+        const { id, created_at } = lastRead;
+        if (readFileIdentity(databasePath) !== databaseFile) {
+          return { id, isLastRead: true };
+        }
+        return readSnapshot(() => {
+          if (dbActivity.hasEvent(id)) {
+            return { id, isLastRead: true };
+          }
+          const newestBefore = dbActivity.getNewestIdCreatedBy(created_at);
+          return newestBefore === undefined ? undefined : { id: newestBefore, isLastRead: false };
+        });
+      },
     };
   },
   getById: (id: string) => {

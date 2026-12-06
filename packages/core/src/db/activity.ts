@@ -188,13 +188,32 @@ export function readPosition(id: string) {
     .get({ $id: id })!.position;
 }
 
-/** Stored position of an event using `readLastPosition`'s count */
-export function getIdAtPosition(position: number) {
+/** The ID and time of the event at a position counted as `readLastPosition` counts */
+export function getEventAtPosition(position: number) {
   return getDb()
-    .query<{ id: string }, { $position: number }>(
-      `SELECT id FROM ${DB_TABLE.activity} WHERE rowid = $position`,
+    .query<Pick<Activity, "id" | "created_at">, { $position: number }>(
+      `SELECT id, created_at FROM ${DB_TABLE.activity} WHERE rowid = $position`,
     )
-    .get({ $position: position })?.id;
+    .get({ $position: position }) ?? undefined;
+}
+
+export function hasEvent(id: string) {
+  return (
+    getDb()
+      .query<{ found: number }, { $id: string }>(
+        `SELECT 1 AS found FROM ${DB_TABLE.activity} WHERE id = $id`,
+      )
+      .get({ $id: id }) !== null
+  );
+}
+
+/** The ID of the newest stored event, in commit order, created at or before `createdAt` */
+export function getNewestIdCreatedBy(createdAt: number) {
+  return getDb()
+    .query<{ id: string }, { $createdAt: number }>(
+      `SELECT id FROM ${DB_TABLE.activity} WHERE created_at <= $createdAt ORDER BY rowid DESC LIMIT 1`,
+    )
+    .get({ $createdAt: createdAt })?.id;
 }
 
 /**

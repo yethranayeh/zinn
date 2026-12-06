@@ -259,7 +259,9 @@ export const activityRouter = {
         // The first poll runs at once, so activity after --starting-after prints without delay.
         return followUntilStopped(
           async (signal) => {
-            const polled = pollFollower(values, follower, selection, isText);
+            const polled = pollFollower(values, follower, selection, isText, () => ({
+              outcome: "so following stopped. Run the command again to follow new activity.",
+            }));
             await outputStream(polled.events, () => formatActivityList(polled.presented), signal);
           },
           FOLLOW_POLL_INTERVAL_MS,
@@ -415,10 +417,25 @@ Examples:
       );
       const formatContinuation = (cursorId: string) =>
         formatListContinuation(["activity", "wait"], [], tokens, "starting-after", cursorId);
+      const formatContinueHelp = () => {
+        const continueAfter = follower.readContinueAfter();
+        if (continueAfter === undefined) {
+          return undefined;
+        }
+
+        if (continueAfter.isLastRead) {
+          return `Continue waiting with: ${formatContinuation(continueAfter.id)}`;
+        }
+
+        return `The last event the wait read is no longer in the database.\nContinue after the newest event before it with: ${formatContinuation(continueAfter.id)}`;
+      };
 
       return followUntilStopped(
         async (signal) => {
-          const polled = pollFollower(values, follower, selection, isText);
+          const polled = pollFollower(values, follower, selection, isText, () => ({
+            outcome: "so the wait stopped.",
+            help: formatContinueHelp(),
+          }));
           if (polled.events.length > 0) {
             await outputStream(polled.events, () => formatActivityList(polled.presented), signal);
             diagnostic(
@@ -428,14 +445,11 @@ Examples:
           }
 
           if (Date.now() >= deadline) {
-            const lastId = follower.readLastId();
             throw new CliError(
               `No matching activity was committed within ${formatDurationInput(waitMs)}`,
               "timed_out",
               undefined,
-              lastId === undefined
-                ? undefined
-                : `Continue waiting with: ${formatContinuation(lastId)}`,
+              formatContinueHelp(),
             );
           }
         },
@@ -460,12 +474,14 @@ to wait.
 
 After a match, stderr gives the command that waits for the next one, with
 --starting-after set to the last event printed.
-When --for runs out, the command fails with the error code timed_out, and the
-error's help gives the command that continues, with --starting-after set to the
-newest event at that moment. Either command continues without missing activity.
-The wait also ends on Ctrl-C, and with an error when the database schema
-changes, including a restore, migration or reindex, or when its file is
-replaced or removed.
+When --for runs out, the command fails with the error code timed_out. When the
+database schema changes, including a restore, migration or reindex, or when its
+file is replaced or removed, it fails with the error code conflict.
+Either error's help gives the command that continues, with --starting-after set to the
+newest event the wait had read. After a restore that removed that event, it is
+the newest event created before it.
+These commands continue without missing activity.
+The wait also ends on Ctrl-C.
 
 With --json, print each full activity record as one JSON object per line.
 
@@ -686,12 +702,16 @@ function presentEvents(
   };
 }
 
+/** Message and error help printed after a command's stop reason */
+type FollowStopText = { outcome: string; help?: string };
+
 /** Polls a follower once, ending the command with an error when it can read no further */
 function pollFollower(
   values: ActivityFilterValues,
   follower: ActivityFollower,
   selection: ActivitySelection,
   isText: boolean,
+  describeStop: () => FollowStopText,
 ) {
   const polled = readSelectedActivity(values, () =>
     readSnapshot(() => {
@@ -708,10 +728,12 @@ function pollFollower(
         ? `The database file at ${polled.databasePath} was replaced or removed`
         : `The database schema at ${polled.databasePath} changed`;
 
+    const { outcome, help } = describeStop();
     throw new CliError(
-      `${reason}, so following stopped. Run the command again to follow new activity.`,
+      `${reason}, ${outcome}`,
       "conflict",
       { entity: "database", databasePath: polled.databasePath },
+      help,
     );
   }
 

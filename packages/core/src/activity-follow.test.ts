@@ -172,6 +172,47 @@ test("a follower stops when another connection changes the schema version or rep
   }
 });
 
+// ZINN-683
+test("a follower still reports the event it read up to after a restore removed that event", () => {
+  withTestStore((directory) => {
+    project.create({ key: "APP" }, actor);
+    const follower = activity.follow();
+    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000001", 1));
+    expect(polledIds(follower)).toEqual(["00000000-0000-7000-8000-000000000001"]);
+
+    // Stands in for a restore of an older backup: rows go and the schema changes.
+    withOtherConnection(directory, (db) => {
+      db.run("DELETE FROM activity WHERE id = '00000000-0000-7000-8000-000000000001'");
+      db.run("CREATE TABLE added_by_restore (id TEXT)");
+    });
+
+    expect(follower.poll()).toMatchObject({ stopped: "schema_changed" });
+    expect(follower.readLastId()).toBe("00000000-0000-7000-8000-000000000001");
+  });
+});
+
+test("after a restore removed the last event read, a follower continues after the newest event created before it", () => {
+  withTestStore((directory) => {
+    project.create({ key: "APP" }, actor);
+    const follower = activity.follow();
+    const startId = follower.readLastId()!;
+    const readAt = Date.now() + 1_000;
+    withOtherConnection(directory, (db) => insertEvent(db, "00000000-0000-7000-8000-000000000001", readAt));
+    expect(polledIds(follower)).toEqual(["00000000-0000-7000-8000-000000000001"]);
+    expect(follower.readContinueAfter()).toEqual({ id: "00000000-0000-7000-8000-000000000001", isLastRead: true });
+
+    // Stands in for a restore of an older backup, followed by a commit to the restored database.
+    withOtherConnection(directory, (db) => {
+      db.run("DELETE FROM activity WHERE id = '00000000-0000-7000-8000-000000000001'");
+      db.run("CREATE TABLE added_by_restore (id TEXT)");
+      insertEvent(db, "00000000-0000-7000-8000-000000000002", readAt + 1_000);
+    });
+
+    expect(follower.poll()).toMatchObject({ stopped: "schema_changed" });
+    expect(follower.readContinueAfter()).toEqual({ id: startId, isLastRead: false });
+  });
+});
+
 test("a follower stops when the database path no longer leads to the file it opened", () => {
   withTestStore((directory) => {
     project.create({ key: "APP" }, actor);
