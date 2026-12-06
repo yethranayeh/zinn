@@ -103,7 +103,7 @@ export const CATEGORY_TASKS = [
 
 /** The `views` block of `zinn capabilities --json`, held to the CLI's own by scripts/claude-code-sync.test.ts. */
 export const VIEWS = {
-  version: '1.1',
+  version: '1.2',
   taskDetail: {
     sections: [
       {
@@ -188,6 +188,42 @@ export const VIEWS = {
             label: 'Task updated at'
           }
         ]
+      }
+    ]
+  },
+  taskRow: {
+    items: [
+      {
+        role: 'key',
+        rank: 0
+      },
+      {
+        role: 'status',
+        rank: 0
+      },
+      {
+        role: 'column',
+        rank: 1
+      },
+      {
+        role: 'priority',
+        rank: 1
+      },
+      {
+        role: 'title',
+        rank: 0
+      },
+      {
+        role: 'due',
+        rank: 2
+      },
+      {
+        role: 'claim',
+        rank: 1
+      },
+      {
+        role: 'labels',
+        rank: 2
       }
     ]
   },
