@@ -279,7 +279,12 @@ describe("Zinn: Resume session", () => {
       expect(outcome.result).toEqual({ resumed: false, reason: "invalid_dir" });
       expect(zinnEnvironments(outcome)).toHaveLength(0);
       expect(callsNamed(outcome, "new_window")).toHaveLength(0);
-      expect(callsNamed(outcome, "pick")).toHaveLength(0);
+      // Without a desktop notification service, notify.show puts the warning in the palette
+      const picks = callsNamed(outcome, "pick");
+      expect(picks.length).toBeLessThanOrEqual(1);
+      for (const pick of picks) {
+        expect((pick.items as Array<{ id: string }>).map((item) => item.id)).toEqual(["ok"]);
+      }
     }
   });
 
