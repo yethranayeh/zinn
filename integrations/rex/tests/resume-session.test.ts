@@ -90,7 +90,7 @@ function zinnEnvironments(outcome: Run) {
 function openedBlock(outcome: Run) {
   const windows = callsNamed(outcome, "new_window");
   expect(windows).toHaveLength(1);
-  const layout = windows[0]!.layout as { block: { label: string; options: { cwd?: string; initial_input: string } } };
+  const layout = windows[0]!.layout as { block: { label: string; options: { cwd?: string; initial_input: string; env?: Record<string, string> } } };
   return { window: windows[0]!, block: layout.block };
 }
 
@@ -215,6 +215,19 @@ describe("Zinn: Resume session", () => {
       expect(env.ZINN_CLIENT).toContain("zinn-rex:resume-session/");
     }
     expect(openedBlock(outcome).window.window_label).toBe("MDR-3");
+  });
+
+  test("a given dir is also the opened tab's ZINN_DIR, and without dir the tab has no env", () => {
+    const withDir = run({ args: { task: "MDR-3", dir: "/home/helly/other-zinn" }, zinn: { "activity list": [event({})] } });
+    const opened = openedBlock(withDir).block;
+    expect(opened.options.env).toEqual({ ZINN_DIR: "/home/helly/other-zinn" });
+    expect(opened.options.initial_input).toBe(`claude --resume ${claudeSession}\r`);
+    expect(opened.options.initial_input).not.toContain("other-zinn");
+
+    for (const args of [{ task: "MDR-3" }, { task: "MDR-3", dir: "" }]) {
+      const without = run({ args, zinn: { "activity list": [event({})] } });
+      expect(openedBlock(without).block.options).not.toHaveProperty("env");
+    }
   });
 
   test("without dir, or with an empty one, the zinn runs get no ZINN_DIR", () => {

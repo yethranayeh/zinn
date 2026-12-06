@@ -19,6 +19,7 @@ The list holds the 2000 most recently active open tasks.
 
 - Rex with `rex.ui` prompts
 - The `zinn` command on the PATH of the Rex server or of your login shell. The actions run where the server runs and use the database `zinn` uses there.
+- Rex server 0.1.0-preview.26 or later, for the tab Zinn: Resume session opens to get `dir` as `ZINN_DIR` ([changelog](https://www.superlogical.com/rex/changelog#server-0.1.0-preview.26)). With an older server, that tab uses the server's own database.
 
 ## Install
 
@@ -60,7 +61,7 @@ rex.bind("cmd+alt+n", "zinn_new_task", { project = "WEB" })
 
 With `title` as well, it asks nothing, which suits scripts: `rex do zinn_new_task title="Fix the login" project=WEB`.
 
-Zinn: Insert task takes `task` to paste that task without showing the list: `rex.bind("cmd+alt+i", "zinn_insert_task", { task = "WEB-12" })`. Zinn: Resume session takes `task` and `session` the same way. It also takes `dir`, an absolute path that its `zinn` runs use as `ZINN_DIR`, for a caller whose tasks live in another database than the one the server reads: `rex do zinn_resume_session task=WEB-12 session=SESSION_ID dir=/home/me/other-zinn`. A relative `dir` is refused.
+Zinn: Insert task takes `task` to paste that task without showing the list: `rex.bind("cmd+alt+i", "zinn_insert_task", { task = "WEB-12" })`. Zinn: Resume session takes `task` and `session` the same way. It also takes `dir`, an absolute path that its `zinn` runs use as `ZINN_DIR`, for a caller whose tasks live in another database than the one the server reads: `rex do zinn_resume_session task=WEB-12 session=SESSION_ID dir=/home/me/other-zinn`. The tab it opens also gets `dir` as `ZINN_DIR`, so the resumed agent tracks its work in that database. A relative `dir` is refused.
 
 ## Zinn commands
 

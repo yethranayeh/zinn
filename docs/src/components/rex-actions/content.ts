@@ -170,11 +170,12 @@ export const actionSections: RexActionSection[] = [
               "Rex with `rex.ui` prompts, which need control API revision 17 or later.",
               "The `zinn` command on the `PATH` of the Rex server or of your login shell.",
               "To resume a conversation, its host's command, `claude`, `opencode` or `codex`, on your shell's `PATH`.",
+              "To pass `dir` to the new tab as `ZINN_DIR`, Resume session needs [Rex Server 0.1.0-preview.26](https://www.superlogical.com/rex/changelog#server-0.1.0-preview.26) or later. On older servers, the new tab uses the server's database.",
             ],
           },
           {
             kind: "paragraph",
-            text: "The actions run `zinn` where the Rex server runs, so they use the database that `zinn` [selects](/docs/settings#choose-the-data-directory) there. When the server's `PATH` has no `zinn`, they read your login shell's `PATH` once and use that.",
+            text: "The actions run `zinn` where the Rex server runs, using the database that `zinn` [selects](/docs/settings#choose-the-data-directory) there by default. When the server's `PATH` has no `zinn`, they read your login shell's `PATH` once and use that.",
           },
         ],
       },
@@ -333,7 +334,23 @@ export const actionSections: RexActionSection[] = [
       },
       {
         kind: "prose",
-        blocks: [{ kind: "paragraph", text: "`Zinn: Resume session` takes `task` the same way." }],
+        blocks: [
+          {
+            kind: "paragraph",
+            text: "`Zinn: Resume session` takes `task` to skip the task picker and `session` to skip the session picker. Use the session ID from the task's activity, or the thread ID if no session ID was recorded. If the ID matches none of the task's recorded conversations, the action shows a notification and returns `unknown_session` as the reason without opening a tab.",
+          },
+          {
+            kind: "paragraph",
+            text: "Use `dir` to select another database. Give an absolute path on the Rex server. The action sets `ZINN_DIR` for its `zinn` calls, including the task picker, and for the new tab on supported servers. If it focuses an already running tab, that tab keeps its environment. An omitted or empty `dir` uses the server's environment. A relative path prompts a notification and the action returns `invalid_dir` as the reason.",
+          },
+        ],
+      },
+      {
+        kind: "code",
+        label: "Resume a recorded session from another Zinn database",
+        language: "sh",
+        commands: ["rex do zinn_resume_session task=WEB-12 session=SESSION_ID dir=/home/me/other-zinn"],
+        wraps: true,
       },
     ],
   },

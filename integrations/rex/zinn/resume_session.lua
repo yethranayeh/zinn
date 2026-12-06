@@ -139,14 +139,20 @@ local function running_pane(session)
   return nil
 end
 
-local function open_session(key, session, directory)
+local function open_session(key, session, directory, database_directory)
+  local options = { cwd = directory, initial_input = session.host.command .. session.id .. enter }
+  -- The tab's shell and the agent resumed in it track their work in the same database the action read
+  if database_directory ~= nil then
+    options.env = { ZINN_DIR = database_directory }
+  end
+
   local _, open_error = rex.session.new_window{
     window_label = key,
     layout = {
       block = {
         flavor = shell_flavor,
         label = block_label(session),
-        options = { cwd = directory, initial_input = session.host.command .. session.id .. enter },
+        options = options,
       },
     },
   }
@@ -224,7 +230,7 @@ rex.action{
       directory = claude_start_directory(directory, session.id)
     end
 
-    open_session(key, session, directory)
+    open_session(key, session, directory, database_directory)
     return { resumed = true, task = key, session = session.id, focused = false }
   end,
 }
