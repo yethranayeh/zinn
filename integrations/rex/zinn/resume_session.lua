@@ -113,6 +113,11 @@ local function claude_start_directory(directory, id)
   return directory
 end
 
+-- A folder the server can resolve without knowing the caller's working directory
+local function is_absolute_path(path)
+  return path:find("^/") ~= nil or path:find("^%a:[/\\]") ~= nil or path:find("^\\\\") ~= nil
+end
+
 local function block_label(session)
   return session.host.title .. " " .. session.id
 end
@@ -156,19 +161,29 @@ rex.action{
   category = "Zinn",
   description = "Open the agent conversation that changed a Zinn task.",
   keywords = "zinn task resume session conversation agent claude opencode codex",
-  args = { task = "string?", session = "string?" },
+  args = { task = "string?", session = "string?", dir = "string?" },
   run = function(_, args)
     local key = args.task
+    -- An empty dir is the same as none: the zinn runs read the server's own database
+    local database_directory = args.dir
+    if database_directory == "" then
+      database_directory = nil
+    end
+
+    if database_directory ~= nil and not is_absolute_path(database_directory) then
+      notify.show("Invalid dir", "The dir argument must be an absolute path, not " .. database_directory .. ".")
+      return { resumed = false, reason = "invalid_dir" }
+    end
 
     if key == nil then
       local reason
-      key, reason = task_picker.choose(part, "Resume session")
+      key, reason = task_picker.choose(part, "Resume session", database_directory)
       if key == nil then
         return { resumed = false, reason = reason }
       end
     end
 
-    local sessions = sessions_of(cli.run(part, { "activity", "list", "--task", key }))
+    local sessions = sessions_of(cli.run(part, { "activity", "list", "--task", key }, database_directory))
     local session
     if args.session ~= nil then
       for _, candidate in ipairs(sessions) do

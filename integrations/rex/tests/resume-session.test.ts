@@ -75,6 +75,18 @@ function callsNamed(outcome: Run, name: string) {
   return outcome.calls.filter((call) => call.name === name).map((call) => call.args);
 }
 
+// The env option of each zinn run, in order
+function zinnEnvironments(outcome: Run) {
+  const runs: Array<Record<string, string>> = [];
+  outcome.calls.forEach((call, index) => {
+    const next = outcome.calls[index + 1];
+    if (call.name === "exec" && (call.args as unknown as string[])[0] === "zinn" && next?.name === "exec_env") {
+      runs.push(next.args as Record<string, string>);
+    }
+  });
+  return runs;
+}
+
 function openedBlock(outcome: Run) {
   const windows = callsNamed(outcome, "new_window");
   expect(windows).toHaveLength(1);
@@ -187,6 +199,53 @@ describe("Zinn: Resume session", () => {
 
     expect(callsNamed(outcome, "focus_block")).toHaveLength(0);
     openedBlock(outcome);
+  });
+
+  test("a given dir reaches every zinn run as ZINN_DIR, the task picker's too", () => {
+    const outcome = run({
+      args: { dir: "/home/helly/other-zinn" },
+      picks: ["MDR-3"],
+      zinn: { "task list": [], "activity list": [event({})] },
+    });
+
+    const environments = zinnEnvironments(outcome);
+    expect(environments).toHaveLength(2);
+    for (const env of environments) {
+      expect(env.ZINN_DIR).toBe("/home/helly/other-zinn");
+      expect(env.ZINN_CLIENT).toContain("zinn-rex:resume-session/");
+    }
+    expect(openedBlock(outcome).window.window_label).toBe("MDR-3");
+  });
+
+  test("without dir, or with an empty one, the zinn runs get no ZINN_DIR", () => {
+    for (const args of [{ task: "MDR-3" }, { task: "MDR-3", dir: "" }]) {
+      const outcome = run({ args, zinn: { "activity list": [event({})] } });
+
+      const environments = zinnEnvironments(outcome);
+      expect(environments).toHaveLength(1);
+      expect(environments[0]).not.toHaveProperty("ZINN_DIR");
+      openedBlock(outcome);
+    }
+  });
+
+  test("a dir that is not absolute opens nothing and runs no zinn", () => {
+    for (const dir of ["relative/zinn", "~/zinn", "./zinn", "C:zinn"]) {
+      const outcome = run({ args: { task: "MDR-3", dir }, zinn: { "activity list": [event({})] } });
+
+      expect(outcome.ok).toBe(true);
+      expect(outcome.result).toEqual({ resumed: false, reason: "invalid_dir" });
+      expect(zinnEnvironments(outcome)).toHaveLength(0);
+      expect(callsNamed(outcome, "new_window")).toHaveLength(0);
+      expect(callsNamed(outcome, "pick")).toHaveLength(0);
+    }
+  });
+
+  test("Windows drive and network paths count as absolute", () => {
+    for (const dir of ["C:\\Users\\helly\\zinn", "C:/Users/helly/zinn", "\\\\server\\share\\zinn"]) {
+      const outcome = run({ args: { task: "MDR-3", dir }, zinn: { "activity list": [event({})] } });
+
+      expect(zinnEnvironments(outcome)[0]!.ZINN_DIR).toBe(dir);
+    }
   });
 
   test("a task changed only by people or unknown agents opens nothing", () => {

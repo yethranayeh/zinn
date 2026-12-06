@@ -1,5 +1,5 @@
 -- Loads the zinn actions' cli module with a stand-in for Rex's Lua API and runs one command
--- ZINN_TEST_RUNS times. rex.exec starts real processes. rex.json.decode returns the raw text.
+-- ZINN_TEST_RUNS times, reading the folder in ZINN_TEST_DIR when it is set. rex.exec starts real processes. rex.json.decode returns the raw text.
 -- Prints one line per run, then the programs rex.exec was asked to start.
 local root = arg[1]
 package.path = root .. "/?.lua;" .. root .. "/?/init.lua;" .. package.path
@@ -85,7 +85,7 @@ rex = {
 local cli = require("zinn.cli")
 
 for _ = 1, tonumber(os.getenv("ZINN_TEST_RUNS") or "1") do
-  local ran, value = pcall(cli.run, "test", { "task", "list" })
+  local ran, value = pcall(cli.run, "test", { "task", "list" }, os.getenv("ZINN_TEST_DIR"))
   if ran then
     print("result " .. value.text:gsub("\n", " "))
   else

@@ -22,7 +22,7 @@ function createFixture({ shellAddsZinn }: { shellAddsZinn: boolean }): Fixture {
   mkdirSync(home);
 
   const zinn = join(bin, "zinn");
-  writeFileSync(zinn, '#!/bin/sh\necho "zinn $* client=$ZINN_CLIENT"\n');
+  writeFileSync(zinn, '#!/bin/sh\necho "zinn $* client=$ZINN_CLIENT dir=$ZINN_DIR"\n');
   chmodSync(zinn, 0o755);
 
   // Startup output, including a PATH-like line, must not be read as the shell's PATH
@@ -35,13 +35,19 @@ function createFixture({ shellAddsZinn }: { shellAddsZinn: boolean }): Fixture {
   return { bin, home };
 }
 
-function runCli(fixture: Fixture, path: string, runs: number) {
+function runCli(fixture: Fixture, path: string, runs: number, directory?: string) {
   if (interpreter === undefined) {
     throw new Error(`The Rex action tests need a Lua 5.1 interpreter: install one of ${interpreters.join(", ")}.`);
   }
 
   const child = Bun.spawnSync([interpreter, stub, rexDirectory], {
-    env: { HOME: fixture.home, SHELL: shell, PATH: path, ZINN_TEST_RUNS: String(runs) },
+    env: {
+      HOME: fixture.home,
+      SHELL: shell,
+      PATH: path,
+      ZINN_TEST_RUNS: String(runs),
+      ...(directory === undefined ? {} : { ZINN_TEST_DIR: directory }),
+    },
   });
   expect(child.exitCode).toBe(0);
   const lines = child.stdout.toString().trim().split("\n");
@@ -72,6 +78,20 @@ describe("zinn lookup from the Rex server", () => {
       expect(run).toContain("zinn-rex:test/");
     }
     expect(started.filter((program) => program === shell)).toHaveLength(1);
+  });
+
+  test("a given database folder reaches zinn as ZINN_DIR, from either PATH", () => {
+    const fixture = createFixture({ shellAddsZinn: true });
+    for (const path of [`${fixture.bin}:${serverPath}`, serverPath]) {
+      const { runs } = runCli(fixture, path, 1, "/tmp/other zinn");
+      expect(runs[0]!.trim()).toEndWith("dir=/tmp/other zinn");
+    }
+  });
+
+  test("without a database folder zinn gets no ZINN_DIR", () => {
+    const fixture = createFixture({ shellAddsZinn: true });
+    const { runs } = runCli(fixture, `${fixture.bin}:${serverPath}`, 1);
+    expect(runs[0]!.trim()).toEndWith("dir=");
   });
 
   test("zinn on neither PATH fails each run, and the shell is still asked once", () => {

@@ -69,14 +69,16 @@ end
 
 -- Runs `zinn <words> --json` and returns the decoded result.
 -- part is the calling action's name, such as "new-task", for the client chain.
-function cli.run(part, words)
+-- database_directory, when given, is the ZINN_DIR the run reads instead of the server's own.
+function cli.run(part, words, database_directory)
   local argv = { "zinn" }
   for _, word in ipairs(words) do
     argv[#argv + 1] = word
   end
 
   argv[#argv + 1] = "--json"
-  local result, run_error = run_zinn(argv, { ZINN_CLIENT = client_chain(part) })
+  local env = { ZINN_CLIENT = client_chain(part), ZINN_DIR = database_directory }
+  local result, run_error = run_zinn(argv, env)
 
   if result == nil then
     error("zinn did not run. Check that it is on the PATH of the Rex server or of your login shell: " .. tostring(run_error), 0)

@@ -7,6 +7,7 @@
 --   zinn    decoded Zinn command output keyed by command (e.g. zinn["activity list"])
 --   picks   ordered answers for `rex.ui.pick` and `false` cancels
 --   blocks  session blocks and process results keyed by block ID
+-- Each rex.exec is recorded as "exec" (its argv), followed by "exec_env" (its env option).
 local root = arg[1]
 package.path = root .. "/?.lua;" .. root .. "/?/init.lua;" .. package.path
 local scenario = dofile(arg[2])
@@ -61,8 +62,9 @@ rex = {
   action = function(definition)
     action = definition
   end,
-  exec = function(argv)
+  exec = function(argv, options)
     record("exec", argv)
+    record("exec_env", (options or {}).env or {})
     if argv[1] == "zinn" then
       return { ok = true, stdout = argv[2] .. " " .. argv[3], stderr = "" }
     end

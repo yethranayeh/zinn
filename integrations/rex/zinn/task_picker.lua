@@ -19,11 +19,12 @@ end
 
 -- Returns the key, or `nil` and the reason `rex.ui.pick` gives when nothing was picked.
 -- `part` is the calling action's name for the client chain.
-function task_picker.choose(part, title)
+-- `database_directory` is the ZINN_DIR to list from, or `nil` for the server's own.
+function task_picker.choose(part, title, database_directory)
   local tasks = cli.run(part, {
     "task", "list", "--all-projects", "--state", "open",
     "--sort", "activity", "--limit", tostring(picker_item_limit),
-  })
+  }, database_directory)
 
   local items = {}
   for _, task in ipairs(tasks) do
