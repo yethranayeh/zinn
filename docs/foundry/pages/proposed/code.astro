@@ -11,7 +11,7 @@ import Specimen from "../../components/Specimen.astro";
 import FoundryLayout from "../../layouts/FoundryLayout.astro";
 import Code from "../../proposed/code/Code.astro";
 import { codeSamples } from "../../proposed/code/samples";
-import { codeHighlighters, codeRoles, codeThemes, inkColor, inkContrast } from "../../proposed/code/themes";
+import { codeRoles, codeThemes, inkColor, inkContrast } from "../../proposed/code/themes";
 
 const themes = Object.keys(codeThemes) as CodeTheme[];
 const grounds = ["soot", "limestone"] as const satisfies CodeGround[];
@@ -24,11 +24,8 @@ const limestoneSample = codeSamples.find(({ title }) => title === "TypeScript")!
 	<ComponentHeading folder='code'>
 		<p>A block of source code or data with its syntax colored by role. Use it for code a reader studies or copies.</p>
 		<p>
-			<code>duotone</code> uses one accent at two strengths. <code>full-color</code> gives roles their own palette colors.
-		</p>
-		<p>
-			<code>highlighter</code> selects what splits the code into tokens, Shiki or Pierre's Highlights. Both use the same
-			roles and inks.
+			<code>full-color</code> gives roles their own palette colors. <code>duotone</code> uses one accent at two strengths,
+			for a calmer block.
 		</p>
 	</ComponentHeading>
 
@@ -39,13 +36,11 @@ const limestoneSample = codeSamples.find(({ title }) => title === "TypeScript")!
 				<section class='flex flex-col gap-4' aria-labelledby={id}>
 					<h2 id={id} class='text-xl font-semibold'>{title}</h2>
 					<div class='grid gap-4 lg:grid-cols-2'>
-						{themes.flatMap((theme) =>
-							codeHighlighters.map((highlighter) => (
-								<Specimen label={`theme="${theme}" highlighter="${highlighter}"`} block>
-									<Code code={code} lang={lang} theme={theme} highlighter={highlighter} />
-								</Specimen>
-							))
-						)}
+						{themes.map((theme) => (
+							<Specimen label={`theme="${theme}"`} block>
+								<Code code={code} lang={lang} theme={theme} />
+							</Specimen>
+						))}
 					</div>
 				</section>
 			);

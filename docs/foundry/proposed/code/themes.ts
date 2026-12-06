@@ -1,7 +1,3 @@
-import type { ComponentProps } from "astro/types";
-import type { Theme } from "@pierre/highlights";
-import type { Code as ShikiCode } from "astro:components";
-
 import { contrastRatio, paletteFrom } from "../../contrast";
 import colorsCss from "../../../src/styles/colors.css?raw";
 import darkCss from "../../../src/styles/dark.css?raw";
@@ -41,10 +37,6 @@ const duotone = (accent: string, foreground: string): Record<CodeRole, Ink> => (
 });
 
 export const codeThemes = {
-  duotone: {
-    soot: duotone("bronze", "limestone"),
-    limestone: duotone("cinnabar", "soot"),
-  },
   "full-color": {
     soot: {
       keyword: ink("clay"),
@@ -67,13 +59,14 @@ export const codeThemes = {
       deleted: ink("cinnabar"),
     },
   },
+  duotone: {
+    soot: duotone("bronze", "limestone"),
+    limestone: duotone("cinnabar", "soot"),
+  },
 } satisfies Record<string, Record<string, Record<CodeRole, Ink>>>;
 
 export type CodeTheme = keyof typeof codeThemes;
 export type CodeGround = keyof (typeof codeThemes)[CodeTheme];
-
-export const codeHighlighters = ["shiki", "pierre"] as const;
-export type CodeHighlighter = (typeof codeHighlighters)[number];
 
 const lightPalette = paletteFrom(colorsCss);
 // A Soot panel is dark in both site themes, so its inks come from the dark palette
@@ -102,7 +95,7 @@ function mixHex(color: string, ground: string, strength: number) {
   return `#${mixed.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** The custom properties that both highlighters' themes read */
+/** The custom properties that color the tokens, one per role */
 export function codeThemeProperties(theme: CodeTheme, ground: CodeGround) {
   return Object.fromEntries(
     Object.entries(codeThemes[theme][ground]).map(([role, value]) => [
@@ -111,63 +104,3 @@ export function codeThemeProperties(theme: CodeTheme, ground: CodeGround) {
     ]),
   );
 }
-
-// TextMate scopes per role
-const shikiScopes: Record<CodeRole, Array<string>> = {
-  keyword: ["keyword.control", "keyword.operator.new", "keyword.operator.expression", "storage"],
-  function: ["entity.name.function", "entity.name.command", "support.function"],
-  type: ["entity.name.type", "support.type.primitive", "support.type.builtin", "support.class"],
-  string: ["string.quoted", "string.template", "constant.character.escape"],
-  constant: ["constant.numeric", "constant.language", "constant.other.option"],
-  comment: ["comment", "punctuation.definition.comment"],
-  inserted: ["markup.inserted"],
-  deleted: ["markup.deleted"],
-};
-
-// Scopes inside a keyword or string that keep the foreground
-const shikiForegroundScopes = [
-  "storage.type.function.arrow",
-  "meta.template.expression",
-  "string.quoted variable.other",
-  "string.quoted punctuation.definition.variable",
-];
-
-export const shikiTheme: ComponentProps<typeof ShikiCode>["theme"] = {
-  name: "zinn-code",
-  type: "dark",
-  fg: "var(--code-foreground)",
-  bg: "transparent",
-  settings: [
-    ...Object.entries(shikiScopes).map(([role, scope]) => ({
-      scope,
-      settings: { foreground: `var(--code-${role})` },
-    })),
-    { scope: shikiForegroundScopes, settings: { foreground: "var(--code-foreground)" } },
-  ],
-};
-
-// Token types per role. A name also covers the types under it, such as keyword.control.
-const pierreTokens: Record<CodeRole, Array<string>> = {
-  keyword: ["keyword"],
-  function: ["function", "constructor"],
-  type: ["type"],
-  string: ["string"],
-  constant: ["number", "boolean", "constant"],
-  comment: ["comment"],
-  inserted: ["diff.plus"],
-  deleted: ["diff.minus"],
-};
-
-// With a palette prefix, a color is the name of a custom property after the prefix
-export const pierreTheme: Theme = {
-  name: "zinn-code",
-  appearance: "dark",
-  cssVariables: { prefix: "--code-" },
-  style: {
-    syntax: Object.fromEntries(
-      Object.entries(pierreTokens).flatMap(([role, tokens]) =>
-        tokens.map((token) => [token, { color: role }]),
-      ),
-    ),
-  },
-};
