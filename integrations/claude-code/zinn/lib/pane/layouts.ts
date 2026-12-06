@@ -6,7 +6,7 @@ import type { Comment, Relation, TaskView } from './task'
 import { firstParagraph } from './task'
 import { bold, cut, dim, fmtDate, markOf, sp, type Span } from './style'
 import type { Layout } from './resolve'
-import { claimLine, type ClaimCtx } from '../claims'
+import { claimLine, claimSessionOf, type ClaimCtx } from '../claims'
 import { itemLabel, priorityWord, relationLabel, rolesFor, sectionsFor, type ViewSection, type Views } from '../cli-views'
 
 /** What a press on an item opens: a task, or a project's board. */
@@ -19,11 +19,16 @@ export type Row =
   /** Items in one wrapped row, after an optional lead. */
   | { kind: 'rels'; items: Item[]; lead?: Span[] }
   | { kind: 'rel'; item: Item; lead: Span[] }
+  /** The claim holder's session, pressable: a press opens it through Rex. `task` is the claimed task's key. */
+  | { kind: 'resume'; lead: Span[]; spans: Span[]; task: string; session: string }
   /** A block of Markdown (a description, a comment), drawn by the engine's own Markdown element. */
   | { kind: 'md'; text: string }
 
-/** `claims`: who holds the task is drawn only with it (this session's id and the time). */
-export type Ctx = { width: number; views: Views; claims?: ClaimCtx }
+/**
+ * `claims`: who holds the task is drawn only with it (this session's id and the time).
+ * `canResume`: the holder's session is pressable (Claude Code runs inside Rex, on a surface that presses).
+ */
+export type Ctx = { width: number; views: Views; claims?: ClaimCtx; canResume?: boolean }
 
 /** The sections the pane draws. History is shown only on request, and the pane never requests it. */
 const SECTIONS = ['task', 'description', 'relations', 'comments', 'times'] as const
@@ -50,6 +55,24 @@ const heading = (text: string, width: number): Row => ({ kind: 'line', spans: [d
 function claimRow(t: TaskView, ctx: Ctx, lead: Span[] = []): Row[] {
   const spans = ctx.claims === undefined ? null : claimLine(t.claim, ctx.claims.me, ctx.claims.now, ctx.views.claimHolder)
   return spans === null ? [] : [{ kind: 'line', spans: [...lead, ...spans] }]
+}
+
+/**
+ * The claim's recorded session under the claim line, with the label of the CLI's `claimSession` item. Nothing when
+ * the views do not describe the item at this rank, or the claim records no session. Pressable when `canResume` and
+ * the claim is not this session's.
+ */
+function claimSessionRow(t: TaskView, ctx: Ctx, maxRank: number): Row[] {
+  const session = claimSessionOf(t.claim)
+  if (session === null || ctx.claims === undefined || !rolesFor(ctx.views, 'task', maxRank).includes('claimSession')) {
+    return []
+  }
+  const label = itemLabel(ctx.views, 'task', 'claimSession')
+  const labelSpans = label === null ? [] : [dim(`${label}: `)]
+  if (ctx.canResume === true && session !== ctx.claims.me) {
+    return [{ kind: 'resume', lead: labelSpans, spans: [bold(session)], task: t.key, session }]
+  }
+  return [{ kind: 'line', spans: [...labelSpans, sp(session)] }]
 }
 
 /**
@@ -145,7 +168,7 @@ function sectioned(t: TaskView, ctx: Ctx): Row[] {
       if (tail.length > 0) {
         rows.push({ kind: 'line', spans: cells(tail, dim(' · ')) })
       }
-      return [...rows, ...claimRow(t, ctx)]
+      return [...rows, ...claimRow(t, ctx), ...claimSessionRow(t, ctx, max)]
     },
     description: s => {
       const d = firstParagraph(t.description, DESC_MAX.sectioned)
@@ -179,7 +202,7 @@ function table(t: TaskView, ctx: Ctx): Row[] {
   return bySections('table', ctx, {
     task: () => {
       const rows: Row[] = [{ kind: 'line', spans: cells(itemSpans(t, ctx, max, true), dim(BAR)) }]
-      rows.push(...claimRow(t, ctx))
+      rows.push(...claimRow(t, ctx), ...claimSessionRow(t, ctx, max))
       rows.push({ kind: 'line', spans: [bold(cut(t.title, w))] })
       return rows
     },
@@ -216,4 +239,4 @@ function table(t: TaskView, ctx: Ctx): Row[] {
 }
 
 export const rowText = (r: Row): string =>
-  r.kind === 'blank' ? '' : r.kind === 'md' ? r.text : r.kind === 'line' ? r.spans.map(s => s.s).join('') : r.kind === 'rels' ? [...(r.lead ?? []).map(s => s.s), r.items.map(i => i.spans.map(s => s.s).join('')).join('  ')].join('') : r.lead.map(s => s.s).join('') + r.item.spans.map(s => s.s).join('')
+  r.kind === 'blank' ? '' : r.kind === 'md' ? r.text : r.kind === 'line' ? r.spans.map(s => s.s).join('') : r.kind === 'resume' ? r.lead.map(s => s.s).join('') + r.spans.map(s => s.s).join('') : r.kind === 'rels' ? [...(r.lead ?? []).map(s => s.s), r.items.map(i => i.spans.map(s => s.s).join('')).join('  ')].join('') : r.lead.map(s => s.s).join('') + r.item.spans.map(s => s.s).join('')

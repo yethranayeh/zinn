@@ -16,6 +16,8 @@ export type ZinnClaim = {
   actorKind: string
   actorName: string
   sessionId: string | null
+  /** The host's thread, recorded when it declares no session. Absent when none. */
+  threadId?: string
   claimedAt: number | null
   expiresAt: number | null
 }

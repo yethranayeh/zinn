@@ -2,20 +2,23 @@
 // terminal and desktop surfaces. `claude plugin test` calls no model. `process.run` is stubbed, so no
 // store is touched. The kit exercises hooks, never a surface's paint: the colour, the
 // seating width and the j-goes-back, q-closes keys are looked at live.
-import { test, expect } from 'claude-code/testing'
+import { test, expect, mock } from 'claude-code/testing'
 import type { On, PluginOptions } from 'claude-code'
 import { BARE, BOARD_TASKS, CAPABILITIES, NOT_FOUND, PROJECT, PROJECTS, TASK, VIEWS } from './pane-fixtures'
 import { VERSION } from '../hooks/client'
+import { claimJson } from './fixtures'
 
 declare const console: { log: (...args: unknown[]) => void }
 
 const SURFACES = ['terminal', 'desktop'] as const
+/** This session's own id, which a claim by another session differs from. */
+const SELF = 'ses_self'
 type Zinn = { exitCode: number; stdout: string; stderr?: string } | 'throw'
 type Seen = { kind: string; key: string; state: string; error?: string | null; tab?: string; showAll?: boolean }
-type World = { runs: string[][]; toasts: string[]; opens: { id: string; title?: string; focus?: true; closeOnEscape?: true }[]; registered: string[]; immediate: boolean[]; closes: string[]; selection: { text: string } | undefined; view: () => { stack: Seen[]; layout: string | null } | undefined; raw: () => unknown; seed: (value: unknown) => void; locked: boolean; envs: (Record<string, string> | undefined)[]; capabilities: (Record<string, string> | undefined)[] }
+type World = { runs: string[][]; toasts: string[]; opens: { id: string; title?: string; focus?: true; closeOnEscape?: true }[]; registered: string[]; immediate: boolean[]; closes: string[]; selection: { text: string } | undefined; view: () => { stack: Seen[]; layout: string | null } | undefined; raw: () => unknown; seed: (value: unknown) => void; locked: boolean; envs: (Record<string, string> | undefined)[]; capabilities: (Record<string, string> | undefined)[]; rex: string[][] }
 
-function world(on: On, o: { task?: Zinn; board?: Zinn; projects?: Zinn; selection?: string; env?: Record<string, string>; placed?: boolean; capabilities?: Zinn | Zinn[] } = {}): World {
-  const w: World = { runs: [], toasts: [], opens: [], registered: [], immediate: [], closes: [], selection: o.selection === undefined ? undefined : { text: o.selection }, view: () => undefined, raw: () => undefined, seed: () => undefined, locked: false, envs: [], capabilities: [] }
+function world(on: On, o: { task?: Zinn; board?: Zinn; projects?: Zinn; selection?: string; env?: Record<string, string>; placed?: boolean; capabilities?: Zinn | Zinn[]; rex?: Zinn | Zinn[] } = {}): World {
+  const w: World = { runs: [], toasts: [], opens: [], registered: [], immediate: [], closes: [], selection: o.selection === undefined ? undefined : { text: o.selection }, view: () => undefined, raw: () => undefined, seed: () => undefined, locked: false, envs: [], capabilities: [], rex: [] }
   // The test is the state store. The mod keeps its value under a shape tag (`{ shape, value }`, the engine's Shaped).
   let stored: unknown
   let version = 0
@@ -62,6 +65,12 @@ function world(on: On, o: { task?: Zinn; board?: Zinn; projects?: Zinn; selectio
       const ok = { exitCode: 0, stdout: JSON.stringify(CAPABILITIES) }
       return answer(Array.isArray(o.capabilities) ? (o.capabilities.shift() ?? ok) : (o.capabilities ?? ok))
     }
+    // The Rex action a press on the holder's session runs: counted apart from the store reads.
+    if (argv[0] === 'rex') {
+      w.rex.push(argv)
+      const opened = { exitCode: 0, stdout: '{"resumed":true,"focused":false}' }
+      return answer(Array.isArray(o.rex) ? (o.rex.shift() ?? opened) : (o.rex ?? opened))
+    }
     w.runs.push(argv)
     w.envs.push(e.init?.env)
     if (w.locked) {
@@ -98,6 +107,9 @@ function world(on: On, o: { task?: Zinn; board?: Zinn; projects?: Zinn; selectio
     }
     return answer({ exitCode: 127, stdout: '', stderr: 'unknown' })
   })
+  // A claim is drawn against this session's id and the clock.
+  mock.clock(on, { now: Date.UTC(2026, 9, 12, 9, 0, 0) })
+  on('session.id', async () => ({ value: SELF }))
   const env = o.env ?? {}
   on('env.get', async (_$, e) => ({ value: env[e.name] }))
   on('session.start', async (_$, e) => ({ cwd: e.cwd }))
@@ -472,4 +484,92 @@ test('j goes back one entry, and closes when nothing is behind; q closes; there 
   expect(w.closes).toEqual(['zinn-show', 'zinn-show'])
   expect(w.opens.every(o => o.closeOnEscape === undefined)).toBe(true)
   await again.unmount()
+})
+
+// The claim holder's session (ZCC-33): pressable inside Rex on a surface that presses, plain text elsewhere.
+const FAR_FUTURE = Date.UTC(2099, 0, 1)
+const HOLDER = 'ses_holder'
+const heldBy = (session: string): Zinn => ({ exitCode: 0, stdout: JSON.stringify({ ...TASK, claim: claimJson(session, FAR_FUTURE) }) })
+const IN_REX = { REX_SERVER: 'https://rex.example' }
+const RESUME_ARGV = ['rex', 'do', 'zinn_resume_session', 'task=ZCC-8', `session=${HOLDER}`]
+
+for (const layout of ['sectioned', 'table'] as const) {
+  test(`ZCC-33 layout ${layout}: in Rex, a press on another holder's session runs the action by argv, with no notice when it opened`, opts({ layout }), async ($, on) => {
+    const w = world(on, { task: heldBy(HOLDER), env: IN_REX })
+    await $.session.start(START)
+    await $.command.run(RUN('ZCC-8'))
+    const ui = await mount($)
+    const t = text(await ui.drawn())
+    expect(t).toContain("Holder's session")
+    expect(t).toContain(HOLDER)
+    await ui.press({ key: `resume:${HOLDER}` })
+    expect(w.rex).toEqual([RESUME_ARGV])
+    expect(w.toasts).toEqual([])
+    expect(w.runs).toHaveLength(1) // no zinn call for a press
+    await ui.unmount()
+  })
+}
+
+test('ZCC-33 a refusal, a failed run and a run that cannot start each show a short notice', opts({ layout: 'table' }), async ($, on) => {
+  const w = world(on, {
+    task: heldBy(HOLDER),
+    env: IN_REX,
+    rex: [{ exitCode: 0, stdout: '{"resumed":false,"reason":"unknown_session"}' }, { exitCode: 1, stdout: '', stderr: 'Error: no action named "zinn_resume_session"' }, 'throw'],
+  })
+  await $.session.start(START)
+  await $.command.run(RUN('ZCC-8'))
+  const ui = await mount($)
+  await ui.drawn()
+  for (let press = 1; press <= 3; press++) {
+    await ui.press({ key: `resume:${HOLDER}` })
+    expect(w.toasts).toHaveLength(press)
+  }
+  expect(w.rex).toEqual([RESUME_ARGV, RESUME_ARGV, RESUME_ARGV])
+  expect(w.toasts[0]).toContain(HOLDER)
+  expect(w.toasts[1]).toContain('no action named')
+  expect(w.toasts[2]).toContain('rex did not run')
+  for (const toast of w.toasts) {
+    expect(toast.startsWith('zinn-show: ')).toBe(true)
+  }
+  await ui.unmount()
+})
+
+test('ZCC-33 outside Rex: plain text, no button, no run', opts({ layout: 'table' }), async ($, on) => {
+  const w = world(on, { task: heldBy(HOLDER) })
+  await $.session.start(START)
+  await $.command.run(RUN('ZCC-8'))
+  for (const surface of SURFACES) {
+    const ui = await mount($, surface)
+    const t = text(await ui.drawn())
+    expect(t).toContain(HOLDER) // still drawn
+    expect(t).not.toContain(`resume:${HOLDER}`)
+    await ui.unmount()
+  }
+  expect(w.rex).toEqual([])
+})
+
+test('ZCC-33 the claim is this session\'s own: the id is drawn as plain text, never a button', opts({ layout: 'table' }), async ($, on) => {
+  const w = world(on, { task: heldBy(SELF), env: IN_REX })
+  await $.session.start(START)
+  await $.command.run(RUN('ZCC-8'))
+  const ui = await mount($)
+  const t = text(await ui.drawn())
+  expect(t).toContain(SELF)
+  expect(t).not.toContain(`resume:${SELF}`)
+  expect(w.rex).toEqual([])
+  await ui.unmount()
+})
+
+test('ZCC-33 on the desktop surface, even inside Rex: plain text', opts({ layout: 'table' }), async ($, on) => {
+  world(on, { task: heldBy(HOLDER), env: IN_REX })
+  await $.session.start(START)
+  await $.command.run(RUN('ZCC-8'))
+  const terminal = await mount($, 'terminal')
+  expect(text(await terminal.drawn())).toContain(`resume:${HOLDER}`)
+  await terminal.unmount()
+  const desktop = await mount($, 'desktop')
+  const t = text(await desktop.drawn())
+  expect(t).toContain(HOLDER)
+  expect(t).not.toContain(`resume:${HOLDER}`)
+  await desktop.unmount()
 })

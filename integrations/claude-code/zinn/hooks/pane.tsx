@@ -19,6 +19,7 @@ import { parseConfig, type Config, type EnvReads } from '../lib/pane/config'
 import { back, EMPTY, entryName, loadingBoard, loadingProjects, loadingTask, onTop, PROJECTS_KEY, push, settle, TABS, type BoardEntry, type Entry, type PaneView, type ProjectsEntry, type Tab, type TaskEntry } from '../lib/pane/model'
 import { commentWord, layoutRows, type Item, type ItemTarget, type Row } from '../lib/pane/layouts'
 import { LAYOUTS, parseArgs, resolveTarget, type Layout } from '../lib/pane/resolve'
+import { resumeArgv, resumeNotice, RESUME_TIMEOUT_MS } from '../lib/pane/resume'
 import { failureOf, parseTask, projectOf } from '../lib/pane/task'
 import { sp, type Span } from '../lib/pane/style'
 import type { Claim, ClaimCtx } from '../lib/claims'
@@ -117,6 +118,28 @@ async function loadProjects($: Dollar): Promise<Loaded<ProjectsEntry>> {
 
 const load = ($: Dollar, e: { kind: Entry['kind']; key: string }): Promise<Loaded<Entry>> =>
   e.kind === 'task' ? loadTask($, e.key) : e.kind === 'board' ? loadBoard($, e.key) : loadProjects($)
+
+/**
+ * A press on the claim holder's session: Rex opens it. Silent when it opened, else a toast with the reason.
+ * Never throws. Zero tokens: nothing is written to the model's context.
+ */
+async function resume($: Dollar, task: string, session: string): Promise<void> {
+  let notice: string | null
+  try {
+    notice = resumeNotice(task, session, await $.process.run(resumeArgv(task, session), { timeoutMs: RESUME_TIMEOUT_MS }))
+  } catch (err) {
+    notice = `rex did not run: ${errText(err)}`
+  }
+  if (notice !== null) {
+    $.ui.toast(`zinn-show: ${notice}`)
+  }
+}
+
+/** Whether the holder's session can be pressed: Claude Code runs inside Rex, and the surface is not the desktop app's. */
+async function canResume($: Dollar, surface: string): Promise<boolean> {
+  const rexServer = await $.env.get('REX_SERVER').catch(() => undefined)
+  return surface !== 'desktop' && rexServer !== undefined && rexServer !== ''
+}
 
 /** A press inside the pane: the entry goes on the stack as loading, then settles with the CLI's answer. Never throws. */
 async function open($: Dollar, target: { kind: Entry['kind']; key: string }): Promise<void> {
@@ -258,6 +281,14 @@ export const registerPane = (on: On, options: PluginOptions): void => {
       if (r.kind === 'rels') {
         return <Box key={`r${i}`} flexDirection="row" flexWrap="wrap" columnGap={2}>{r.lead !== undefined ? <Txt wrap="truncate">{r.lead.map(T)}</Txt> : null}{r.items.map(item)}</Box>
       }
+      if (r.kind === 'resume') {
+        return (
+          <Box key={`s${i}`} flexDirection="row">
+            <Box flexShrink={0}><Txt wrap="truncate">{r.lead.map(T)}</Txt></Box>
+            <Button key={`resume:${r.session}`} plain onPress={() => { void resume($, r.task, r.session) }}>{r.spans.map(T)}</Button>
+          </Box>
+        )
+      }
       return <Box key={`e${i}`} flexDirection="row"><Box flexShrink={0}><Txt wrap="truncate">{r.lead.map(T)}</Txt></Box>{item(r.item)}</Box>
     })
     const failedLine = (x: Entry) => [line([sp('✗ ', { color: 'error', bold: true }), sp(entryName(x), { bold: true }), sp(`  ${x.error ?? 'not available'}`, { dimColor: true })])]
@@ -274,7 +305,7 @@ export const registerPane = (on: On, options: PluginOptions): void => {
         : top.tab === 'description' ? draw(descriptionRows(top.task, { width }))
           : top.tab === 'comments' ? draw(commentRows(top.task, { width }))
             : views.state !== 'ready' ? viewsLine()
-              : draw(layoutRows(layout, top.task, { width, views: views.views, claims: await claimCtx($, [top.task.claim]) }))
+              : draw(layoutRows(layout, top.task, { width, views: views.views, claims: await claimCtx($, [top.task.claim]), canResume: await canResume($, e.surface) }))
     } else if (top.kind === 'board') {
       body = top.state === 'failed' || top.board === null ? failedLine(top)
         : views.state !== 'ready' ? viewsLine()

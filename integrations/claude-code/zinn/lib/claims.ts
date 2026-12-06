@@ -14,6 +14,8 @@ export type Claim = {
   actorKind: string
   actorName: string
   sessionId: string | null
+  /** The host's thread, recorded when it declares no session (Codex, and OpenCode without a session). Absent when none. */
+  threadId?: string
   claimedAt: number | null
   expiresAt: number | null
 }
@@ -39,14 +41,22 @@ export function claimOf(v: unknown): Claim | null {
   if (c['state'] !== 'live' && c['state'] !== 'expired') {
     return null
   }
+  const threadId = typeof c['actor_thread_id'] === 'string' ? c['actor_thread_id'] : null
   return {
     state: c['state'],
     actorKind: text(c['actor_kind']),
     actorName: text(c['actor_name']),
     sessionId: typeof c['actor_session_id'] === 'string' ? c['actor_session_id'] : null,
+    ...(threadId === null ? {} : { threadId }),
     claimedAt: ms(c['claimed_at']),
     expiresAt: ms(c['expires_at']),
   }
+}
+
+/** The session or thread the claim records, as the CLI's `claimSession` item shows it. Null when it records neither. */
+export function claimSessionOf(c: Claim | null): string | null {
+  const id = c?.sessionId ?? c?.threadId ?? null
+  return id === null || id === '' ? null : id
 }
 
 /** Who holds the task at `now`. Null when nobody claimed it. `me` is this session's id, null when unknown. */
