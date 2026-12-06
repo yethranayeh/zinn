@@ -9,10 +9,11 @@ import type {
 import type { PresentedTaskDetail } from "../../../../packages/cli/src/result-schemas.js";
 import type { TaskViews, ViewSection } from "./capabilities";
 import type { TaskRead } from "./task-reader";
+import type { RexResumeResult, RexSession } from "./rex";
 
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import { INSPECTOR_VERSION, RECENT_POLL_MS } from "../runtime";
-import { isLiveClaim, type InspectorClaim } from "./claims";
+import { claimSessionId, isLiveClaim, type InspectorClaim } from "./claims";
 import { ClaimNotices } from "./claim-notices";
 import { firstParagraph, priorityWord, relationWord, taskDetailLayout } from "./task-detail";
 import {
@@ -59,6 +60,7 @@ let moving = false;
 let polling: ReturnType<typeof setInterval> | undefined;
 let claimExpiry: ReturnType<typeof setTimeout> | undefined;
 let recentValue: RecentRead | undefined;
+let rexSessions: RexSession[] = [];
 let detailClaim: {
   taskId: string;
   article: HTMLElement;
@@ -138,6 +140,7 @@ function renderRecent(value: RecentRead, requestedDetail?: typeof detailClaim) {
       const latestClaim = claims.find(({ id }) => id === taskId)?.claim ?? null;
       if (JSON.stringify(claim) !== JSON.stringify(latestClaim)) {
         renderTaskClaim(article, taskId, latestClaim, marks);
+        updateTaskLayout(article);
       }
     }
   } else if (value.kind === "absent_metadata" || value.kind === "conflicting_metadata") {
@@ -572,6 +575,9 @@ function renderTaskContents(
     const item = taskSection?.items?.find((item) => item.role === role);
     element.dataset.itemRank = String(item?.rank ?? Infinity);
     element.dataset.omitted = String(item === undefined || omittedRoles[role as keyof typeof omittedRoles] === true);
+    if (role === "claimSession") {
+      element.querySelector("dt")!.textContent = item?.label ?? "";
+    }
   }
   renderTaskSections(article, task, views);
   renderTaskClaim(article, task.id, claim, views.glyphs.claimHolder);
@@ -593,21 +599,72 @@ function renderTaskClaim(
 ) {
   detailClaim = { taskId, article, claim, marks };
   article.querySelector<HTMLElement>("[data-claim]")!.hidden = !claim;
+  const sessionRow = article.querySelector<HTMLElement>('[data-role="claimSession"]')!;
+  const identity = sessionRow.querySelector<HTMLElement>("[data-claim-session-id]")!;
+  const feedback = sessionRow.querySelector<HTMLElement>("[data-rex-status]")!;
+  const session = claimSessionId(claim);
+  if (identity.textContent !== (session ?? "")) {
+    identity.textContent = session ?? "";
+    feedback.textContent = "";
+  }
+  sessionRow.dataset.omitted = String(!session || !sessionRow.querySelector("dt")!.textContent);
+  sessionRow.querySelector<HTMLFormElement>("[data-rex-open]")!.hidden =
+    !session || claim?.ownership !== "other" || rexSessions.length === 0;
   if (claim) {
     article.querySelector<HTMLElement>("[data-claim-holder]")!.textContent = claim.holder;
-    const identity = article.querySelector<HTMLElement>("[data-claim-identity]")!;
-    identity.hidden = claim.sessionId === null && claim.threadId === null;
-    identity.textContent = claim.sessionId
-      ? `Session ${claim.sessionId}`
-      : claim.threadId
-        ? `Thread ${claim.threadId}`
-        : "";
     const claimTimes = [["start", claim.claimedAt], ["expiry", claim.expiresAt]] as const;
     for (const [dataName, timestamp] of claimTimes) {
       const time = article.querySelector<HTMLTimeElement>(`[data-claim-${dataName}]`)!;
       renderTime(time, timestamp);
     }
   }
+}
+
+function bindRexAction(article: HTMLElement, key: string) {
+  const form = article.querySelector<HTMLFormElement>("[data-rex-open]")!;
+  const destination = form.querySelector<HTMLSelectElement>("select")!;
+  const button = form.querySelector<HTMLButtonElement>("button")!;
+  const feedback = article.querySelector<HTMLElement>("[data-rex-status]")!;
+  destination.hidden = rexSessions.length < 2;
+  if (!destination.hidden) {
+    destination.add(new Option("Choose a Rex session", ""));
+  }
+  for (const { id, label } of rexSessions) {
+    const duplicate = rexSessions.some((session) => session.id !== id && session.label === label);
+    destination.add(new Option(duplicate ? `${label} (${id})` : label || id, id));
+  }
+  button.disabled = destination.value === "";
+  destination.addEventListener("change", () => {
+    button.disabled = destination.value === "";
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const claim = detailClaim?.article === article ? detailClaim.claim : null;
+    const session = claimSessionId(claim);
+    if (disposed || form.hidden || button.disabled || !session || claim?.ownership !== "other") {
+      return;
+    }
+    button.disabled = true;
+    destination.disabled = true;
+    feedback.textContent = "Opening session in Rex…";
+    let message: string;
+    try {
+      const response = await app.callServerTool({
+        name: "open_claim_session",
+        arguments: { key, session, destination: destination.value },
+      });
+      const result = response.structuredContent as RexResumeResult | undefined;
+      message = !response.isError && result ? result.message : "Rex did not confirm that the session opened.";
+    } catch {
+      message = "Rex did not confirm that the session opened.";
+    } finally {
+      destination.disabled = false;
+      button.disabled = destination.value === "";
+    }
+    if (!disposed && detailClaim?.article === article && claimSessionId(detailClaim.claim) === session) {
+      feedback.textContent = message;
+    }
+  });
 }
 
 function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
@@ -1178,6 +1235,7 @@ function renderTask(
     updateTaskLayout(article);
   });
   renderTaskContents(article, task, fetchedAt, claim, views);
+  bindRexAction(article, task.key);
   renderMove(task, article.querySelector<HTMLElement>("[data-move]")!);
   renderEdit(task, article);
 }
@@ -1205,6 +1263,7 @@ function render(value: InspectorRead) {
   store.textContent = `Store: ${value.store}`;
   status.textContent = "";
   selectionStatus.textContent = value.selection.warning ?? "";
+  rexSessions = value.rexSessions ?? rexSessions;
 
   if (value.kind === "ready" && value.task && value.fetchedAt && value.views) {
     selected = value.task.key;
@@ -1301,7 +1360,7 @@ async function openTask(
   try {
     const result = await app.callServerTool({
       name: "inspect_task",
-      arguments: key === undefined ? {} : { key, history: historyRequested },
+      arguments: key === undefined ? {} : { key, history: historyRequested, checkRex: !options.automatic },
     });
 
     if (disposed || version !== selectionVersion) {

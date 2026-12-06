@@ -111,10 +111,20 @@ const fieldClass =
 									<div class='min-w-0'>
 										<dt class='text-muted-foreground'>Holder</dt>
 										<dd data-claim-holder class='wrap-anywhere'></dd>
-										<dd data-claim-identity class='text-muted-foreground wrap-anywhere'></dd>
 									</div>
 									<div><dt class='text-muted-foreground'>Started</dt><dd><time data-claim-start></time></dd></div>
 									<div><dt data-expiry-label class='text-muted-foreground'>Expires</dt><dd><time data-claim-expiry></time></dd></div>
+								</dl>
+								<dl data-role='claimSession' class='mt-2 text-xs' hidden>
+									<dt class='text-muted-foreground'></dt>
+									<dd>
+										<span data-claim-session-id class='wrap-anywhere'></span>
+										<form data-rex-open class='mt-1 flex min-w-0 flex-wrap items-center gap-2' hidden>
+											<select name='destination' aria-label='Rex session' class={`${fieldClass} max-w-60`}></select>
+											<Button type='submit' variant='outline' class={buttonClass}>Open in Rex</Button>
+										</form>
+										<p data-rex-status role='status' class={mutedClass}></p>
+									</dd>
 								</dl>
 							</section>
 						</div>

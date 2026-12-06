@@ -12,6 +12,10 @@ export type InspectorClaim = {
   leaseMs: number;
 };
 
+export function claimSessionId(claim: InspectorClaim | null): string | null {
+  return (claim?.sessionId ?? claim?.threadId) || null;
+}
+
 export function presentInspectorClaim(
   claim: PresentedTask["claim"] | undefined,
   chatId: string | undefined,

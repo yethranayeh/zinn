@@ -145,6 +145,11 @@ await import(${JSON.stringify(pathToFileURL(cliPath).href)});`);
             ownership: "chat", sessionId: chatOne.thread_id, threadId: delegatedThread,
             claimedAt: detail.task?.claim?.claimed_at, expiresAt: detail.task?.claim?.expires_at,
         });
+        const checkedOwnClaim = await read(first, "inspect_task", { key: "OWN-1", checkRex: true }, chatOne) as InspectorRead;
+        expect(checkedOwnClaim.rexSessions).toBeUndefined();
+        expect(await read(first, "open_claim_session", {
+            key: "OWN-1", session: chatOne.thread_id, destination: "session:fixture",
+        }, chatOne)).toMatchObject({ opened: false });
         for (const metadata of [undefined, { ...chatOne, ...chatTwo }]) {
             const unbound = await recent(first, metadata, firstRead.held.map(({ id }) => id));
             expect(unbound.held).toEqual([]);
@@ -175,7 +180,9 @@ await import(${JSON.stringify(pathToFileURL(cliPath).href)});`);
     const second = await connect(options);
     try {
         expect(await recent(second, chatOne)).toMatchObject({ store: secondStore, held: [] });
-        expect(await inspect(second, chatOne)).toMatchObject({ claim: { ownership: "other" } });
+        const detail = await inspect(second, chatOne);
+        expect(detail).toMatchObject({ claim: { ownership: "other" } });
+        expect(detail.rexSessions).toBeUndefined();
         expect((await recent(second, chatTwo)).held.map(({ key }) => key)).toEqual(["OWN-1"]);
     } finally {
         await second.close();
@@ -432,7 +439,7 @@ test("relocated Node artifact reads selected tasks and isolates each chat", asyn
         const resources = await client.listResources();
         expect(resources.resources.map(entry => entry.uri)).toEqual([resource]);
         expect(tools.tools.find(tool => tool.name === "inspect_task")?._meta?.ui).toMatchObject({ resourceUri: resource });
-        expect(tools.tools.map(tool => tool.name).sort()).toEqual(["edit_task", "inspect_task", "move_task", "recent_tasks", "remember_selection", "task_columns", "task_edit_options"]);
+        expect(tools.tools.map(tool => tool.name).sort()).toEqual(["edit_task", "inspect_task", "move_task", "open_claim_session", "recent_tasks", "remember_selection", "task_columns", "task_edit_options"]);
         for (const tool of tools.tools) {
             expect((tool._meta?.ui as any).visibility).toEqual(["app"]);
         }

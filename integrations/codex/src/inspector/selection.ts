@@ -2,6 +2,7 @@ import type { Settings } from "../settings";
 import type { CliReader } from "../shared/cli";
 import type { TaskRead } from "./task-reader";
 import type { TaskViews } from "./capabilities";
+import type { RexSession } from "./rex";
 
 import { randomUUID } from "node:crypto";
 import {
@@ -22,7 +23,12 @@ import { presentInspectorClaim, type InspectorClaim } from "./claims";
 
 type SelectionSettings = Pick<Settings, "store" | "dataDirectory">;
 export type SelectionContext = { scope: string | null; warning?: string };
-export type InspectorRead = TaskRead & { selection: SelectionContext; claim: InspectorClaim | null; views?: TaskViews };
+export type InspectorRead = TaskRead & {
+  selection: SelectionContext;
+  claim: InspectorClaim | null;
+  views?: TaskViews;
+  rexSessions?: RexSession[];
+};
 export type SelectionSave = { saved: boolean; warning?: string };
 
 // A selection record contains only a format version and one task key.
