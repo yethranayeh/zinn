@@ -48,7 +48,7 @@ export async function markdownBody(body: string, pageId: string) {
     .replace(/^\r?\n/, "")
     .replace(/<Kbd\b[^>]*>([\s\S]*?)<\/Kbd>/g, (_match, label: string) => `\`${label.trim()}\``)
     .replace(/^<AgentSetup \/>\r?\n\r?\n/m, "")
-    .replace(/^<TerminalRelay\b(.*?)\/>[ \t]*$/gm, (_match, attributes: string) =>
+    .replace(/^<TerminalRelay\b([\s\S]*?)\/>[ \t]*$/gm, (_match, attributes: string) =>
       terminalRelayText(attributes),
     )
     .replace(

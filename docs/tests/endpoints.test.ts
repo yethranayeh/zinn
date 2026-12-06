@@ -144,7 +144,7 @@ async function expectMarkdownTwin(page: string, source: string) {
     .replace(/^\n/, "")
     .replace(/<Kbd\b[^>]*>([\s\S]*?)<\/Kbd>/g, (_match, label) => `\`${label.trim()}\``)
     .replace("<AgentSetup />\n\n", "")
-    .replace(/^<TerminalRelay\b(.*?)\/>$/gm, (_match, attributes) => {
+    .replace(/^<TerminalRelay\b([\s\S]*?)\/>$/gm, (_match, attributes) => {
       const stream = /variant='(?:info|error)'/.test(attributes) ? "stderr" : "stdout";
       const line = attributes.match(/title=\{`([^`]*)`\}|title='([^']*)'/);
       const text = line[1] ?? line[2];
