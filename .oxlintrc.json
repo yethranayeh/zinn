@@ -1,0 +1,58 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "jsdoc"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": ["**/*.min.js"],
+  "rules": {
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "func-style": ["error", "declaration", { "allowArrowFunctions": true }],
+    "no-else-return": "error",
+    "no-lonely-if": "error",
+    "no-var": "error",
+    "object-shorthand": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "import/namespace": "off",
+    "jsdoc/check-tag-names": "off",
+    "jsdoc/require-yields": "off",
+    "no-control-regex": "off",
+    "no-unsafe-optional-chaining": "off",
+    "no-unused-vars": "off",
+    "no-useless-catch": "off",
+    "no-useless-escape": "off",
+    "require-yield": "off",
+    "unicorn/no-new-array": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-string-starts-ends-with": "off"
+  },
+  "overrides": [
+    {
+      "files": [
+        "packages/core/index.ts",
+        "packages/core/src/**",
+        "packages/cli/index.ts",
+        "packages/cli/src/**"
+      ],
+      "excludeFiles": [
+        "**/*.test.ts",
+        "**/*.check.ts",
+        "**/testing.ts",
+        "packages/core/src/sqlite/bun.ts"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          { "name": "Bun", "message": "Core and the CLI run on Node." }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [{ "name": "bun", "message": "Core and the CLI run on Node." }],
+            "patterns": [{ "group": ["bun:*"], "message": "Core and the CLI run on Node." }]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -4,7 +4,9 @@ import { join } from "node:path";
 
 const WORKFLOW_PATH = ".github/workflows/test.yml";
 const BASE_REF = "origin/main";
-// The website has its own checks and no CI job.
+// Formatting and lint cover the whole repository, so every change runs this job.
+const LINT_JOB = "lint";
+// The website's own checks have no CI job.
 const WEBSITE_DIRECTORY = "docs/";
 const INTEGRATIONS_DIRECTORY = "integrations/";
 // Every change inside an integration runs these jobs besides the integration's own job.
@@ -18,7 +20,12 @@ type WorkflowJob = {
   strategy?: { matrix?: { os?: Array<string> } };
   steps: Array<{ run?: string }>;
 };
-type JobResult = { job: Job; outcome: "passed" | "failed" | "skipped"; seconds: number; failedCommand?: string };
+type JobResult = {
+  job: Job;
+  outcome: "passed" | "failed" | "skipped";
+  seconds: number;
+  failedCommand?: string;
+};
 
 /** Each workflow job with the package scripts its steps run and the systems CI runs it on. */
 export function readJobs(workflowText: string): Array<Job> {
@@ -33,21 +40,30 @@ export function readJobs(workflowText: string): Array<Job> {
   }));
 }
 
-/** The jobs that the changed files can affect, in workflow order. A file outside the website and the integrations affects every job. */
+/**
+ * Workflow jobs affected by changed files, in workflow order:
+ * - Every file affects the lint job.
+ * - Any file outside the website and integrations affects every job.
+ */
 export function selectJobs(changedFiles: ReadonlyArray<string>, jobNames: ReadonlyArray<string>) {
   const selected = new Set<string>();
   for (const path of changedFiles) {
+    selected.add(LINT_JOB);
+
     if (path.startsWith(WEBSITE_DIRECTORY)) {
       continue;
     }
+
     if (!path.startsWith(INTEGRATIONS_DIRECTORY)) {
       return [...jobNames];
     }
+
     const integration = path.slice(INTEGRATIONS_DIRECTORY.length).split("/")[0]!;
     for (const name of [...INTEGRATION_SHARED_JOBS, integration]) {
       selected.add(name);
     }
   }
+
   return jobNames.filter((name) => selected.has(name));
 }
 
@@ -56,6 +72,7 @@ function git(args: Array<string>) {
   if (result.exitCode !== 0) {
     throw new Error(`git ${args.join(" ")} failed: ${result.stderr.toString().trim()}`);
   }
+
   return result.stdout.toString().trim();
 }
 
@@ -67,8 +84,13 @@ async function runJob(job: Job): Promise<JobResult> {
   const startedAt = performance.now();
   for (const command of job.commands) {
     console.log(`\n== ${job.name}: ${command}`);
-    const child = Bun.spawn(command.split(" "), { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+    const child = Bun.spawn(command.split(" "), {
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+    });
     const exitCode = await child.exited;
+
     if (exitCode !== 0) {
       const seconds = (performance.now() - startedAt) / 1000;
       return { job, outcome: "failed", seconds, failedCommand: `${command} (exit ${exitCode})` };
@@ -97,7 +119,9 @@ async function main() {
   const requested = process.argv.slice(2);
   const unknown = requested.filter((name) => !jobNames.includes(name));
   if (unknown.length > 0) {
-    console.error(`Unknown job: ${unknown.join(", ")}. The jobs in ${WORKFLOW_PATH} are ${jobNames.join(", ")}.`);
+    console.error(
+      `Unknown job: ${unknown.join(", ")}. The jobs in ${WORKFLOW_PATH} are ${jobNames.join(", ")}.`,
+    );
     process.exitCode = 1;
     return;
   }
@@ -119,7 +143,9 @@ async function main() {
   const loadAtStart = loadavg()[0]!;
   const results: Array<JobResult> = [];
   for (const job of jobs) {
-    results.push(selected.includes(job.name) ? await runJob(job) : { job, outcome: "skipped", seconds: 0 });
+    results.push(
+      selected.includes(job.name) ? await runJob(job) : { job, outcome: "skipped", seconds: 0 },
+    );
   }
   const failed = results.filter((result) => result.outcome === "failed").length;
   const ran = requested.length > 0 ? "the requested jobs" : "the jobs these changes affect";

@@ -67,3 +67,9 @@ test.each([
 
   expect(selectJobs(files, jobNames)).toEqual([...jobs]);
 });
+
+test("every change selects the lint job", () => {
+  expect(selectJobs([], ["lint", "test"])).toEqual([]);
+  expect(selectJobs(["docs/src/pages/index.astro"], ["lint", "test"])).toEqual(["lint"]);
+  expect(selectJobs(["integrations/firefox/build.ts"], ["lint", "test", "release", "codex"])).toEqual(["lint", "test", "release"]);
+});

@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [
+    "**/*.md",
+    "**/*.mdx",
+    "**/*.toml",
+    "**/*.yaml",
+    "**/*.yml",
+    "**/*.min.js",
+    "bun.lock",
+    "docs/public/schemas/**",
+    "docs/src/config/stats.json",
+    "integrations/codex/tests/fixtures/**",
+    "packages/core/testing/schema-snapshots/**",
+    "scripts/test-timings.json"
+  ]
+}
