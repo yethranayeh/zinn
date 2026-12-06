@@ -4,7 +4,8 @@ import type { PresentedActivity } from "./activity-presentation";
 import { expect, test } from "bun:test";
 import { withEnvironment } from "../../../core/src/testing";
 import { formatRelationList } from "./relation-presentation";
-import { formatTaskDetail, taskPriorityCell } from "./task-presentation";
+import { formatTaskDetail, formatTaskList, taskPriorityCell } from "./task-presentation";
+import { views } from "../views";
 
 const NO_LABEL_COLORS = new Map<string, string>();
 
@@ -178,4 +179,63 @@ test("terminal heading rules are bold and dim only when color is on", () => {
     formatTaskDetail({ ...plainTask, description: "Text" }, { labelColorsByName: NO_LABEL_COLORS, isTerminal: true, terminalWidth: 15 }),
   );
   expect(text).toContain("\x1b[1mDescription\x1b[22m \x1b[2m---\x1b[22m\nText");
+});
+
+const { thisSession, otherHolder, unknownOwnership } = views.glyphs.claimHolder;
+const sessionClaim: NonNullable<PresentedTaskDetail["claim"]> = {
+  state: "live", actor_kind: "agent", actor_name: "worker", actor_session_id: "session-a", actor_thread_id: null,
+  claimed_at: 1, renewed_at: 1, worked_at: 1, lease_ms: 60_000, expires_at: 60_001,
+};
+const threadClaim = { ...sessionClaim, actor_session_id: null, actor_thread_id: "thread-a" };
+const humanClaim = { ...sessionClaim, actor_kind: "human", actor_name: "Ada", actor_session_id: null };
+const worker = { name: "worker", email: null, kind: "agent" as const };
+const ada = { name: "Ada", email: null, kind: "human" as const };
+
+/** The claim cell of a task row, or of the task detail's row */
+function claimCell(claim: PresentedTaskDetail["claim"], options: Parameters<typeof formatTaskList>[1] = {}, detail = false) {
+  const task = { ...plainTask, claim };
+  const text = withEnvironment({ FORCE_COLOR: "0" }, () =>
+    detail
+      ? formatTaskDetail(task, { labelColorsByName: NO_LABEL_COLORS, ...options })
+      : formatTaskList([task], { labelColorsByName: NO_LABEL_COLORS, ...options }),
+  );
+  return text.split("\n")[0]!.split(" | ").find((cell) => cell.includes("laim")) ?? null;
+}
+
+test("ZINN-648: a terminal row marks a live claim by whether the caller holds it, comparing session, then thread, then a person's name", () => {
+  const cases = [
+    [sessionClaim, { ...worker, sessionId: "session-a" }, thisSession.glyph],
+    // The same name in another session is a different holder.
+    [sessionClaim, { ...worker, sessionId: "session-b" }, otherHolder.glyph],
+    [sessionClaim, { ...worker, threadId: "thread-a" }, unknownOwnership.glyph],
+    [threadClaim, { ...worker, threadId: "thread-a" }, thisSession.glyph],
+    [threadClaim, { ...worker, threadId: "thread-b" }, otherHolder.glyph],
+    [humanClaim, ada, thisSession.glyph],
+    [humanClaim, { ...ada, name: "Bob" }, otherHolder.glyph],
+  ] as const;
+
+  for (const [claim, caller, glyph] of cases) {
+    for (const detail of [false, true]) {
+      const cell = claimCell(claim, { isTerminal: true, claimCaller: () => caller }, detail);
+      // The mark goes before the unchanged claim words, holder and lease included.
+      expect(cell).toBe(`${glyph} ${claimCell(claim, {}, detail)}`);
+      expect(cell).toContain(claim.actor_name!);
+    }
+  }
+});
+
+test("ZINN-648: piped rows, expired claims and unclaimed tasks carry no claim mark", () => {
+  const caller = () => ({ ...worker, sessionId: "session-a" });
+  const marks = [thisSession.glyph, otherHolder.glyph, unknownOwnership.glyph];
+  const piped = claimCell(sessionClaim, { isTerminal: false, claimCaller: caller });
+  expect(piped).toBe(claimCell(sessionClaim));
+  expect(marks.some((glyph) => piped!.startsWith(glyph))).toBe(false);
+
+  const expired = { ...sessionClaim, state: "expired" as const };
+  const neverCalled = () => { throw new Error("An expired claim needs no caller"); };
+  expect(claimCell(expired, { isTerminal: true, claimCaller: neverCalled })).toBeNull();
+  const expiredDetail = claimCell(expired, { isTerminal: true, claimCaller: neverCalled }, true);
+  expect(expiredDetail).toBe(claimCell(expired, {}, true));
+  expect(marks.some((glyph) => expiredDetail!.startsWith(glyph))).toBe(false);
+  expect(claimCell(null, { isTerminal: true, claimCaller: neverCalled })).toBeNull();
 });

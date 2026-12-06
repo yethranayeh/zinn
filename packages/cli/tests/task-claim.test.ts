@@ -7,6 +7,7 @@ import { errorDocumentSchema } from "../src/errors";
 import { resultSchemas } from "../src/result-schemas";
 import { TASK_CLAIM_VERSION } from "../../core/src/migrations/task-claim";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { views } from "../src/views";
 import { CLI_PATH, DIM_SEPARATOR, runProcessAsync, runZinn, runZinnInTerminal, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 const MINUTE_MS = 60_000;
@@ -588,3 +589,80 @@ test("ZINN-585: task help lists the claim commands and each prints its usage", a
     expect((await runZinn(["task", "claim", "--help"], dir)).stdout).toContain("--lease <duration>");
   });
 });
+
+test("ZINN-648: terminal task rows mark a live claim by whether the caller holds it, and piped or --plain rows keep the words", async () => {
+  await withClaimStore(async (dir) => {
+    const { thisSession, otherHolder, unknownOwnership } = views.glyphs.claimHolder;
+    const marks = [thisSession.glyph, otherHolder.glyph, unknownOwnership.glyph];
+    const threadCaller = { AI_AGENT: "worker", ZINN_THREAD_ID: "thread-a" };
+    const ada = humanEnv(dir, "Ada");
+    const bob = humanEnv(dir, "Bob");
+    const inTerminal = async (args: Array<string>, env: Record<string, string>) => {
+      const result = await runZinnInTerminal(args, dir, { FORCE_COLOR: "0", ...env }, 200);
+      expect(result.code, result.output).toBe(0);
+      return result.output.replaceAll("\r\n", "\n");
+    };
+    const piped = async (args: Array<string>, env: Record<string, string>) => {
+      const result = await runZinn(args, dir, env);
+      expect(result.code, result.stderr).toBe(0);
+      return result.stdout;
+    };
+    /** The cells of the row that starts with the task key */
+    const rowCells = (text: string, taskKey: string) =>
+      text.split("\n").find((line) => line.startsWith(`${taskKey} `))!.split(" | ");
+    const claimCell = (text: string, taskKey: string, holder: string) =>
+      rowCells(text, taskKey).find((cell) => cell.includes(holder)) ?? null;
+
+    expect((await runZinn(["label", "create", "ui"], dir)).code).toBe(0);
+    expect((await runZinn(["task", "edit", "APP-1", "--priority", "high", "--due", "2026-12-31T10:00:00Z"], dir)).code).toBe(0);
+    expect((await runZinn(["task", "label", "add", "APP-1", "ui"], dir)).code).toBe(0);
+
+    const claimed = await inTerminal(["task", "claim", "APP-1", "--lease", "30m"], SESSION_A);
+    expect(claimCell(claimed, "APP-1", "worker")).toStartWith(`${thisSession.glyph} `);
+    const heartbeat = await inTerminal(["task", "heartbeat", "APP-1"], SESSION_A);
+    expect(claimCell(heartbeat, "APP-1", "worker")).toStartWith(`${thisSession.glyph} `);
+    await piped(["task", "claim", "APP-2", "--lease", "30m"], ada);
+
+    const pipedList = await piped(["task", "list", "APP", "--all"], SESSION_A);
+    // The row follows the published taskRow order, with a status cell under --all.
+    const rowValues: Record<string, RegExp> = {
+      key: /^APP-1$/, status: /^Active$/, column: /^Backlog$/, priority: /^H$/, title: /^Refine the numbers$/,
+      due: /^Due /, claim: /worker/, labels: /^ui$/,
+    };
+    const appRow = rowCells(pipedList, "APP-1");
+    expect(appRow).toHaveLength(views.taskRow.items.length);
+    views.taskRow.items.forEach(({ role }, index) => expect(appRow[index]).toMatch(rowValues[role]!));
+    const pipedClaim = claimCell(pipedList, "APP-1", "worker")!;
+    expect(marks.some((glyph) => pipedClaim.startsWith(glyph))).toBe(false);
+
+    const callers: Array<[Record<string, string>, string, string, string]> = [
+      [SESSION_A, "APP-1", "worker", thisSession.glyph],
+      [SESSION_B, "APP-1", "worker", otherHolder.glyph],
+      [threadCaller, "APP-1", "worker", unknownOwnership.glyph],
+      [ada, "APP-2", "Ada", thisSession.glyph],
+      [bob, "APP-2", "Ada", otherHolder.glyph],
+      [SESSION_A, "APP-2", "Ada", otherHolder.glyph],
+    ];
+    for (const [env, taskKey, holder, glyph] of callers) {
+      const listed = await inTerminal(["task", "list", "APP", "--all"], env);
+      expect(claimCell(listed, taskKey, holder)).toBe(`${glyph} ${claimCell(pipedList, taskKey, holder)}`);
+      const viewed = await inTerminal(["task", "view", taskKey], env);
+      const pipedView = await piped(["task", "view", taskKey], env);
+      expect(claimCell(viewed, taskKey, holder)).toBe(`${glyph} ${claimCell(pipedView, taskKey, holder)}`);
+      const plainView = await inTerminal(["task", "view", taskKey, "--plain"], env);
+      expect(claimCell(plainView, taskKey, holder)).toBe(claimCell(pipedView, taskKey, holder));
+    }
+
+    backdateClaim(dir, HOUR_MS);
+    const expiredView = await inTerminal(["task", "view", "APP-1"], SESSION_A);
+    const expiredClaim = claimCell(expiredView, "APP-1", "worker")!;
+    expect(expiredClaim).toBe(claimCell(await piped(["task", "view", "APP-1"], SESSION_A), "APP-1", "worker")!);
+    expect(marks.some((glyph) => expiredClaim.startsWith(glyph))).toBe(false);
+    expect(claimCell(await inTerminal(["task", "list", "APP"], SESSION_A), "APP-1", "worker")).toBeNull();
+
+    expect((await runZinn(["task", "archive", "APP-2"], dir, ada)).code).toBe(0);
+    const archived = rowCells(await inTerminal(["task", "list", "APP", "--all"], ada), "APP-2");
+    expect(archived[1]).toBe("Archived");
+    expect(archived.some((cell) => cell.includes("Ada"))).toBe(false);
+  });
+}, 30000);

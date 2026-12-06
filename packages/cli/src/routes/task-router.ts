@@ -553,7 +553,7 @@ export const taskRouter = {
         { ...fields, project_id: projectMatch.id, description: description ?? null },
         currentActor(),
       );
-      output(presentTask(createdTask), (entry) => formatTaskList([entry]));
+      output(presentTask(createdTask), (entry) => formatTaskList([entry], claimMarkProps()));
     },
     help: `${generateCommandUsage("task create", taskInputs.create)}
 
@@ -642,7 +642,11 @@ Examples:
       });
 
       output(presentedTasks, (entries) =>
-        formatTaskList(entries, { showsStatus: values.all, labelColorsByName }),
+        formatTaskList(entries, {
+          showsStatus: values.all,
+          labelColorsByName,
+          ...claimMarkProps(),
+        }),
       );
 
       if (nextCursor !== undefined) {
@@ -744,7 +748,11 @@ Example: zinn task list MDR --label cli`,
       });
 
       output(presentedTasks, (entries) =>
-        formatTaskList(entries, { showsStatus: values.all, labelColorsByName }),
+        formatTaskList(entries, {
+          showsStatus: values.all,
+          labelColorsByName,
+          ...claimMarkProps(),
+        }),
       );
 
       if (hiddenArchivedCount > 0) {
@@ -800,7 +808,9 @@ Example: zinn task search 'refinement quota' MDR --limit 5`,
       });
 
       output(presentedTask, (entry) =>
-        entry === null ? "No task is ready." : formatTaskList([entry], { labelColorsByName }),
+        entry === null
+          ? "No task is ready."
+          : formatTaskList([entry], { labelColorsByName, ...claimMarkProps() }),
       );
     },
     help: `${generateCommandUsage("task next", taskInputs.next)}
@@ -873,7 +883,7 @@ Examples:
         formatTaskDetail(t, {
           history,
           labelColorsByName,
-          ...readTerminalProps(),
+          ...claimMarkProps(),
         }),
       );
     },
@@ -985,7 +995,7 @@ Example: zinn task blame MDR-1`,
       outputChanges(
         [editedTask],
         (change) => presentTask(change.task, board),
-        formatTaskList,
+        (entries) => formatTaskList(entries, claimMarkProps()),
         (entry) => `${entry.key} was unchanged`,
       );
     },
@@ -1034,7 +1044,7 @@ Examples:
       outputChanges(
         moves,
         (change) => presentTask(change.task, board),
-        formatTaskList,
+        (entries) => formatTaskList(entries, claimMarkProps()),
         (movedTask) => `${movedTask.key} was already in the ${movedTask.column} column`,
       );
     },
@@ -1082,7 +1092,7 @@ Examples:
       outputChanges(
         orders,
         (change) => presentTask(change.task, board),
-        formatTaskList,
+        (entries) => formatTaskList(entries, claimMarkProps()),
         (entry) => `${entry.key} was already in that position`,
       );
     },
@@ -1111,7 +1121,7 @@ Example: zinn task order MDR-2 before MDR-1`,
       outputChanges(
         archives,
         (change) => presentTask(change.task, board),
-        (entries) => formatTaskList(entries, { showsStatus: true }),
+        (entries) => formatTaskList(entries, { showsStatus: true, ...claimMarkProps() }),
         (archivedTask) => `${archivedTask.key} was already archived`,
       );
     },
@@ -1139,7 +1149,7 @@ Example: zinn task archive MDR-1 MDR-2`,
       outputChanges(
         unarchives,
         (change) => presentTask(change.task, board),
-        (entries) => formatTaskList(entries, { showsStatus: true }),
+        (entries) => formatTaskList(entries, { showsStatus: true, ...claimMarkProps() }),
         (unarchivedTask) => `${unarchivedTask.key} was already active`,
       );
     },
@@ -1277,6 +1287,7 @@ Example: zinn task release MDR-1`,
       output(presented.length === 1 ? presented[0]! : presented, (entries) =>
         formatTaskList(Array.isArray(entries) ? entries : [entries], {
           prefix: canDelete ? "Deleted " : "Deletion cancelled for ",
+          ...claimMarkProps(),
         }),
       );
     },
@@ -1305,7 +1316,7 @@ Example: zinn task delete MDR-1 MDR-2`,
         outputChanges(
           [task.label.add(props, currentActor())],
           (change) => presentTask(change.task, board),
-          formatTaskList,
+          (entries) => formatTaskList(entries, claimMarkProps()),
           (entry) => `${entry.key} already had those labels`,
         );
       },
@@ -1327,7 +1338,7 @@ With --json, changed is false when all the labels were already attached.`,
         outputChanges(
           [task.label.remove(props, currentActor())],
           (change) => presentTask(change.task, board),
-          formatTaskList,
+          (entries) => formatTaskList(entries, claimMarkProps()),
           (entry) => `${entry.key} had none of those labels`,
         );
       },
@@ -1352,6 +1363,11 @@ function parseClaimedTaskKey(args: Array<string>) {
   return positionals[0]!;
 }
 
+/** Task row terminal props, with the caller checked when marking live claims */
+function claimMarkProps() {
+  return { ...readTerminalProps(), claimCaller: currentActor };
+}
+
 /** Prints a claim command's task with its claim and when the lease ends */
 function outputClaimChange(
   change: TaskChange & { resumedExpiredClaim?: boolean },
@@ -1365,6 +1381,7 @@ function outputClaimChange(
       formatTaskList(entries, {
         showsClaimDetail: true,
         resumedExpiredClaim: change.resumedExpiredClaim,
+        ...claimMarkProps(),
       }),
     describeUnchanged,
   );

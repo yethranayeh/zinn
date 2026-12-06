@@ -6,7 +6,7 @@ export const claimSessionItem = {
 } as const;
 
 export const views = {
-  version: "1.1",
+  version: "1.2",
   taskDetail: {
     sections: [
       {
@@ -36,6 +36,18 @@ export const views = {
           { role: "updatedAt", rank: 3, label: "Task updated at" },
         ],
       },
+    ],
+  },
+  taskRow: {
+    items: [
+      { role: "key", rank: 0 },
+      { role: "status", rank: 0 },
+      { role: "column", rank: 1 },
+      { role: "priority", rank: 1 },
+      { role: "title", rank: 0 },
+      { role: "due", rank: 2 },
+      { role: "claim", rank: 1 },
+      { role: "labels", rank: 2 },
     ],
   },
   words: {

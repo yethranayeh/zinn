@@ -27,6 +27,7 @@ const claimHolderGlyphSchema = z.strictObject({ glyph: z.string(), words: z.stri
 const viewsSchema = z.strictObject({
   version: z.literal(views.version),
   taskDetail: z.strictObject({ sections: z.array(viewSectionSchema).min(1) }),
+  taskRow: z.strictObject({ items: z.array(viewItemSchema).min(1) }),
   words: z.strictObject({
     relations: z.strictObject({
       dependency: relationWordsSchema,

@@ -32,7 +32,7 @@ test("the emitted contract covers every route and finite result, including itsel
     directory: join(root, "discovery"), env, expected: manifest,
   });
   expect(actual.views).toEqual({
-    version: "1.1",
+    version: "1.2",
     taskDetail: {
       sections: [
         {
@@ -62,6 +62,18 @@ test("the emitted contract covers every route and finite result, including itsel
         },
       ],
     },
+    taskRow: {
+      items: [
+        { role: "key", rank: 0 },
+        { role: "status", rank: 0 },
+        { role: "column", rank: 1 },
+        { role: "priority", rank: 1 },
+        { role: "title", rank: 0 },
+        { role: "due", rank: 2 },
+        { role: "claim", rank: 1 },
+        { role: "labels", rank: 2 },
+      ],
+    },
     words: {
       relations: {
         dependency: { outgoing: "Depends on", incoming: "Depended on by" },
@@ -84,6 +96,10 @@ test("the emitted contract covers every route and finite result, including itsel
       },
     },
   });
+  // ZINN-648: task rows reuse the task detail's roles, and the detail block reads as views 1.1 published it.
+  const detailRoles = new Set(actual.views.taskDetail.sections[0].items.map(({ role }) => role));
+  expect(actual.views.taskRow.items.filter(({ role }) => !detailRoles.has(role))).toEqual([]);
+  expect(actual.views.taskDetail).toEqual(manifest.views.taskDetail);
   const commands = new Map(actual.commands.map((command) => [command.path.join(" "), command]));
   expect(commands.size).toBe(actual.commands.length);
   expect(commands.size).toBe(parseRoutes(routes).length);
@@ -162,6 +178,10 @@ test("the emitted contract covers every route and finite result, including itsel
   expect(validate({
     ...actual, views: { ...views, taskDetail: { sections: [{ ...views.taskDetail.sections[0], rank: -1 }] } },
   })).toBe(false);
+  expect(validate({ ...actual, views: { ...views, taskRow: { items: [{ role: "key", rank: -1 }] } } })).toBe(false);
+  expect(validate({ ...actual, views: { ...views, taskRow: { items: [] } } })).toBe(false);
+  const { taskRow, ...viewsWithoutRows } = views;
+  expect(validate({ ...actual, views: viewsWithoutRows })).toBe(false);
 }, 15000);
 
 test("discovery is deterministic across settings, stores, cwd, locale and debug environments", async () => {

@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { openDatabase } from "#sqlite";
 
-import { activityActionSchema, column, comment, label, project, relation, task } from "../index";
+import { activityActionSchema, column, comment, label, matchClaimHolder, project, relation, task } from "../index";
 import { getDb, writeTransaction } from "./db";
 import * as dbClaim from "./db/claim";
 import { CLAIM_WORK_LIMIT_MS, MIN_CLAIM_LEASE_MS } from "./schemas/task";
@@ -303,6 +303,32 @@ test("ZINN-585: a person holds a claim by name, and an agent without a session o
     expect(failure.kind).toBe("input");
     expect(failure.message).toContain("ZINN_SESSION_ID");
   });
+});
+
+test("ZINN-648: a claim's holder compares by session, else thread, else kind and name, and an ID the caller lacks is unknown", () => {
+  const holder = (actor: Actor) => ({
+    actor_kind: actor.kind,
+    actor_name: actor.name,
+    actor_session_id: actor.sessionId ?? null,
+    actor_thread_id: actor.threadId ?? null,
+  });
+  const threadOnly: Actor = { name: "Agent", email: null, kind: "agent", threadId: "thread-1" };
+
+  expect(matchClaimHolder(holder(agentA), agentA)).toBe("holder");
+  expect(matchClaimHolder(holder(agentA), { ...agentA, name: "Renamed", threadId: "thread-9" })).toBe("holder");
+  // The same name in another session is a different holder.
+  expect(matchClaimHolder(holder(agentA), agentB)).toBe("other");
+  expect(matchClaimHolder(holder(agentA), { ...threadOnly, sessionId: undefined })).toBe("unknown");
+  expect(matchClaimHolder(holder(agentA), alice)).toBe("unknown");
+
+  expect(matchClaimHolder(holder(threadOnly), { ...threadOnly, sessionId: "any-session" })).toBe("holder");
+  expect(matchClaimHolder(holder(threadOnly), { ...threadOnly, threadId: "thread-2" })).toBe("other");
+  expect(matchClaimHolder(holder(threadOnly), agentA)).toBe("unknown");
+
+  expect(matchClaimHolder(holder(alice), alice)).toBe("holder");
+  expect(matchClaimHolder(holder(alice), { ...alice, sessionId: "session-x" })).toBe("holder");
+  expect(matchClaimHolder(holder(alice), bob)).toBe("other");
+  expect(matchClaimHolder(holder(alice), { ...agentA, name: "Alice" })).toBe("other");
 });
 
 test("ZINN-585: a lease is an integer from one minute through the work limit", () => {

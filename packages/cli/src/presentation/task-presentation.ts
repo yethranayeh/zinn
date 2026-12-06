@@ -1,11 +1,11 @@
-import type { TaskSearchMatch, TaskWithKey } from "@zinn-dev/core";
+import type { Actor, ClaimHolderMatch, TaskSearchMatch, TaskWithKey } from "@zinn-dev/core";
 import type { RowCell } from "./row-layout.js";
 import type { PresentedTask, PresentedTaskDetail } from "../result-schemas.js";
 import type { ColumnBoard } from "./column-presentation.js";
 import type { PresentedActivity } from "./activity-presentation.js";
 import type { TerminalProps } from "./color.js";
 
-import { label, task } from "@zinn-dev/core";
+import { label, matchClaimHolder, task } from "@zinn-dev/core";
 
 import { claimSessionItem, views } from "../views.js";
 import { columnNameCell, columnPlacement, createColumnBoard } from "./column-presentation.js";
@@ -22,6 +22,12 @@ import { formatSection } from "./section.js";
 const EMPTY_CELL_MARKER = "-";
 const LABEL_NAME_SEPARATOR = ", ";
 const priorityWords = views.words.priorities;
+const claimHolderGlyphs = views.glyphs.claimHolder;
+const CLAIM_MARKS = {
+  holder: claimHolderGlyphs.thisSession.glyph,
+  other: claimHolderGlyphs.otherHolder.glyph,
+  unknown: claimHolderGlyphs.unknownOwnership.glyph,
+} satisfies Record<ClaimHolderMatch, string>;
 
 export function taskPriorityCell(
   priority: PresentedTask["priority"],
@@ -172,7 +178,9 @@ export function formatTaskList(
     /** Displays the claim holder's recorded session or thread following the claim */
     showsClaimSession?: boolean;
     resumedExpiredClaim?: boolean;
-  } = {},
+    /** In a terminal, marks a live claim by whether this caller holds it. Called only then. */
+    claimCaller?: () => Actor;
+  } & TerminalProps = {},
 ) {
   const labelColorsByName = options.labelColorsByName ?? getLabelColorsByName();
 
@@ -192,8 +200,14 @@ export function formatTaskList(
       const showsClaimDetail = options.showsClaimDetail ?? false;
       const claim = presentedTask.claim;
       const showsClaim = claim != null && (claim.state === "live" || showsClaimDetail);
+      const claimCaller = options.isTerminal === true ? options.claimCaller : undefined;
+      const liveClaim = claim?.state === "live" ? claim : null;
+      const claimMark =
+        liveClaim !== null && claimCaller !== undefined
+          ? `${CLAIM_MARKS[matchClaimHolder(liveClaim, claimCaller())]} `
+          : "";
       const claimText = showsClaim
-        ? `${formatCellSeparator()}${formatClaim(claim, showsClaimDetail, options.resumedExpiredClaim)}`
+        ? `${formatCellSeparator()}${claimMark}${formatClaim(claim, showsClaimDetail, options.resumedExpiredClaim)}`
         : "";
       const claimSessionId = claim?.actor_session_id ?? claim?.actor_thread_id ?? null;
       const claimSessionText =
@@ -238,6 +252,7 @@ export function formatTaskDetail(
   options: {
     history?: Array<PresentedActivity>;
     labelColorsByName?: ReadonlyMap<string, string>;
+    claimCaller?: () => Actor;
   } & TerminalProps = {},
 ) {
   const sections = views.taskDetail.sections.flatMap((section) => {
@@ -252,6 +267,8 @@ export function formatTaskDetail(
             showsClaimDetail: true,
             showsClaimSession: true,
             labelColorsByName: options.labelColorsByName,
+            isTerminal: options.isTerminal,
+            claimCaller: options.claimCaller,
           }),
         ];
       case "description":

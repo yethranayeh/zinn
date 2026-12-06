@@ -133,16 +133,44 @@ export function getClaimExpiry(claim: TaskClaimRecord) {
   return Math.min(claim.renewed_at + claim.lease_ms, claim.worked_at + CLAIM_WORK_LIMIT_MS);
 }
 
-export function isClaimHolder(claim: TaskClaimRecord, actor: Actor) {
+/** Whether an actor is a claim's holder, a different holder, or cannot be compared with it */
+export type ClaimHolderMatch = "holder" | "other" | "unknown";
+
+type ClaimHolder = Pick<TaskClaimRecord, "actor_name" | "actor_session_id" | "actor_thread_id"> & {
+  actor_kind: string;
+};
+
+/**
+ * Compares the claim's stored session, else its stored thread, with the actor's.
+ * A claim without either is matched by actor kind and name.
+ * A stored ID the actor does not carry leaves the comparison unknown.
+ */
+export function matchClaimHolder(
+  claim: ClaimHolder,
+  actor: Pick<Actor, "kind" | "name" | "sessionId" | "threadId">,
+): ClaimHolderMatch {
   if (claim.actor_session_id != null) {
-    return actor.sessionId === claim.actor_session_id;
+    return compareHolderIds(claim.actor_session_id, actor.sessionId);
   }
 
   if (claim.actor_thread_id != null) {
-    return actor.threadId === claim.actor_thread_id;
+    return compareHolderIds(claim.actor_thread_id, actor.threadId);
   }
 
-  return actor.kind === claim.actor_kind && actor.name === claim.actor_name;
+  const isSameActor = actor.kind === claim.actor_kind && actor.name === claim.actor_name;
+  return isSameActor ? "holder" : "other";
+}
+
+function compareHolderIds(storedId: string, actorId: string | null | undefined): ClaimHolderMatch {
+  if (actorId == null) {
+    return "unknown";
+  }
+
+  return actorId === storedId ? "holder" : "other";
+}
+
+export function isClaimHolder(claim: TaskClaimRecord, actor: Actor) {
+  return matchClaimHolder(claim, actor) === "holder";
 }
 
 export function describeClaim(claim: TaskClaimRecord) {

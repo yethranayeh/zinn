@@ -84,6 +84,7 @@ export type { DoctorCheck, DoctorStatus } from "./src/operations/doctor.js";
 export type { FailureKind, FailureFacts, ValidationIssue } from "./src/errors.js";
 export type { SqliteCode, SqlitePrimaryCode } from "./src/sqlite/database.js";
 export type { BackupStorage, ConfiguredStorage, Storage } from "./src/storage.js";
+export type { ClaimHolderMatch } from "./src/operations/shared.js";
 
 export {
   labelCreateSchema,
@@ -170,7 +171,7 @@ export { label } from "./src/operations/label.js";
 export { backup } from "./src/operations/backup.js";
 export { migrate } from "./src/operations/migrate.js";
 export { reindex } from "./src/operations/reindex.js";
-export { TextEditMatchError } from "./src/operations/shared.js";
+export { TextEditMatchError, matchClaimHolder } from "./src/operations/shared.js";
 export { MigrationRefusedError } from "./src/migrations/migrate.js";
 export { RestoreRefusedError } from "./src/migrations/restore.js";
 export { assertWritable, configureDatabase, readSnapshot } from "./src/db.js";
