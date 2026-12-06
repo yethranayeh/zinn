@@ -89,6 +89,16 @@ Repeat `--label <name>` to require every specified label. Matching ignores case.
 
 Use `--column <name>` to filter by an exact column name, ignoring case, within one project or across projects. Column, label, and archive filters apply together. No matches is a successful empty result (`[]` with `--json`).
 
+### Live claim marks
+
+In a terminal, Zinn prefixes live claim text with a mark in task rows, including `zinn task view` and claim confirmations.
+
+- `◆` means Zinn recognizes the caller as the claim holder.
+- `◇` means a different holder has the claim.
+- `?` means Zinn cannot tell whether the caller holds the claim.
+
+Piped output and `--plain` show the claim text without a mark. An expired claim never has a mark.
+
 ## Search tasks
 
 Search task titles, descriptions, and comments, optionally in one project:

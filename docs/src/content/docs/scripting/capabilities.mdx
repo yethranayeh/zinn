@@ -42,11 +42,11 @@ A descriptor's `schemaRef`, such as `#/schemas/definitions/TaskList`, resolves a
 
 ## Task detail views
 
-`views` describes the content of a task's detail, so a host such as an agent app's task panel can show a task the way the CLI does without hard-coding it. It is constant data and holds no task values. `views.version` is its own two-part version string, currently `"1.1"`, and does not follow `manifestVersion`.
+`views` describes the content of task details and compact task rows. A host such as an agent app can use it to display tasks without hard-coding their presentation. It is constant data and holds no task values. `views.version` is its own two-part version string, currently `"1.2"`, and does not follow `manifestVersion`.
 
 ```json title="views in zinn capabilities --json"
 {
-  "version": "1.1",
+  "version": "1.2",
   "taskDetail": {
     "sections": [
       {
@@ -76,6 +76,18 @@ A descriptor's `schemaRef`, such as `#/schemas/definitions/TaskList`, resolves a
           { "role": "updatedAt", "rank": 3, "label": "Task updated at" }
         ]
       }
+    ]
+  },
+  "taskRow": {
+    "items": [
+      { "role": "key", "rank": 0 },
+      { "role": "status", "rank": 0 },
+      { "role": "column", "rank": 1 },
+      { "role": "priority", "rank": 1 },
+      { "role": "title", "rank": 0 },
+      { "role": "due", "rank": 2 },
+      { "role": "claim", "rank": 1 },
+      { "role": "labels", "rank": 2 }
     ]
   },
   "words": {
@@ -123,11 +135,21 @@ The `due` role reads `due_at` of the task JSON. The `createdAt` and `updatedAt` 
 
 `views.glyphs.claimHolder` marks a live claim. Each entry has a `glyph` and `words`. `thisSession` is for a claim held by the host's own session, and `otherHolder` is for a known different holder, including a person. `unknownOwnership` is for a live claim when the host cannot tell whether it is its own. The claim exists either way. Append the holder's name when it is known, as in `Claimed by Ada`. An expired claim keeps its expiry wording, and an unclaimed task has no mark.
 
+See [Live claim marks](/docs/cli/tasks#live-claim-marks) for how the CLI uses these glyphs.
+
 ### Compatibility and refetching
 
 A host supports a major version of `views.version`. A missing `views`, which means an older CLI, or an unknown major means the CLI is incompatible, and the host says which side to update. Within a supported major, it ignores unknown fields, sections and item roles.
 
+Hosts that read task detail from views 1.0 or 1.1 can continue to read it from 1.2.
+
 Retrieve the manifest once per CLI version. When the CLI version ends in `-dev`, retrieve it at every start, because a development build can change the description without changing its version.
+
+## Task row views
+
+`views.taskRow.items` lists roles in CLI order: `key`, `status`, `column`, `priority`, `title`, `due`, `claim`, and `labels`. Hosts choose their layout and drop higher ranks first as space runs out. At rank 0, keep the full key, a readable title, and the word `Archived` whenever an archived task appears.
+
+Use the published priority word or initial, and show `-` when the priority cell is present and empty. Compact rows can show whole label names that fit and use `+N` for the number of labels left out. The `claim` role describes a live claim. The `claimSession` role belongs to task detail only.
 
 ## Version compatibility
 
