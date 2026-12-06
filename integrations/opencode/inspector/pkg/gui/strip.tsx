@@ -72,6 +72,10 @@ const STRIP_CSS = `
 [data-zinn-word]:hover { opacity: 0.7; }
 [data-zinn-word]:active { opacity: 1; }
 [data-zinn-word]:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+[data-zinn-stamp] { transition: none; opacity: 0.5; }
+[data-zinn-stamp]:hover { opacity: 0.7; }
+[data-zinn-stamp]:active { opacity: 1; }
+[data-zinn-stamp]:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
 `;
 
 const countInk = (category: string) => {
@@ -89,8 +93,19 @@ export function BoardStrip(props: {
   error: () => string;
   ready: () => boolean;
   onOpenDocs: () => void;
+  onRefresh: () => void;
 }) {
   const columns = () => props.summary()?.columns ?? [];
+
+  const stampTitle = () => {
+    if (props.error()) {
+      return props.error();
+    }
+    if (props.summary()) {
+      return `Read at ${clock(props.summary()!.readAt)}, click to refresh`;
+    }
+    return "Click to refresh";
+  };
 
   const gridTemplate = () =>
     [
@@ -209,28 +224,35 @@ export function BoardStrip(props: {
           "align-items": "center",
           "justify-content": "flex-end",
           padding: "0 9px",
-          "font-family": MONO,
-          "font-size": "10px",
-          opacity: 0.5,
-          "font-variant-numeric": "tabular-nums",
           "white-space": "nowrap",
           overflow: "hidden",
         }}
       >
-        <span
+        <button
+          type="button"
+          data-zinn-stamp=""
+          title={stampTitle()}
+          aria-label="Refresh the board summary"
+          onClick={props.onRefresh}
           style={{
+            display: "block",
             overflow: "hidden",
             "text-overflow": "ellipsis",
             "white-space": "nowrap",
             "max-width": "100%",
+            border: 0,
+            margin: 0,
+            padding: 0,
+            background: "transparent",
+            color: "inherit",
+            cursor: "pointer",
+            "font-family": MONO,
+            "font-size": "10px",
+            "font-variant-numeric": "tabular-nums",
           }}
-          title={
-            props.error() ||
-            (props.summary() ? `Read at ${clock(props.summary()!.readAt)}` : undefined)
-          }
         >
           {props.summary() ? `synced ${clock(props.summary()!.readAt)}` : "no read"}
-        </span>
+        </button>
       </div>
     </div>
   );

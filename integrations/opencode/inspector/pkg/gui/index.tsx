@@ -26,12 +26,12 @@ export default Plugin.define({
     let syncTimer: ReturnType<typeof setInterval> | undefined;
     let generation = 0;
 
-    const readBoard = async () => {
+    const readBoard = async (force: boolean) => {
       const request = ++generation;
       const target = directory();
 
       try {
-        const snapshot = await ctx.client.rpc(ZinnSnapshot).snapshot({ directory: target });
+        const snapshot = await ctx.client.rpc(ZinnSnapshot).snapshot({ directory: target, force });
         if (request !== generation) {
           return;
         }
@@ -119,6 +119,7 @@ export default Plugin.define({
           error={error}
           ready={() => ctx.sessions.current() !== undefined && directory() !== ""}
           onOpenDocs={() => ctx.system.openExternal("https://zinn.sh/docs")}
+          onRefresh={() => void board.force()}
         />
       ),
     };

@@ -1,5 +1,6 @@
 export type BoardRefresh = {
   refresh: () => Promise<void>;
+  force: () => Promise<void>;
   arm: () => void;
   stop: () => void;
 };
@@ -9,7 +10,7 @@ export type BoardRefreshInput = {
   directory: () => string;
   routed: () => boolean;
   seconds: () => number;
-  read: () => Promise<void>;
+  read: (force: boolean) => Promise<void>;
   setInterval?: typeof setInterval;
   clearInterval?: typeof clearInterval;
 };
@@ -25,7 +26,14 @@ export const createBoardRefresh = (input: BoardRefreshInput): BoardRefresh => {
     if (!active()) {
       return;
     }
-    await input.read();
+    await input.read(false);
+  };
+
+  const force = async () => {
+    if (!active()) {
+      return;
+    }
+    await input.read(true);
   };
 
   const stop = () => {
@@ -43,5 +51,5 @@ export const createBoardRefresh = (input: BoardRefreshInput): BoardRefresh => {
     timer = set(() => void refresh(), input.seconds() * 1_000);
   };
 
-  return { refresh, arm, stop };
+  return { refresh, force, arm, stop };
 };

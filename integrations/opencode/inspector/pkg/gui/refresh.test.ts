@@ -83,3 +83,145 @@ test("a hidden summary arms no timer and makes no read", async () => {
   expect(armed).toBe(0);
   board.stop();
 });
+
+test("a forced read calls read once with true while the interval is armed", async () => {
+  const flags: boolean[] = [];
+  let armed = 0;
+  const board = createBoardRefresh({
+    summary: () => true,
+    directory: () => "/work",
+    routed: () => true,
+    seconds: () => 60,
+    read: async (force) => {
+      flags.push(force);
+    },
+    setInterval: () => {
+      armed += 1;
+      return timer();
+    },
+    clearInterval: noop,
+  });
+
+  board.arm();
+  await board.force();
+
+  expect(flags).toEqual([true]);
+  expect(armed).toBe(1);
+  board.stop();
+});
+
+test("a plain refresh calls read with false", async () => {
+  const flags: boolean[] = [];
+  const board = createBoardRefresh({
+    summary: () => true,
+    directory: () => "/work",
+    routed: () => true,
+    seconds: () => 60,
+    read: async (force) => {
+      flags.push(force);
+    },
+    setInterval: () => timer(),
+    clearInterval: noop,
+  });
+
+  await board.refresh();
+
+  expect(flags).toEqual([false]);
+  board.stop();
+});
+
+test("a forced read makes no read and arms no timer when the summary is hidden", async () => {
+  const flags: boolean[] = [];
+  let armed = 0;
+  const board = createBoardRefresh({
+    summary: () => false,
+    directory: () => "/work",
+    routed: () => true,
+    seconds: () => 60,
+    read: async (force) => {
+      flags.push(force);
+    },
+    setInterval: () => {
+      armed += 1;
+      return timer();
+    },
+    clearInterval: noop,
+  });
+
+  board.arm();
+  await board.force();
+
+  expect(flags).toEqual([]);
+  expect(armed).toBe(0);
+  board.stop();
+});
+
+test("a forced read makes no read when the directory is empty", async () => {
+  const flags: boolean[] = [];
+  const board = createBoardRefresh({
+    summary: () => true,
+    directory: () => "",
+    routed: () => true,
+    seconds: () => 60,
+    read: async (force) => {
+      flags.push(force);
+    },
+    setInterval: () => timer(),
+    clearInterval: noop,
+  });
+
+  await board.force();
+
+  expect(flags).toEqual([]);
+  board.stop();
+});
+
+test("a forced read makes no read when no session is routed", async () => {
+  const flags: boolean[] = [];
+  const board = createBoardRefresh({
+    summary: () => true,
+    directory: () => "/work",
+    routed: () => false,
+    seconds: () => 60,
+    read: async (force) => {
+      flags.push(force);
+    },
+    setInterval: () => timer(),
+    clearInterval: noop,
+  });
+
+  await board.force();
+
+  expect(flags).toEqual([]);
+  board.stop();
+});
+
+test("a forced read does not arm or re-arm the interval", async () => {
+  const flags: boolean[] = [];
+  let armed = 0;
+  let cleared = 0;
+  const board = createBoardRefresh({
+    summary: () => true,
+    directory: () => "/work",
+    routed: () => true,
+    seconds: () => 60,
+    read: async (force) => {
+      flags.push(force);
+    },
+    setInterval: () => {
+      armed += 1;
+      return timer();
+    },
+    clearInterval: () => {
+      cleared += 1;
+    },
+  });
+
+  board.arm();
+  await board.force();
+
+  expect(flags).toEqual([true]);
+  expect(armed).toBe(1);
+  expect(cleared).toBe(0);
+  board.stop();
+});
