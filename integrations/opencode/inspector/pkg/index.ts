@@ -1,5 +1,6 @@
 import { Plugin } from "@opencode/plugin";
 
+import { createAttribution } from "./attribution.ts";
 import { ZinnSnapshot } from "./rpc.ts";
 import { createSnapshotReader } from "./snapshot.ts";
 
@@ -10,6 +11,39 @@ export default Plugin.define({
     const registration = await ctx.rpc.register(ZinnSnapshot, {
       snapshot: (input) => reader.snapshot(input.directory, input.force === true),
     });
-    return () => registration.dispose();
+
+    const attribution = createAttribution({
+      reader,
+      session: ctx.session,
+      directory: ctx.location.directory,
+      promptKeys: ctx.options["promptKeys"] === true,
+    });
+
+    const hooks = await Promise.all([
+      ctx.session.hook("prompt", (event) => {
+        if (typeof event.sessionID === "string" && typeof event.prompt?.text === "string") {
+          attribution.prompt(event.sessionID, event.prompt.text);
+        }
+      }),
+      ctx.session.hook("title", (event) => {
+        if (
+          typeof event.sessionID === "string" &&
+          typeof event.result === "string" &&
+          event.result !== ""
+        ) {
+          attribution.title(event.sessionID, event.result);
+        }
+      }),
+      ctx.tool.hook("execute.after", (event) => {
+        attribution.tool(event.sessionID, event.tool, event.input);
+      }),
+    ]);
+
+    return async () => {
+      for (const hook of hooks) {
+        await hook.dispose();
+      }
+      await registration.dispose();
+    };
   },
 });

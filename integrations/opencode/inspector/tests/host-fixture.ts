@@ -4,6 +4,7 @@ import { strict as assert } from "node:assert";
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { sidecarFileName } from "../pkg/sidecar.ts";
 import { hostVersion, packInspector, run } from "./package-fixture.ts";
 
 const START_TIMEOUT_MS = 30_000;
@@ -285,6 +286,46 @@ export async function verifyHost(fixture: ReturnType<typeof packInspector>, cons
     const listed = await waitForPlugin("zinn");
     assert.equal(listed.state.status, "active");
     assert.deepEqual(listed.features, { server: true, tui: true, rpc: true, gui: true });
+
+    // The sidecar writer runs in this server. A session no TUI opens proves the prompt hook
+    // writes the file and a second prompt proves it is updated.
+    const template = (await request("/api/session", { title: "Sidecar fixture", location: { directory: app } })).data;
+    const sidecarID = String(template.id);
+    const sidecarPath = join(fixture.env.ZINN_DIR!, "sessions", sidecarFileName(sidecarID));
+    const sidecar = () => {
+      try {
+        return JSON.parse(readFileSync(sidecarPath, "utf8"));
+      } catch {
+        return null;
+      }
+    };
+    const promptSidecar = async (text: string) => {
+      await request(`/api/session/${encodeURIComponent(sidecarID)}/prompt`, { text });
+    };
+    await promptSidecar("::PKG-1");
+    await until(
+      () => sidecar()?.current?.key === "PKG-1" && sidecar()?.current?.source === "explicit",
+      () => `The sidecar did not record PKG-1: ${JSON.stringify(sidecar())} ${serverOutput.slice(-1000)}`,
+    );
+    await promptSidecar("::PKG-2");
+    await until(
+      () => {
+        const current = sidecar();
+        const keys = Array.isArray(current?.touched)
+          ? current.touched.map((entry: { key?: string }) => entry.key)
+          : [];
+        return current?.current?.key === "PKG-2" && keys.includes("PKG-1") && keys.includes("PKG-2");
+      },
+      () => `The sidecar did not update to PKG-2: ${JSON.stringify(sidecar())} ${serverOutput.slice(-1000)}`,
+    );
+    const updatedSidecar = sidecar();
+    const retained = updatedSidecar.touched.find((entry: { key?: string }) => entry.key === "PKG-1");
+    assert.equal(retained?.source, "explicit", "The earlier key lost its explicit source");
+    const taskLists = () => readFileSync(calls, "utf8").split("\n").filter((line) => line.startsWith("task list")).length;
+    const taskListsBeforeIdle = taskLists();
+    await Bun.sleep(1_500);
+    assert.equal(taskLists(), taskListsBeforeIdle, "The sidecar writer read the board while idle");
+
     const guiResponse = await request(`/api/plugin/gui?id=zinn&directory=${encodeURIComponent(app)}`);
     const bundle = guiResponse.data ?? guiResponse;
     assert.ok(bundle.code.includes("zinn.snapshot"), "GUI bundle did not contain the board RPC");
