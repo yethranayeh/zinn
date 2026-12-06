@@ -6,8 +6,18 @@ export const RESUME_ACTION = 'zinn_resume_session'
 /** The action reads the task's activity first, a call the Rex actions limit to 20 seconds. */
 export const RESUME_TIMEOUT_MS = 30_000
 
-/** The command a press runs. The `session` argument names the session, so the action opens no picker. */
-export const resumeArgv = (task: string, session: string): string[] => ['rex', 'do', RESUME_ACTION, `task=${task}`, `session=${session}`]
+/**
+ * The command a press runs. The `session` argument names the session, so the action opens no picker. The action reads
+ * the Rex server's database unless `database` (this session's ZINN_DIR, null for the default) is passed as `dir`.
+ */
+export const resumeArgv = (task: string, session: string, database: string | null = null): string[] => [
+  'rex',
+  'do',
+  RESUME_ACTION,
+  `task=${task}`,
+  `session=${session}`,
+  ...(database === null ? [] : [`dir=${database}`]),
+]
 
 const REASON_MAX = 120
 

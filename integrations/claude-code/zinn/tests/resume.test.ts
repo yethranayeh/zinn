@@ -71,6 +71,11 @@ test('resume: the argv is rex do with the task and the session, by argv and not 
   expect(resumeArgv('ZCC-8', 'ses_other')).toEqual(['rex', 'do', 'zinn_resume_session', 'task=ZCC-8', 'session=ses_other'])
 })
 
+test('resume: the session database goes as dir, and no dir for the default database', () => {
+  expect(resumeArgv('ZCC-8', 'ses_other', null)).toEqual(['rex', 'do', 'zinn_resume_session', 'task=ZCC-8', 'session=ses_other'])
+  expect(resumeArgv('ZCC-8', 'ses_other', '/tmp/zinn db')).toEqual(['rex', 'do', 'zinn_resume_session', 'task=ZCC-8', 'session=ses_other', 'dir=/tmp/zinn db'])
+})
+
 test('resume notice: none when the session opened or was focused; a short one for a refusal, a failed run or an unreadable answer', () => {
   const ran = (stdout: string, exitCode = 0, stderr = '') => resumeNotice('ZCC-8', 'ses_other', { exitCode, stdout, stderr })
   expect(ran('{"resumed":true,"session":"ses_other","task":"ZCC-8","focused":false}')).toBeNull()

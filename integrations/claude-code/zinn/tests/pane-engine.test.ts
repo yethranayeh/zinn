@@ -510,6 +510,20 @@ for (const layout of ['sectioned', 'table'] as const) {
   })
 }
 
+for (const [label, dir, expected] of [['set', '/data/other zinn', [...RESUME_ARGV, 'dir=/data/other zinn']], ['empty', '', RESUME_ARGV], ['blank', '  ', RESUME_ARGV]] as const) {
+  test(`ZCC-35 ZINN_DIR ${label}: the press ${expected.length > RESUME_ARGV.length ? 'passes the database as dir' : 'leaves the argv unchanged'}`, opts({ layout: 'table' }), async ($, on) => {
+    const w = world(on, { task: heldBy(HOLDER), env: { ...IN_REX, ZINN_DIR: dir } })
+    await $.session.start(START)
+    await $.command.run(RUN('ZCC-8'))
+    const ui = await mount($)
+    await ui.drawn()
+    await ui.press({ key: `resume:${HOLDER}` })
+    expect(w.rex).toEqual([expected])
+    expect(w.toasts).toEqual([])
+    await ui.unmount()
+  })
+}
+
 test('ZCC-33 a refusal, a failed run and a run that cannot start each show a short notice', opts({ layout: 'table' }), async ($, on) => {
   const w = world(on, {
     task: heldBy(HOLDER),

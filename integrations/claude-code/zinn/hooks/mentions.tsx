@@ -67,6 +67,7 @@ import {
   statusText,
 } from "../lib/log";
 import { restartVerdict, versionCheckApplies } from "../lib/version";
+import { sessionDatabase, setSessionDatabase } from "./database";
 import { showKey } from "./pane";
 import { VERSION, zinnEnv } from "./client";
 import { viewsNow, viewsProblem } from "./views";
@@ -151,8 +152,7 @@ let startedAt = 0;
 let toolRan = false;
 let renewing = false;
 const renewStopped = new Set<string>();
-// The database this session reads (its ZINN_DIR, null for the default), and the id of the conversation /clear ended.
-let database: string | null = null;
+// The id of the conversation /clear ended.
 let clearedId: string | null = null;
 const t0 = typeof performance !== "undefined" ? performance.now() : 0;
 const now = (): number => (typeof performance !== "undefined" ? performance.now() : 0) - t0;
@@ -373,7 +373,7 @@ async function noticeHeldAtEnd($: Dollar, sessionId: string, settled: ReadonlySe
     for (const key of keys) {
       expiries[key] = map.keys.get(key)?.claim?.expiresAt ?? at;
     }
-    const record: LeftHeld = { sessionId, database, keys: expiries };
+    const record: LeftHeld = { sessionId, database: sessionDatabase(), keys: expiries };
     await $.store.set(`${LEFT_HELD_PREFIX}${sessionId}`, record);
   } catch {
     /* the session ends without the notice */
@@ -393,7 +393,7 @@ async function reportLeftHeld($: Dollar): Promise<void> {
     const [me, at, names] = await Promise.all([$.session.id().catch(() => null), $.clock.now(), $.store.keys()]);
     for (const name of names.filter((n) => n.startsWith(LEFT_HELD_PREFIX))) {
       const record = leftHeldOf(await $.store.get(name));
-      const isOtherDatabase = record !== null && record.database !== database;
+      const isOtherDatabase = record !== null && record.database !== sessionDatabase();
       if (isOtherDatabase && !isLeftHeldOver(record, at)) {
         continue;
       }
@@ -1211,7 +1211,7 @@ export async function startMentions(
 ): Promise<void> {
   cfg = parseConfig(options, await readEnv($));
   homeP = null;
-  database = clean(await $.env.get("ZINN_DIR").catch(() => undefined));
+  setSessionDatabase(clean(await $.env.get("ZINN_DIR").catch(() => undefined)));
   startedAt = await $.clock.now().catch(() => 0);
   const sessionId = await $.session.id().catch(() => "nosession");
   logPath = cfg.log

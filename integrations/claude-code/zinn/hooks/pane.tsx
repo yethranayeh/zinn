@@ -25,6 +25,7 @@ import { sp, type Span } from '../lib/pane/style'
 import type { Claim, ClaimCtx } from '../lib/claims'
 import { boardIsCut, boardRows, commentRows, descriptionRows, projectRows } from '../lib/pane/views'
 import { zinnEnv } from './client'
+import { sessionDatabase } from './database'
 import { unusableText, viewsFor, viewsNow } from './views'
 
 // The state contract (types/index.d.ts) and the shape lib/pane/model.ts builds must be the same type.
@@ -126,7 +127,7 @@ const load = ($: Dollar, e: { kind: Entry['kind']; key: string }): Promise<Loade
 async function resume($: Dollar, task: string, session: string): Promise<void> {
   let notice: string | null
   try {
-    notice = resumeNotice(task, session, await $.process.run(resumeArgv(task, session), { timeoutMs: RESUME_TIMEOUT_MS }))
+    notice = resumeNotice(task, session, await $.process.run(resumeArgv(task, session, sessionDatabase()), { timeoutMs: RESUME_TIMEOUT_MS }))
   } catch (err) {
     notice = `rex did not run: ${errText(err)}`
   }
