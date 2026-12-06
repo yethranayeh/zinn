@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Schema } from "effect";
 
 import packageJson from "../package.json" with { type: "json" };
-import { SnapshotSchema, activeTaskMap, taskMap } from "./rpc.ts";
+import { SnapshotSchema, SessionKeysSchema, activeTaskMap, taskMap } from "./rpc.ts";
 import type { TaskEntry } from "./rpc.ts";
 import { createSnapshotReader, parseBoard, parseTasks, runZinn, summarize } from "./snapshot.ts";
 
@@ -247,6 +247,38 @@ describe("activeTaskMap", () => {
       entry("APP-2", { status: "Archived" }),
     ]);
     expect([...activeTaskMap(map).keys()]).toEqual(["APP-1"]);
+  });
+});
+
+describe("SessionKeysSchema", () => {
+  test("decodes a sample", () => {
+    const sample = {
+      touched: [
+        {
+          key: "APP-1",
+          source: "tool",
+          pinned: false,
+          at: "2026-10-28T08:00:00.000Z",
+        },
+      ],
+    };
+
+    expect(Schema.decodeUnknownSync(SessionKeysSchema)(sample)).toEqual(sample);
+  });
+
+  test("rejects a malformed entry", () => {
+    const sample = {
+      touched: [
+        {
+          key: "APP-1",
+          source: "tool",
+          pinned: "yes",
+          at: "2026-10-28T08:00:00.000Z",
+        },
+      ],
+    };
+
+    expect(() => Schema.decodeUnknownSync(SessionKeysSchema)(sample)).toThrow();
   });
 });
 

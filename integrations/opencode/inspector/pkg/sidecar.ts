@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileS
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
+import type { SessionKey } from "./rpc.ts";
+
 export type SidecarSource = "pinned" | "claim" | "tool" | "explicit" | "title" | "prompt";
 export type ObservedSource = Exclude<SidecarSource, "pinned">;
 
@@ -714,6 +716,24 @@ export function readSidecarFile(path: string): SessionSidecar | null {
   } catch {
     return null;
   }
+}
+
+/** The session's touched task keys from its sidecar. */
+export function readSessionKeys(
+  sessionID: string,
+  sessionDir = defaultSessionDirectory(),
+): SessionKey[] {
+  const sidecar = readSidecarFile(join(sessionDir, sidecarFileName(sessionID)));
+  if (sidecar === null) {
+    return [];
+  }
+
+  return sidecar.touched.map((entry) => ({
+    key: entry.key,
+    source: entry.source,
+    pinned: entry.pinned,
+    at: entry.last_at,
+  }));
 }
 
 export function writeSidecarFile(path: string, sidecar: SessionSidecar): void {

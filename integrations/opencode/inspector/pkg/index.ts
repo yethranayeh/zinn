@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin";
 
 import { createAttribution } from "./attribution.ts";
 import { ZinnSnapshot } from "./rpc.ts";
+import { readSessionKeys } from "./sidecar.ts";
 import { createSnapshotReader } from "./snapshot.ts";
 
 export default Plugin.define({
@@ -10,6 +11,7 @@ export default Plugin.define({
     const reader = createSnapshotReader();
     const registration = await ctx.rpc.register(ZinnSnapshot, {
       snapshot: (input) => reader.snapshot(input.directory, input.force === true),
+      keys: (input) => Promise.resolve({ touched: readSessionKeys(input.session) }),
     });
 
     const attribution = createAttribution({

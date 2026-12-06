@@ -16,6 +16,7 @@ import {
   mergeSidecar,
   parseSidecar,
   proseKeys,
+  readSessionKeys,
   readSidecarFile,
   serializeSidecar,
   sidecarFileName,
@@ -745,6 +746,76 @@ describe("file io", () => {
       expect(readSidecarFile(path)).toBeNull();
     } finally {
       rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("readSessionKeys", () => {
+  test("maps a written sidecar from the passed session directory", () => {
+    const directory = mkdtempSync(join(tmpdir(), "zinn-session-keys-"));
+    try {
+      const sidecar = emptySidecar("ses_1");
+      sidecar.touched = [
+        {
+          key: "A-1",
+          source: "tool",
+          sources: ["tool"],
+          pinned: false,
+          first_at: T0,
+          last_at: T2,
+          hits: 2,
+        },
+        {
+          key: "A-2",
+          source: "pinned",
+          sources: [],
+          pinned: true,
+          first_at: T0,
+          last_at: T1,
+          hits: 1,
+        },
+      ];
+      writeSidecarFile(join(directory, sidecarFileName("ses_1")), sidecar);
+
+      expect(readSessionKeys("ses_1", directory)).toEqual([
+        { key: "A-1", source: "tool", pinned: false, at: T2 },
+        { key: "A-2", source: "pinned", pinned: true, at: T1 },
+      ]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("a missing sidecar reads no keys", () => {
+    const directory = mkdtempSync(join(tmpdir(), "zinn-session-keys-"));
+    try {
+      expect(readSessionKeys("ses_missing", directory)).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("a malformed sidecar reads no keys", () => {
+    const directory = mkdtempSync(join(tmpdir(), "zinn-session-keys-"));
+    try {
+      writeFileSync(join(directory, sidecarFileName("ses_1")), "not json");
+      expect(readSessionKeys("ses_1", directory)).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("reads only the passed session directory", () => {
+    const written = mkdtempSync(join(tmpdir(), "zinn-session-keys-"));
+    const other = mkdtempSync(join(tmpdir(), "zinn-session-keys-"));
+    try {
+      const sidecar = mergeSidecar(null, "ses_1", [observation("A-1", "tool", T1)], null, T2);
+      writeSidecarFile(join(written, sidecarFileName("ses_1")), sidecar);
+
+      expect(readSessionKeys("ses_1", other)).toEqual([]);
+    } finally {
+      rmSync(written, { recursive: true, force: true });
+      rmSync(other, { recursive: true, force: true });
     }
   });
 });

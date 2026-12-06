@@ -27,7 +27,7 @@ export const sectionId = (section: InspectorSection): string =>
   section.id ?? section.heading.toLowerCase().replaceAll(" ", "-");
 
 export const inspectorIntroduction =
-  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental board summary for the default project.";
+  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the active session's task keys.";
 
 export const inspectorSections: InspectorSection[] = [
   {
@@ -109,6 +109,24 @@ export const inspectorSections: InspectorSection[] = [
     ],
   },
   {
+    heading: "Desktop session keys",
+    id: "desktop-session-keys",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "The desktop strip also lists the task keys the active session has touched, oldest first, only whole keys. When the window is too narrow, the oldest keys drop first. Hovering a key, or focusing it with the keyboard, opens a card above the bar with the task title, its column and priority, when the session last touched it, and why the session has it. The reason is a pin, a live claim, a tool call, a `::KEY` mention, the session title, or prompt text. The card says `not on the board` when the board no longer has the key.",
+      },
+      {
+        kind: "paragraph",
+        text: "The keys come from the session's attribution file, which the plugin server entry writes. Prompt prose is off by default. The server entry option `promptKeys` in `opencode.json` turns it on.",
+      },
+      {
+        kind: "paragraph",
+        text: "While a session is routed and the strip is shown, the key list reads the active session's attribution file every 2 seconds, at most 1,800 reads per session hour. That is a local file read in the plugin server, not a CLI call, and it does not read the database. The `promptKeys` option adds no CLI call, because scanning happens on the prompt the session already received, and the server's board reads are unchanged. Home and drafts make no reads.",
+      },
+    ],
+  },
+  {
     heading: "Options",
     id: "options",
     blocks: [
@@ -172,6 +190,11 @@ export const inspectorSections: InspectorSection[] = [
             "Desktop board summary",
             "One `task list` when a session opens, then one per refresh interval, at most 60 per hour at the default 1 minute, and one when the interval changes. A measured 31 minute run made 32 reads.",
             "0 on Home and drafts. An open session keeps reading every interval.",
+          ],
+          [
+            "Desktop session keys",
+            "Reads the active session's attribution file every 2 seconds while a session is routed and the strip is shown, at most 1,800 reads per session hour. This is a local file read in the plugin server, not a CLI call, and it does not read the database.",
+            "0 on Home and drafts. A routed session with the strip shown keeps reading every 2 seconds.",
           ],
           [
             "TUI inspector",

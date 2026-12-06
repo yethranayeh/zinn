@@ -44,6 +44,22 @@ export type Snapshot = Schema.Schema.Type<typeof SnapshotSchema>;
 
 export type BoardSummary = Pick<Snapshot, "total" | "columns" | "readAt">;
 
+export const SessionKeySchema = Schema.Struct({
+  key: Schema.String,
+  source: Schema.String,
+  pinned: Schema.Boolean,
+  at: Schema.String,
+});
+export type SessionKey = Schema.Schema.Type<typeof SessionKeySchema>;
+
+export const SessionKeysSchema = Schema.Struct({
+  touched: Schema.Array(SessionKeySchema),
+});
+
+export const SessionInputSchema = Schema.Struct({
+  session: Schema.String,
+});
+
 export const InputSchema = Schema.Struct({
   directory: Schema.String,
   force: Schema.optional(Schema.Boolean),
@@ -55,6 +71,10 @@ export const ZinnSnapshot = Rpc.define({
     snapshot: {
       input: Schema.toStandardSchemaV1(InputSchema),
       output: Schema.toStandardSchemaV1(SnapshotSchema),
+    },
+    keys: {
+      input: Schema.toStandardSchemaV1(SessionInputSchema),
+      output: Schema.toStandardSchemaV1(SessionKeysSchema),
     },
   },
   events: {},

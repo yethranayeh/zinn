@@ -1,13 +1,14 @@
 /** @jsxImportSource solid-js */
-import type { BoardSummary } from "../rpc.ts";
+import type { BoardSummary, SessionKey, TaskEntry } from "../rpc.ts";
 import type { Settings } from "./prefs.ts";
 
 import { Plugin, SettingsPage, Slot } from "@opencode/plugin/gui";
 import { createSignal } from "solid-js";
 
-import { ZinnSnapshot } from "../rpc.ts";
+import { ZinnSnapshot, taskMap } from "../rpc.ts";
 import { SettingsView } from "./settings.tsx";
 import { BoardStrip } from "./strip.tsx";
+import { keysDue } from "./keys.ts";
 import { DEFAULT_SETTINGS, Prefs, REFRESH_CHOICES } from "./prefs.ts";
 import { createBoardRefresh } from "./refresh.ts";
 
@@ -23,8 +24,30 @@ export default Plugin.define({
     const [summary, setSummary] = createSignal<BoardSummary | undefined>();
     const [error, setError] = createSignal("");
     const [directory, setDirectory] = createSignal("");
+    const [keys, setKeys] = createSignal<SessionKey[]>([]);
+    const [tasks, setTasks] = createSignal<ReadonlyMap<string, TaskEntry>>(new Map());
     let syncTimer: ReturnType<typeof setInterval> | undefined;
     let generation = 0;
+    let keysGeneration = 0;
+    let keysSession = "";
+    let keysAt = 0;
+
+    const activeSessionId = () =>
+      ctx.tabs.list().find((tab) => tab.active)?.session?.id ?? ctx.sessions.current()?.id ?? "";
+
+    const readKeys = async (sessionID: string) => {
+      const request = ++keysGeneration;
+
+      try {
+        const result = await ctx.client.rpc(ZinnSnapshot).keys({ session: sessionID });
+        if (request !== keysGeneration) {
+          return;
+        }
+        setKeys([...result.touched]);
+      } catch {
+        // A failed read keeps the last keys for the same session.
+      }
+    };
 
     const readBoard = async (force: boolean) => {
       const request = ++generation;
@@ -36,6 +59,7 @@ export default Plugin.define({
           return;
         }
 
+        setTasks(taskMap(snapshot.tasks));
         if (snapshot.readAt > 0) {
           setSummary({
             total: snapshot.total,
@@ -82,6 +106,21 @@ export default Plugin.define({
         void board.refresh();
       }
 
+      const session = activeSessionId();
+      const now = Date.now();
+
+      if (session !== keysSession) {
+        keysSession = session;
+        keysGeneration += 1;
+        setKeys([]);
+        keysAt = 0;
+      }
+
+      if (keysDue({ shown: settings().summary, session, at: keysAt, now })) {
+        keysAt = now;
+        void readKeys(session);
+      }
+
       const stored = prefs.value;
 
       if (!stored) {
@@ -117,6 +156,8 @@ export default Plugin.define({
         <BoardStrip
           summary={summary}
           error={error}
+          keys={keys}
+          tasks={tasks}
           ready={() => ctx.sessions.current() !== undefined && directory() !== ""}
           onOpenDocs={() => ctx.system.openExternal("https://zinn.sh/docs")}
           onRefresh={() => void board.force()}
