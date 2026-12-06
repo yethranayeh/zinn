@@ -1,9 +1,12 @@
 import type { TerminalRelayVariant } from "../components/ui/terminal-relay/variants";
+import type { JsonValueName } from "../components/docs/json-value";
 
+import { jsonValue } from "../components/docs/json-value";
 import { getTopicIndex } from "../components/docs/topic-index";
 import { typeShape, typeShapeProps } from "../components/docs/type-shape";
 import { terminalRelayStreams } from "../components/ui/terminal-relay/variants";
 import { minimumNodeVersion } from "../config/site";
+import { tagAttribute } from "./tag-attribute";
 import { markdownTwinPath } from "./twin-path";
 
 // Renders a self-closing TerminalRelay as a blockquote with its stream and the printed line as code
@@ -35,10 +38,15 @@ export async function markdownBody(body: string, pageId: string) {
     const { from, names, title, asWritten } = typeShapeProps(tag);
     return `\`\`\`ts title="${title}"\n${typeShape(from, names, asWritten)}\n\`\`\``;
   });
+  body = body.replace(/<JsonValue\b[^>]*\/>/g, (tag) => {
+    const name = tagAttribute(tag, "name") as JsonValueName;
+    return `\`\`\`json title="${tagAttribute(tag, "title")}"\n${jsonValue(name)}\n\`\`\``;
+  });
 
   return body
     .replace(/^import AgentSetup from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import Aside from ["'][^"']+["'];\r?\n/m, "")
+    .replace(/^import JsonValue from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import Kbd from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import TerminalRelay from ["'][^"']+["'];\r?\n/m, "")
     .replace(/^import TopicIndex from ["'][^"']+["'];\r?\n/m, "")

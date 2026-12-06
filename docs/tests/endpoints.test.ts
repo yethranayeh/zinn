@@ -135,6 +135,7 @@ async function expectMarkdownTwin(page: string, source: string) {
     .trimStart()
     .replace('import AgentSetup from "../../components/AgentSetup.astro";\n', "")
     .replace('import Aside from "../../components/ui/aside/Aside.astro";\n', "")
+    .replace(/^import JsonValue from "[^"]+";\n/m, "")
     .replace(/^import Kbd from "[^"]+";\n/m, "")
     .replace(/^import TerminalRelay from "[^"]+";\n/m, "")
     .replace(/^import TopicIndex from "[^"]+";\n/m, "")
@@ -177,7 +178,7 @@ async function expectMarkdownTwin(page: string, source: string) {
     },
   );
   // Components whose Markdown text is generated at build time.
-  const generatedComponent = /<(?:TopicIndex|TypeShape)\b[^>]*\/>/;
+  const generatedComponent = /<(?:JsonValue|TopicIndex|TypeShape)\b[^>]*\/>/;
   if (generatedComponent.test(expectedMarkdown)) {
     const parts = expectedMarkdown.split(new RegExp(generatedComponent, "g"));
     expect(markdown).toStartWith(parts[0]!);
@@ -188,7 +189,7 @@ async function expectMarkdownTwin(page: string, source: string) {
       expect(found).toBeGreaterThanOrEqual(position);
       position = found + part.length;
     }
-    expect(markdown).not.toMatch(/<(?:TopicIndex|TypeShape)\b/);
+    expect(markdown).not.toMatch(/<(?:JsonValue|TopicIndex|TypeShape)\b/);
   } else {
     expect(markdown).toBe(expectedMarkdown);
   }

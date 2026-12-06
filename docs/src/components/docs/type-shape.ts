@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 
+import { tagAttribute } from "../../markdown/tag-attribute";
+
 const configPrograms = new Map<string, ts.Program>();
 const printer = ts.createPrinter({ removeComments: true });
 const indentUnit = "\t";
@@ -13,16 +15,15 @@ const resolvedTypeFlags =
 
 // Reads TypeShape's props from its MDX tag for pages that are rendered without MDX
 export function typeShapeProps(tag: string) {
-  const text = (name: string) => tag.match(new RegExp(`\\b${name}=(["'])(.*?)\\1`))?.[2];
   const list = (name: string) => {
     const written = tag.match(new RegExp(`\\b${name}=\\{(\\[[^\\]]*\\])\\}`))?.[1];
     return written === undefined ? undefined : (JSON.parse(written) as Array<string>);
   };
 
   return {
-    from: text("from")!,
+    from: tagAttribute(tag, "from")!,
     names: list("names")!,
-    title: text("title")!,
+    title: tagAttribute(tag, "title")!,
     asWritten: list("asWritten"),
   };
 }

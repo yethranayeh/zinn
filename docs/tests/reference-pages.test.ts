@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { generateCapabilities } from "../../packages/cli/src/capabilities";
 import { exportedPropertyNames } from "./type-shape-source";
 
 const baseUrl = process.env.SITE_TEST_URL;
@@ -115,4 +116,10 @@ test("the blame page and its Markdown twin print every TaskAttribution property"
       expect(page).toMatch(new RegExp(`\\b${property}\\??: `));
     }
   }
+});
+
+test("the capabilities page prints the views that zinn capabilities publishes", async () => {
+  const markdown = await (await fetch(new URL("/docs/scripting/capabilities.md", baseUrl))).text();
+  const block = markdown.match(/```json title="views in zinn capabilities --json"\n([\s\S]*?)\n```/)![1]!;
+  expect(JSON.parse(block)).toEqual(generateCapabilities().views);
 });

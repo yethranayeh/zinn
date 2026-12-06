@@ -1,0 +1,15 @@
+---
+import type { JsonValueName } from "./json-value";
+
+import MarkdownCommands from "../MarkdownCommands.astro";
+import { jsonValue } from "./json-value";
+
+interface Props {
+	name: JsonValueName;
+	title: string;
+}
+
+const { name, title } = Astro.props;
+---
+
+<MarkdownCommands data-label={title} data-commands={jsonValue(name)} data-language='json' />
