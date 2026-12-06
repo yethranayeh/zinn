@@ -42,11 +42,11 @@ A descriptor's `schemaRef`, such as `#/schemas/definitions/TaskList`, resolves a
 
 ## Task detail views
 
-`views` describes the content of a task's detail, so a host such as an agent app's task panel can show a task the way the CLI does without hard-coding it. It is constant data and holds no task values. `views.version` is its own two-part version string, currently `"1.0"`, and does not follow `manifestVersion`.
+`views` describes the content of a task's detail, so a host such as an agent app's task panel can show a task the way the CLI does without hard-coding it. It is constant data and holds no task values. `views.version` is its own two-part version string, currently `"1.1"`, and does not follow `manifestVersion`.
 
 ```json title="views in zinn capabilities --json"
 {
-  "version": "1.0",
+  "version": "1.1",
   "taskDetail": {
     "sections": [
       {
@@ -60,6 +60,7 @@ A descriptor's `schemaRef`, such as `#/schemas/definitions/TaskList`, resolves a
           { "role": "title", "rank": 0 },
           { "role": "due", "rank": 2 },
           { "role": "claim", "rank": 1 },
+          { "role": "claimSession", "rank": 3, "label": "Holder's session" },
           { "role": "labels", "rank": 1 }
         ]
       },
@@ -111,6 +112,8 @@ A descriptor's `schemaRef`, such as `#/schemas/definitions/TaskList`, resolves a
 - `onRequest: true` marks a section that exists only when asked for. `history` is requested with `--history`, which adds `activity` to the task JSON, and a host shows it when requested and populated.
 
 The `due` role reads `due_at` of the task JSON. The `createdAt` and `updatedAt` roles read `created_at` and `updated_at`, with the published `label` as their text. A task whose `status` is `Archived` shows that word even at the lowest rank. Active tasks do not show their status word.
+
+`claimSession` is available in views 1.1 and uses the published label **Holder's session**. When showing a live or expired claim, read `claim.actor_session_id`, falling back to `claim.actor_thread_id` if the session ID is `null`. Omit the item when the task has no claim or both IDs are `null`.
 
 ### Words and glyphs
 

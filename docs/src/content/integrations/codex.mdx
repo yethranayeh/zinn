@@ -71,6 +71,10 @@ In the release candidate, current-chat references show ◆ for a live claim held
 
 Open a task to see its holder, when the claim started and when it expires or expired. **Held by this chat** lists live claims across all projects in the selected database, including tasks absent from the recent references. Select a held task to open it. The list and the expiry labels update as leases expire, even without a database change.
 
+With Zinn CLI **0.48.0** or newer, the release candidate shows **Holder's session** when the claim recorded a session or thread. For a claim held by another chat, look up the task or select **Refresh** to find available Rex sessions. **Open in Rex** is available when `rex` is on Codex's `PATH` and the local Rex server is running with a [Zinn: Resume session action](/integrations/rex/actions#keys-and-arguments) that accepts `session` and `dir`.
+
+Choose a destination if Rex has more than one session, then select **Open in Rex**. The action looks up the holder's conversation in the inspector's database. If Rex cannot open it, the inspector shows a notice.
+
 ### Pick up and release a task
 
 The agent claims its own work through the CLI. Moving a task to an in-progress column and claiming it are separate actions. Run the claim from the working chat against the same database as the task. Choose a lease that fits the work, then release the claim when handing it off.

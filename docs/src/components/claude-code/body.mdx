@@ -56,6 +56,10 @@ Add `table`, `card` or `sectioned` to choose the task layout, as in `/zinn-show 
 
 The pane shows a task with the sections and words of `zinn task view`, which the plugin reads once per session from `zinn capabilities --json`. When the plugin cannot tell whether a live claim is this session's, it shows `?` and `Claimed by <name>`.
 
+The upcoming `zinn` plugin **0.4.0**, with Zinn CLI **0.48.0** or newer, shows **Holder's session** in the `table` and `sectioned` layouts when a claim recorded a session or thread.
+
+In a Rex terminal, select another holder's ID to open that conversation in Rex. Load the [Zinn: Resume session action](/integrations/rex/actions#keys-and-arguments) with support for `session` and `dir`. If Claude Code started with `ZINN_DIR`, the action looks up the conversation in that database. If Rex cannot open the conversation, the pane shows a toast.
+
 The pane needs CLI **0.47.0** or newer. With an older CLI, `/zinn-show` names the side to update instead of drawing a task or board. The list of boards still opens.
 
 ## Options
