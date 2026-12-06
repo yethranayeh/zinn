@@ -70,6 +70,29 @@ export const CARD_CSS = `
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+[data-zinn-card-list] { display: flex; flex-direction: column; }
+[data-zinn-card-line] {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  box-sizing: border-box;
+  gap: 10px;
+  padding: 0 10px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--zinn-card-line);
+}
+[data-zinn-card-line]:last-child { border-bottom: 0; }
+[data-zinn-card-line] > [data-zinn-card-key] { min-width: 64px; }
+[data-zinn-card-title] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+}
+[data-zinn-card-line] > [data-zinn-card-col] { min-width: 80px; text-align: right; }
+[data-zinn-card-line] > [data-zinn-card-age] { min-width: 54px; text-align: right; }
+[data-zinn-card-more] { font-size: 10px; opacity: .6; }
 `;
 
 export type CardBodyProps = {

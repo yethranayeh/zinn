@@ -20,6 +20,23 @@ export function oldestFirst(keys: readonly SessionKey[]): SessionKey[] {
   });
 }
 
+/** Newest first, the reverse of `oldestFirst`. */
+export function newestFirst(keys: readonly SessionKey[]): SessionKey[] {
+  return oldestFirst(keys).reverse();
+}
+
+/** The one cell's key and how many other keys it rolls up. */
+export type KeysCell = { key: string; extra: number };
+
+export function keysCell(keys: readonly SessionKey[]): KeysCell | undefined {
+  const newest = newestFirst(keys);
+  const first = newest[0];
+  if (first === undefined) {
+    return undefined;
+  }
+  return { key: first.key, extra: newest.length - 1 };
+}
+
 export function keysDue(input: {
   shown: boolean;
   session: string;

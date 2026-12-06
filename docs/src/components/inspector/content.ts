@@ -114,7 +114,7 @@ export const inspectorSections: InspectorSection[] = [
     blocks: [
       {
         kind: "paragraph",
-        text: "The desktop strip also lists the task keys the active session has touched, oldest first, only whole keys. When the window is too narrow, the oldest keys drop first. Hovering a key, or focusing it with the keyboard, opens a card above the bar with the task title, its column and priority, when the session last touched it, and why the session has it. The reason is a pin, a live claim, a tool call, a `::KEY` mention, the session title, or prompt text. The card says `not on the board` when the board no longer has the key.",
+        text: "The desktop strip also shows the task keys the active session has touched, only whole keys, in one cell. With one key the cell shows it, and hovering or focusing it opens the card with the task title, its column and priority, when the session last touched it, and why the session has it. The reason is a pin, a live claim, a tool call, a `::KEY` mention, the session title, or prompt text. With several keys the cell shows the newest key and a `+N` count, and hovering or focusing it opens one list of the touched keys, newest first. Each row of the list gives the key, its task title, its column and when the session last touched it. When the list is longer than the space above the bar, the newest rows show and a final row counts the rest. A card or list row says `not on the board` when the board no longer has the key.",
       },
       {
         kind: "paragraph",

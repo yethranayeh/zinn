@@ -2,6 +2,7 @@
 import type { Accessor, JSX } from "solid-js";
 import type { BoardSummary, SessionKey, TaskEntry } from "../rpc.ts";
 import type { KeyNode, StripNode } from "./dom.ts";
+import type { KeysCell } from "./keys.ts";
 
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 
@@ -9,12 +10,11 @@ import { CARD_CSS, CardBody, MONO } from "./card.tsx";
 import {
   closeOnViewportChange,
   isTransparent,
-  observeWidth,
   surfaceColor,
   viewportHeight,
   viewportWidth,
 } from "./dom.ts";
-import { oldestFirst } from "./keys.ts";
+import { ageOf, keysCell, newestFirst } from "./keys.ts";
 import { ZINN_WORDMARK } from "./wordmark.ts";
 
 /**
@@ -39,6 +39,7 @@ const CARD_WIDTH_MAX = 352;
 const CARD_MARGIN = 8;
 const CARD_GAP = 8;
 const CARD_OPEN_DELAY_MS = 120;
+const LIST_ROW_HEIGHT = 30;
 const CARD_DARK_SHADOW =
   "0 1px 0 rgba(255,255,255,.04) inset, 0 18px 44px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.3)";
 const CARD_LIGHT_SHADOW = "0 10px 24px rgba(0,0,0,.1), 0 1px 3px rgba(0,0,0,.06)";
@@ -108,6 +109,7 @@ const STRIP_CSS = `
 [data-zinn-key] { opacity: 0.72; transition: none; }
 [data-zinn-key]:hover { opacity: 1; }
 [data-zinn-key]:focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
+[data-zinn-key-more] { margin-left: 5px; opacity: 0.75; }
 `;
 
 /**
@@ -138,7 +140,12 @@ const isDarkSurface = (surface: string): boolean => {
 };
 
 type OpenCard = {
-  key: string;
+  /** The rows actually shown, newest first. */
+  entries: SessionKey[];
+  /** Older keys collapsed into a final "+N more" row. */
+  hidden: number;
+  /** True when more than one key was touched. */
+  list: boolean;
   left: number;
   width: number;
   bottom: number;
@@ -155,18 +162,14 @@ export function BoardStrip(props: {
   tasks: () => ReadonlyMap<string, TaskEntry>;
 }) {
   const columns = () => props.summary()?.columns ?? [];
-  const ordered = () => oldestFirst(props.keys());
-  const orderedKeys = () => ordered().map((entry) => entry.key);
-  const entryOf = (key: string) => ordered().find((entry) => entry.key === key);
   const taskOf = (key: string) => props.tasks().get(key);
 
-  const [width, setWidth] = createSignal(0);
   const [card, setCard] = createSignal<OpenCard | undefined>();
 
   let stripEl: StripNode | undefined;
-  let keysEl: StripNode | undefined;
+  let cellEl: KeyNode | undefined;
   let openTimer: ReturnType<typeof setTimeout> | undefined;
-  let hovered: { key: string; node: KeyNode } | undefined;
+  let hovered: KeyNode | undefined;
   let lastSignature = "";
 
   const closeCard = () => {
@@ -178,12 +181,12 @@ export function BoardStrip(props: {
     setCard(undefined);
   };
 
-  const scheduleCard = (entry: SessionKey, node: KeyNode) => {
+  const scheduleCard = (node: KeyNode) => {
     if (openTimer !== undefined) {
       clearTimeout(openTimer);
     }
 
-    hovered = { key: entry.key, node };
+    hovered = node;
     openTimer = setTimeout(() => {
       openTimer = undefined;
       const current = hovered;
@@ -191,71 +194,35 @@ export function BoardStrip(props: {
         return;
       }
 
-      const rect = current.node.getBoundingClientRect();
+      const entries = newestFirst(props.keys());
+      if (entries.length === 0) {
+        return;
+      }
+
+      const rect = current.getBoundingClientRect();
       const cardWidth = Math.min(CARD_WIDTH_MAX, viewportWidth() - 2 * CARD_MARGIN);
       const maxLeft = viewportWidth() - cardWidth - CARD_MARGIN;
       const left = Math.max(CARD_MARGIN, Math.min(rect.left, maxLeft));
       const bottom = viewportHeight() - rect.top + CARD_GAP;
       const color = stripEl === undefined ? "" : surfaceColor(stripEl);
       const surface = isTransparent(color) ? "Canvas" : color;
+      const room = rect.top - CARD_GAP - CARD_MARGIN;
+      const capacity = Math.max(2, Math.floor(room / LIST_ROW_HEIGHT));
+      const list = entries.length > 1;
+      const shownCount = entries.length > capacity ? capacity - 1 : entries.length;
+      const hidden = entries.length - shownCount;
 
-      setCard({ key: current.key, left, width: cardWidth, bottom, surface });
+      setCard({
+        entries: entries.slice(0, shownCount),
+        hidden,
+        list,
+        left,
+        width: cardWidth,
+        bottom,
+        surface,
+      });
     }, CARD_OPEN_DELAY_MS);
   };
-
-  /** Key widths fill the space left after every other fixed cell and the spacer's minimum. */
-  const fitKeys = () => {
-    const strip = stripEl;
-    const container = keysEl;
-    if (strip === undefined || container === undefined) {
-      return;
-    }
-
-    const keyNodes = Array.from(container.children);
-    for (const node of keyNodes) {
-      node.style.display = "flex";
-    }
-
-    let used = 0;
-    for (const child of Array.from(strip.children)) {
-      if (
-        child.hasAttribute("data-zinn-keys") ||
-        child.hasAttribute("data-zinn-hatch") ||
-        child.hasAttribute("data-zinn-card")
-      ) {
-        continue;
-      }
-      used += child.getBoundingClientRect().width;
-    }
-
-    const available = strip.clientWidth - used - STRIP_SPACER;
-    let visibleFrom = keyNodes.length;
-    let kept = 0;
-    for (let index = keyNodes.length - 1; index >= 0; index -= 1) {
-      const keyWidth = keyNodes[index]!.getBoundingClientRect().width;
-      if (kept + keyWidth > available) {
-        break;
-      }
-      kept += keyWidth;
-      visibleFrom = index;
-    }
-
-    for (let index = 0; index < keyNodes.length; index += 1) {
-      const node = keyNodes[index]!;
-      if (index < visibleFrom) {
-        node.style.display = "none";
-        continue;
-      }
-      node.style.borderLeft = index === visibleFrom ? "none" : `1px solid ${STRIP_RULE}`;
-    }
-  };
-
-  createEffect(() => {
-    props.summary();
-    ordered();
-    width();
-    fitKeys();
-  });
 
   createEffect(() => {
     const signature = props.keys()
@@ -268,15 +235,8 @@ export function BoardStrip(props: {
   });
 
   onMount(() => {
-    if (stripEl === undefined) {
-      return;
-    }
-
-    setWidth(stripEl.clientWidth);
-    const stopObserving = observeWidth(stripEl, setWidth);
     const stopClosing = closeOnViewportChange(closeCard);
     onCleanup(() => {
-      stopObserving();
       stopClosing();
     });
   });
@@ -323,6 +283,13 @@ export function BoardStrip(props: {
       return `${key} · not on the board`;
     }
     return [key, task.column, task.title].filter((part) => part !== "").join(" · ");
+  };
+
+  const cellLabel = (cell: KeysCell) => {
+    if (cell.extra > 0) {
+      return `${keyLabel(cell.key)}, and ${cell.extra} more`;
+    }
+    return keyLabel(cell.key);
   };
 
   const cardStyle = (open: OpenCard): JSX.CSSProperties => ({
@@ -427,9 +394,6 @@ export function BoardStrip(props: {
 
       <div
         data-zinn-keys=""
-        ref={(element: unknown) => {
-          keysEl = element as unknown as StripNode;
-        }}
         style={{
           display: "flex",
           "align-items": "stretch",
@@ -438,40 +402,37 @@ export function BoardStrip(props: {
           overflow: "hidden",
         }}
       >
-        <For each={orderedKeys()}>
-          {(key) => {
-            let node: KeyNode | undefined;
-
-            return (
-              <span
-                data-zinn-key=""
-                tabIndex="0"
-                ref={(element: unknown) => {
-                  node = element as unknown as KeyNode;
-                }}
-                aria-label={keyLabel(key)}
-                aria-describedby={card()?.key === key ? "zinn-hover-card" : undefined}
-                onMouseEnter={() => {
-                  const entry = entryOf(key);
-                  if (entry !== undefined && node !== undefined) {
-                    scheduleCard(entry, node);
-                  }
-                }}
-                onMouseLeave={closeCard}
-                onFocus={() => {
-                  const entry = entryOf(key);
-                  if (entry !== undefined && node !== undefined) {
-                    scheduleCard(entry, node);
-                  }
-                }}
-                onBlur={closeCard}
-                style={{ ...KEY_CELL, "border-left": `1px solid ${STRIP_RULE}` }}
-              >
-                {key}
-              </span>
-            );
-          }}
-        </For>
+        <Show when={keysCell(props.keys())}>
+          {(cell: Accessor<KeysCell>) => (
+            <span
+              data-zinn-key=""
+              tabIndex="0"
+              ref={(element: unknown) => {
+                cellEl = element as unknown as KeyNode;
+              }}
+              aria-label={cellLabel(cell())}
+              aria-describedby={card() === undefined ? undefined : "zinn-hover-card"}
+              onMouseEnter={() => {
+                if (cellEl !== undefined) {
+                  scheduleCard(cellEl);
+                }
+              }}
+              onMouseLeave={closeCard}
+              onFocus={() => {
+                if (cellEl !== undefined) {
+                  scheduleCard(cellEl);
+                }
+              }}
+              onBlur={closeCard}
+              style={{ ...KEY_CELL, "border-left": `1px solid ${STRIP_RULE}` }}
+            >
+              {cell().key}
+              <Show when={cell().extra > 0}>
+                <span data-zinn-key-more="">+{cell().extra}</span>
+              </Show>
+            </span>
+          )}
+        </Show>
       </div>
 
       <div
@@ -513,17 +474,49 @@ export function BoardStrip(props: {
 
       <Show when={card()}>
         {(open: Accessor<OpenCard>) => {
-          const entry = () => entryOf(open().key);
-          const task = () => taskOf(open().key);
+          const latest = () => open().entries[0]!;
 
           return (
             <div id="zinn-hover-card" data-zinn-card="" role="tooltip" style={cardStyle(open())}>
-              <CardBody
-                cardKey={open().key}
-                task={task()}
-                entry={entry()}
-                source={entry()?.source ?? ""}
-              />
+              <Show
+                when={open().list}
+                fallback={
+                  <CardBody
+                    cardKey={latest().key}
+                    task={taskOf(latest().key)}
+                    entry={latest()}
+                    source={latest().source}
+                  />
+                }
+              >
+                <div data-zinn-card-list="">
+                  <For each={open().entries}>
+                    {(entry) => {
+                      const task = () => taskOf(entry.key);
+
+                      return (
+                        <div data-zinn-card-line="">
+                          <span data-zinn-card-key="">{entry.key}</span>
+                          <span data-zinn-card-title="">
+                            {task()?.title ?? "not on the board"}
+                          </span>
+                          <Show when={task()?.column}>
+                            {(column: Accessor<string>) => (
+                              <span data-zinn-card-col="">{column()}</span>
+                            )}
+                          </Show>
+                          <span data-zinn-card-age="">{ageOf(entry.at)}</span>
+                        </div>
+                      );
+                    }}
+                  </For>
+                  <Show when={open().hidden > 0}>
+                    <div data-zinn-card-line="">
+                      <span data-zinn-card-more="">+{open().hidden} more</span>
+                    </div>
+                  </Show>
+                </div>
+              </Show>
             </div>
           );
         }}

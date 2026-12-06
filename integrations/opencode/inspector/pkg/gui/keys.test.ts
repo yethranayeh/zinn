@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { SessionKey } from "../rpc.ts";
 
-import { KEYS_POLL_MS, ageOf, keysDue, oldestFirst } from "./keys.ts";
+import { KEYS_POLL_MS, ageOf, keysCell, keysDue, newestFirst, oldestFirst } from "./keys.ts";
 
 const NOW = Date.parse("2026-10-28T08:00:00.000Z");
 const key = (name: string, at: string): SessionKey => ({
@@ -39,6 +39,45 @@ describe("oldestFirst", () => {
     oldestFirst(input);
 
     expect(input.map((entry) => entry.key)).toEqual(["A-2", "A-1"]);
+  });
+});
+
+describe("newestFirst", () => {
+  test("orders by at, newest first", () => {
+    const ordered = newestFirst([
+      key("A-1", "2026-10-28T08:00:00.000Z"),
+      key("A-3", "2026-10-28T08:02:00.000Z"),
+      key("A-2", "2026-10-28T08:01:00.000Z"),
+    ]);
+
+    expect(ordered.map((entry) => entry.key)).toEqual(["A-3", "A-2", "A-1"]);
+  });
+
+  test("leaves the input alone", () => {
+    const input = [key("A-1", "2026-10-28T08:00:00.000Z"), key("A-2", "2026-10-28T08:02:00.000Z")];
+    newestFirst(input);
+
+    expect(input.map((entry) => entry.key)).toEqual(["A-1", "A-2"]);
+  });
+});
+
+describe("keysCell", () => {
+  test("has no cell without keys", () => {
+    expect(keysCell([])).toBeUndefined();
+  });
+
+  test("shows one key with no extra", () => {
+    expect(keysCell([key("A-1", "2026-10-28T08:00:00.000Z")])).toEqual({ key: "A-1", extra: 0 });
+  });
+
+  test("shows the newest key and counts the others", () => {
+    const cell = keysCell([
+      key("A-2", "2026-10-28T08:01:00.000Z"),
+      key("A-3", "2026-10-28T08:02:00.000Z"),
+      key("A-1", "2026-10-28T08:00:00.000Z"),
+    ]);
+
+    expect(cell).toEqual({ key: "A-3", extra: 2 });
   });
 });
 
