@@ -12,6 +12,12 @@ export default defineConfig({
   esbuild: {
     tsconfigRaw: JSON.stringify({ compilerOptions: { jsx: "react-jsx" } }),
   },
-  plugins: [gui({ entry: "pkg/gui/index.tsx", outFile: "dist/gui-experimental.cjs" })],
+  // The build points ZINN_GUI_OUT_FILE at a staging file so dist is replaced atomically.
+  plugins: [
+    gui({
+      entry: "pkg/gui/index.tsx",
+      outFile: process.env.ZINN_GUI_OUT_FILE ?? "dist/gui-experimental.cjs",
+    }),
+  ],
   build: { emptyOutDir: false },
 });
