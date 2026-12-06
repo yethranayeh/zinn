@@ -44,8 +44,13 @@ test("ui style blocks contain no hand-written state, transition or animation CSS
   expect(violations).toEqual([]);
 });
 
-test("Foundry imports only ui components, styles and its own files", () => {
-  expect(importsOutside(foundryDirectory, [foundryDirectory, uiDirectory, stylesDirectory])).toEqual([]);
+// The syntax highlighters that Foundry's Code proposal compares
+const highlighterPackages = ["@pierre/highlights", "astro:components"];
+
+test("Foundry imports only ui components, styles, its own files and the highlighters", () => {
+  expect(
+    importsOutside(foundryDirectory, [foundryDirectory, uiDirectory, stylesDirectory], highlighterPackages),
+  ).toEqual([]);
 });
 
 test("nothing in src imports Foundry", () => {

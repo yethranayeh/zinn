@@ -5,7 +5,7 @@ const docsDirectory = resolve(import.meta.dir, "..");
 
 const sourceFilePattern = "**/*.{astro,ts,mts,js,mjs,mdx}";
 // Packages that ui components and Foundry may import. Relative imports are checked by folder.
-const allowedPackages = ["astro/types", "tailwind-merge"];
+const sharedPackages = ["astro/types", "tailwind-merge"];
 // Matches the specifier in `from "x"`, `import "x"` and `import("x")`.
 const importPattern = /(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"']+)["']/g;
 
@@ -29,7 +29,13 @@ export function importsOf(file: string): { specifier: string; target?: string }[
 }
 
 // Lists each import of the files in `directory` that resolves outside `allowedDirectories` or names a package not allowed.
-export function importsOutside(directory: string, allowedDirectories: string[]): string[] {
+export function importsOutside(
+  directory: string,
+  allowedDirectories: string[],
+  additionalPackages: string[] = [],
+): string[] {
+  const allowedPackages = [...sharedPackages, ...additionalPackages];
+
   return sourceFilesIn(directory).flatMap((file) =>
     importsOf(file)
       .filter(({ specifier, target }) =>

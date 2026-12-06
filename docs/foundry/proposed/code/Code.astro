@@ -1,0 +1,49 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import type { CodeGround, CodeHighlighter, CodeTheme } from "./themes";
+
+import { codeToHtml } from "@pierre/highlights";
+import { Code as ShikiCode } from "astro:components";
+import { twMerge } from "tailwind-merge";
+import { codeThemeProperties, pierreTheme, shikiTheme } from "./themes";
+
+type Props = Omit<HTMLAttributes<"div">, "style"> & {
+	code: string;
+	lang: "bash" | "diff" | "json" | "ts";
+	theme?: CodeTheme;
+	highlighter?: CodeHighlighter;
+	/** The surface behind the code. */
+	ground?: CodeGround;
+};
+
+const {
+	code,
+	lang,
+	theme = "duotone",
+	highlighter = "shiki",
+	ground = "soot",
+	class: className,
+	...attributes
+} = Astro.props;
+
+const grounds = {
+	soot: "scheme-dark bg-soot text-soot-foreground",
+	limestone: "border border-soot/20 bg-limestone text-soot"
+};
+
+// Shiki's pre is focusable, so that a keyboard can scroll it
+const pierreHtml =
+	highlighter === "pierre" &&
+	new TextDecoder().decode(codeToHtml(code, { lang, theme: pierreTheme })).replace("<pre ", '<pre tabindex="0" ');
+---
+
+<div
+	class={twMerge(
+		"min-w-0 [--code-foreground:currentColor] [&_pre]:overflow-x-auto [&_pre]:bg-transparent! [&_pre]:p-5 [&_pre]:font-mono [&_pre]:text-[13px] [&_pre]:leading-[1.8] [&_pre]:text-inherit!",
+		grounds[ground],
+		className
+	)}
+	style={codeThemeProperties(theme, ground)}
+	{...attributes}>
+	{pierreHtml ? <Fragment set:html={pierreHtml} /> : <ShikiCode code={code} lang={lang} theme={shikiTheme} />}
+</div>

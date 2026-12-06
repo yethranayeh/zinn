@@ -1,0 +1,101 @@
+---
+import type { CodeGround, CodeRole, CodeTheme } from "../../proposed/code/themes";
+
+import Swatch from "../../../src/components/ui/swatch/Swatch.astro";
+import Table from "../../../src/components/ui/table/Table.astro";
+import TableCell from "../../../src/components/ui/table/TableCell.astro";
+import TableHead from "../../../src/components/ui/table/TableHead.astro";
+import TableRow from "../../../src/components/ui/table/TableRow.astro";
+import ComponentHeading from "../../components/ComponentHeading.astro";
+import Specimen from "../../components/Specimen.astro";
+import FoundryLayout from "../../layouts/FoundryLayout.astro";
+import Code from "../../proposed/code/Code.astro";
+import { codeSamples } from "../../proposed/code/samples";
+import { codeHighlighters, codeRoles, codeThemes, inkColor, inkContrast } from "../../proposed/code/themes";
+
+const themes = Object.keys(codeThemes) as CodeTheme[];
+const grounds = ["soot", "limestone"] as const satisfies CodeGround[];
+const roles = Object.entries(codeRoles) as [CodeRole, string][];
+const inkColumns = grounds.flatMap((ground) => themes.map((theme) => ({ ground, theme })));
+const limestoneSample = codeSamples.find(({ title }) => title === "TypeScript")!;
+---
+
+<FoundryLayout title='Code' description='Code shows a block of source with its syntax colored by role.'>
+	<ComponentHeading folder='code'>
+		<p>A block of source code or data with its syntax colored by role. Use it for code a reader studies or copies.</p>
+		<p>
+			<code>duotone</code> uses one accent at two strengths. <code>full-color</code> gives roles their own palette colors.
+		</p>
+		<p>
+			<code>highlighter</code> selects what splits the code into tokens, Shiki or Pierre's Highlights. Both use the same
+			roles and inks.
+		</p>
+	</ComponentHeading>
+
+	{
+		codeSamples.map(({ title, lang, code }) => {
+			const id = title.toLowerCase().replaceAll(" ", "-");
+			return (
+				<section class='flex flex-col gap-4' aria-labelledby={id}>
+					<h2 id={id} class='text-xl font-semibold'>{title}</h2>
+					<div class='grid gap-4 lg:grid-cols-2'>
+						{themes.flatMap((theme) =>
+							codeHighlighters.map((highlighter) => (
+								<Specimen label={`theme="${theme}" highlighter="${highlighter}"`} block>
+									<Code code={code} lang={lang} theme={theme} highlighter={highlighter} />
+								</Specimen>
+							))
+						)}
+					</div>
+				</section>
+			);
+		})
+	}
+
+	<section class='flex flex-col gap-4' aria-labelledby='on-limestone'>
+		<h2 id='on-limestone' class='text-xl font-semibold'>On Limestone</h2>
+		<div class='grid gap-4 lg:grid-cols-2'>
+			{
+				themes.map((theme) => (
+					<Specimen label={`theme="${theme}" ground="limestone"`} block>
+						<Code code={limestoneSample.code} lang={limestoneSample.lang} theme={theme} ground='limestone' />
+					</Specimen>
+				))
+			}
+		</div>
+	</section>
+
+	<section aria-labelledby='token-roles'>
+		<h2 id='token-roles' class='text-xl font-semibold'>Token roles</h2>
+		<p class='mt-4 max-w-[65ch]'>Each ink with its contrast on the ground, in the light theme. Text needs 4.5:1.</p>
+		<Table>
+			<thead>
+				<tr>
+					<TableHead scope='col'>Role</TableHead>
+					{inkColumns.map(({ ground, theme }) => <TableHead scope='col'>{`${theme} on ${ground}`}</TableHead>)}
+				</tr>
+			</thead>
+			<tbody>
+				{
+					roles.map(([role, description]) => (
+						<TableRow>
+							<TableCell>{description}</TableCell>
+							{inkColumns.map(({ ground, theme }) => {
+								const ink = codeThemes[theme][ground][role];
+								const name = ink.strength === 100 ? ink.color : `${ink.color} ${ink.strength}%`;
+								return (
+									<TableCell>
+										<span class='inline-flex items-center gap-2 font-mono text-xs whitespace-nowrap'>
+											<Swatch color={inkColor(ink, ground)} class='size-4' />
+											{`${name} ${inkContrast(ink, ground).toFixed(2)}`}
+										</span>
+									</TableCell>
+								);
+							})}
+						</TableRow>
+					))
+				}
+			</tbody>
+		</Table>
+	</section>
+</FoundryLayout>
