@@ -31,6 +31,9 @@ test("the packed inspector ships without OpenTUI peers and installs independentl
   const gui = readFileSync(join(consumer.installed, "dist/gui-experimental.cjs"), "utf8");
   expect(gui.length).toBeGreaterThan(0);
   expect(gui).toContain("zinn.snapshot");
+  // A dynamic expression beside inlined text inside <style> compiles to a marker
+  // in raw CSS text, which throws on mount.
+  expect(gui).not.toMatch(/<style>[^<]*<!>/);
   expect(existsSync(join(consumer.installed, "pkg/tui.tsx"))).toBe(false);
   expect(manifest.dependencies).toBeUndefined();
   expect(manifest.peerDependencies["@opencode/plugin"]).toBe(">=2.3.2 <3");

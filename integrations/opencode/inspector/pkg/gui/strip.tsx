@@ -110,6 +110,12 @@ const STRIP_CSS = `
 [data-zinn-key]:focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
 `;
 
+/**
+ * One string, one expression: a dynamic value beside inlined text inside
+ * `<style>` compiles to a `<!>` marker in raw CSS text, which throws on mount.
+ */
+const STYLES = `${HATCH_CSS}${CARD_CSS}${STRIP_CSS}`;
+
 const countInk = (category: string) => {
   if (category === "done") {
     return { color: "#22c55e", opacity: 1 };
@@ -341,11 +347,7 @@ export function BoardStrip(props: {
         "font-size": "12px",
       }}
     >
-      <style>
-        {HATCH_CSS}
-        {CARD_CSS}
-        {STRIP_CSS}
-      </style>
+      <style>{STYLES}</style>
 
       <div style={{ ...STRIP_CELL, padding: "0 0 0 12px" }}>
         <button
