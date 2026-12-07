@@ -1,5 +1,6 @@
 ---
 import CopyButton from "./CopyButton.astro";
+import Code from "./ui/code/Code.astro";
 
 interface Props {
 	label: string;
@@ -7,8 +8,11 @@ interface Props {
 	class?: string;
 	showsPrompt?: boolean;
 	wraps?: boolean;
+	/** Colors the commands as code in this language. */
+	language?: string;
 }
-const { label, commands, class: className, showsPrompt = true, wraps = false } = Astro.props;
+const { label, commands, class: className, showsPrompt = true, wraps = false, language } = Astro.props;
+const textClass = wraps ? "whitespace-pre-wrap wrap-anywhere" : "whitespace-pre";
 ---
 
 <div class:list={["group/terminal mb-6", className]} data-terminal>
@@ -24,7 +28,7 @@ const { label, commands, class: className, showsPrompt = true, wraps = false } =
 				{commands.map((command) => (
 						<span data-terminal-command class:list={['block', !wraps && 'whitespace-nowrap', '[&:not(:first-child)]:mt-[1.8em]']}>
 						{showsPrompt && <span data-terminal-prompt class='text-bronze select-none' aria-hidden='true'>$ </span>}
-							<span class:list={[wraps ? 'whitespace-pre-wrap wrap-anywhere' : 'whitespace-pre']} set:text={command} />
+							{language ? <Code code={command} lang={language} class={textClass} /> : <span class={textClass} set:text={command} />}
 					</span>
 				))}
 			</code>

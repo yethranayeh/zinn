@@ -38,7 +38,7 @@ const { block } = Astro.props;
 
 {
 	block.kind === "code" && (
-		<TerminalCommands label={block.label} commands={[block.code]} showsPrompt={false} />
+		<TerminalCommands label={block.label} commands={[block.code]} showsPrompt={false} language={block.language} />
 	)
 }
 

@@ -17,4 +17,4 @@ const label = sourceLabel ?? `${language === "text" ? "Code" : language} ${block
 const commandList = isCommandList ? splitShellCommands(commands) : [commands.replace(/^\n|\n$/g, "")];
 ---
 
-<TerminalCommands label={label} commands={commandList} showsPrompt={isCommandList} />
+<TerminalCommands label={label} commands={commandList} showsPrompt={isCommandList} language={language} />

@@ -1,0 +1,44 @@
+---
+import type { CodeTheme } from "../../src/components/ui/code/variants";
+
+import FoundryLayout from "../layouts/FoundryLayout.astro";
+import ComponentHeading from "../components/ComponentHeading.astro";
+import Specimen from "../components/Specimen.astro";
+import Code from "../../src/components/ui/code/Code.astro";
+import { codeThemes } from "../../src/components/ui/code/variants";
+import { codeSamples } from "../samples";
+
+const themes = Object.keys(codeThemes) as CodeTheme[];
+---
+
+<FoundryLayout title='Code' description='Code shows source code or data with its syntax colored by role.'>
+	<ComponentHeading folder='code'>
+		<p>Source code or data with its syntax colored by role. Use it inside a <code>pre</code> on Soot.</p>
+		<p>
+			<code>full-color</code> gives roles their own colors. <code>duotone</code> uses one accent at two strengths,
+			for a calmer look.
+		</p>
+	</ComponentHeading>
+
+	{
+		codeSamples.map(({ title, lang, code }) => {
+			const id = title.toLowerCase().replaceAll(" ", "-");
+			return (
+				<section class='flex flex-col gap-4' aria-labelledby={id}>
+					<h2 id={id} class='text-xl font-semibold'>
+						{title}
+					</h2>
+					<div class='grid gap-4 lg:grid-cols-2'>
+						{themes.map((theme) => (
+							<Specimen label={`theme="${theme}"`} block>
+								<pre
+									class='min-w-0 overflow-x-auto bg-soot p-5 font-mono text-[13px] leading-[1.8] text-soot-foreground scheme-dark'
+									tabindex='0'><Code code={code} lang={lang} theme={theme} /></pre>
+							</Specimen>
+						))}
+					</div>
+				</section>
+			);
+		})
+	}
+</FoundryLayout>

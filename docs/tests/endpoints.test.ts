@@ -399,15 +399,13 @@ test.each(docsSources)(
       /<TypeShape\b[^>]*\btitle=(["'])(.+?)\1[^>]*\/>/g,
     )) {
       const htmlBlock = html.match(
-        new RegExp(
-          `<pre\\b[^>]*aria-label="${title}"[^>]*>[\\s\\S]*?<span class="whitespace-pre">([\\s\\S]*?)</span>`,
-        ),
-      )?.[1];
+        new RegExp(`<pre\\b[^>]*aria-label="${title}"[^>]*>[\\s\\S]*?</pre>`),
+      )?.[0];
       const markdownBlock = markdown.match(
         new RegExp(`\`\`\`ts title="${title}"\\n([\\s\\S]*?)\\n\`\`\``),
       )?.[1];
       expect(markdownBlock).toBeDefined();
-      expect(decodeHtmlText(htmlBlock!)).toBe(markdownBlock!);
+      expect(textInSpan(htmlBlock!, "whitespace-pre")).toBe(markdownBlock!);
     }
     const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/)![1]!;
     const hasContents = /^toc: true$/m.test(sourceText) && /<h[23]\b/.test(article);
@@ -448,6 +446,16 @@ test.each(docsSources)(
         .replace(/&gt;/g, ">")
         .replace(/&amp;/g, "&");
       expect(copiedValue).toBe(commands.join("\n"));
+      if (isCommandList) {
+        const shownCommands = [
+          ...block[2]!.matchAll(
+            /<span data-terminal-command[^>]*>([\s\S]*?)(?=<span data-terminal-command|<\/code>)/g,
+          ),
+        ].map(([, content]) => textInSpan(content!, "whitespace-pre"));
+        expect(shownCommands).toEqual(commands);
+      } else {
+        expect(textInSpan(block[2]!, "whitespace-pre")).toBe(commands[0]);
+      }
     }
 
     const isDocsHome = page === "docs";
@@ -1263,4 +1271,23 @@ function decodeHtmlText(text: string) {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, "&");
+}
+
+/** The text of the first span with the given class, with nested tags removed. */
+function textInSpan(html: string, className: string) {
+  const opening = new RegExp(`<span class="[^"]*${className}[^"]*"[^>]*>`).exec(html);
+  if (!opening) {
+    return undefined;
+  }
+  const start = opening.index + opening[0].length;
+  const tagPattern = /<span\b[^>]*>|<\/span>/g;
+  tagPattern.lastIndex = start;
+  let depth = 1;
+  for (let match = tagPattern.exec(html); match; match = tagPattern.exec(html)) {
+    depth += match[0] === "</span>" ? -1 : 1;
+    if (depth === 0) {
+      return decodeHtmlText(html.slice(start, match.index).replace(/<[^>]+>/g, ""));
+    }
+  }
+  return undefined;
 }

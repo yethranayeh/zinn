@@ -1,0 +1,21 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import type { CodeTheme } from "./variants";
+
+import { twMerge } from "tailwind-merge";
+import { highlightCode } from "./highlight";
+import { codeThemes, defaultCodeTheme } from "./variants";
+
+interface Props extends HTMLAttributes<"span"> {
+	code: string;
+	/** A language name that the highlighter accepts. */
+	lang: string;
+	theme?: CodeTheme;
+}
+
+const { code, lang, theme = defaultCodeTheme, class: className, ...attributes } = Astro.props;
+
+const tokens = highlightCode(code, lang);
+---
+
+<span class={twMerge("whitespace-pre", className)} {...attributes}>{tokens.map(({ content, role }) => (role ? <span class={codeThemes[theme][role]}>{content}</span> : content))}</span>

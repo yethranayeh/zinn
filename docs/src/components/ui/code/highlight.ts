@@ -1,14 +1,22 @@
 import type { Theme } from "@pierre/highlights";
-import type { CodeRole } from "./themes";
 
 import { codeToTokens } from "@pierre/highlights";
 
-export type CodeLanguage = "bash" | "diff" | "json" | "ts";
+/** What each role colors. Everything else keeps the foreground. */
+export type CodeRole =
+  | "keyword"
+  | "function"
+  | "type"
+  | "string"
+  | "constant"
+  | "comment"
+  | "inserted"
+  | "deleted";
 
 type CodeToken = {
   content: string;
   /** Unset for code that keeps the foreground */
-  color?: string;
+  role?: CodeRole;
 };
 
 // Token types per role. A name also covers the types under it, such as keyword.control.
@@ -40,22 +48,34 @@ const theme: Theme = {
 // A short or long flag at the start of a word, such as -r or --title
 const flagPattern = /(?<!\S)--?[a-z][\w-]*/gi;
 
-const roleColor = (role: CodeRole) => `var(--code-${role})`;
+const shellLanguages = new Set(["sh", "bash", "shell"]);
 
-/** Splits code into tokens, each with the color of its role */
-export function highlightCode(code: string, lang: CodeLanguage): CodeToken[] {
-  const flags = lang === "bash" ? [...code.matchAll(flagPattern)] : [];
+// The highlighter returns each role as a prefixed custom property
+function colorRole(color: string | undefined): CodeRole | undefined {
+  const match = color?.match(/^var\(--code-([a-z]+)\)$/);
+
+  return match?.[1] as CodeRole | undefined;
+}
+
+/** Splits code into tokens, each with the role that colors it */
+export function highlightCode(code: string, lang: string): CodeToken[] {
+  const isShell = shellLanguages.has(lang);
+  const flags = isShell ? [...code.matchAll(flagPattern)] : [];
 
   const { tokens: lines, fg } = codeToTokens(code, { lang, theme });
 
   return lines.flatMap((line, lineIndex) => {
     const tokens = line.flatMap(({ content, offset, color }, tokenIndex): CodeToken[] => {
       if (color !== fg) {
-        return [{ content, color }];
+        const role = colorRole(color);
+        const isPartOfWord =
+          isShell && role === "constant" && !isWholeWord(code, offset, content.trimEnd());
+
+        return [{ content, role: isPartOfWord ? undefined : role }];
       }
 
       if (lang === "diff" && tokenIndex === 0) {
-        return [{ content, color: diffLineColor(content) }];
+        return [{ content, role: diffLineRole(content) }];
       }
 
       return colorFlags(content, offset, flags);
@@ -65,13 +85,21 @@ export function highlightCode(code: string, lang: CodeLanguage): CodeToken[] {
   });
 }
 
+// The highlighter colors the digits inside a timestamp or an ID as numbers
+function isWholeWord(code: string, offset: number, word: string) {
+  const before = code.slice(0, offset);
+  const after = code.slice(offset + word.length);
+
+  return /(^|[\s=])$/.test(before) && /^($|[\s;|&)])/.test(after);
+}
+
 // The highlighter gives the leading + or - of a diff line no color of its own
-function diffLineColor(content: string) {
+function diffLineRole(content: string): CodeRole | undefined {
   if (content.startsWith("+")) {
-    return roleColor("inserted");
+    return "inserted";
   }
 
-  return content.startsWith("-") ? roleColor("deleted") : undefined;
+  return content.startsWith("-") ? "deleted" : undefined;
 }
 
 // The highlighter returns shell flags together with the plain arguments around them
@@ -88,7 +116,7 @@ function colorFlags(content: string, offset: number, flags: RegExpExecArray[]): 
     const end = start + flag.length;
     tokens.push(
       { content: content.slice(position, start) },
-      { content: content.slice(start, end), color: roleColor("constant") },
+      { content: content.slice(start, end), role: "constant" },
     );
     position = end;
   }

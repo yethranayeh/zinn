@@ -39,6 +39,7 @@ const isParagraph = (element: RexProseElement): element is Extract<RexProseEleme
 								commands={element.code.commands}
 								showsPrompt={element.code.showsPrompt ?? true}
 								wraps={element.code.wraps}
+								language={element.code.language}
 							/>
 						</details>
 					) : (
@@ -59,6 +60,7 @@ const isParagraph = (element: RexProseElement): element is Extract<RexProseEleme
 				commands={block.commands}
 				showsPrompt={block.showsPrompt ?? block.language === "sh"}
 				wraps={block.wraps}
+				language={block.language}
 			/>
 		)
 	)

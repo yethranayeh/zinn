@@ -11,8 +11,11 @@ const uiDirectory = join(sourceDirectory, "components/ui");
 const stylesDirectory = join(sourceDirectory, "styles");
 const foundryDirectory = join(docsDirectory, "foundry");
 
-test("ui components import only other ui components, Astro types and tailwind-merge", () => {
-  expect(importsOutside(uiDirectory, [uiDirectory])).toEqual([]);
+// The syntax highlighter that the Code component uses
+const highlighterPackages = ["@pierre/highlights"];
+
+test("ui components import only other ui components, Astro types, tailwind-merge and the highlighter", () => {
+  expect(importsOutside(uiDirectory, [uiDirectory], highlighterPackages)).toEqual([]);
 });
 
 // `:focus\b` also matches :focus-visible and :focus-within.
@@ -44,16 +47,9 @@ test("ui style blocks contain no hand-written state, transition or animation CSS
   expect(violations).toEqual([]);
 });
 
-// The syntax highlighter that Foundry's Code proposal uses
-const highlighterPackages = ["@pierre/highlights"];
-
-test("Foundry imports only ui components, styles, its own files and the highlighter", () => {
+test("Foundry imports only ui components, styles and its own files", () => {
   expect(
-    importsOutside(
-      foundryDirectory,
-      [foundryDirectory, uiDirectory, stylesDirectory],
-      highlighterPackages,
-    ),
+    importsOutside(foundryDirectory, [foundryDirectory, uiDirectory, stylesDirectory]),
   ).toEqual([]);
 });
 
