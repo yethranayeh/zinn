@@ -3,7 +3,7 @@ import colorsCss from "../../src/styles/colors.css?raw";
 import globalCss from "../../src/styles/global.css?raw";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 import Swatch from "../../src/components/ui/swatch/Swatch.astro";
-import { detailPages, proposedComponents, uiComponents } from "../ui";
+import { detailPages, proposedComponents, soundPages, uiComponents } from "../ui";
 
 // The palette and typefaces come from their CSS sources.
 const theme = globalCss.match(/@theme \{([\s\S]*?)\n\}/)?.[1] ?? "";
@@ -83,6 +83,22 @@ const typefaces = [...theme.matchAll(/--font-([\w-]+): "([^"]+)"/g)].map(([, nam
 			</section>
 		)
 	}
+
+	<section class='flex flex-col gap-4' aria-labelledby='sound'>
+		<h2 id='sound' class='text-xl font-semibold'>Sound</h2>
+		<p>Proposed sounds and what each one means</p>
+		<ul class='grid border-t border-l border-soot/20 sm:grid-cols-2 lg:grid-cols-3'>
+			{
+				soundPages.map((page) => (
+					<li class='border-r border-b border-soot/20'>
+						<a href={page.href} class='block p-4 font-mono text-sm'>
+							{page.name}
+						</a>
+					</li>
+				))
+			}
+		</ul>
+	</section>
 
 	<section class='flex flex-col gap-4' aria-labelledby='palette'>
 		<h2 id='palette' class='text-xl font-semibold'>Palette</h2>

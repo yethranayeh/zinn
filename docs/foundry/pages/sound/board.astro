@@ -1,0 +1,307 @@
+---
+import FoundryLayout from "../../layouts/FoundryLayout.astro";
+import Button from "../../../src/components/ui/button/Button.astro";
+import Chip from "../../../src/components/ui/chip/Chip.astro";
+import Icon from "../../../src/components/ui/icon/Icon.astro";
+import Link from "../../../src/components/ui/link/Link.astro";
+import Switch from "../../../src/components/ui/switch/Switch.astro";
+
+import { defaultPicks, meanings, soundSets, type Meaning, type SoundSet } from "../../sound/sounds";
+
+const columns = [
+	{ name: "Todo", tasks: [{ key: "MDR-3", title: "Sort the files" }, { key: "MDR-4", title: "Meet the quarterly quota" }] },
+	{ name: "In Progress", tasks: [{ key: "MDR-1", title: "Refine the numbers" }] },
+	{ name: "Review", tasks: [] },
+	{ name: "Done", tasks: [{ key: "MDR-2", title: "Review the numbers" }] }
+];
+const meaningNames = Object.keys(meanings) as Meaning[];
+const setNames = Object.keys(soundSets) as SoundSet[];
+---
+
+<FoundryLayout title='Sound board' description='A board that plays a sound when a task moves, is claimed or needs you.'>
+	<header class='flex max-w-[65ch] flex-col gap-4'>
+		<div class='flex flex-wrap items-center gap-3'>
+			<h1 class='text-3xl font-semibold md:text-4xl'>Sound board</h1>
+			<Chip data-status='proposed'>Proposed</Chip>
+		</div>
+		<p class='font-mono text-xs wrap-anywhere text-muted-foreground'>docs/foundry/sound/sounds.ts</p>
+		<p>
+			Each sound has one meaning. It accompanies a change that is also visible on the board, so nothing is lost with the
+			sound off.
+		</p>
+	</header>
+
+	<section class='flex flex-col gap-4' aria-labelledby='board'>
+		<h2 id='board' class='text-xl font-semibold'>Board</h2>
+		<p class='max-w-[65ch]'>
+			Drag a task to another column, or use its buttons. To judge Needs you, let an agent finish and look away.
+		</p>
+		<div class='flex flex-wrap items-center gap-x-6 gap-y-3'>
+			<Switch after='Sound' checked data-sound-switch />
+			<Button variant='outline' class='disabled:cursor-not-allowed' data-agent>Agent finishes in 3 seconds</Button>
+			<p class='font-mono text-xs' role='status' data-board-status></p>
+		</div>
+		<div class='grid border-t border-l border-soot/20 sm:grid-cols-2 lg:grid-cols-4'>
+			{
+				columns.map((column) => (
+					<section
+						class='flex min-h-48 min-w-0 flex-col gap-3 border-r border-b border-soot/20 p-3 data-over:bg-soot/8'
+						aria-label={column.name}
+						data-column={column.name}>
+						<h3 class='font-mono text-xs text-muted-foreground'>{column.name}</h3>
+						<ul class='flex flex-1 flex-col gap-3' data-tasks>
+							{column.tasks.map((task) => (
+								<li
+									class='group/task flex cursor-grab flex-col gap-2 border border-soot bg-limestone p-3 data-attention:bg-bone'
+									draggable='true'
+									data-task={task.key}>
+									<span class='font-mono text-xs text-muted-foreground'>{task.key}</span>
+									<span>{task.title}</span>
+									<span class='hidden font-mono text-xs group-data-claimed/task:block'>Claimed by you</span>
+									<span class='hidden font-mono text-xs text-cinnabar dark:text-bronze group-data-attention/task:block'>
+										Needs your review
+									</span>
+									<div class='-mx-2.5 -mb-2 flex items-center'>
+										<Button
+											size='icon'
+											class='disabled:cursor-not-allowed'
+											aria-label={`Move ${task.key} left`}
+											data-move='-1'>
+											<Icon name='arrow-left' class='size-4' />
+										</Button>
+										<Button
+											size='icon'
+											class='disabled:cursor-not-allowed'
+											aria-label={`Move ${task.key} right`}
+											data-move='1'>
+											<Icon name='arrow-right' class='size-4' />
+										</Button>
+										<Button class='ml-auto disabled:cursor-not-allowed' data-claim>
+											<span class='group-data-claimed/task:hidden'>Claim</span>
+											<span class='hidden group-data-claimed/task:inline'>Release</span>
+											<span class='sr-only'>{task.key}</span>
+										</Button>
+									</div>
+								</li>
+							))}
+						</ul>
+					</section>
+				))
+			}
+		</div>
+	</section>
+
+	<section class='flex flex-col gap-4' aria-labelledby='sounds'>
+		<h2 id='sounds' class='text-xl font-semibold'>Sounds</h2>
+		<p class='max-w-[65ch]'>
+			Pick a sound to hear it and use it on the board. Pick a set's name to use the whole set. All sounds play at the
+			same peak level.
+		</p>
+		<div class='overflow-x-auto border border-soot/20'>
+			<table class='w-full border-collapse'>
+				<thead>
+					<tr class='border-b border-soot/20'>
+						<th class='p-3 text-left font-mono text-xs font-normal text-muted-foreground'>Meaning</th>
+						{
+							setNames.map((set) => (
+								<th class='p-3 text-left font-normal'>
+									<Button variant='outline' data-pick-set={set}>
+										Use {soundSets[set].name}
+									</Button>
+								</th>
+							))
+						}
+					</tr>
+				</thead>
+				<tbody>
+					{
+						meaningNames.map((meaning) => (
+							<tr class='border-b border-soot/20 last:border-b-0'>
+								<th class='min-w-44 p-3 text-left font-normal'>
+									<span class='block'>{meanings[meaning].name}</span>
+									<span class='block text-sm text-muted-foreground'>{meanings[meaning].description}</span>
+								</th>
+								{setNames.map((set) => (
+									<td class='p-3'>
+										<Button
+											class='whitespace-nowrap aria-pressed:bg-soot aria-pressed:text-soot-foreground aria-pressed:focus-visible:outline-soot'
+											aria-pressed={set === defaultPicks[meaning] ? "true" : "false"}
+											data-pick={meaning}
+											data-set={set}>
+											<Icon name='play' class='size-4' />
+											{soundSets[set].sounds[meaning].label}
+										</Button>
+									</td>
+								))}
+							</tr>
+						))
+					}
+				</tbody>
+			</table>
+		</div>
+		<p class='text-sm text-muted-foreground'>
+			The recordings are from <Link href='https://github.com/joshwcomeau/button-sounds' target='_blank'>button-sounds</Link>{" "}
+			by Josh Comeau, under the <Link href='https://github.com/joshwcomeau/button-sounds/blob/main/LICENSE' target='_blank'>MIT license</Link>. Tin, Tin cry and Two knocks are
+			synthesized in the browser.
+		</p>
+	</section>
+</FoundryLayout>
+
+<script>
+	import { play, preload } from "../../sound/player";
+	import { defaultPicks, soundSets, type Meaning, type SoundSet } from "../../sound/sounds";
+
+	const AGENT_DELAY_MS = 3000;
+
+	const columns = [...document.querySelectorAll<HTMLElement>("[data-column]")];
+	const tasks = [...document.querySelectorAll<HTMLElement>("[data-task]")];
+	const picks = [...document.querySelectorAll<HTMLButtonElement>("[data-pick]")];
+	const agentButton = document.querySelector<HTMLButtonElement>("[data-agent]")!;
+	const boardStatus = document.querySelector<HTMLElement>("[data-board-status]")!;
+
+	let isSoundOn = true;
+	let draggedTask: HTMLElement | null = null;
+	let isAgentWorking = false;
+
+	const columnNamed = (name: string) => columns.find((column) => column.dataset.column === name)!;
+	const columnOf = (task: HTMLElement) => task.closest<HTMLElement>("[data-column]")!;
+	const nextAgentTask = () =>
+		columnNamed("In Progress").querySelector<HTMLElement>("[data-task]") ??
+		columnNamed("Todo").querySelector<HTMLElement>("[data-task]");
+
+	function playMeaning(meaning: Meaning) {
+		if (!isSoundOn) {
+			return;
+		}
+		const pick = picks.find((button) => button.dataset.pick === meaning && button.ariaPressed === "true")!;
+		void play(soundSets[pick.dataset.set as SoundSet].sounds[meaning]);
+	}
+
+	function pickSound(meaning: string, set: string) {
+		for (const button of picks.filter((candidate) => candidate.dataset.pick === meaning)) {
+			button.ariaPressed = String(button.dataset.set === set);
+		}
+	}
+
+	function updateControls() {
+		for (const task of tasks) {
+			const column = columnOf(task);
+			const isFinished = column.dataset.column === "Review" || column.dataset.column === "Done";
+			task.querySelector<HTMLButtonElement>("[data-move='-1']")!.disabled = column === columns[0];
+			task.querySelector<HTMLButtonElement>("[data-move='1']")!.disabled = column === columns.at(-1);
+			task.querySelector<HTMLButtonElement>("[data-claim]")!.disabled = isFinished;
+			// As in Zinn, a task that reaches Review or Done is no longer claimed
+			if (isFinished) {
+				task.removeAttribute("data-claimed");
+			}
+		}
+		agentButton.disabled = isAgentWorking || nextAgentTask() === null;
+	}
+
+	function place(task: HTMLElement, column: HTMLElement) {
+		column.querySelector("[data-tasks]")!.append(task);
+		task.removeAttribute("data-attention");
+		updateControls();
+	}
+
+	function moveTask(task: HTMLElement, column: HTMLElement) {
+		if (columnOf(task) === column) {
+			return;
+		}
+		place(task, column);
+		boardStatus.textContent = `${task.dataset.task} moved to ${column.dataset.column}`;
+		playMeaning(column.dataset.column === "Done" ? "done" : "placed");
+	}
+
+	for (const task of tasks) {
+		for (const button of task.querySelectorAll<HTMLButtonElement>("[data-move]")) {
+			button.addEventListener("click", () => {
+				moveTask(task, columns[columns.indexOf(columnOf(task)) + Number(button.dataset.move)]);
+				// Moving the task drops focus, and the last column disables the button that had it
+				const focusTarget = button.disabled ? task.querySelector<HTMLElement>("[data-move]:enabled")! : button;
+				focusTarget.focus();
+			});
+		}
+
+		task.querySelector("[data-claim]")!.addEventListener("click", () => {
+			const isClaimed = task.toggleAttribute("data-claimed");
+			boardStatus.textContent = `${task.dataset.task} ${isClaimed ? "claimed" : "released"}`;
+			playMeaning(isClaimed ? "claimed" : "released");
+		});
+
+		task.addEventListener("dragstart", (event) => {
+			draggedTask = task;
+			event.dataTransfer!.effectAllowed = "move";
+			event.dataTransfer!.setData("text/plain", task.dataset.task!);
+		});
+		task.addEventListener("dragend", () => {
+			draggedTask = null;
+			for (const column of columns) {
+				column.removeAttribute("data-over");
+			}
+		});
+	}
+
+	for (const column of columns) {
+		column.addEventListener("dragover", (event) => {
+			if (draggedTask) {
+				event.preventDefault();
+				column.setAttribute("data-over", "");
+			}
+		});
+		column.addEventListener("dragleave", (event) => {
+			if (!column.contains(event.relatedTarget as Node | null)) {
+				column.removeAttribute("data-over");
+			}
+		});
+		column.addEventListener("drop", (event) => {
+			if (draggedTask) {
+				event.preventDefault();
+				moveTask(draggedTask, column);
+			}
+		});
+	}
+
+	agentButton.addEventListener("click", () => {
+		isAgentWorking = true;
+		boardStatus.textContent = "An agent is working";
+		updateControls();
+		setTimeout(() => {
+			isAgentWorking = false;
+			const task = nextAgentTask();
+			if (!task) {
+				boardStatus.textContent = "";
+				updateControls();
+				return;
+			}
+			place(task, columnNamed("Review"));
+			task.setAttribute("data-attention", "");
+			boardStatus.textContent = `${task.dataset.task} needs your review`;
+			playMeaning("attention");
+		}, AGENT_DELAY_MS);
+	});
+
+	for (const button of picks) {
+		button.addEventListener("click", () => {
+			pickSound(button.dataset.pick!, button.dataset.set!);
+			playMeaning(button.dataset.pick as Meaning);
+		});
+	}
+
+	for (const button of document.querySelectorAll<HTMLButtonElement>("[data-pick-set]")) {
+		button.addEventListener("click", () => {
+			for (const { dataset } of picks) {
+				pickSound(dataset.pick!, button.dataset.pickSet!);
+			}
+			playMeaning("placed");
+		});
+	}
+
+	document.querySelector("[data-sound-switch]")!.addEventListener("switch-change", (event) => {
+		isSoundOn = (event as CustomEvent<boolean>).detail;
+	});
+
+	// The other recordings load when they are first picked
+	preload((Object.keys(defaultPicks) as Meaning[]).map((meaning) => soundSets[defaultPicks[meaning]].sounds[meaning]));
+	updateControls();
+</script>

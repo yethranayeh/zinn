@@ -17,11 +17,18 @@ export const uiComponents = componentsIn(
   "docs/src/components/ui",
 );
 
-export const detailPages = Object.keys(import.meta.glob("./pages/details/*.astro")).map((file) => {
-  const slug = file.slice("./pages/details/".length, -".astro".length);
-  const name = slug.charAt(0).toUpperCase() + slug.slice(1).replaceAll("-", " ");
-  return { href: `/details/${slug}/`, name };
-});
+// One entry per page in a folder of foundry/pages, named after its file
+function pagesIn(files: string[]) {
+  return files.map((file) => {
+    const path = file.slice("./pages".length, -".astro".length);
+    const slug = path.slice(path.lastIndexOf("/") + 1);
+    const name = slug.charAt(0).toUpperCase() + slug.slice(1).replaceAll("-", " ");
+    return { href: `${path}/`, name };
+  });
+}
+
+export const detailPages = pagesIn(Object.keys(import.meta.glob("./pages/details/*.astro")));
+export const soundPages = pagesIn(Object.keys(import.meta.glob("./pages/sound/*.astro")));
 
 // Foundry-owned components that zinn.sh does not use.
 export const proposedComponents = componentsIn(
