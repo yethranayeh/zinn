@@ -25,6 +25,18 @@ export function newestFirst(keys: readonly SessionKey[]): SessionKey[] {
   return oldestFirst(keys).reverse();
 }
 
+/** The header's count text and the key names its accessible label carries, newest first. */
+export function mentionsLabel(
+  keys: readonly SessionKey[],
+): { text: string; aria: string } | undefined {
+  const newest = newestFirst(keys);
+  if (newest.length === 0) {
+    return undefined;
+  }
+  const names = newest.map((entry) => entry.key).join(", ");
+  return { text: `Mentions: ${newest.length}`, aria: `Mentions: ${newest.length}. ${names}.` };
+}
+
 /** The one cell's key and how many other keys it rolls up. */
 export type KeysCell = { key: string; extra: number };
 
@@ -37,13 +49,9 @@ export function keysCell(keys: readonly SessionKey[]): KeysCell | undefined {
   return { key: first.key, extra: newest.length - 1 };
 }
 
-export function keysDue(input: {
-  shown: boolean;
-  session: string;
-  at: number;
-  now: number;
-}): boolean {
-  return input.shown && input.session !== "" && input.now - input.at >= KEYS_POLL_MS;
+/** Whether the key list reads now: a routed session and the poll interval elapsed. */
+export function keysDue(input: { session: string; at: number; now: number }): boolean {
+  return input.session !== "" && input.now - input.at >= KEYS_POLL_MS;
 }
 
 /** How each sidecar source reads in the hover card. */

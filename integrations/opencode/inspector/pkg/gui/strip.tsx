@@ -6,7 +6,18 @@ import type { KeysCell } from "./keys.ts";
 
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 
-import { CARD_CSS, CardBody, MONO } from "./card.tsx";
+import {
+  CARD_CSS,
+  CARD_GAP,
+  CARD_MARGIN,
+  CARD_OPEN_DELAY_MS,
+  CARD_WIDTH_MAX,
+  CardBody,
+  CardList,
+  LIST_ROW_HEIGHT,
+  MONO,
+  cardShadow,
+} from "./card.tsx";
 import {
   closeOnViewportChange,
   isTransparent,
@@ -14,7 +25,7 @@ import {
   viewportHeight,
   viewportWidth,
 } from "./dom.ts";
-import { ageOf, keysCell, newestFirst } from "./keys.ts";
+import { keysCell, newestFirst } from "./keys.ts";
 import { ZINN_WORDMARK } from "./wordmark.ts";
 
 /**
@@ -34,15 +45,6 @@ const STRIP_FRESH = 104;
 const STRIP_SPACER = 16;
 const STRIP_HATCH_INK = "10%";
 const STRIP_RULE = "color-mix(in srgb, currentColor 17%, transparent)";
-
-const CARD_WIDTH_MAX = 352;
-const CARD_MARGIN = 8;
-const CARD_GAP = 8;
-const CARD_OPEN_DELAY_MS = 120;
-const LIST_ROW_HEIGHT = 30;
-const CARD_DARK_SHADOW =
-  "0 1px 0 rgba(255,255,255,.04) inset, 0 18px 44px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.3)";
-const CARD_LIGHT_SHADOW = "0 10px 24px rgba(0,0,0,.1), 0 1px 3px rgba(0,0,0,.06)";
 
 /** Fixed widths keyed by the column name. Column order comes from the read. */
 const STRIP_COLUMN: Record<string, number> = {
@@ -126,17 +128,6 @@ const countInk = (category: string) => {
     return { opacity: 0.55 };
   }
   return { opacity: 1 };
-};
-
-const isDarkSurface = (surface: string): boolean => {
-  const match = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(surface);
-  if (match === null) {
-    return false;
-  }
-  const red = Number(match[1]);
-  const green = Number(match[2]);
-  const blue = Number(match[3]);
-  return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255 < 0.5;
 };
 
 type OpenCard = {
@@ -298,7 +289,7 @@ export function BoardStrip(props: {
     bottom: `${open.bottom}px`,
     width: `${open.width}px`,
     background: `color-mix(in srgb, ${open.surface} 96%, currentColor)`,
-    "box-shadow": isDarkSurface(open.surface) ? CARD_DARK_SHADOW : CARD_LIGHT_SHADOW,
+    "box-shadow": cardShadow(open.surface),
   });
 
   return (
@@ -492,31 +483,7 @@ export function BoardStrip(props: {
                   />
                 }
               >
-                <div data-zinn-card-list="">
-                  <For each={open().entries}>
-                    {(entry) => {
-                      const task = () => taskOf(entry.key);
-
-                      return (
-                        <div data-zinn-card-line="">
-                          <span data-zinn-card-key="">{entry.key}</span>
-                          <span data-zinn-card-title="">{task()?.title ?? "not on the board"}</span>
-                          <Show when={task()?.column}>
-                            {(column: Accessor<string>) => (
-                              <span data-zinn-card-col="">{column()}</span>
-                            )}
-                          </Show>
-                          <span data-zinn-card-age="">{ageOf(entry.at)}</span>
-                        </div>
-                      );
-                    }}
-                  </For>
-                  <Show when={open().hidden > 0}>
-                    <div data-zinn-card-line="">
-                      <span data-zinn-card-more="">+{open().hidden} more</span>
-                    </div>
-                  </Show>
-                </div>
+                <CardList entries={open().entries} hidden={open().hidden} task={taskOf} />
               </Show>
             </div>
           );

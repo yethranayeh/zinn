@@ -118,11 +118,15 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         kind: "paragraph",
+        text: "The session header shows one count, `Mentions: N`, of the task keys the active session has touched, in the same monospace and muted styling. Hovering or focusing it opens the same card and list: one key keeps the card with the reason the session has it, and several keys list newest first with each task's title, column and last touch. The list clamps to the room below the header, with a final row counting the keys that do not fit. The count's accessible label names the touched keys, newest first. Keys are inert until a desktop board pane exists.",
+      },
+      {
+        kind: "paragraph",
         text: "The keys come from the session's attribution file, which the plugin server entry writes. Prompt prose is off by default. The server entry option `promptKeys` in `opencode.json` turns it on.",
       },
       {
         kind: "paragraph",
-        text: "While a session is routed and the strip is shown, the key list reads the active session's attribution file every 2 seconds, at most 1,800 reads per session hour. That is a local file read in the plugin server, not a CLI call, and it does not read the database. The `promptKeys` option adds no CLI call, because scanning happens on the prompt the session already received, and the server's board reads are unchanged. Home and drafts make no reads.",
+        text: "While a session is routed, the key list reads the active session's attribution file every 2 seconds, at most 1,800 reads per session hour, whether or not the board summary is shown. That is a local file read in the plugin server, not a CLI call, and it does not read the database. The `promptKeys` option adds no CLI call, because scanning happens on the prompt the session already received, and the server's board reads are unchanged. Home and drafts make no reads. The session header shares this read and adds none.",
       },
     ],
   },
@@ -211,8 +215,8 @@ export const inspectorSections: InspectorSection[] = [
           ],
           [
             "Desktop session keys",
-            "Reads the active session's attribution file every 2 seconds while a session is routed and the strip is shown, at most 1,800 reads per session hour. This is a local file read in the plugin server, not a CLI call, and it does not read the database.",
-            "0 on Home and drafts. A routed session with the strip shown keeps reading every 2 seconds.",
+            "Reads the active session's attribution file every 2 seconds while a session is routed, whether or not the board summary is shown, at most 1,800 reads per session hour. This is a local file read in the plugin server, not a CLI call, and it does not read the database.",
+            "0 on Home and drafts. A routed session keeps reading every 2 seconds, with the board summary on or off.",
           ],
           [
             "Desktop session activity",

@@ -2,12 +2,38 @@
 import type { Accessor } from "solid-js";
 import type { SessionKey, TaskEntry } from "../rpc.ts";
 
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 
 import { ageOf, SOURCE_WORD } from "./keys.ts";
 
-/** One mono stack for the strip and the card, so the two cannot drift. */
+/** One mono stack for the strip, the header and the card, so they cannot drift. */
 export const MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
+
+export const CARD_WIDTH_MAX = 352;
+export const CARD_MARGIN = 8;
+export const CARD_GAP = 8;
+export const CARD_OPEN_DELAY_MS = 120;
+/** One list row, including its rule. */
+export const LIST_ROW_HEIGHT = 30;
+
+const CARD_DARK_SHADOW =
+  "0 1px 0 rgba(255,255,255,.04) inset, 0 18px 44px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.3)";
+const CARD_LIGHT_SHADOW = "0 10px 24px rgba(0,0,0,.1), 0 1px 3px rgba(0,0,0,.06)";
+
+const isDarkSurface = (surface: string): boolean => {
+  const match = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(surface);
+  if (match === null) {
+    return false;
+  }
+  const red = Number(match[1]);
+  const green = Number(match[2]);
+  const blue = Number(match[3]);
+  return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255 < 0.5;
+};
+
+/** The shadow that suits a card's surface, dark or light. */
+export const cardShadow = (surface: string): string =>
+  isDarkSurface(surface) ? CARD_DARK_SHADOW : CARD_LIGHT_SHADOW;
 
 /**
  * The card grammar: a ruled 30px top row of one cell per fact, then labelled
@@ -154,5 +180,42 @@ export function CardBody(props: CardBodyProps) {
         </div>
       </div>
     </>
+  );
+}
+
+export type CardListProps = {
+  /** The rows actually shown, newest first. */
+  entries: readonly SessionKey[];
+  /** Older keys collapsed into a final "+N more" row. */
+  hidden: number;
+  task: (key: string) => TaskEntry | undefined;
+};
+
+/** The list card the strip and the header share, so their rows cannot drift. */
+export function CardList(props: CardListProps) {
+  return (
+    <div data-zinn-card-list="">
+      <For each={props.entries}>
+        {(entry) => {
+          const task = () => props.task(entry.key);
+
+          return (
+            <div data-zinn-card-line="">
+              <span data-zinn-card-key="">{entry.key}</span>
+              <span data-zinn-card-title="">{task()?.title ?? "not on the board"}</span>
+              <Show when={task()?.column}>
+                {(column: Accessor<string>) => <span data-zinn-card-col="">{column()}</span>}
+              </Show>
+              <span data-zinn-card-age="">{ageOf(entry.at)}</span>
+            </div>
+          );
+        }}
+      </For>
+      <Show when={props.hidden > 0}>
+        <div data-zinn-card-line="">
+          <span data-zinn-card-more="">+{props.hidden} more</span>
+        </div>
+      </Show>
+    </div>
   );
 }

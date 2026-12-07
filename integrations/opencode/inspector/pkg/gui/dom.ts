@@ -5,6 +5,7 @@ export type Rect = {
   left: number;
   top: number;
   width: number;
+  bottom: number;
 };
 
 export type Cell = {

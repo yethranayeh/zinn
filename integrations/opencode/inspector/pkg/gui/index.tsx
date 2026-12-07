@@ -6,6 +6,7 @@ import { Command, MenuItem, Panel, Plugin, SettingsPage, Slot } from "@opencode/
 import { createSignal } from "solid-js";
 
 import { ZinnSnapshot, taskMap } from "../rpc.ts";
+import { SessionHeader } from "./header.tsx";
 import { ReceiptPanel } from "./receipt-panel.tsx";
 import { SettingsView } from "./settings.tsx";
 import { BoardStrip } from "./strip.tsx";
@@ -117,7 +118,7 @@ export default Plugin.define({
         keysAt = 0;
       }
 
-      if (keysDue({ shown: settings().summary, session, at: keysAt, now })) {
+      if (keysDue({ session, at: keysAt, now })) {
         keysAt = now;
         void readKeys(session);
       }
@@ -167,6 +168,11 @@ export default Plugin.define({
     };
 
     ctx.add(Slot, () => (settings().summary ? strip : undefined));
+
+    ctx.add(Slot, {
+      at: "session.header",
+      render: (input) => <SessionHeader active={() => input.active} keys={keys} tasks={tasks} />,
+    });
 
     const receiptKey = `${ctx.id}:activity`;
     const openReceipt = () => {

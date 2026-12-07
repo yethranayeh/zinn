@@ -2,7 +2,15 @@ import { describe, expect, test } from "bun:test";
 
 import type { SessionKey } from "../rpc.ts";
 
-import { KEYS_POLL_MS, ageOf, keysCell, keysDue, newestFirst, oldestFirst } from "./keys.ts";
+import {
+  KEYS_POLL_MS,
+  ageOf,
+  keysCell,
+  keysDue,
+  mentionsLabel,
+  newestFirst,
+  oldestFirst,
+} from "./keys.ts";
 
 const NOW = Date.parse("2026-10-28T08:00:00.000Z");
 const key = (name: string, at: string): SessionKey => ({
@@ -80,8 +88,46 @@ describe("keysCell", () => {
   });
 });
 
+describe("mentionsLabel", () => {
+  test("is empty without keys", () => {
+    expect(mentionsLabel([])).toBeUndefined();
+  });
+
+  test("counts one key and names it", () => {
+    expect(mentionsLabel([key("A-1", "2026-10-28T08:00:00.000Z")])).toEqual({
+      text: "Mentions: 1",
+      aria: "Mentions: 1. A-1.",
+    });
+  });
+
+  test("counts several keys and names them newest first", () => {
+    expect(
+      mentionsLabel([
+        key("A-2", "2026-10-28T08:01:00.000Z"),
+        key("A-3", "2026-10-28T08:02:00.000Z"),
+        key("A-1", "2026-10-28T08:00:00.000Z"),
+      ]),
+    ).toEqual({
+      text: "Mentions: 3",
+      aria: "Mentions: 3. A-3, A-2, A-1.",
+    });
+  });
+
+  test("lists a pinned key", () => {
+    expect(
+      mentionsLabel([
+        { ...key("A-2", "2026-10-28T08:01:00.000Z"), pinned: true },
+        key("A-1", "2026-10-28T08:00:00.000Z"),
+      ]),
+    ).toEqual({
+      text: "Mentions: 2",
+      aria: "Mentions: 2. A-2, A-1.",
+    });
+  });
+});
+
 describe("keysDue", () => {
-  const due = { shown: true, session: "ses_1", at: 1_000 };
+  const due = { session: "ses_1", at: 1_000 };
 
   test("is not due inside the interval", () => {
     expect(keysDue({ ...due, now: 1_000 + KEYS_POLL_MS - 1 })).toBe(false);
@@ -89,10 +135,6 @@ describe("keysDue", () => {
 
   test("is due at the interval", () => {
     expect(keysDue({ ...due, now: 1_000 + KEYS_POLL_MS })).toBe(true);
-  });
-
-  test("is never due while the strip is hidden", () => {
-    expect(keysDue({ ...due, shown: false, now: 1_000_000 })).toBe(false);
   });
 
   test("is never due without a session", () => {
