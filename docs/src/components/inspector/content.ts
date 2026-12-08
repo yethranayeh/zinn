@@ -27,7 +27,7 @@ export const sectionId = (section: InspectorSection): string =>
   section.id ?? section.heading.toLowerCase().replaceAll(" ", "-");
 
 export const inspectorIntroduction =
-  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the active session's task keys, and a session activity tab opened from the side panel's + menu or the command palette.";
+  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the task keys the active session handles, and a session activity tab opened from the side panel's + menu or the command palette.";
 
 export const inspectorSections: InspectorSection[] = [
   {
@@ -114,15 +114,15 @@ export const inspectorSections: InspectorSection[] = [
     blocks: [
       {
         kind: "paragraph",
-        text: "The desktop strip also shows the task keys the active session has touched, only whole keys, in one cell. With one key the cell shows it, and hovering or focusing it opens the card with the task title, its column and priority, when the session last touched it, and why the session has it. The reason is a pin, a live claim, a tool call, a `::KEY` mention, the session title, or prompt text. With several keys the cell shows the newest key and a `+N` count, and hovering or focusing it opens one list of the touched keys, newest first. Each row of the list gives the key, its task title, its column and when the session last touched it. When the list is longer than the space above the bar, the newest rows show and a final row counts the rest. A card or list row says `not on the board` when the board no longer has the key.",
+        text: "The desktop strip also shows, in one cell, only the task keys the active session handles: the keys the session, its parent or its children hold a live claim on, and any keys the session has pinned. Pins come first, then claims, each group newest first. With one key the cell shows it, and hovering or focusing it opens the card with the task title, its column and priority, when the session last touched it, and whether it is pinned or comes from a live claim. With several keys the cell shows the first key and a `+N` count, and hovering or focusing it opens one list of those keys, in the same order. Each row of the list gives the key, its task title, its column and when the session last touched it. When the list is longer than the space above the bar, the first rows show and a final row counts the rest. A card or list row says `not on the board` when the board no longer has the key.",
       },
       {
         kind: "paragraph",
-        text: "The session header shows one count, `Mentions: N`, of the task keys the active session has touched, in the same monospace and muted styling. Hovering or focusing it opens the same card and list: one key keeps the card with the reason the session has it, and several keys list newest first with each task's title, column and last touch. The list clamps to the room below the header, with a final row counting the keys that do not fit. The count's accessible label names the touched keys, newest first. Keys are inert until a desktop board pane exists.",
+        text: "The session header lists every task key the active session has touched. The strip shows only the keys it handles, so a mentioned key that is neither claimed nor pinned stays in the header. The header shows one count, `Mentions: N`, in the same monospace and muted styling. Hovering or focusing it opens the same card and list shape: one key keeps the card with the reason the session has it, and several keys list newest first with each task's title, column and last touch. The list clamps to the room below the header, with a final row counting the keys that do not fit. The count's accessible label names the touched keys, newest first. Keys are inert until a desktop board pane exists.",
       },
       {
         kind: "paragraph",
-        text: "The keys come from the session's attribution file, which the plugin server entry writes. Prompt prose is off by default. The server entry option `promptKeys` in `opencode.json` turns it on.",
+        text: "The keys come from the session's attribution file, which the plugin server entry writes. The attribution file records every task key the session touches, including those mentioned in a prompt or seen in a tool call, but only live claims and pins reach the cell. Prompt prose is off by default. The server entry option `promptKeys` in `opencode.json` turns it on.",
       },
       {
         kind: "paragraph",

@@ -25,6 +25,17 @@ export function newestFirst(keys: readonly SessionKey[]): SessionKey[] {
   return oldestFirst(keys).reverse();
 }
 
+/**
+ * The keys the strip shows, pinned keys and keys on a live claim of the session
+ * family, pins first and each group newest first.
+ */
+export function handledKeys(keys: readonly SessionKey[]): SessionKey[] {
+  const shown = keys.filter((entry) => entry.pinned || entry.source === "claim");
+  const pinned = shown.filter((entry) => entry.pinned);
+  const claims = shown.filter((entry) => !entry.pinned);
+  return [...newestFirst(pinned), ...newestFirst(claims)];
+}
+
 /** The header's count text and the key names its accessible label carries, newest first. */
 export function mentionsLabel(
   keys: readonly SessionKey[],
@@ -41,12 +52,12 @@ export function mentionsLabel(
 export type KeysCell = { key: string; extra: number };
 
 export function keysCell(keys: readonly SessionKey[]): KeysCell | undefined {
-  const newest = newestFirst(keys);
-  const first = newest[0];
+  const shown = handledKeys(keys);
+  const first = shown[0];
   if (first === undefined) {
     return undefined;
   }
-  return { key: first.key, extra: newest.length - 1 };
+  return { key: first.key, extra: shown.length - 1 };
 }
 
 /** Whether the key list reads now: a routed session and the poll interval elapsed. */

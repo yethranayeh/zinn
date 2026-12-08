@@ -5,6 +5,7 @@ import type { SessionKey } from "../rpc.ts";
 import {
   KEYS_POLL_MS,
   ageOf,
+  handledKeys,
   keysCell,
   keysDue,
   mentionsLabel,
@@ -13,10 +14,16 @@ import {
 } from "./keys.ts";
 
 const NOW = Date.parse("2026-10-28T08:00:00.000Z");
-const key = (name: string, at: string): SessionKey => ({
+const key = (name: string, at: string, source = "claim"): SessionKey => ({
   key: name,
-  source: "tool",
+  source,
   pinned: false,
+  at,
+});
+const pinned = (name: string, at: string): SessionKey => ({
+  key: name,
+  source: "pinned",
+  pinned: true,
   at,
 });
 const secondsAgo = (seconds: number) => ageOf(new Date(NOW - seconds * 1_000).toISOString(), NOW);
@@ -85,6 +92,61 @@ describe("keysCell", () => {
     ]);
 
     expect(cell).toEqual({ key: "A-3", extra: 2 });
+  });
+
+  test("shows a pin ahead of a newer claim", () => {
+    const cell = keysCell([
+      key("A-2", "2026-10-28T08:02:00.000Z"),
+      pinned("A-1", "2026-10-28T08:00:00.000Z"),
+    ]);
+
+    expect(cell).toEqual({ key: "A-1", extra: 1 });
+  });
+
+  test("drops a lapsed claim that a tool call keeps on the sidecar", () => {
+    const cell = keysCell([key("A-1", "2026-10-28T08:00:00.000Z", "tool")]);
+
+    expect(cell).toBeUndefined();
+  });
+});
+
+describe("handledKeys", () => {
+  test("has nothing without keys", () => {
+    expect(handledKeys([])).toEqual([]);
+  });
+
+  test("keeps one claim", () => {
+    const shown = handledKeys([key("A-1", "2026-10-28T08:00:00.000Z")]);
+
+    expect(shown.map((entry) => entry.key)).toEqual(["A-1"]);
+  });
+
+  test("orders several claims newest first", () => {
+    const shown = handledKeys([
+      key("A-1", "2026-10-28T08:00:00.000Z"),
+      key("A-3", "2026-10-28T08:02:00.000Z"),
+      key("A-2", "2026-10-28T08:01:00.000Z"),
+    ]);
+
+    expect(shown.map((entry) => entry.key)).toEqual(["A-3", "A-2", "A-1"]);
+  });
+
+  test("puts a pin ahead of a newer claim", () => {
+    const shown = handledKeys([
+      key("A-2", "2026-10-28T08:02:00.000Z"),
+      pinned("A-1", "2026-10-28T08:00:00.000Z"),
+    ]);
+
+    expect(shown.map((entry) => entry.key)).toEqual(["A-1", "A-2"]);
+  });
+
+  test("drops a key that is neither pinned nor on a claim", () => {
+    const shown = handledKeys([
+      key("A-1", "2026-10-28T08:00:00.000Z"),
+      key("A-2", "2026-10-28T08:01:00.000Z", "tool"),
+    ]);
+
+    expect(shown.map((entry) => entry.key)).toEqual(["A-1"]);
   });
 });
 

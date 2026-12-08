@@ -25,7 +25,7 @@ import {
   viewportHeight,
   viewportWidth,
 } from "./dom.ts";
-import { keysCell, newestFirst } from "./keys.ts";
+import { handledKeys, keysCell } from "./keys.ts";
 import { ZINN_WORDMARK } from "./wordmark.ts";
 
 /**
@@ -131,11 +131,11 @@ const countInk = (category: string) => {
 };
 
 type OpenCard = {
-  /** The rows actually shown, newest first. */
+  /** The rows actually shown, pins first then newest claims. */
   entries: SessionKey[];
   /** Older keys collapsed into a final "+N more" row. */
   hidden: number;
-  /** True when more than one key was touched. */
+  /** True when more than one key is shown. */
   list: boolean;
   left: number;
   width: number;
@@ -185,7 +185,7 @@ export function BoardStrip(props: {
         return;
       }
 
-      const entries = newestFirst(props.keys());
+      const entries = handledKeys(props.keys());
       if (entries.length === 0) {
         return;
       }
@@ -216,8 +216,7 @@ export function BoardStrip(props: {
   };
 
   createEffect(() => {
-    const signature = props
-      .keys()
+    const signature = handledKeys(props.keys())
       .map((entry) => entry.key)
       .join("\n");
     if (signature !== lastSignature) {
