@@ -34,6 +34,14 @@
     --site-content-width: 90rem;
     --site-gutter: 1.5rem;
     scroll-padding-top: calc(var(--site-header-height) + 24px);
+    /* The switch is the only theme control. Do not use the `scheme-light` utility, which would override `only` */
+    color-scheme: light;
+    /* Engines that do not know `only` keep the light scheme above */
+    color-scheme: light only;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
   }
 
   @media (width >= theme(--breakpoint-md)) {
