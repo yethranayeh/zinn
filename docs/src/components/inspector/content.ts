@@ -27,7 +27,7 @@ export const sectionId = (section: InspectorSection): string =>
   section.id ?? section.heading.toLowerCase().replaceAll(" ", "-");
 
 export const inspectorIntroduction =
-  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the task keys the active session handles, and a session activity tab opened from the side panel's + menu or the command palette.";
+  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the task keys the active session handles, a composer pill with the routed session's current task, and a session activity tab opened from the side panel's + menu or the command palette.";
 
 export const inspectorSections: InspectorSection[] = [
   {
@@ -115,6 +115,28 @@ export const inspectorSections: InspectorSection[] = [
       {
         kind: "paragraph",
         text: "Run **Zinn: insert a task key** from the command palette, or `/task` in the composer, to pick a task from the board. The picker lists active tasks, the most recently updated first, with each task's key, title and column. Typing filters the list by key and title. <kbd>Enter</kbd> inserts `::KEY ` at the composer and closes the picker, and <kbd>Esc</kbd> closes it without inserting. With no open session composer, such as on Home, the command says so and inserts nothing. It uses the board read the summary strip already makes, and reads the board once through the same cached read when the strip holds none.",
+      },
+    ],
+  },
+  {
+    heading: "Desktop composer pill",
+    id: "desktop-composer-pill",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "OpenCode Desktop shows a quiet pill above the composer for the routed session's current task. It shows only the task key, such as `DEMO-2`, and its accessible name carries the key with the task title.",
+      },
+      {
+        kind: "paragraph",
+        text: "Clicking the pill opens a menu with four rows: pick a task, copy the task key, pin or unpin the current task, and why that task is current. The reason row names which of these makes the task current: a pin, a live claim, a tool call, a mention, the session title or the prompt. Picking a task opens the same picker as **Zinn: insert a task key** and `/task`, and inserts `::KEY ` at the composer. Copy puts the bare key on the clipboard and confirms with a short toast. The pin row says **Pin task** or **Unpin task** and confirms with a short toast.",
+      },
+      {
+        kind: "paragraph",
+        text: "The current task is the best-ranked of the keys the session has touched, by that order. The pill shows nothing when the session has no current task, and nothing for a session that is not the one routed in the window. It starts no read of its own and uses the key list the plugin already reads for the routed session every 2 seconds, the same read the desktop strip and session header use.",
+      },
+      {
+        kind: "paragraph",
+        text: "Pinning marks the task as pinned for the session and puts it first in the desktop strip's key cell, ahead of any live claim. Unpinning removes the pin. The task stays in the cell when a live claim also handles it and leaves the cell when nothing else does.",
       },
     ],
   },

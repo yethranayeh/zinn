@@ -551,6 +551,20 @@ export function withoutStaleClaims(
   return copy;
 }
 
+/** Keeps every pinned entry and the newest non-pinned entries within the limit. */
+function limitTouched(sidecar: SessionSidecar): void {
+  if (sidecar.touched.length <= SIDECAR_LIMIT) {
+    return;
+  }
+
+  const pinned = sidecar.touched.filter((entry) => entry.pinned);
+  const recent = sidecar.touched
+    .filter((entry) => !entry.pinned)
+    .sort(compareNewest)
+    .slice(0, Math.max(0, SIDECAR_LIMIT - pinned.length));
+  sidecar.touched = [...pinned, ...recent];
+}
+
 export function mergeSidecar(
   prev: SessionSidecar | null,
   sessionID: string,
@@ -606,19 +620,73 @@ export function mergeSidecar(
     entry.source = bestSource(entry);
   }
 
-  if (sidecar.touched.length > SIDECAR_LIMIT) {
-    const pinned = sidecar.touched.filter((entry) => entry.pinned);
-    const recent = sidecar.touched
-      .filter((entry) => !entry.pinned)
-      .sort(compareNewest)
-      .slice(0, Math.max(0, SIDECAR_LIMIT - pinned.length));
-    sidecar.touched = [...pinned, ...recent];
-  }
-
+  limitTouched(sidecar);
   sidecar.touched.sort(compareNewest);
   sidecar.updated_at = now;
   recomputeCurrent(sidecar);
   return sidecar;
+}
+
+/**
+ * Sets an explicit pin on a key without consulting the board.
+ * A pin creates its entry even when the board does not hold the key.
+ */
+export function setSidecarPin(
+  sidecar: SessionSidecar | null,
+  sessionID: string,
+  key: string,
+  pinned: boolean,
+  at: string,
+): SessionSidecar {
+  const next: SessionSidecar =
+    sidecar === null
+      ? emptySidecar(sessionID)
+      : {
+          v: 1,
+          session_id: sidecar.session_id,
+          updated_at: sidecar.updated_at,
+          current: sidecar.current === null ? null : { ...sidecar.current },
+          touched: sidecar.touched.map((entry) => ({ ...entry, sources: [...entry.sources] })),
+        };
+  next.session_id = sessionID;
+
+  const upper = key.toUpperCase();
+  if (!keyShape(upper)) {
+    return next;
+  }
+
+  const entry = next.touched.find((candidate) => candidate.key === upper);
+  if (pinned) {
+    if (entry === undefined) {
+      next.touched.push({
+        key: upper,
+        source: "pinned",
+        sources: [],
+        pinned: true,
+        first_at: at,
+        last_at: at,
+        hits: 0,
+      });
+    } else {
+      entry.pinned = true;
+      entry.source = bestSource(entry);
+    }
+  } else {
+    if (entry === undefined) {
+      return next;
+    }
+    entry.pinned = false;
+    entry.source = bestSource(entry);
+    if (entry.sources.length === 0) {
+      next.touched = next.touched.filter((candidate) => candidate !== entry);
+    }
+  }
+
+  limitTouched(next);
+  next.touched.sort(compareNewest);
+  next.updated_at = at;
+  recomputeCurrent(next);
+  return next;
 }
 
 export function parseSidecar(raw: string, sessionID: string): SessionSidecar | null {
@@ -718,22 +786,40 @@ export function readSidecarFile(path: string): SessionSidecar | null {
   }
 }
 
-/** The session's touched task keys from its sidecar. */
-export function readSessionKeys(
-  sessionID: string,
-  sessionDir = defaultSessionDirectory(),
-): SessionKey[] {
-  const sidecar = readSidecarFile(join(sessionDir, sidecarFileName(sessionID)));
+/** Touched task keys and the current key for one session. */
+export type SessionKeyView = { touched: SessionKey[]; current: SessionKey | null };
+
+export function sessionKeysOf(sidecar: SessionSidecar | null): SessionKeyView {
   if (sidecar === null) {
-    return [];
+    return { touched: [], current: null };
   }
 
-  return sidecar.touched.map((entry) => ({
+  const touched = sidecar.touched.map((entry) => ({
     key: entry.key,
     source: entry.source,
     pinned: entry.pinned,
     at: entry.last_at,
   }));
+
+  const current =
+    sidecar.current === null
+      ? null
+      : {
+          key: sidecar.current.key,
+          source: sidecar.current.source,
+          pinned: sidecar.current.pinned,
+          at: sidecar.current.at,
+        };
+
+  return { touched, current };
+}
+
+/** The session's touched task keys and its current key from its sidecar. */
+export function readSessionKeys(
+  sessionID: string,
+  sessionDir = defaultSessionDirectory(),
+): SessionKeyView {
+  return sessionKeysOf(readSidecarFile(join(sessionDir, sidecarFileName(sessionID))));
 }
 
 export function writeSidecarFile(path: string, sidecar: SessionSidecar): void {

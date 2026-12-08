@@ -11,17 +11,17 @@ export default Plugin.define({
   async setup(ctx) {
     const reader = createSnapshotReader();
     const activity = createActivityReader();
-    const registration = await ctx.rpc.register(ZinnSnapshot, {
-      snapshot: (input) => reader.snapshot(input.directory, input.force === true),
-      keys: (input) => Promise.resolve({ touched: readSessionKeys(input.session) }),
-      receipt: (input) => activity.read(input.directory, input.session, input.force === true),
-    });
-
     const attribution = createAttribution({
       reader,
       session: ctx.session,
       directory: ctx.location.directory,
       promptKeys: ctx.options["promptKeys"] === true,
+    });
+    const registration = await ctx.rpc.register(ZinnSnapshot, {
+      snapshot: (input) => reader.snapshot(input.directory, input.force === true),
+      keys: (input) => Promise.resolve(readSessionKeys(input.session)),
+      pin: (input) => attribution.pin(input.session, input.key, input.pinned),
+      receipt: (input) => activity.read(input.directory, input.session, input.force === true),
     });
 
     const hooks = await Promise.all([

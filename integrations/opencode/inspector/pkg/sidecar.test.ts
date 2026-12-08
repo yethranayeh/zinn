@@ -19,6 +19,7 @@ import {
   readSessionKeys,
   readSidecarFile,
   serializeSidecar,
+  setSidecarPin,
   sidecarFileName,
   stripScanNoise,
   toolObservations,
@@ -599,6 +600,91 @@ describe("withoutStaleClaims", () => {
   });
 });
 
+describe("setSidecarPin", () => {
+  test("a pin creates an entry for an untouched key and makes it current", () => {
+    const sidecar = setSidecarPin(null, "ses_1", "a-2", true, T1);
+
+    expect(sidecar.touched).toEqual([
+      {
+        key: "A-2",
+        source: "pinned",
+        sources: [],
+        pinned: true,
+        first_at: T1,
+        last_at: T1,
+        hits: 0,
+      },
+    ]);
+    expect(sidecar.current).toEqual({ key: "A-2", source: "pinned", pinned: true, at: T1 });
+    expect(sidecar.updated_at).toBe(T1);
+  });
+
+  test("pinning an existing tool entry keeps its sources and sets pinned", () => {
+    const prev = mergeSidecar(null, "ses_1", [observation("A-1", "tool", T2)], null, T2);
+    const sidecar = setSidecarPin(prev, "ses_1", "A-1", true, T5);
+
+    expect(sidecar.touched[0]).toMatchObject({
+      key: "A-1",
+      source: "pinned",
+      sources: ["tool"],
+      pinned: true,
+      first_at: T2,
+      last_at: T2,
+    });
+    expect(sidecar.current).toEqual({ key: "A-1", source: "pinned", pinned: true, at: T2 });
+    expect(prev.touched[0]!.pinned).toBe(false);
+  });
+
+  test("a pin then unpin of a touched entry restores its strongest source", () => {
+    const first = mergeSidecar(null, "ses_1", [observation("A-1", "prompt", T1)], null, T1);
+    const prev = mergeSidecar(first, "ses_1", [observation("A-1", "tool", T2)], null, T2);
+    const pinned = setSidecarPin(prev, "ses_1", "A-1", true, T5);
+    expect(pinned.touched[0]!.pinned).toBe(true);
+
+    const sidecar = setSidecarPin(pinned, "ses_1", "A-1", false, T9);
+    expect(sidecar.touched[0]).toMatchObject({
+      key: "A-1",
+      source: "tool",
+      sources: ["prompt", "tool"],
+      pinned: false,
+      last_at: T2,
+    });
+    expect(sidecar.current).toEqual({ key: "A-1", source: "tool", pinned: false, at: T2 });
+    expect(sidecar.updated_at).toBe(T9);
+  });
+
+  test("a pin then unpin of a never-touched key removes the entry", () => {
+    const pinned = setSidecarPin(null, "ses_1", "B-9", true, T1);
+    const sidecar = setSidecarPin(pinned, "ses_1", "B-9", false, T5);
+
+    expect(sidecar.touched).toEqual([]);
+    expect(sidecar.current).toBeNull();
+    expect(sidecar.updated_at).toBe(T5);
+  });
+
+  test("unpinning an entry with a claim source keeps it as a claim", () => {
+    const prev = mergeSidecar(null, "ses_1", [observation("A-1", "claim", T1)], null, T1);
+    const sidecar = setSidecarPin(prev, "ses_1", "A-1", false, T5);
+
+    expect(sidecar.touched[0]).toMatchObject({
+      key: "A-1",
+      source: "claim",
+      sources: ["claim"],
+      pinned: false,
+    });
+    expect(sidecar.current).toEqual({ key: "A-1", source: "claim", pinned: false, at: T1 });
+  });
+
+  test("a malformed key leaves the sidecar unchanged", () => {
+    const prev = mergeSidecar(null, "ses_1", [observation("A-1", "tool", T2)], null, T2);
+    const sidecar = setSidecarPin(prev, "ses_1", "not a key", true, T5);
+
+    expect(sidecar).toEqual(prev);
+    expect(sidecar).not.toBe(prev);
+    expect(sidecar.updated_at).toBe(prev.updated_at);
+  });
+});
+
 describe("parseSidecar and serializeSidecar", () => {
   test("round trips a sidecar", () => {
     const sidecar = mergeSidecar(
@@ -758,10 +844,13 @@ describe("readSessionKeys", () => {
       ];
       writeSidecarFile(join(directory, sidecarFileName("ses_1")), sidecar);
 
-      expect(readSessionKeys("ses_1", directory)).toEqual([
-        { key: "A-1", source: "tool", pinned: false, at: T2 },
-        { key: "A-2", source: "pinned", pinned: true, at: T1 },
-      ]);
+      expect(readSessionKeys("ses_1", directory)).toEqual({
+        touched: [
+          { key: "A-1", source: "tool", pinned: false, at: T2 },
+          { key: "A-2", source: "pinned", pinned: true, at: T1 },
+        ],
+        current: { key: "A-2", source: "pinned", pinned: true, at: T1 },
+      });
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -770,7 +859,7 @@ describe("readSessionKeys", () => {
   test("a missing sidecar reads no keys", () => {
     const directory = mkdtempSync(join(tmpdir(), "zinn-session-keys-"));
     try {
-      expect(readSessionKeys("ses_missing", directory)).toEqual([]);
+      expect(readSessionKeys("ses_missing", directory)).toEqual({ touched: [], current: null });
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -780,7 +869,7 @@ describe("readSessionKeys", () => {
     const directory = mkdtempSync(join(tmpdir(), "zinn-session-keys-"));
     try {
       writeFileSync(join(directory, sidecarFileName("ses_1")), "not json");
-      expect(readSessionKeys("ses_1", directory)).toEqual([]);
+      expect(readSessionKeys("ses_1", directory)).toEqual({ touched: [], current: null });
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -793,10 +882,33 @@ describe("readSessionKeys", () => {
       const sidecar = mergeSidecar(null, "ses_1", [observation("A-1", "tool", T1)], null, T2);
       writeSidecarFile(join(written, sidecarFileName("ses_1")), sidecar);
 
-      expect(readSessionKeys("ses_1", other)).toEqual([]);
+      expect(readSessionKeys("ses_1", other)).toEqual({ touched: [], current: null });
     } finally {
       rmSync(written, { recursive: true, force: true });
       rmSync(other, { recursive: true, force: true });
+    }
+  });
+
+  test("reports the best-ranked entry as current", () => {
+    const directory = mkdtempSync(join(tmpdir(), "zinn-session-keys-"));
+    try {
+      const sidecar = mergeSidecar(
+        null,
+        "ses_1",
+        [observation("A-1", "tool", T1), observation("A-2", "claim", T2)],
+        null,
+        T9,
+      );
+      writeSidecarFile(join(directory, sidecarFileName("ses_1")), sidecar);
+
+      expect(readSessionKeys("ses_1", directory).current).toEqual({
+        key: "A-2",
+        source: "claim",
+        pinned: false,
+        at: T2,
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 });

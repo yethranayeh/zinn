@@ -2,7 +2,15 @@
 import type { BoardSummary, SessionKey, TaskEntry } from "../rpc.ts";
 import type { Settings } from "./prefs.ts";
 
-import { Command, MenuItem, Panel, Plugin, SettingsPage, Slot } from "@opencode/plugin/gui";
+import {
+  Command,
+  ComposerPill,
+  MenuItem,
+  Panel,
+  Plugin,
+  SettingsPage,
+  Slot,
+} from "@opencode/plugin/gui";
 import { createSignal } from "solid-js";
 
 import { ZinnSnapshot, taskMap } from "../rpc.ts";
@@ -12,6 +20,7 @@ import { SettingsView } from "./settings.tsx";
 import { BoardStrip } from "./strip.tsx";
 import { insertText, taskPickerOptions } from "./task-picker.ts";
 import { keysDue } from "./keys.ts";
+import { currentPill } from "./pill.ts";
 import { DEFAULT_SETTINGS, Prefs, REFRESH_CHOICES } from "./prefs.ts";
 import { createBoardRefresh } from "./refresh.ts";
 
@@ -28,6 +37,8 @@ export default Plugin.define({
     const [error, setError] = createSignal("");
     const [directory, setDirectory] = createSignal("");
     const [keys, setKeys] = createSignal<SessionKey[]>([]);
+    const [current, setCurrent] = createSignal<SessionKey | undefined>();
+    const [keysOwner, setKeysOwner] = createSignal("");
     const [tasks, setTasks] = createSignal<ReadonlyMap<string, TaskEntry>>(new Map());
     let syncTimer: ReturnType<typeof setInterval> | undefined;
     let generation = 0;
@@ -47,6 +58,8 @@ export default Plugin.define({
           return;
         }
         setKeys([...result.touched]);
+        setCurrent(result.current ?? undefined);
+        setKeysOwner(sessionID);
       } catch {
         // A failed read keeps the last keys for the same session.
       }
@@ -125,6 +138,8 @@ export default Plugin.define({
         keysSession = session;
         keysGeneration += 1;
         setKeys([]);
+        setCurrent(undefined);
+        setKeysOwner("");
         keysAt = 0;
       }
 
@@ -194,6 +209,72 @@ export default Plugin.define({
     };
     const receiptTab = { id: "activity", title: "Activity" };
 
+    const insertTaskKey = async () => {
+      if (ctx.screen.current() === undefined) {
+        ctx.toast.show({
+          title: "Zinn",
+          description: "Open a session to insert a task key.",
+        });
+        return;
+      }
+
+      const options = taskPickerOptions(await tasksForPicker());
+      if (options.length === 0) {
+        ctx.toast.show({
+          title: "Zinn",
+          description: "The board has no tasks to insert.",
+        });
+        return;
+      }
+
+      const key = await ctx.dialogs.select({
+        title: "Insert a task key",
+        placeholder: "Search tasks by key or title",
+        options,
+      });
+      if (key === undefined) {
+        return;
+      }
+
+      const screen = ctx.screen.current();
+      if (screen === undefined) {
+        ctx.toast.show({
+          title: "Zinn",
+          description: "Open a session to insert a task key.",
+        });
+        return;
+      }
+
+      screen.composer.insert(insertText(key));
+      screen.composer.focus();
+    };
+
+    const copyTaskKey = async (key: string) => {
+      try {
+        await ctx.system.copy(key);
+        ctx.toast.show({ title: "Zinn", description: `Copied ${key}.` });
+      } catch (cause) {
+        ctx.toast.show({ title: "Zinn", description: errorText(cause) });
+      }
+    };
+
+    const togglePin = async (session: string, key: string, pinned: boolean) => {
+      try {
+        const result = await ctx.client.rpc(ZinnSnapshot).pin({ session, key, pinned });
+        if (keysOwner() === session) {
+          keysGeneration += 1;
+          setKeys([...result.touched]);
+          setCurrent(result.current ?? undefined);
+        }
+        ctx.toast.show({
+          title: "Zinn",
+          description: pinned ? `Pinned ${key}.` : `Unpinned ${key}.`,
+        });
+      } catch (cause) {
+        ctx.toast.show({ title: "Zinn", description: errorText(cause) });
+      }
+    };
+
     ctx.add(Panel, {
       id: "activity",
       region: "side",
@@ -233,44 +314,55 @@ export default Plugin.define({
       keywords: "task key mention reference picker insert",
       section: "prompt",
       slash: { name: "task" },
-      async run() {
-        if (ctx.screen.current() === undefined) {
-          ctx.toast.show({
-            title: "Zinn",
-            description: "Open a session to insert a task key.",
-          });
-          return;
-        }
+      run: insertTaskKey,
+    });
 
-        const options = taskPickerOptions(await tasksForPicker());
-        if (options.length === 0) {
-          ctx.toast.show({
-            title: "Zinn",
-            description: "The board has no tasks to insert.",
-          });
-          return;
-        }
-
-        const key = await ctx.dialogs.select({
-          title: "Insert a task key",
-          placeholder: "Search tasks by key or title",
-          options,
+    ctx.add(ComposerPill, {
+      id: "task",
+      show: (input) => {
+        const view = currentPill({
+          session: input.session.id,
+          routed: ctx.sessions.current()?.id ?? "",
+          keysFor: keysOwner(),
+          current: current(),
+          task: current() === undefined ? undefined : tasks().get(current()!.key),
         });
-        if (key === undefined) {
-          return;
+        if (view === undefined) {
+          return undefined;
         }
-
-        const screen = ctx.screen.current();
-        if (screen === undefined) {
-          ctx.toast.show({
-            title: "Zinn",
-            description: "Open a session to insert a task key.",
-          });
-          return;
-        }
-
-        screen.composer.insert(insertText(key));
-        screen.composer.focus();
+        return {
+          label: view.label,
+          title: view.title,
+          rows: [
+            {
+              id: "pick",
+              label: "Pick a task…",
+              icon: "magnifying-glass",
+              run: () => {
+                if (ctx.sessions.current()?.id === input.session.id) {
+                  void insertTaskKey();
+                }
+              },
+            },
+            {
+              id: "copy",
+              label: "Copy task key",
+              icon: "copy",
+              run: () => {
+                void copyTaskKey(view.label);
+              },
+            },
+            {
+              id: "pin",
+              label: view.pinned ? "Unpin task" : "Pin task",
+              icon: "lock",
+              run: () => {
+                void togglePin(input.session.id, view.label, !view.pinned);
+              },
+            },
+            { id: "rung", label: "Why it's current", detail: view.rung },
+          ],
+        };
       },
     });
 

@@ -56,6 +56,7 @@ export type SessionKey = Schema.Schema.Type<typeof SessionKeySchema>;
 
 export const SessionKeysSchema = Schema.Struct({
   touched: Schema.Array(SessionKeySchema),
+  current: Schema.optional(Schema.NullOr(SessionKeySchema)),
 });
 
 export const SessionActivityEventSchema = Schema.Struct({
@@ -85,6 +86,12 @@ export const SessionInputSchema = Schema.Struct({
   session: Schema.String,
 });
 
+export const PinInputSchema = Schema.Struct({
+  session: Schema.String,
+  key: Schema.String,
+  pinned: Schema.Boolean,
+});
+
 export const InputSchema = Schema.Struct({
   directory: Schema.String,
   force: Schema.optional(Schema.Boolean),
@@ -99,6 +106,10 @@ export const ZinnSnapshot = Rpc.define({
     },
     keys: {
       input: Schema.toStandardSchemaV1(SessionInputSchema),
+      output: Schema.toStandardSchemaV1(SessionKeysSchema),
+    },
+    pin: {
+      input: Schema.toStandardSchemaV1(PinInputSchema),
       output: Schema.toStandardSchemaV1(SessionKeysSchema),
     },
     receipt: {

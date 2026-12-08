@@ -1,5 +1,5 @@
 import type { SnapshotReader } from "./snapshot.ts";
-import type { Board, Observation, ObservedSource } from "./sidecar.ts";
+import type { Board, Observation, ObservedSource, SessionKeyView } from "./sidecar.ts";
 
 import { join } from "node:path";
 
@@ -11,6 +11,8 @@ import {
   mergeSidecar,
   proseKeys,
   readSidecarFile,
+  sessionKeysOf,
+  setSidecarPin,
   sidecarFileName,
   toolObservations,
   withoutStaleClaims,
@@ -47,6 +49,7 @@ export type Attribution = {
   prompt(sessionID: string, text: string): void;
   title(sessionID: string, title: string): void;
   tool(sessionID: string, tool: string, input: unknown): void;
+  pin(sessionID: string, key: string, pinned: boolean): Promise<SessionKeyView>;
   idle(): Promise<void>;
 };
 
@@ -244,17 +247,37 @@ export function createAttribution(deps: AttributionDeps): Attribution {
     }
   };
 
-  const enqueue = (sessionID: string, work: () => Promise<void>): void => {
+  const pin = async (sessionID: string, key: string, pinned: boolean): Promise<SessionKeyView> => {
+    const at = new Date(now()).toISOString();
+    const path = join(sessionDir, sidecarFileName(sessionID));
+    const previous = readSidecarFile(path);
+    const next = setSidecarPin(previous, sessionID, key, pinned, at);
+    if (previous !== null || next.touched.length > 0) {
+      writeSidecarFile(path, next);
+    }
+    return sessionKeysOf(next);
+  };
+
+  const enqueueResult = <T>(sessionID: string, work: () => Promise<T>): Promise<T> => {
     const previous = queues.get(sessionID) ?? Promise.resolve();
-    const settled = previous.then(work).catch((error: unknown) => {
-      report("sidecar write failed", { sessionID, error: errorText(error) });
-    });
+    const result = previous.then(work);
+    const settled = result.then(
+      () => {},
+      (error: unknown) => {
+        report("sidecar write failed", { sessionID, error: errorText(error) });
+      },
+    );
     queues.set(sessionID, settled);
     void settled.then(() => {
       if (queues.get(sessionID) === settled) {
         queues.delete(sessionID);
       }
     });
+    return result;
+  };
+
+  const enqueue = (sessionID: string, work: () => Promise<void>): void => {
+    void enqueueResult(sessionID, work);
   };
 
   const idle = async (): Promise<void> => {
@@ -296,6 +319,10 @@ export function createAttribution(deps: AttributionDeps): Attribution {
         return;
       }
       enqueue(sessionID, () => run(sessionID, pending, force));
+    },
+
+    pin(sessionID, key, pinned) {
+      return enqueueResult(sessionID, () => pin(sessionID, key, pinned));
     },
 
     idle,

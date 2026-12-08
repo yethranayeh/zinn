@@ -267,7 +267,28 @@ describe("taskMapById", () => {
 });
 
 describe("SessionKeysSchema", () => {
-  test("decodes a sample", () => {
+  test("decodes a sample with a current key", () => {
+    const sample = {
+      touched: [
+        {
+          key: "APP-1",
+          source: "tool",
+          pinned: false,
+          at: "2026-10-28T08:00:00.000Z",
+        },
+      ],
+      current: {
+        key: "APP-1",
+        source: "tool",
+        pinned: false,
+        at: "2026-10-28T08:00:00.000Z",
+      },
+    };
+
+    expect(Schema.decodeUnknownSync(SessionKeysSchema)(sample)).toEqual(sample);
+  });
+
+  test("decodes a sample without a current key", () => {
     const sample = {
       touched: [
         {
@@ -279,7 +300,9 @@ describe("SessionKeysSchema", () => {
       ],
     };
 
-    expect(Schema.decodeUnknownSync(SessionKeysSchema)(sample)).toEqual(sample);
+    const decoded = Schema.decodeUnknownSync(SessionKeysSchema)(sample);
+    expect(decoded.touched).toEqual(sample.touched);
+    expect(decoded.current).toBeUndefined();
   });
 
   test("rejects a malformed entry", () => {
@@ -292,6 +315,15 @@ describe("SessionKeysSchema", () => {
           at: "2026-10-28T08:00:00.000Z",
         },
       ],
+    };
+
+    expect(() => Schema.decodeUnknownSync(SessionKeysSchema)(sample)).toThrow();
+  });
+
+  test("rejects a malformed current key", () => {
+    const sample = {
+      touched: [],
+      current: { key: "APP-1", source: "tool", at: "2026-10-28T08:00:00.000Z" },
     };
 
     expect(() => Schema.decodeUnknownSync(SessionKeysSchema)(sample)).toThrow();

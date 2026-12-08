@@ -551,6 +551,120 @@ describe("createAttribution", () => {
       temp.cleanup();
     }
   });
+  test("a pin survives a later tool event and stays current", async () => {
+    const temp = withTemp();
+    try {
+      const { calls, reader } = fakeReader(() => snapshotOf([taskEntry("A-1")]));
+      const { session } = fakeSession();
+      const attribution = createAttribution({
+        reader,
+        session,
+        directory: "/repo",
+        sessionDir: temp.sessionDir,
+        now: () => T0_MS,
+      });
+
+      const pinned = await attribution.pin("ses_1", "b-9", true);
+      expect(pinned.current).toEqual({ key: "B-9", source: "pinned", pinned: true, at: T0 });
+      expect(calls).toEqual([]);
+
+      attribution.tool("ses_1", "zinn_task", { key: "A-1" });
+      await attribution.idle();
+
+      expect(calls).toEqual([{ directory: "/repo", force: false }]);
+      const sidecar = read(temp.sessionDir, "ses_1");
+      expect(sidecar?.current).toEqual({ key: "B-9", source: "pinned", pinned: true, at: T0 });
+      expect(sidecar?.touched.find((entry) => entry.key === "B-9")).toMatchObject({
+        source: "pinned",
+        sources: [],
+        pinned: true,
+      });
+      expect(sidecar?.touched.find((entry) => entry.key === "A-1")?.source).toBe("tool");
+    } finally {
+      temp.cleanup();
+    }
+  });
+
+  test("a pin then unpin of a never-touched key leaves no entries", async () => {
+    const temp = withTemp();
+    try {
+      const { calls, reader } = fakeReader(() => snapshotOf([taskEntry("A-1")]));
+      const { session } = fakeSession();
+      const attribution = createAttribution({
+        reader,
+        session,
+        directory: "/repo",
+        sessionDir: temp.sessionDir,
+        now: () => T0_MS,
+      });
+
+      await attribution.pin("ses_1", "B-9", true);
+      expect(read(temp.sessionDir, "ses_1")?.touched.map((entry) => entry.key)).toEqual(["B-9"]);
+
+      const view = await attribution.pin("ses_1", "B-9", false);
+      expect(view).toEqual({ touched: [], current: null });
+
+      const sidecar = read(temp.sessionDir, "ses_1");
+      expect(sidecar?.touched).toEqual([]);
+      expect(sidecar?.current).toBeNull();
+      expect(calls).toEqual([]);
+    } finally {
+      temp.cleanup();
+    }
+  });
+
+  test("a pin and unpin leaves a live claim source on the entry", async () => {
+    const temp = withTemp();
+    try {
+      const tasks = [
+        taskEntry("A-1", {
+          claim: claim({ sessionId: "ses_1", renewedAt: T0_MS, expiresAt: T0_MS + 3_600_000 }),
+        }),
+      ];
+      const { calls, reader } = fakeReader(() => snapshotOf(tasks));
+      const { session } = fakeSession();
+      const attribution = createAttribution({
+        reader,
+        session,
+        directory: "/repo",
+        sessionDir: temp.sessionDir,
+        now: () => T0_MS,
+      });
+
+      attribution.prompt("ses_1", "start");
+      await attribution.idle();
+      expect(read(temp.sessionDir, "ses_1")?.current).toEqual({
+        key: "A-1",
+        source: "claim",
+        pinned: false,
+        at: T0,
+      });
+
+      const pinned = await attribution.pin("ses_1", "A-1", true);
+      expect(pinned.current).toEqual({ key: "A-1", source: "pinned", pinned: true, at: T0 });
+
+      const unpinned = await attribution.pin("ses_1", "A-1", false);
+      expect(unpinned.touched).toEqual([{ key: "A-1", source: "claim", pinned: false, at: T0 }]);
+      expect(unpinned.current).toEqual({ key: "A-1", source: "claim", pinned: false, at: T0 });
+      expect(calls).toHaveLength(1);
+
+      const sidecar = read(temp.sessionDir, "ses_1");
+      expect(sidecar?.touched).toEqual([
+        {
+          key: "A-1",
+          source: "claim",
+          sources: ["claim"],
+          pinned: false,
+          first_at: T0,
+          last_at: T0,
+          hits: 1,
+        },
+      ]);
+      expect(sidecar?.current).toEqual({ key: "A-1", source: "claim", pinned: false, at: T0 });
+    } finally {
+      temp.cleanup();
+    }
+  });
 });
 
 describe("createAttribution with the real CLI", () => {
