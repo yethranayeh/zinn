@@ -10,6 +10,7 @@ import { SessionHeader } from "./header.tsx";
 import { ReceiptPanel } from "./receipt-panel.tsx";
 import { SettingsView } from "./settings.tsx";
 import { BoardStrip } from "./strip.tsx";
+import { insertText, taskPickerOptions } from "./task-picker.ts";
 import { keysDue } from "./keys.ts";
 import { DEFAULT_SETTINGS, Prefs, REFRESH_CHOICES } from "./prefs.ts";
 import { createBoardRefresh } from "./refresh.ts";
@@ -78,6 +79,15 @@ export default Plugin.define({
         // A failed read keeps the last counts. The stamp says no read.
         setError(errorText(cause));
       }
+    };
+
+    // The board the strip already read, else one read through the same reader.
+    const tasksForPicker = async (): Promise<ReadonlyMap<string, TaskEntry>> => {
+      if (tasks().size > 0) {
+        return tasks();
+      }
+      await readBoard(false);
+      return tasks();
     };
 
     const board = createBoardRefresh({
@@ -214,6 +224,54 @@ export default Plugin.define({
       keywords: "receipt recap changes activity",
       section: "session",
       run: openReceipt,
+    });
+
+    ctx.add(Command, {
+      id: "task",
+      title: "Zinn: insert a task key",
+      description: "Pick a board task and insert its key at the composer.",
+      keywords: "task key mention reference picker insert",
+      section: "prompt",
+      slash: { name: "task" },
+      async run() {
+        if (ctx.screen.current() === undefined) {
+          ctx.toast.show({
+            title: "Zinn",
+            description: "Open a session to insert a task key.",
+          });
+          return;
+        }
+
+        const options = taskPickerOptions(await tasksForPicker());
+        if (options.length === 0) {
+          ctx.toast.show({
+            title: "Zinn",
+            description: "The board has no tasks to insert.",
+          });
+          return;
+        }
+
+        const key = await ctx.dialogs.select({
+          title: "Insert a task key",
+          placeholder: "Search tasks by key or title",
+          options,
+        });
+        if (key === undefined) {
+          return;
+        }
+
+        const screen = ctx.screen.current();
+        if (screen === undefined) {
+          ctx.toast.show({
+            title: "Zinn",
+            description: "Open a session to insert a task key.",
+          });
+          return;
+        }
+
+        screen.composer.insert(insertText(key));
+        screen.composer.focus();
+      },
     });
 
     ctx.add(SettingsPage, {

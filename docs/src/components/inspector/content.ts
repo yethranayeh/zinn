@@ -109,6 +109,16 @@ export const inspectorSections: InspectorSection[] = [
     ],
   },
   {
+    heading: "Desktop task key",
+    id: "desktop-task-key",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "Run **Zinn: insert a task key** from the command palette, or `/task` in the composer, to pick a task from the board. The picker lists active tasks, the most recently updated first, with each task's key, title and column. Typing filters the list by key and title. <kbd>Enter</kbd> inserts `::KEY ` at the composer and closes the picker, and <kbd>Esc</kbd> closes it without inserting. With no open session composer, such as on Home, the command says so and inserts nothing. It uses the board read the summary strip already makes, and reads the board once through the same cached read when the strip holds none.",
+      },
+    ],
+  },
+  {
     heading: "Desktop session keys",
     id: "desktop-session-keys",
     blocks: [
@@ -212,6 +222,11 @@ export const inspectorSections: InspectorSection[] = [
             "Desktop board summary",
             "One `task list` when a session opens, then one per refresh interval, at most 60 per hour at the default 1 minute, and one when the interval changes. A measured 31 minute run made 32 reads.",
             "0 on Home and drafts. An open session keeps reading every interval.",
+          ],
+          [
+            "Desktop task key",
+            "No read while the strip holds board data. Otherwise one cached board read when the picker opens, at most one per command.",
+            "0. Home and drafts make no reads.",
           ],
           [
             "Desktop session keys",

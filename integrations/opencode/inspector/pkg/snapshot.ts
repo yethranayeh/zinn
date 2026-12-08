@@ -6,7 +6,14 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import packageJson from "../package.json" with { type: "json" };
 
-import { asString, asStringArray, errorText, isRecord, parseClaim } from "./parse.ts";
+import {
+  asFiniteNumber,
+  asString,
+  asStringArray,
+  errorText,
+  isRecord,
+  parseClaim,
+} from "./parse.ts";
 import { BOARD_TTL_MS } from "./rpc.ts";
 
 export type ZinnCli = {
@@ -177,6 +184,7 @@ export const parseTasks = (raw: string): Map<string, TaskEntry> => {
       priority: asString(item["priority"]) ?? null,
       labels: asStringArray(item["labels"]),
       claim: parseClaim(item["claim"]),
+      updatedAt: asFiniteNumber(item["updated_at"]) ?? 0,
     });
   }
 

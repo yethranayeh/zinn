@@ -23,6 +23,7 @@ export const TaskSchema = Schema.Struct({
   priority: Schema.NullOr(Schema.String),
   labels: Schema.Array(Schema.String),
   claim: Schema.NullOr(TaskClaimSchema),
+  updatedAt: Schema.optional(Schema.Number),
 });
 export type TaskEntry = Schema.Schema.Type<typeof TaskSchema>;
 
