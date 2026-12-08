@@ -6,7 +6,7 @@ export type BoardRefresh = {
 };
 
 export type BoardRefreshInput = {
-  summary: () => boolean;
+  shown: () => boolean;
   directory: () => string;
   routed: () => boolean;
   seconds: () => number;
@@ -15,12 +15,12 @@ export type BoardRefreshInput = {
   clearInterval?: typeof clearInterval;
 };
 
-/** Schedules board reads only while a session is routed and the summary is shown. */
+/** Schedules board reads only while a session is routed and a surface that shows the board is open. */
 export const createBoardRefresh = (input: BoardRefreshInput): BoardRefresh => {
   let timer: ReturnType<typeof setInterval> | undefined;
   const set = input.setInterval ?? setInterval;
   const clear = input.clearInterval ?? clearInterval;
-  const active = () => input.summary() && input.directory() !== "" && input.routed();
+  const active = () => input.shown() && input.directory() !== "" && input.routed();
 
   const refresh = async () => {
     if (!active()) {

@@ -10,7 +10,7 @@ test("an empty session arms no timer and makes no read", async () => {
   let reads = 0;
   let armed = 0;
   const board = createBoardRefresh({
-    summary: () => true,
+    shown: () => true,
     directory: () => "",
     routed: () => false,
     seconds: () => 60,
@@ -36,7 +36,7 @@ test("a routed session reads once and arms the interval", async () => {
   let reads = 0;
   let armed = 0;
   const board = createBoardRefresh({
-    summary: () => true,
+    shown: () => true,
     directory: () => "/work",
     routed: () => true,
     seconds: () => 60,
@@ -58,11 +58,11 @@ test("a routed session reads once and arms the interval", async () => {
   board.stop();
 });
 
-test("a hidden summary arms no timer and makes no read", async () => {
+test("a surface that does not show the board arms no timer and makes no read", async () => {
   let reads = 0;
   let armed = 0;
   const board = createBoardRefresh({
-    summary: () => false,
+    shown: () => false,
     directory: () => "/work",
     routed: () => true,
     seconds: () => 60,
@@ -88,7 +88,7 @@ test("a forced read calls read once with true while the interval is armed", asyn
   const flags: boolean[] = [];
   let armed = 0;
   const board = createBoardRefresh({
-    summary: () => true,
+    shown: () => true,
     directory: () => "/work",
     routed: () => true,
     seconds: () => 60,
@@ -113,7 +113,7 @@ test("a forced read calls read once with true while the interval is armed", asyn
 test("a plain refresh calls read with false", async () => {
   const flags: boolean[] = [];
   const board = createBoardRefresh({
-    summary: () => true,
+    shown: () => true,
     directory: () => "/work",
     routed: () => true,
     seconds: () => 60,
@@ -130,11 +130,11 @@ test("a plain refresh calls read with false", async () => {
   board.stop();
 });
 
-test("a forced read makes no read and arms no timer when the summary is hidden", async () => {
+test("a forced read makes no read and arms no timer when no surface shows the board", async () => {
   const flags: boolean[] = [];
   let armed = 0;
   const board = createBoardRefresh({
-    summary: () => false,
+    shown: () => false,
     directory: () => "/work",
     routed: () => true,
     seconds: () => 60,
@@ -159,7 +159,7 @@ test("a forced read makes no read and arms no timer when the summary is hidden",
 test("a forced read makes no read when the directory is empty", async () => {
   const flags: boolean[] = [];
   const board = createBoardRefresh({
-    summary: () => true,
+    shown: () => true,
     directory: () => "",
     routed: () => true,
     seconds: () => 60,
@@ -179,7 +179,7 @@ test("a forced read makes no read when the directory is empty", async () => {
 test("a forced read makes no read when no session is routed", async () => {
   const flags: boolean[] = [];
   const board = createBoardRefresh({
-    summary: () => true,
+    shown: () => true,
     directory: () => "/work",
     routed: () => false,
     seconds: () => 60,
@@ -201,7 +201,7 @@ test("a forced read does not arm or re-arm the interval", async () => {
   let armed = 0;
   let cleared = 0;
   const board = createBoardRefresh({
-    summary: () => true,
+    shown: () => true,
     directory: () => "/work",
     routed: () => true,
     seconds: () => 60,

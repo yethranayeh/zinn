@@ -42,8 +42,8 @@ export function SettingsView(props: {
 
         <SettingsRow
           id="refresh"
-          title="Refresh the board summary every"
-          description="How often the strip re-reads Zinn while a session is open. Home and drafts make no reads."
+          title="Read the board every"
+          description="How often the summary strip and the Board tab re-read Zinn. Home and drafts make no reads, and a closed tab reads nothing."
         >
           <Select
             label="Refresh interval"

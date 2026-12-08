@@ -92,6 +92,31 @@ test("reads the description once and the task on every open", async () => {
   expect(calls.filter((argv) => argv[0] === "task")).toHaveLength(2);
 });
 
+test("a views read is kept for a later views read and detail open", async () => {
+  const calls: string[][] = [];
+  const reader = createDetailReader({ run: recordingRunner(calls) });
+  const first = await reader.views("/store");
+  expect(first.kind).toBe("ready");
+  if (first.kind === "ready") {
+    expect(first.views.sections.length).toBeGreaterThan(0);
+  }
+  await reader.views("/store");
+  await reader.detail("/store", "APP-1");
+  expect(calls.filter((argv) => argv[0] === "capabilities")).toHaveLength(1);
+});
+
+test("an older CLI's views read is incompatible", async () => {
+  const run: DetailRunner = (_directory, argv) =>
+    Promise.resolve({
+      ok: true,
+      value: argv[0] === "capabilities" ? olderCapabilities() : taskJson,
+    });
+  const read = await createDetailReader({ run }).views("/store");
+  expect(read.kind).toBe("incompatible");
+  expect(read.error).toContain(FIRST_VIEWS_CLI_VERSION);
+  expect(read.views).toBeNull();
+});
+
 test("a task read that fails for another reason is an error", async () => {
   const run: DetailRunner = (_directory, argv) =>
     Promise.resolve(

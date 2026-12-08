@@ -88,3 +88,7 @@ export type DetailState =
 export type DetailRead =
   | { kind: "ready"; error: string; views: Views; task: TaskDetail }
   | { kind: "incompatible" | "missing" | "error"; error: string; views: Views | null; task: null };
+
+export type ViewsRead =
+  | { kind: "ready"; error: string; views: Views }
+  | { kind: "incompatible" | "error"; error: string; views: null };

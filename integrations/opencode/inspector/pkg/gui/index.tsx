@@ -1,5 +1,6 @@
 /** @jsxImportSource solid-js */
 import type { BoardSummary, SessionKey, TaskEntry } from "../rpc.ts";
+import type { Views } from "../views-parse.ts";
 import type { Settings } from "./prefs.ts";
 
 import {
@@ -14,6 +15,7 @@ import {
 import { createSignal } from "solid-js";
 
 import { ZinnSnapshot, taskMap } from "../rpc.ts";
+import { BoardPanel } from "./board.tsx";
 import { openTaskDetail as openDetailDialog } from "./detail.tsx";
 import { SessionHeader } from "./header.tsx";
 import { ReceiptPanel } from "./receipt-panel.tsx";
@@ -41,11 +43,13 @@ export default Plugin.define({
     const [current, setCurrent] = createSignal<SessionKey | undefined>();
     const [keysOwner, setKeysOwner] = createSignal("");
     const [tasks, setTasks] = createSignal<ReadonlyMap<string, TaskEntry>>(new Map());
+    const [views, setViews] = createSignal<Views | undefined>();
     let syncTimer: ReturnType<typeof setInterval> | undefined;
     let generation = 0;
     let keysGeneration = 0;
     let keysSession = "";
     let keysAt = 0;
+    let boardShown = false;
 
     const activeSessionId = () =>
       ctx.tabs.list().find((tab) => tab.active)?.session?.id ?? ctx.sessions.current()?.id ?? "";
@@ -95,6 +99,27 @@ export default Plugin.define({
       }
     };
 
+    const readViews = async () => {
+      const target = directory();
+      if (views() !== undefined || target === "") {
+        return;
+      }
+
+      try {
+        const result = await ctx.client.rpc(ZinnSnapshot).views({ directory: target });
+        if (result.kind === "ready" && result.views !== null) {
+          setViews(result.views as Views);
+        }
+      } catch {
+        // A failed read keeps the stored priority values and no claim mark.
+      }
+    };
+
+    const boardVisible = () => {
+      const session = ctx.sessions.current();
+      return session !== undefined && ctx.layout.state(`${ctx.id}:board`, session) === "visible";
+    };
+
     // The board the strip already read, else one read through the same reader.
     const tasksForPicker = async (): Promise<ReadonlyMap<string, TaskEntry>> => {
       if (tasks().size > 0) {
@@ -105,7 +130,7 @@ export default Plugin.define({
     };
 
     const board = createBoardRefresh({
-      summary: () => settings().summary,
+      shown: () => settings().summary || boardShown,
       directory: () => directory(),
       routed: () => ctx.sessions.current() !== undefined,
       seconds: () => settings().refreshSeconds,
@@ -130,6 +155,16 @@ export default Plugin.define({
         setDirectory(nextDirectory);
         board.arm();
         void board.refresh();
+      }
+
+      const visible = boardVisible();
+      if (visible !== boardShown) {
+        boardShown = visible;
+        board.arm();
+        void board.refresh();
+        if (visible) {
+          void readViews();
+        }
       }
 
       const session = activeSessionId();
@@ -230,6 +265,18 @@ export default Plugin.define({
       ctx.layout.open(receiptKey, session);
     };
     const receiptTab = { id: "activity", title: "Activity" };
+    const boardTab = { id: "board", title: "Board" };
+    const openBoard = () => {
+      const session = ctx.sessions.current();
+      if (session === undefined) {
+        ctx.toast.show({
+          title: "Zinn",
+          description: "Open a session to open the board.",
+        });
+        return;
+      }
+      ctx.layout.open(`${ctx.id}:board`, session);
+    };
 
     const pickTask = async (title: string, emptyToast: string): Promise<string | undefined> => {
       const options = taskPickerOptions(await tasksForPicker());
@@ -323,14 +370,29 @@ export default Plugin.define({
       id: "activity",
       region: "side",
       width: 360,
-      list: ({ open }) => (open.includes("activity") ? [receiptTab] : []),
-      render: (props) => (
-        <ReceiptPanel
-          ctx={ctx}
-          session={props.session}
-          onOpenDocs={() => ctx.system.openExternal("https://zinn.sh/docs")}
-        />
-      ),
+      list: ({ open }) => [
+        ...(open.includes("activity") ? [receiptTab] : []),
+        ...(open.includes("board") ? [boardTab] : []),
+      ],
+      render: (props) =>
+        props.tab.id === "board" ? (
+          <BoardPanel
+            summary={summary}
+            error={error}
+            ready={() => ctx.sessions.current() !== undefined && directory() !== ""}
+            tasks={tasks}
+            views={views}
+            session={() => props.session.id}
+            onOpenTask={openTaskDetailForKey}
+            onOpenDocs={() => ctx.system.openExternal("https://zinn.sh/docs")}
+          />
+        ) : (
+          <ReceiptPanel
+            ctx={ctx}
+            session={props.session}
+            onOpenDocs={() => ctx.system.openExternal("https://zinn.sh/docs")}
+          />
+        ),
     });
 
     ctx.add(MenuItem, {
@@ -342,6 +404,15 @@ export default Plugin.define({
       run: openReceipt,
     });
 
+    ctx.add(MenuItem, {
+      menu: "session.panel",
+      id: "board",
+      title: "Zinn board",
+      description: "Every column and its tasks",
+      icon: "layout-left",
+      run: openBoard,
+    });
+
     ctx.add(Command, {
       id: "activity",
       title: "Zinn: this session's activity",
@@ -349,6 +420,15 @@ export default Plugin.define({
       keywords: "receipt recap changes activity",
       section: "session",
       run: openReceipt,
+    });
+
+    ctx.add(Command, {
+      id: "board",
+      title: "Zinn: open the board",
+      description: "Read the board's columns and tasks in the side panel.",
+      keywords: "board columns tasks panel side",
+      section: "session",
+      run: openBoard,
     });
 
     ctx.add(Command, {
@@ -443,9 +523,9 @@ export default Plugin.define({
         },
         {
           id: "refresh",
-          title: "Refresh the board summary every",
+          title: "Read the board every",
           description:
-            "How often the strip re-reads Zinn while a session is open. Home and drafts make no reads.",
+            "How often the summary strip and the Board tab re-read Zinn. Home and drafts make no reads, and a closed tab reads nothing.",
           keywords: "interval poll sync",
         },
       ],

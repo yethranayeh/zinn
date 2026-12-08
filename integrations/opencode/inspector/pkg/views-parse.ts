@@ -182,6 +182,6 @@ export function relationWord(views: Views, type: string, direction: string | nul
   return direction === "incoming" ? words.incoming : words.outgoing;
 }
 /** The priority word, or the stored value with a capital initial when the description has none. */
-export function priorityWord(views: Views, priority: string): string {
-  return views.priorities[priority]?.word ?? `${priority[0]!.toUpperCase()}${priority.slice(1)}`;
+export function priorityWord(views: Views | undefined, priority: string): string {
+  return views?.priorities[priority]?.word ?? `${priority[0]!.toUpperCase()}${priority.slice(1)}`;
 }

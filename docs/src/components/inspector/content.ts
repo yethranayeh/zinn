@@ -27,7 +27,7 @@ export const sectionId = (section: InspectorSection): string =>
   section.id ?? section.heading.toLowerCase().replaceAll(" ", "-");
 
 export const inspectorIntroduction =
-  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the task keys the active session handles, a composer pill with the routed session's current task, a session activity tab opened from the side panel's + menu or the command palette, and a task detail dialog opened from the command palette, \`/detail\`, a row in a desktop key card or the composer pill's **Open task** row.";
+  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the task keys the active session handles, a composer pill with the routed session's current task, a session activity tab opened from the side panel's + menu or the command palette, a read-only board tab opened the same way, and a task detail dialog opened from the command palette, \`/detail\`, a row in a desktop key card or the composer pill's **Open task** row.";
 
 export const inspectorSections: InspectorSection[] = [
   {
@@ -106,6 +106,32 @@ export const inspectorSections: InspectorSection[] = [
         text: "The Zinn settings page turns the strip on or off and sets the refresh interval to 30 seconds, 1 minute, 5 minutes or 15 minutes. The default is 1 minute: one read when a session opens, then one per interval, at most 60 per hour, and one when the interval changes. A measured 31 minute run made 32 reads.",
       },
       { kind: "figure", figure: desktopBottomSlot },
+    ],
+  },
+  {
+    heading: "Desktop board",
+    id: "desktop-board",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "Open the side panel's + menu and choose **Zinn board**, or run **Zinn: open the board** from the command palette.",
+      },
+      {
+        kind: "paragraph",
+        text: "The tab lists the board read-only, with each column in the CLI's order and its tasks in the board's order. Each task shows its key, title and priority in the CLI's words, how long since it last changed (`5 min ago`, `2 d ago`), and a claim mark: `◆` for a claim held in the session shown, `◇` for another holder, and none for no claim or an expired one.",
+      },
+      {
+        kind: "paragraph",
+        text: "Selecting a task opens the same detail dialog as `/detail`.",
+      },
+      {
+        kind: "paragraph",
+        text: "The tab reads nothing of its own. It draws on the board read the summary strip and the session activity tab already use, reads while the tab is on screen at the refresh interval set in the Zinn settings page, and keeps that read running when the summary strip is turned off. A closed tab makes no board read. The words for priorities and claim marks come from the CLI's views description, which the plugin reads once per server process, the same read the task detail dialog uses.",
+      },
+      {
+        kind: "paragraph",
+        text: "Until the read lands the header says `reading…`. A failed read shows what the CLI said, above the last board it read. A read that finds no tasks says `The board has no tasks.`",
+      },
     ],
   },
   {
@@ -258,6 +284,11 @@ export const inspectorSections: InspectorSection[] = [
             "Desktop board summary",
             "One `task list` when a session opens, then one per refresh interval, at most 60 per hour at the default 1 minute, and one when the interval changes. A measured 31 minute run made 32 reads.",
             "0 on Home and drafts. An open session keeps reading every interval.",
+          ],
+          [
+            "Desktop board",
+            "No read of its own. While the tab is on screen it shares the board read the summary strip and the session activity tab use, at the refresh interval, and keeps it running when the summary strip is off. One `capabilities` per server process for priority and claim words, shared with the task detail dialog.",
+            "0 while the tab is closed.",
           ],
           [
             "Desktop task key",

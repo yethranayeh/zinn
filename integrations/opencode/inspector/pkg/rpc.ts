@@ -105,6 +105,12 @@ export const DetailReadSchema = Schema.Struct({
   task: Schema.NullOr(Schema.Unknown),
 });
 
+export const ViewsReadSchema = Schema.Struct({
+  kind: Schema.Literals(["ready", "incompatible", "error"]),
+  error: Schema.String,
+  views: Schema.NullOr(Schema.Unknown),
+});
+
 export const ZinnSnapshot = Rpc.define({
   id: "zinn.snapshot",
   methods: {
@@ -119,6 +125,10 @@ export const ZinnSnapshot = Rpc.define({
     detail: {
       input: Schema.toStandardSchemaV1(DetailInputSchema),
       output: Schema.toStandardSchemaV1(DetailReadSchema),
+    },
+    views: {
+      input: Schema.toStandardSchemaV1(InputSchema),
+      output: Schema.toStandardSchemaV1(ViewsReadSchema),
     },
     pin: {
       input: Schema.toStandardSchemaV1(PinInputSchema),

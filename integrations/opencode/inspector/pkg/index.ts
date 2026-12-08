@@ -23,6 +23,7 @@ export default Plugin.define({
       snapshot: (input) => reader.snapshot(input.directory, input.force === true),
       keys: (input) => Promise.resolve(readSessionKeys(input.session)),
       detail: (input) => details.detail(input.directory, input.key),
+      views: (input) => details.views(input.directory),
       pin: (input) => attribution.pin(input.session, input.key, input.pinned),
       receipt: (input) => activity.read(input.directory, input.session, input.force === true),
     });
