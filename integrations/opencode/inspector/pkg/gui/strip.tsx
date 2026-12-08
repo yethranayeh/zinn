@@ -8,6 +8,7 @@ import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid
 
 import {
   CARD_CSS,
+  CARD_CLOSE_DELAY_MS,
   CARD_GAP,
   CARD_MARGIN,
   CARD_OPEN_DELAY_MS,
@@ -151,6 +152,7 @@ export function BoardStrip(props: {
   onRefresh: () => void;
   keys: () => readonly SessionKey[];
   tasks: () => ReadonlyMap<string, TaskEntry>;
+  onOpenTask: (key: string) => void;
 }) {
   const columns = () => props.summary()?.columns ?? [];
   const taskOf = (key: string) => props.tasks().get(key);
@@ -160,6 +162,7 @@ export function BoardStrip(props: {
   let stripEl: StripNode | undefined;
   let cellEl: KeyNode | undefined;
   let openTimer: ReturnType<typeof setTimeout> | undefined;
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
   let hovered: KeyNode | undefined;
   let lastSignature = "";
 
@@ -168,8 +171,30 @@ export function BoardStrip(props: {
       clearTimeout(openTimer);
       openTimer = undefined;
     }
+    if (closeTimer !== undefined) {
+      clearTimeout(closeTimer);
+      closeTimer = undefined;
+    }
     hovered = undefined;
     setCard(undefined);
+  };
+
+  const scheduleClose = () => {
+    if (closeTimer !== undefined) {
+      clearTimeout(closeTimer);
+    }
+
+    closeTimer = setTimeout(() => {
+      closeTimer = undefined;
+      closeCard();
+    }, CARD_CLOSE_DELAY_MS);
+  };
+
+  const cancelClose = () => {
+    if (closeTimer !== undefined) {
+      clearTimeout(closeTimer);
+      closeTimer = undefined;
+    }
   };
 
   const scheduleCard = (node: KeyNode) => {
@@ -235,6 +260,9 @@ export function BoardStrip(props: {
   onCleanup(() => {
     if (openTimer !== undefined) {
       clearTimeout(openTimer);
+    }
+    if (closeTimer !== undefined) {
+      clearTimeout(closeTimer);
     }
   });
 
@@ -406,17 +434,19 @@ export function BoardStrip(props: {
               aria-label={cellLabel(cell())}
               aria-describedby={card() === undefined ? undefined : "zinn-hover-card"}
               onMouseEnter={() => {
+                cancelClose();
                 if (cellEl !== undefined) {
                   scheduleCard(cellEl);
                 }
               }}
-              onMouseLeave={closeCard}
+              onMouseLeave={scheduleClose}
               onFocus={() => {
+                cancelClose();
                 if (cellEl !== undefined) {
                   scheduleCard(cellEl);
                 }
               }}
-              onBlur={closeCard}
+              onBlur={scheduleClose}
               style={{ ...KEY_CELL, "border-left": `1px solid ${STRIP_RULE}` }}
             >
               {cell().key}
@@ -470,7 +500,15 @@ export function BoardStrip(props: {
           const latest = () => open().entries[0]!;
 
           return (
-            <div id="zinn-hover-card" data-zinn-card="" role="tooltip" style={cardStyle(open())}>
+            <div
+              id="zinn-hover-card"
+              data-zinn-card=""
+              role="tooltip"
+              style={cardStyle(open())}
+              onMouseEnter={cancelClose}
+              onMouseLeave={scheduleClose}
+              onMouseDown={(event) => event.preventDefault()}
+            >
               <Show
                 when={open().list}
                 fallback={
@@ -479,10 +517,22 @@ export function BoardStrip(props: {
                     task={taskOf(latest().key)}
                     entry={latest()}
                     source={latest().source}
+                    onOpenTask={() => {
+                      closeCard();
+                      props.onOpenTask(latest().key);
+                    }}
                   />
                 }
               >
-                <CardList entries={open().entries} hidden={open().hidden} task={taskOf} />
+                <CardList
+                  entries={open().entries}
+                  hidden={open().hidden}
+                  task={taskOf}
+                  onOpenTask={(key) => {
+                    closeCard();
+                    props.onOpenTask(key);
+                  }}
+                />
               </Show>
             </div>
           );

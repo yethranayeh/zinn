@@ -7,6 +7,7 @@ import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 
 import {
   CARD_CSS,
+  CARD_CLOSE_DELAY_MS,
   CARD_GAP,
   CARD_MARGIN,
   CARD_OPEN_DELAY_MS,
@@ -66,6 +67,7 @@ export function SessionHeader(props: {
   active: () => boolean;
   keys: () => readonly SessionKey[];
   tasks: () => ReadonlyMap<string, TaskEntry>;
+  onOpenTask: (key: string) => void;
 }) {
   const taskOf = (key: string) => props.tasks().get(key);
 
@@ -73,6 +75,7 @@ export function SessionHeader(props: {
 
   let headerEl: KeyNode | undefined;
   let openTimer: ReturnType<typeof setTimeout> | undefined;
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
   let lastSignature = "";
 
   const closeCard = () => {
@@ -80,7 +83,29 @@ export function SessionHeader(props: {
       clearTimeout(openTimer);
       openTimer = undefined;
     }
+    if (closeTimer !== undefined) {
+      clearTimeout(closeTimer);
+      closeTimer = undefined;
+    }
     setCard(undefined);
+  };
+
+  const scheduleClose = () => {
+    if (closeTimer !== undefined) {
+      clearTimeout(closeTimer);
+    }
+
+    closeTimer = setTimeout(() => {
+      closeTimer = undefined;
+      closeCard();
+    }, CARD_CLOSE_DELAY_MS);
+  };
+
+  const cancelClose = () => {
+    if (closeTimer !== undefined) {
+      clearTimeout(closeTimer);
+      closeTimer = undefined;
+    }
   };
 
   const scheduleCard = () => {
@@ -152,6 +177,9 @@ export function SessionHeader(props: {
     if (openTimer !== undefined) {
       clearTimeout(openTimer);
     }
+    if (closeTimer !== undefined) {
+      clearTimeout(closeTimer);
+    }
   });
 
   const cardStyle = (open: OpenHeaderCard) => ({
@@ -176,10 +204,16 @@ export function SessionHeader(props: {
             }}
             aria-label={mentions().aria}
             aria-describedby={card() === undefined ? undefined : HEADER_CARD_ID}
-            onMouseEnter={scheduleCard}
-            onMouseLeave={closeCard}
-            onFocus={scheduleCard}
-            onBlur={closeCard}
+            onMouseEnter={() => {
+              cancelClose();
+              scheduleCard();
+            }}
+            onMouseLeave={scheduleClose}
+            onFocus={() => {
+              cancelClose();
+              scheduleCard();
+            }}
+            onBlur={scheduleClose}
           >
             {mentions().text}
           </span>
@@ -189,7 +223,15 @@ export function SessionHeader(props: {
               const latest = () => open().entries[0]!;
 
               return (
-                <div id={HEADER_CARD_ID} data-zinn-card="" role="tooltip" style={cardStyle(open())}>
+                <div
+                  id={HEADER_CARD_ID}
+                  data-zinn-card=""
+                  role="tooltip"
+                  style={cardStyle(open())}
+                  onMouseEnter={cancelClose}
+                  onMouseLeave={scheduleClose}
+                  onMouseDown={(event) => event.preventDefault()}
+                >
                   <Show
                     when={open().list}
                     fallback={
@@ -198,10 +240,22 @@ export function SessionHeader(props: {
                         task={taskOf(latest().key)}
                         entry={latest()}
                         source={latest().source}
+                        onOpenTask={() => {
+                          closeCard();
+                          props.onOpenTask(latest().key);
+                        }}
                       />
                     }
                   >
-                    <CardList entries={open().entries} hidden={open().hidden} task={taskOf} />
+                    <CardList
+                      entries={open().entries}
+                      hidden={open().hidden}
+                      task={taskOf}
+                      onOpenTask={(key) => {
+                        closeCard();
+                        props.onOpenTask(key);
+                      }}
+                    />
                   </Show>
                 </div>
               );

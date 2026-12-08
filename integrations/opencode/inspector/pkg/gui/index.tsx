@@ -177,6 +177,19 @@ export default Plugin.define({
 
     syncTimer = setInterval(sync, 1_000);
 
+    const openTaskDetailForKey = (key: string) => {
+      const session = ctx.sessions.current();
+      if (session === undefined) {
+        ctx.toast.show({
+          title: "Zinn",
+          description: "Open a session to open a task's detail.",
+        });
+        return;
+      }
+
+      openDetailDialog(ctx, { key, directory: session.directory, session: session.id });
+    };
+
     const strip: Slot = {
       at: "window.bottom",
       order: -1000,
@@ -189,6 +202,7 @@ export default Plugin.define({
           ready={() => ctx.sessions.current() !== undefined && directory() !== ""}
           onOpenDocs={() => ctx.system.openExternal("https://zinn.sh/docs")}
           onRefresh={() => void board.force()}
+          onOpenTask={openTaskDetailForKey}
         />
       ),
     };
@@ -197,7 +211,14 @@ export default Plugin.define({
 
     ctx.add(Slot, {
       at: "session.header",
-      render: (input) => <SessionHeader active={() => input.active} keys={keys} tasks={tasks} />,
+      render: (input) => (
+        <SessionHeader
+          active={() => input.active}
+          keys={keys}
+          tasks={tasks}
+          onOpenTask={openTaskDetailForKey}
+        />
+      ),
     });
 
     const receiptKey = `${ctx.id}:activity`;
@@ -269,7 +290,7 @@ export default Plugin.define({
         return;
       }
 
-      openDetailDialog(ctx, { key, directory: session.directory, session: session.id });
+      openTaskDetailForKey(key);
     };
 
     const copyTaskKey = async (key: string) => {
@@ -367,6 +388,16 @@ export default Plugin.define({
           label: view.label,
           title: view.title,
           rows: [
+            {
+              id: "open",
+              label: "Open task",
+              icon: "eye",
+              run: () => {
+                if (ctx.sessions.current()?.id === input.session.id) {
+                  openTaskDetailForKey(view.label);
+                }
+              },
+            },
             {
               id: "pick",
               label: "Pick a task…",

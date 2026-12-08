@@ -4,6 +4,7 @@ import type { SessionKey, TaskEntry } from "../rpc.ts";
 
 import { For, Show } from "solid-js";
 
+import { cardRowKey, cardRows } from "./card-rows.ts";
 import { ageOf, SOURCE_WORD } from "./keys.ts";
 
 /** One mono stack for the strip, the header and the card, so they cannot drift. */
@@ -13,6 +14,7 @@ export const CARD_WIDTH_MAX = 352;
 export const CARD_MARGIN = 8;
 export const CARD_GAP = 8;
 export const CARD_OPEN_DELAY_MS = 120;
+export const CARD_CLOSE_DELAY_MS = 200;
 /** One list row, including its rule. */
 export const LIST_ROW_HEIGHT = 30;
 
@@ -46,11 +48,13 @@ export const CARD_CSS = `
   --zinn-card-line: color-mix(in srgb, currentColor 9%, transparent);
   position: fixed;
   z-index: 2147483647;
-  pointer-events: none;
+  pointer-events: auto;
   border: 1px solid var(--zinn-card-rule);
   color: inherit;
   text-align: left;
 }
+[data-zinn-card-action] { cursor: pointer; }
+[data-zinn-card-action]:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
 [data-zinn-card-top] {
   display: grid;
   align-items: stretch;
@@ -130,6 +134,8 @@ export type CardBodyProps = {
   last?: string;
   /** Optional fallback for the WHY row when `source` is empty. */
   emptySource?: string;
+  /** Opens the task's detail when the row is actionable. */
+  onOpenTask?: () => void;
 };
 
 export function CardBody(props: CardBodyProps) {
@@ -160,7 +166,11 @@ export function CardBody(props: CardBodyProps) {
         </Show>
       </div>
       <div data-zinn-card-rows="">
-        <div data-zinn-card-row="">
+        <div
+          data-zinn-card-row=""
+          data-zinn-card-action={props.onOpenTask === undefined ? undefined : ""}
+          onClick={props.onOpenTask}
+        >
           <span data-zinn-card-lbl="">Task</span>
           <span data-zinn-card-val="">{props.task?.title ?? "not on the board"}</span>
         </div>
@@ -189,18 +199,38 @@ export type CardListProps = {
   /** Older keys collapsed into a final "+N more" row. */
   hidden: number;
   task: (key: string) => TaskEntry | undefined;
+  /** Opens a task's detail from a key row. */
+  onOpenTask: (key: string) => void;
 };
 
 /** The list card the strip and the header share, so their rows cannot drift. */
 export function CardList(props: CardListProps) {
   return (
     <div data-zinn-card-list="">
-      <For each={props.entries}>
-        {(entry) => {
+      <For each={cardRows(props.entries, props.hidden)}>
+        {(row) => {
+          if (row.kind === "more") {
+            return (
+              <div data-zinn-card-line="">
+                <span data-zinn-card-more="">+{row.hidden} more</span>
+              </div>
+            );
+          }
+
+          const entry = row.entry;
           const task = () => props.task(entry.key);
 
           return (
-            <div data-zinn-card-line="">
+            <div
+              data-zinn-card-line=""
+              data-zinn-card-action=""
+              onClick={() => {
+                const key = cardRowKey(row);
+                if (key !== undefined) {
+                  props.onOpenTask(key);
+                }
+              }}
+            >
               <span data-zinn-card-key="">{entry.key}</span>
               <span data-zinn-card-title="">{task()?.title ?? "not on the board"}</span>
               <Show when={task()?.column}>
@@ -211,11 +241,6 @@ export function CardList(props: CardListProps) {
           );
         }}
       </For>
-      <Show when={props.hidden > 0}>
-        <div data-zinn-card-line="">
-          <span data-zinn-card-more="">+{props.hidden} more</span>
-        </div>
-      </Show>
     </div>
   );
 }
