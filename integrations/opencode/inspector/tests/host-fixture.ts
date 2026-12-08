@@ -9,6 +9,11 @@ import { hostVersion, packInspector, run } from "./package-fixture.ts";
 
 const START_TIMEOUT_MS = 30_000;
 const POLL_MS = 50;
+/** How long the screen must stay unchanged for the pointer to count as handled. */
+const POINTER_SETTLE_MS = 150;
+/** The host draws each frame between synchronized-output markers. */
+const FRAME_END = "\x1b[?2026l";
+const FRAME_START = "\x1b[?2026h";
 async function until(predicate: () => boolean, failure: () => string) {
   const started = Date.now();
   while (!predicate()) {
@@ -513,6 +518,18 @@ export async function verifyHost(
           }
           if (mode === "update") {
             const logLines = () => readFileSync(log, "utf8").split("\n");
+            const logCount = (needle: string) =>
+              logLines().filter((line) => line.includes(needle)).length;
+            const lastLogLine = (needle: string) =>
+              logLines()
+                .filter((line) => line.includes(needle))
+                .at(-1);
+            /** Waits for a frame that starts after `from`, so input written at `from` has rendered. */
+            const rendered = async (from: number, failure: () => string) =>
+              until(() => {
+                const end = output.indexOf(FRAME_END, from);
+                return end !== -1 && output.lastIndexOf(FRAME_START, end) >= from;
+              }, failure);
             const capabilities = JSON.parse(
               run([process.execPath, currentCLI, "capabilities", "--json"], app, env),
             );
@@ -526,16 +543,45 @@ export async function verifyHost(
             const holderLabel = holderItem.label;
             // Opens a task's detail through the board picker and clicks its claim holder's session.
             const openHolder = async (key: string, sessionID: string) => {
-              tui.terminal!.write("\x1b");
-              await Bun.sleep(250);
+              // A detail owns the keyboard until it closes, which the log records.
+              if (logCount("row clicked, opening dialog") > logCount("dialog closed")) {
+                const closed = logCount("dialog closed");
+                tui.terminal!.write("\x1b");
+                await until(
+                  () => logCount("dialog closed") > closed,
+                  () => `The task detail did not close: ${output.slice(-1000)}`,
+                );
+              }
+              const pickers = logCount("picker opened");
+              let from = output.length;
               tui.terminal!.write("/zinn");
-              await Bun.sleep(250);
+              await rendered(
+                from,
+                () => `The command palette did not render: ${output.slice(-1000)}`,
+              );
               tui.terminal!.write("\r");
-              await Bun.sleep(500);
-              const from = output.length;
+              await until(
+                () => logCount("picker opened") > pickers,
+                () => `The board picker did not open for ${key}: ${output.slice(-1000)}`,
+              );
+              await until(
+                () => output.slice(from).includes("Zinn | all tasks"),
+                () => `The board picker did not render its title: ${output.slice(-1000)}`,
+              );
+              const opened = logCount("row clicked, opening dialog");
+              from = output.length;
               tui.terminal!.write(key);
-              await Bun.sleep(250);
+              await rendered(
+                from,
+                () => `The board picker did not filter to ${key}: ${output.slice(-1000)}`,
+              );
               tui.terminal!.write("\r");
+              await until(
+                () =>
+                  logCount("row clicked, opening dialog") > opened &&
+                  lastLogLine("row clicked, opening dialog")!.includes(`"key":"${key}"`),
+                () => `The board picker did not open ${key}'s detail: ${output.slice(-2000)}`,
+              );
               await until(
                 () =>
                   output.slice(from).includes(holderLabel) &&
@@ -543,10 +589,54 @@ export async function verifyHost(
                 () =>
                   `Task detail of ${key} did not offer the holder's session: ${output.slice(-2000)}`,
               );
-              // The row starts where the renderer last moved the cursor before drawing the label.
-              const drawn = output.slice(0, output.lastIndexOf(holderLabel));
-              const moves = [...drawn.matchAll(/\x1b\[(\d+);(\d+)H/g)];
-              const [, row, column] = moves.at(-1)!;
+              const position = () => {
+                const drawn = output.slice(0, output.lastIndexOf(sessionID));
+                const moves = [...drawn.matchAll(/\x1b\[(\d+);(\d+)H/g)];
+                const [, row, column] = moves.at(-1)!;
+                return { row, column };
+              };
+              const sessionRenders = () => {
+                let count = 0;
+                for (
+                  let at = output.indexOf(sessionID);
+                  at !== -1;
+                  at = output.indexOf(sessionID, at + 1)
+                ) {
+                  count += 1;
+                }
+                return count;
+              };
+              const initial = position();
+              const rendersBeforeHover = sessionRenders();
+              // A click is hit-tested against the host's scene, which can trail the screen. Move
+              // the pointer onto the row and wait for it to render or for the screen to settle. The
+              // row can already be hovered from the previous holder, so a new render is not required.
+              let pointerWritten = false;
+              let settledLength = 0;
+              let settledAt = 0;
+              await until(
+                () => {
+                  if (sessionRenders() > rendersBeforeHover) {
+                    return true;
+                  }
+                  if (!pointerWritten) {
+                    tui.terminal!.write("\x1b[<35;1;1M");
+                    tui.terminal!.write(`\x1b[<35;${initial.column};${initial.row}M`);
+                    pointerWritten = true;
+                    settledLength = output.length;
+                    settledAt = Date.now();
+                    return false;
+                  }
+                  if (output.length !== settledLength) {
+                    settledLength = output.length;
+                    settledAt = Date.now();
+                    return false;
+                  }
+                  return Date.now() - settledAt >= POINTER_SETTLE_MS;
+                },
+                () => `The holder's row did not take the pointer: ${output.slice(-2000)}`,
+              );
+              const { row, column } = position();
               const clicked = output.length;
               tui.terminal!.write(`\x1b[<0;${column};${row}M`);
               tui.terminal!.write(`\x1b[<0;${column};${row}m`);
@@ -555,7 +645,8 @@ export async function verifyHost(
                   logLines().some(
                     (line) => line.includes("claim session opened") && line.includes(sessionID),
                   ),
-                () => `Clicking the holder's session did not open it: ${readFileSync(log, "utf8")}`,
+                () =>
+                  `Clicking the holder's session at ${row};${column} did not open it: ${readFileSync(log, "utf8")}`,
               );
               await until(
                 () =>
