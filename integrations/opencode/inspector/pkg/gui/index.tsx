@@ -14,6 +14,7 @@ import {
 import { createSignal } from "solid-js";
 
 import { ZinnSnapshot, taskMap } from "../rpc.ts";
+import { openTaskDetail as openDetailDialog } from "./detail.tsx";
 import { SessionHeader } from "./header.tsx";
 import { ReceiptPanel } from "./receipt-panel.tsx";
 import { SettingsView } from "./settings.tsx";
@@ -209,6 +210,23 @@ export default Plugin.define({
     };
     const receiptTab = { id: "activity", title: "Activity" };
 
+    const pickTask = async (title: string, emptyToast: string): Promise<string | undefined> => {
+      const options = taskPickerOptions(await tasksForPicker());
+      if (options.length === 0) {
+        ctx.toast.show({
+          title: "Zinn",
+          description: emptyToast,
+        });
+        return undefined;
+      }
+
+      return ctx.dialogs.select({
+        title,
+        placeholder: "Search tasks by key or title",
+        options,
+      });
+    };
+
     const insertTaskKey = async () => {
       if (ctx.screen.current() === undefined) {
         ctx.toast.show({
@@ -218,20 +236,7 @@ export default Plugin.define({
         return;
       }
 
-      const options = taskPickerOptions(await tasksForPicker());
-      if (options.length === 0) {
-        ctx.toast.show({
-          title: "Zinn",
-          description: "The board has no tasks to insert.",
-        });
-        return;
-      }
-
-      const key = await ctx.dialogs.select({
-        title: "Insert a task key",
-        placeholder: "Search tasks by key or title",
-        options,
-      });
+      const key = await pickTask("Insert a task key", "The board has no tasks to insert.");
       if (key === undefined) {
         return;
       }
@@ -247,6 +252,24 @@ export default Plugin.define({
 
       screen.composer.insert(insertText(key));
       screen.composer.focus();
+    };
+
+    const openTaskDetail = async () => {
+      const session = ctx.sessions.current();
+      if (session === undefined) {
+        ctx.toast.show({
+          title: "Zinn",
+          description: "Open a session to open a task's detail.",
+        });
+        return;
+      }
+
+      const key = await pickTask("Open a task", "The board has no tasks to open.");
+      if (key === undefined) {
+        return;
+      }
+
+      openDetailDialog(ctx, { key, directory: session.directory, session: session.id });
     };
 
     const copyTaskKey = async (key: string) => {
@@ -315,6 +338,16 @@ export default Plugin.define({
       section: "prompt",
       slash: { name: "task" },
       run: insertTaskKey,
+    });
+
+    ctx.add(Command, {
+      id: "detail",
+      title: "Zinn: open a task's detail",
+      description: "Pick a board task and read its detail.",
+      keywords: "task detail view open inspect show",
+      section: "session",
+      slash: { name: "detail" },
+      run: openTaskDetail,
     });
 
     ctx.add(ComposerPill, {

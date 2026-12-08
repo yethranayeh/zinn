@@ -27,7 +27,7 @@ export const sectionId = (section: InspectorSection): string =>
   section.id ?? section.heading.toLowerCase().replaceAll(" ", "-");
 
 export const inspectorIntroduction =
-  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the task keys the active session handles, a composer pill with the routed session's current task, and a session activity tab opened from the side panel's + menu or the command palette.";
+  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the task keys the active session handles, a composer pill with the routed session's current task, a session activity tab opened from the side panel's + menu or the command palette, and a task detail dialog opened from the command palette or \`/detail\`.";
 
 export const inspectorSections: InspectorSection[] = [
   {
@@ -115,6 +115,20 @@ export const inspectorSections: InspectorSection[] = [
       {
         kind: "paragraph",
         text: "Run **Zinn: insert a task key** from the command palette, or `/task` in the composer, to pick a task from the board. The picker lists active tasks, the most recently updated first, with each task's key, title and column. Typing filters the list by key and title. <kbd>Enter</kbd> inserts `::KEY ` at the composer and closes the picker, and <kbd>Esc</kbd> closes it without inserting. With no open session composer, such as on Home, the command says so and inserts nothing. It uses the board read the summary strip already makes, and reads the board once through the same cached read when the strip holds none.",
+      },
+    ],
+  },
+  {
+    heading: "Desktop task detail",
+    id: "desktop-task-detail",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "Run **Zinn: open a task's detail** from the command palette, or `/detail` in the composer, to pick a task and read it in a dialog. It shows what `zinn task view` shows, in the same words: the task with its column, priority, due date, claim and labels, the description, relations, comments, and the created and updated times. A key the board no longer has says so, and a Zinn CLI older than 0.47.0 names the version to install.",
+      },
+      {
+        kind: "paragraph",
+        text: "The dialog reads once when it opens: one `task view` for that key, plus the CLI's views description the first time a detail opens in a server process. It reads nothing while it is closed, does not poll, and keeps the detail it opened with when the board refreshes.",
       },
     ],
   },
@@ -249,6 +263,11 @@ export const inspectorSections: InspectorSection[] = [
             "Desktop task key",
             "No read while the strip holds board data. Otherwise one cached board read when the picker opens, at most one per command.",
             "0. Home and drafts make no reads.",
+          ],
+          [
+            "Desktop task detail",
+            "One `task view` per dialog open, plus one `capabilities` the first time a detail opens in a server process.",
+            "0 while closed.",
           ],
           [
             "Desktop session keys",
