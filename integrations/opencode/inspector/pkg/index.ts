@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin";
 
 import { createActivityReader } from "./activity.ts";
 import { createAttribution } from "./attribution.ts";
+import { createDetailReader } from "./detail-reader.ts";
 import { ZinnSnapshot } from "./rpc.ts";
 import { readSessionKeys } from "./sidecar.ts";
 import { createSnapshotReader } from "./snapshot.ts";
@@ -10,6 +11,7 @@ export default Plugin.define({
   id: "zinn",
   async setup(ctx) {
     const reader = createSnapshotReader();
+    const details = createDetailReader();
     const activity = createActivityReader();
     const attribution = createAttribution({
       reader,
@@ -20,6 +22,7 @@ export default Plugin.define({
     const registration = await ctx.rpc.register(ZinnSnapshot, {
       snapshot: (input) => reader.snapshot(input.directory, input.force === true),
       keys: (input) => Promise.resolve(readSessionKeys(input.session)),
+      detail: (input) => details.detail(input.directory, input.key),
       pin: (input) => attribution.pin(input.session, input.key, input.pinned),
       receipt: (input) => activity.read(input.directory, input.session, input.force === true),
     });

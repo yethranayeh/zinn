@@ -97,6 +97,14 @@ export const InputSchema = Schema.Struct({
   force: Schema.optional(Schema.Boolean),
 });
 
+export const DetailInputSchema = Schema.Struct({ directory: Schema.String, key: Schema.String });
+export const DetailReadSchema = Schema.Struct({
+  kind: Schema.Literals(["ready", "incompatible", "missing", "error"]),
+  error: Schema.String,
+  views: Schema.NullOr(Schema.Unknown),
+  task: Schema.NullOr(Schema.Unknown),
+});
+
 export const ZinnSnapshot = Rpc.define({
   id: "zinn.snapshot",
   methods: {
@@ -107,6 +115,10 @@ export const ZinnSnapshot = Rpc.define({
     keys: {
       input: Schema.toStandardSchemaV1(SessionInputSchema),
       output: Schema.toStandardSchemaV1(SessionKeysSchema),
+    },
+    detail: {
+      input: Schema.toStandardSchemaV1(DetailInputSchema),
+      output: Schema.toStandardSchemaV1(DetailReadSchema),
     },
     pin: {
       input: Schema.toStandardSchemaV1(PinInputSchema),

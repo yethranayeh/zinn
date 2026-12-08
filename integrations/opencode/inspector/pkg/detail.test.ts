@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import type { TaskClaim } from "./types.ts";
+import type { Relation, TaskClaim, TaskDetail } from "./types.ts";
 import type { ViewSection } from "./views.ts";
 
 import { views as cliViews } from "../../../../packages/cli/src/views.ts";
@@ -8,8 +8,11 @@ import {
   claimSessionLine,
   claimSessionTarget,
   claimText,
+  detailRows,
+  listedSections,
   planItems,
   planSections,
+  sectionHasContent,
   wrappedRows,
 } from "./detail.ts";
 import { firstParagraph } from "./rows.ts";
@@ -292,4 +295,98 @@ test("shows no claim session line without the item's role or a recorded session"
   }
   const v1Task = result.views.sections.find((section) => section.id === "task")!;
   expect(claimSessionLine(v1Task.items, claim())).toBeUndefined();
+});
+
+const relatedRelation: Relation = {
+  type: "related",
+  direction: null,
+  task: { key: "APP-2", title: "Other", status: "Active", column: "Doing" },
+};
+const taskComment = { key: "APP-1#1", text: "First comment", createdAt: now };
+const fullDetail = (overrides: Partial<TaskDetail> = {}): TaskDetail => ({
+  key: "APP-1",
+  title: "A full task",
+  status: "Archived",
+  column: "Done",
+  priority: "high",
+  dueAt: now + 3_600_000,
+  labels: ["backend", "urgent"],
+  claim: claim({ sessionId: "ses_root" }),
+  claimHolder: holder,
+  relations: [relatedRelation],
+  comments: [taskComment],
+  description: "The task body",
+  createdAt: now,
+  updatedAt: now + 1_000,
+  ...overrides,
+});
+
+test("composes the dialog rows in the CLI's order", () => {
+  const detail = fullDetail();
+  const rows = detailRows(detail, views, "Claimed by Ada");
+  expect(rows.map((row) => row.kind)).toEqual([
+    "meta",
+    "description",
+    "relations",
+    "comments",
+    "times",
+  ]);
+
+  const meta = rows[0]!;
+  if (meta.kind !== "meta") {
+    throw new Error("expected a meta row");
+  }
+  const task = sections.find((section) => section.id === "task")!;
+  // The claim's session draws on its own line, so the meta cells leave it out.
+  const roles = task.items
+    .map((item) => item.role)
+    .filter((role) => role !== "title" && role !== "claimSession");
+  expect(meta.cells.map((cell) => cell.role)).toEqual(roles);
+
+  const labels = meta.cells.find((cell) => cell.role === "labels")!;
+  expect(labels.text).toBe("backend, urgent");
+  const priority = meta.cells.find((cell) => cell.role === "priority")!;
+  expect(priority.text).toBe(views.priorities["high"]!.word);
+
+  const relationsRow = rows[2]!;
+  if (relationsRow.kind !== "relations") {
+    throw new Error("expected a relations row");
+  }
+  expect(relationsRow.rows.map((row) => row.word)).toEqual(["Related to"]);
+
+  const timesRow = rows[4]!;
+  if (timesRow.kind !== "times") {
+    throw new Error("expected a times row");
+  }
+  expect(timesRow.text).toContain("Task created at");
+  expect(timesRow.text).toContain("Task updated at");
+});
+
+test("lists the drawn sections and leaves out the on-request history", () => {
+  const ids = listedSections(views).map((section) => section.id);
+  expect(ids).not.toContain("history");
+  expect(ids).toEqual(["task", "description", "relations", "comments", "times"]);
+});
+
+test("a section has content only when it has something to show", () => {
+  const task = sections.find((section) => section.id === "task")!;
+  const description = sections.find((section) => section.id === "description")!;
+  const relationsSection = sections.find((section) => section.id === "relations")!;
+  const commentsSection = sections.find((section) => section.id === "comments")!;
+  const timesSection = sections.find((section) => section.id === "times")!;
+
+  expect(sectionHasContent(fullDetail(), task)).toBe(true);
+  expect(sectionHasContent(fullDetail(), description)).toBe(true);
+
+  const empty = fullDetail({
+    description: "   ",
+    relations: [],
+    comments: [],
+    createdAt: null,
+    updatedAt: null,
+  });
+  expect(sectionHasContent(empty, description)).toBe(false);
+  expect(sectionHasContent(empty, relationsSection)).toBe(false);
+  expect(sectionHasContent(empty, commentsSection)).toBe(false);
+  expect(sectionHasContent(empty, timesSection)).toBe(false);
 });

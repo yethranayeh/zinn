@@ -21,6 +21,16 @@ export type ZinnCli = {
   prefix: Array<string>;
 };
 
+/** A failed CLI run. `stderr` keeps the child's raw error output for a caller that reads the envelope. */
+export class ZinnRunError extends Error {
+  readonly stderr: string;
+  constructor(message: string, stderr: string) {
+    super(message);
+    this.name = "ZinnRunError";
+    this.stderr = stderr;
+  }
+}
+
 /** The first existing file named by `names`, searched along PATH. */
 const onPath = (names: readonly string[]): string => {
   for (const directory of (process.env.PATH ?? "").split(delimiter)) {
@@ -111,7 +121,7 @@ export const runZinn = (zinn: ZinnCli, argv: Array<string>, cwd: string): Promis
       (error, stdout, stderr) => {
         if (error) {
           const detail = stderr.trim() ? `${error.message}\n${stderr.trim()}` : error.message;
-          reject(new Error(detail));
+          reject(new ZinnRunError(detail, stderr));
           return;
         }
         resolve(stdout);

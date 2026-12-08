@@ -27,6 +27,55 @@ export function errorText(error: unknown): string {
   }
   return String(error);
 }
+export function zinnErrorCode(stderr: string): string | undefined {
+  const trimmed = stderr.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    const body = isRecord(parsed) ? parsed["error"] : undefined;
+    return isRecord(body) ? asString(body["code"]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+export function zinnErrorReason(stderr: string): string | undefined {
+  const trimmed = stderr.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    const body = isRecord(parsed) ? parsed["error"] : undefined;
+    const details = isRecord(body) ? body["details"] : undefined;
+    return isRecord(details) ? asString(details["reason"]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+export function zinnErrorMessage(stderr: string): string | undefined {
+  const trimmed = stderr.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (isRecord(parsed)) {
+      const body = parsed["error"];
+      if (isRecord(body)) {
+        const message = asString(body["message"]);
+        if (message) {
+          return message;
+        }
+      }
+    }
+  } catch {
+    return trimmed.split("\n")[0];
+  }
+  return trimmed.split("\n")[0];
+}
 export function parseClaim(value: unknown): TaskClaim | null {
   if (!isRecord(value)) {
     return null;

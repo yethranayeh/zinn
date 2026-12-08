@@ -1,7 +1,8 @@
-import type { TaskClaim, TaskDetail } from "./types.ts";
-import type { ClaimMark, ViewItem, ViewSection, Views } from "./views.ts";
+import type { Relation, TaskClaim, TaskComment, TaskDetail } from "./types.ts";
+import type { ClaimMark, ViewItem, ViewSection, Views } from "./views-parse.ts";
 
-import { claimHolder } from "./rows.ts";
+import { claimHolder, truncate } from "./rows.ts";
+import { priorityWord, relationWord } from "./views-parse.ts";
 
 export type DetailForm = "full" | "short";
 export type PlannedSection = { section: ViewSection; form: DetailForm };
@@ -10,7 +11,7 @@ export type MeasureSection = (section: ViewSection, form: DetailForm) => number;
 
 /** Terminal columns a line takes, counting wide characters twice. */
 export function textWidth(text: string): number {
-  return Bun.stringWidth(text);
+  return typeof Bun === "undefined" ? [...text].length : Bun.stringWidth(text);
 }
 /** Rows a text takes when each line wraps at `columns`. */
 export function wrappedRows(text: string, columns: number): number {
@@ -83,12 +84,12 @@ export function planSections(
 }
 
 /** The items that fit on one line of `columns`, dropping the highest rank first and the later item among equals. */
-export function planItems(
-  items: readonly ViewItem[],
-  widthOf: (item: ViewItem) => number,
+export function planItems<T extends ViewItem>(
+  items: readonly T[],
+  widthOf: (item: T) => number,
   columns: number,
   separatorWidth: number,
-): ViewItem[] {
+): T[] {
   let kept = items.filter((item) => widthOf(item) > 0);
   const width = () =>
     kept.reduce((sum, item) => sum + widthOf(item), 0) +
@@ -110,6 +111,163 @@ export function formatLocalTime(at: number): string {
   const date = new Date(at);
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export const META_SEPARATOR = " · ";
+export const LABEL_SEPARATOR = ", ";
+
+export type MetaCell = { role: string; rank: number; text: string };
+
+/** The task section's meta cells in the description's order: title and empty values left out. */
+export function metaCells(detail: TaskDetail, views: Views, claim: string | undefined): MetaCell[] {
+  const section = views.sections.find((entry) => entry.id === "task");
+  if (section === undefined) {
+    return [];
+  }
+  const texts: Record<string, string | undefined> = {
+    key: detail.key,
+    status: detail.status === "Archived" ? detail.status : undefined,
+    column: detail.column || undefined,
+    priority: detail.priority === null ? undefined : priorityWord(views, detail.priority),
+    due: detail.dueAt === null ? undefined : `Due ${formatLocalTime(detail.dueAt)}`,
+    claim,
+    labels: detail.labels.length === 0 ? undefined : detail.labels.join(LABEL_SEPARATOR),
+  };
+  const cells: MetaCell[] = [];
+  for (const item of section.items) {
+    if (item.role === "title") {
+      continue;
+    }
+    const text = texts[item.role];
+    if (text === undefined || text === "") {
+      continue;
+    }
+    cells.push({ role: item.role, rank: item.rank, text });
+  }
+  return cells;
+}
+
+/** The relation word for each relation, in the task's order. */
+export function relationRows(
+  detail: TaskDetail,
+  views: Views,
+): Array<{ word: string; relation: Relation }> {
+  return detail.relations.map((relation) => ({
+    word: relationWord(views, relation.type, relation.direction),
+    relation,
+  }));
+}
+
+/** The created/updated times a section shows, joined with " · ", or "" when none. */
+export function timesText(detail: TaskDetail, section: ViewSection): string {
+  const values: Record<string, number | null> = {
+    createdAt: detail.createdAt,
+    updatedAt: detail.updatedAt,
+  };
+  return section.items
+    .flatMap((item) => {
+      const at = values[item.role];
+      return at === undefined || at === null
+        ? []
+        : [`${item.label ?? item.role}: ${formatLocalTime(at)}`];
+    })
+    .join(META_SEPARATOR);
+}
+
+/** One comment as task view draws it: key, local time, text, joined with " · ". */
+export function commentLine(comment: TaskComment): string {
+  const at =
+    comment.createdAt === null ? "" : `${formatLocalTime(comment.createdAt)}${META_SEPARATOR}`;
+  return `${comment.key}${META_SEPARATOR}${at}${comment.text}`;
+}
+
+/** The comment count and latest comment's start, shortened to `max` characters. */
+export function commentSummary(detail: TaskDetail, max: number): string {
+  const count = detail.comments.length;
+  const latest = detail.comments.at(-1);
+  const total = `${count} ${count === 1 ? "comment" : "comments"}`;
+  if (latest === undefined) {
+    return total;
+  }
+  const prefix = `${total}${META_SEPARATOR}${latest.key}: `;
+  return `${prefix}${truncate(latest.text, Math.max(1, max - prefix.length))}`;
+}
+
+/** Whether a section has anything to show. */
+export function sectionHasContent(detail: TaskDetail, section: ViewSection): boolean {
+  switch (section.id) {
+    case "task":
+      return true;
+    case "description":
+      return detail.description.trim() !== "";
+    case "relations":
+      return detail.relations.length > 0;
+    case "comments":
+      return detail.comments.length > 0;
+    case "times":
+      return timesText(detail, section) !== "";
+    default:
+      return false;
+  }
+}
+
+/** The sections a detail lists, in the description's order, on-request sections left out. */
+export function listedSections(views: Views): ViewSection[] {
+  return views.sections.filter((section) => !section.onRequest);
+}
+
+/** The dialog rows for one task, in the description's order. Composes the builders above. */
+export type DetailRow =
+  | { kind: "meta"; cells: MetaCell[]; claimSession?: ClaimSessionLine }
+  | { kind: "description"; heading?: string; text: string }
+  | { kind: "relations"; heading?: string; rows: Array<{ word: string; relation: Relation }> }
+  | { kind: "comments"; heading?: string; lines: string[] }
+  | { kind: "times"; text: string };
+
+export function detailRows(
+  detail: TaskDetail,
+  views: Views,
+  claim: string | undefined,
+): DetailRow[] {
+  const rows: DetailRow[] = [];
+  for (const section of listedSections(views)) {
+    if (!sectionHasContent(detail, section)) {
+      continue;
+    }
+    switch (section.id) {
+      case "task": {
+        const claimSession = claimSessionLine(section.items, detail.claim);
+        const cells = metaCells(detail, views, claim);
+        rows.push(
+          claimSession === undefined
+            ? { kind: "meta", cells }
+            : { kind: "meta", cells, claimSession },
+        );
+        break;
+      }
+      case "description":
+        rows.push({ kind: "description", heading: section.heading, text: detail.description });
+        break;
+      case "relations":
+        rows.push({
+          kind: "relations",
+          heading: section.heading,
+          rows: relationRows(detail, views),
+        });
+        break;
+      case "comments":
+        rows.push({
+          kind: "comments",
+          heading: section.heading,
+          lines: detail.comments.map(commentLine),
+        });
+        break;
+      case "times":
+        rows.push({ kind: "times", text: timesText(detail, section) });
+        break;
+    }
+  }
+  return rows;
 }
 
 // OpenCode session IDs start with this prefix. Other hosts record UUIDs or their own IDs.

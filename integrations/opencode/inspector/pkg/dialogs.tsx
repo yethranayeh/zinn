@@ -2,9 +2,9 @@
 import type { Accessor } from "solid-js";
 import type { ScrollBoxRenderable } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
-import type { ClaimSessionLine, DetailForm, PlannedSection } from "./detail.ts";
+import type { ClaimSessionLine, DetailForm, MetaCell, PlannedSection } from "./detail.ts";
 import type { Ctx, DetailState, Excerpt, Relation, TaskDetail, TaskSummary } from "./types.ts";
-import type { ViewItem, ViewSection, Views } from "./views.ts";
+import type { ViewSection, Views } from "./views.ts";
 
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
@@ -14,10 +14,17 @@ import {
   claimSessionLine,
   claimSessionTarget,
   claimText,
-  formatLocalTime,
+  commentLine,
+  commentSummary,
+  LABEL_SEPARATOR,
+  META_SEPARATOR,
+  metaCells,
   planItems,
   planSections,
+  relationRows,
+  sectionHasContent,
   textWidth,
+  timesText,
   wrappedRows,
 } from "./detail.ts";
 import { pickerOptions } from "./picker.ts";
@@ -26,7 +33,7 @@ import { firstParagraph, truncate } from "./rows.ts";
 import { lastMentionExcerpt, newestIdleID, turnEnded } from "./scan.ts";
 import { probeSessions } from "./session.ts";
 import { inspectorTheme } from "./theme.ts";
-import { loadViews, priorityWord, relationWord } from "./views.ts";
+import { loadViews } from "./views.ts";
 
 const RELATION_ROWS = 3;
 const LARGE_DIALOG_COLUMNS = 86;
@@ -34,10 +41,8 @@ const LARGE_DIALOG_COLUMNS = 86;
 const DIALOG_SIDE_COLUMNS = 8;
 // The rows around the content: the dialog's offset and border, the back and close row, and the closing hint.
 const DIALOG_CHROME_ROWS = 10;
-const META_SEPARATOR = " · ";
 // The task line may wrap onto this many rows before its items give way.
 const META_ROWS = 2;
-const LABEL_SEPARATOR = ", ";
 
 type HolderRow = ClaimSessionLine & { target: string | undefined };
 
@@ -88,36 +93,6 @@ export function RelationLine(props: {
   );
 }
 
-function commentLine(comment: TaskDetail["comments"][number]): string {
-  const at =
-    comment.createdAt === null ? "" : `${formatLocalTime(comment.createdAt)}${META_SEPARATOR}`;
-  return `${comment.key}${META_SEPARATOR}${at}${comment.text}`;
-}
-function commentSummary(detail: TaskDetail, columns: number): string {
-  const count = detail.comments.length;
-  const latest = detail.comments.at(-1);
-  const total = `${count} ${count === 1 ? "comment" : "comments"}`;
-  if (latest === undefined) {
-    return total;
-  }
-  const prefix = `${total}${META_SEPARATOR}${latest.key}: `;
-  return `${prefix}${truncate(latest.text, Math.max(1, columns - prefix.length))}`;
-}
-function timesText(detail: TaskDetail, section: ViewSection): string {
-  const values: Record<string, number | null> = {
-    createdAt: detail.createdAt,
-    updatedAt: detail.updatedAt,
-  };
-  return section.items
-    .flatMap((item) => {
-      const at = values[item.role];
-      return at === undefined || at === null
-        ? []
-        : [`${item.label ?? item.role}: ${formatLocalTime(at)}`];
-    })
-    .join(META_SEPARATOR);
-}
-
 /** Rows each section takes, including the gap before it. */
 function measureSection(
   detail: TaskDetail,
@@ -125,14 +100,14 @@ function measureSection(
   form: DetailForm,
   columns: number,
 ): number {
+  if (!sectionHasContent(detail, section)) {
+    return 0;
+  }
   const block = (rows: number) => rows + 2;
   switch (section.id) {
     case "task":
       return wrappedRows(detail.title, columns) + META_ROWS;
     case "description":
-      if (detail.description.trim() === "") {
-        return 0;
-      }
       return block(
         wrappedRows(
           form === "short" ? firstParagraph(detail.description) : detail.description,
@@ -140,18 +115,12 @@ function measureSection(
         ),
       );
     case "relations":
-      if (detail.relations.length === 0) {
-        return 0;
-      }
       return form === "short"
         ? block(
             wrappedRows(detail.relations.map((relation) => relation.task.key).join(" "), columns),
           )
         : block(Math.min(detail.relations.length, RELATION_ROWS));
     case "comments":
-      if (detail.comments.length === 0) {
-        return 0;
-      }
       return form === "short"
         ? block(1)
         : block(
@@ -162,7 +131,7 @@ function measureSection(
           );
     case "times": {
       const text = timesText(detail, section);
-      return text === "" ? 0 : 1 + wrappedRows(text, columns);
+      return 1 + wrappedRows(text, columns);
     }
     default:
       return 0;
@@ -335,33 +304,23 @@ export function Detail(props: {
     );
   };
 
-  const metaLine = (detail: TaskDetail, views: Views, section: ViewSection) => {
+  const metaLine = (detail: TaskDetail, views: Views) => {
     const priority =
       detail.priority === null ? null : taskPriorityCell(detail.priority, { full: true });
     const claim = claimText(views, detail.claim, detail.claimHolder, sessions(), Date.now());
-    const texts: Record<string, string | undefined> = {
-      key: detail.key,
-      status: detail.status === "Archived" ? detail.status : undefined,
-      column: detail.column || undefined,
-      priority: detail.priority === null ? undefined : priorityWord(views, detail.priority),
-      due: detail.dueAt === null ? undefined : `Due ${formatLocalTime(detail.dueAt)}`,
-      claim,
-      labels: detail.labels.length === 0 ? undefined : detail.labels.join(LABEL_SEPARATOR),
-    };
+    const cells = metaCells(detail, views, claim);
     const items = planItems(
-      section.items.filter((item) => item.role !== "title"),
-      (item: ViewItem) => textWidth(texts[item.role] ?? ""),
+      cells,
+      (cell: MetaCell) => textWidth(cell.text),
       columns() * META_ROWS,
       META_SEPARATOR.length,
     );
-    const cell = (item: ViewItem): JSX.Element => {
+    const cell = (item: MetaCell): JSX.Element => {
       switch (item.role) {
         case "key":
           return <span style={{ fg: theme().text }}>{detail.key}</span>;
         case "priority":
-          return (
-            <span style={{ fg: priority?.color ?? theme().textMuted }}>{texts["priority"]}</span>
-          );
+          return <span style={{ fg: priority?.color ?? theme().textMuted }}>{item.text}</span>;
         case "labels":
           return (
             <For each={detail.labels}>
@@ -376,7 +335,7 @@ export function Detail(props: {
             </For>
           );
         default:
-          return <span>{texts[item.role]}</span>;
+          return <span>{item.text}</span>;
       }
     };
     return (
@@ -413,17 +372,15 @@ export function Detail(props: {
         </box>
       );
     }
-    const words = detail.relations.map((relation) =>
-      relationWord(views, relation.type, relation.direction),
-    );
-    const wordWidth = Math.max(...words.map((word) => word.length));
+    const rows = relationRows(detail, views);
+    const wordWidth = Math.max(...rows.map((row) => row.word.length));
     const lines = () => (
-      <For each={detail.relations}>
-        {(relation, index) => (
+      <For each={rows}>
+        {(row) => (
           <RelationLine
             ctx={props.ctx}
-            relation={relation}
-            word={words[index()]!.padEnd(wordWidth)}
+            relation={row.relation}
+            word={row.word.padEnd(wordWidth)}
             onOpen={open}
           />
         )}
@@ -461,7 +418,7 @@ export function Detail(props: {
             <text fg={theme().text}>
               <b>{detail.title}</b>
             </text>
-            {metaLine(detail, views, entry.section)}
+            {metaLine(detail, views)}
             <Show when={row}>{(value: Accessor<HolderRow>) => holderLine(value())}</Show>
           </box>
         );

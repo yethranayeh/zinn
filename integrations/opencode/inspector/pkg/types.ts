@@ -1,6 +1,6 @@
 import type { Plugin } from "@opencode/plugin/tui";
 import type { TaskClaim as RpcTaskClaim, TaskEntry } from "./rpc.ts";
-import type { Views } from "./views.ts";
+import type { Views } from "./views-parse.ts";
 
 export type Ctx = Plugin.Context;
 export type TaskClaim = RpcTaskClaim;
@@ -84,3 +84,7 @@ export type DetailState =
       kind: "incompatible";
       error: string;
     };
+
+export type DetailRead =
+  | { kind: "ready"; error: string; views: Views; task: TaskDetail }
+  | { kind: "incompatible" | "missing" | "error"; error: string; views: Views | null; task: null };
