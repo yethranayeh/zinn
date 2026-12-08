@@ -1,0 +1,14 @@
+---
+version: 0.8.0
+date: "2026-12-08"
+---
+
+### Added
+
+OpenCode Desktop tracks session work in this release: header counts touched task keys, strip cell names claimed/pinned keys, pill above composer keeps current task visible, task picker inserts a key into the prompt, and activity tab lists Zinn changes. See [the OpenCode inspector](/integrations/opencode/inspector).
+
+- Session header displays `Mentions: N` for touched task keys and a card listing them.
+- Desktop strip key cell shows pinned and claimed keys (pins first), summarizing overflow as `+N`.
+- Run **Zinn: insert a task key** from the command palette, or `/task` in the composer, to pick a task and insert its key into the prompt.
+- A pill above the composer shows the current task and pins or unpins it.
+- The activity tab lists what the conversation changed in Zinn, grouped by task.

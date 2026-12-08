@@ -6,10 +6,10 @@ Task inspection in the OpenCode TUI, plus an experimental board summary in OpenC
 
 Requires OpenCode 2.3.2 and Zinn CLI 0.47.0 or newer on `PATH`.
 
-Add `@zinn-dev/opencode@^0.7.0` to the `plugins` array in `~/.config/opencode/opencode.json` for the server and desktop entries. Add the same spec to `~/.config/opencode/cli.json` with your inspector options:
+Add `@zinn-dev/opencode@^0.8.0` to the `plugins` array in `~/.config/opencode/opencode.json` for the server and desktop entries. Add the same spec to `~/.config/opencode/cli.json` with your inspector options:
 
 ```json
-{ "package": "@zinn-dev/opencode@^0.7.0", "options": { "rows": 2, "current": "glyph" } }
+{ "package": "@zinn-dev/opencode@^0.8.0", "options": { "rows": 2, "current": "glyph" } }
 ```
 
 Read the [setup, options, compatibility, update and removal guide](https://zinn.sh/integrations/opencode/inspector).
