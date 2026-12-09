@@ -7,7 +7,7 @@
       "devDependencies": {
         "@astrojs/compiler-rs": "0.5.1",
         "@types/bun": "latest",
-        "c4yourself": "0.1.0",
+        "c4yourself": "0.4.0",
         "oxfmt": "0.81.0",
         "oxlint": "1.96.0",
         "typescript": "^6.0.3",
@@ -37,7 +37,7 @@
     },
     "integrations/opencode/inspector": {
       "name": "@zinn-dev/opencode",
-      "version": "0.8.0",
+      "version": "0.9.0-dev",
       "devDependencies": {
         "@babel/core": "7.29.7",
         "@babel/preset-typescript": "7.27.1",
@@ -966,7 +966,7 @@
 
     "bundle-name": ["bundle-name@4.1.1", "", { "dependencies": { "run-applescript": "^7.0.0" } }, "sha512-DdH81/zPLVS11EUgWq3tEu/xn+EzljlMYooDNdzWEnFha3R3NBMpMV1UqYIpjYHV/SgpFKMIX1Oh7o06SjM/oA=="],
 
-    "c4yourself": ["c4yourself@0.1.0", "", { "peerDependencies": { "typescript": "^5.9.0 || ^6.0.0" }, "bin": { "c4yourself": "dist/cli.js" } }, "sha512-jKMNGZD/wO15HBkD5OJcf4XQFf8bTW0UiTqpOGmL2MZ9fGXftKNZEdHFOu/bIovZax8RjY8MWgQ6Xav/DZBhlw=="],
+    "c4yourself": ["c4yourself@0.4.0", "", { "peerDependencies": { "typescript": "^5.9.0 || ^6.0.0" }, "bin": { "c4yourself": "dist/cli.js" } }, "sha512-ZE13yPrZ9Ouw26oHw+gUKeeCkDQaAUjNU8AwUxsWp680wHgPNKSjuRn54hefqSB3/BdJxCx3G9DMYoQtVIaIKQ=="],
 
     "cacache": ["cacache@20.0.4", "", { "dependencies": { "@npmcli/fs": "^5.0.0", "fs-minipass": "^3.0.0", "glob": "^13.0.0", "lru-cache": "^11.1.0", "minipass": "^7.0.3", "minipass-collect": "^2.0.1", "minipass-flush": "^1.0.5", "minipass-pipeline": "^1.2.4", "p-map": "^7.0.2", "ssri": "^13.0.0" } }, "sha512-M3Lab8NPYlZU2exsL3bMVvMrMqgwCnMWfdZbK28bn3pK6APT/Te/I8hjRPNu1uwORY9a1eEQoifXbKPQMfMTOA=="],
 
