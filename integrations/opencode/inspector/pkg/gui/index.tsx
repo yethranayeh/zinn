@@ -377,6 +377,7 @@ export default Plugin.define({
       render: (props) =>
         props.tab.id === "board" ? (
           <BoardPanel
+            ui={ctx.ui}
             summary={summary}
             error={error}
             ready={() => ctx.sessions.current() !== undefined && directory() !== ""}

@@ -1,12 +1,21 @@
 /** @jsxImportSource solid-js */
+import type { Ui } from "@opencode/plugin/gui";
 import type { JSX } from "solid-js";
 import type { BoardSummary, TaskEntry } from "../rpc.ts";
 import type { Views } from "../views-parse.ts";
 
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 
 import { MONO } from "./card.tsx";
-import { boardColumns, boardRow, type BoardRow } from "./board.ts";
+import {
+  boardColumns,
+  boardFilterValues,
+  boardRow,
+  boardTotal,
+  toggleCollapsed,
+  type BoardFilter,
+  type BoardRow,
+} from "./board.ts";
 import { ZINN_WORDMARK } from "./wordmark.ts";
 
 const PANEL_CSS = `
@@ -111,8 +120,37 @@ const NO_DIRECTORY: JSX.CSSProperties = {
   "font-size": "11.5px",
   "line-height": "1.5",
 };
+const COLUMN_HEADER: JSX.CSSProperties = {
+  display: "flex",
+  "align-items": "baseline",
+  gap: "8px",
+  width: "100%",
+  padding: 0,
+  margin: 0,
+  border: 0,
+  background: "transparent",
+  color: "inherit",
+  "text-align": "left",
+};
+const GLYPH: JSX.CSSProperties = { "font-size": "9px", opacity: 0.6 };
+const COUNT: JSX.CSSProperties = {
+  "font-family": MONO,
+  "font-size": "10px",
+  opacity: 0.6,
+  "font-variant-numeric": "tabular-nums",
+};
+const CLEAR_BUTTON: JSX.CSSProperties = {
+  padding: 0,
+  margin: 0,
+  border: 0,
+  background: "transparent",
+  color: "inherit",
+  "font-size": "11.5px",
+  "text-decoration": "underline",
+};
 
 type BoardPanelProps = {
+  ui: Ui;
   summary: () => BoardSummary | undefined;
   error: () => string;
   ready: () => boolean;
@@ -124,16 +162,43 @@ type BoardPanelProps = {
 };
 
 export function BoardPanel(props: BoardPanelProps) {
+  const TextInput = props.ui.TextInput;
+  const Select = props.ui.Select;
+
+  const [text, setText] = createSignal("");
+  const [label, setLabel] = createSignal("");
+  const [priority, setPriority] = createSignal("");
+  const [collapsed, setCollapsed] = createSignal<ReadonlySet<string>>(new Set<string>());
+
   const readAt = () => props.summary()?.readAt ?? 0;
   const reading = () => readAt() === 0 && props.error() === "";
-  const columns = () => boardColumns(props.summary()?.columns ?? [], props.tasks().values());
+  const filter = (): BoardFilter => ({ text: text(), label: label(), priority: priority() });
+  const allColumns = () => boardColumns(props.summary()?.columns ?? [], props.tasks().values());
+  const columns = () =>
+    boardColumns(props.summary()?.columns ?? [], props.tasks().values(), filter());
+  const total = () => boardTotal(props.tasks().values(), filter());
+  const filterActive = () => text().trim() !== "" || label() !== "" || priority() !== "";
+  const filterValues = () =>
+    boardFilterValues(
+      allColumns().flatMap((column) => column.tasks),
+      props.views(),
+    );
+  const labelOptions = () => filterValues().labels.map((value) => ({ value, label: value }));
+  const priorityOptions = () =>
+    filterValues().priorities.map((entry) => ({ value: entry.value, label: entry.word }));
+
+  const clearFilters = () => {
+    setText("");
+    setLabel("");
+    setPriority("");
+  };
 
   const summaryText = () => {
     if (reading()) {
       return "reading…";
     }
     const summary = props.summary();
-    return summary === undefined ? "" : `${summary.total} tasks`;
+    return summary === undefined ? "" : `${total()} ${total() === 1 ? "task" : "tasks"}`;
   };
 
   return (
@@ -185,61 +250,94 @@ export function BoardPanel(props: BoardPanelProps) {
           <span style={STAMP}>{readAt() > 0 ? `synced ${clock(readAt())}` : "no read"}</span>
         </div>
 
+        <div
+          style={{
+            display: "flex",
+            "flex-wrap": "wrap",
+            "align-items": "center",
+            gap: "8px",
+            padding: "0 12px 8px",
+          }}
+        >
+          <TextInput
+            value={text()}
+            onInput={setText}
+            label="Filter tasks by key or title"
+            placeholder="Filter by key or title"
+            type="search"
+          />
+          <Select
+            label="Filter by label"
+            options={[{ value: "", label: "Any label" }, ...labelOptions()]}
+            value={label()}
+            onChange={setLabel}
+          />
+          <Select
+            label="Filter by priority"
+            options={[{ value: "", label: "Any priority" }, ...priorityOptions()]}
+            value={priority()}
+            onChange={setPriority}
+          />
+        </div>
+
         <Show when={props.error() !== ""}>
           <div style={ERROR_BOX}>{`Could not read the board.\n${props.error()}`}</div>
         </Show>
 
-        <Show when={readAt() > 0 && columns().length === 0}>
+        <Show when={readAt() > 0 && filterActive() && total() === 0}>
+          <div style={{ ...EMPTY, display: "flex", "align-items": "center", gap: "8px" }}>
+            <span>No tasks match the filters.</span>
+            <button type="button" onClick={clearFilters} style={CLEAR_BUTTON}>
+              Clear filters
+            </button>
+          </div>
+        </Show>
+
+        <Show when={readAt() > 0 && !filterActive() && columns().length === 0}>
           <div style={EMPTY}>The board has no tasks.</div>
         </Show>
 
         <For each={columns()}>
           {(column) => (
             <div style={{ "border-bottom": `1px solid ${ROW_RULE}`, padding: "8px 12px" }}>
-              <div
-                style={{
-                  display: "flex",
-                  "align-items": "baseline",
-                  gap: "8px",
-                  "margin-bottom": "4px",
-                }}
+              <button
+                type="button"
+                aria-expanded={!collapsed().has(column.name)}
+                onClick={() => setCollapsed((previous) => toggleCollapsed(previous, column.name))}
+                style={{ ...COLUMN_HEADER, "margin-bottom": "4px" }}
               >
-                <span style={LABEL}>{column.name}</span>
-                <span
-                  style={{
-                    "font-family": MONO,
-                    "font-size": "10px",
-                    opacity: 0.6,
-                    "font-variant-numeric": "tabular-nums",
-                  }}
-                >
-                  {column.tasks.length}
+                <span aria-hidden="true" style={GLYPH}>
+                  {collapsed().has(column.name) ? "▸" : "▾"}
                 </span>
-              </div>
-              <div style={{ display: "flex", "flex-direction": "column", gap: "2px" }}>
-                <For each={column.tasks}>
-                  {(task) => {
-                    const row = () =>
-                      boardRow(task, props.views(), new Set([props.session()]), Date.now());
+                <span style={LABEL}>{column.name}</span>
+                <span style={COUNT}>{column.tasks.length}</span>
+              </button>
+              <Show when={!collapsed().has(column.name)}>
+                <div style={{ display: "flex", "flex-direction": "column", gap: "2px" }}>
+                  <For each={column.tasks}>
+                    {(task) => {
+                      const row = () =>
+                        boardRow(task, props.views(), new Set([props.session()]), Date.now());
 
-                    return (
-                      <button
-                        type="button"
-                        title={row().title}
-                        aria-label={rowLabel(row())}
-                        onClick={() => props.onOpenTask(task.key)}
-                        style={ROW_BUTTON}
-                      >
-                        <span style={KEY}>{row().key}</span>
-                        <span style={TITLE}>{row().title}</span>
-                        <span style={PRIORITY}>{row().priority ?? ""}</span>
-                        <span style={AGE}>{row().age}</span>
-                        <span style={CLAIM}>{row().claim?.glyph ?? ""}</span>
-                      </button>
-                    );
-                  }}
-                </For>
-              </div>
+                      return (
+                        <button
+                          type="button"
+                          title={row().title}
+                          aria-label={rowLabel(row())}
+                          onClick={() => props.onOpenTask(task.key)}
+                          style={ROW_BUTTON}
+                        >
+                          <span style={KEY}>{row().key}</span>
+                          <span style={TITLE}>{row().title}</span>
+                          <span style={PRIORITY}>{row().priority ?? ""}</span>
+                          <span style={AGE}>{row().age}</span>
+                          <span style={CLAIM}>{row().claim?.glyph ?? ""}</span>
+                        </button>
+                      );
+                    }}
+                  </For>
+                </div>
+              </Show>
             </div>
           )}
         </For>

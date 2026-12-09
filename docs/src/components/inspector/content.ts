@@ -122,6 +122,14 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         kind: "paragraph",
+        text: "Above the columns, a filter bar narrows the list. The text field matches a task key or title anywhere in either, ignoring case. The label choice matches one stored label, and the priority choice matches one priority in the CLI's words. Each choice lists only the values the board has, with an option for any. A task's description is not searched.",
+      },
+      {
+        kind: "paragraph",
+        text: "Every column count and the tab's task total follow the filters. Selecting a column header collapses the column, and selecting it again expands it. A collapsed column keeps its name and the count of its matching tasks. When no task matches the filters, the tab says `No tasks match the filters.` and offers **Clear filters**. The filters belong to the open tab. They clear when the tab closes and are not stored in settings.",
+      },
+      {
+        kind: "paragraph",
         text: "Selecting a task opens the same detail dialog as `/detail`.",
       },
       {
