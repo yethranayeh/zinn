@@ -98,6 +98,24 @@ export const InputSchema = Schema.Struct({
 });
 
 export const DetailInputSchema = Schema.Struct({ directory: Schema.String, key: Schema.String });
+
+export const BoardMoveInputSchema = Schema.Struct({
+  directory: Schema.String,
+  key: Schema.String,
+  from: Schema.String,
+  to: Schema.String,
+});
+
+export const BoardArchiveInputSchema = Schema.Struct({
+  directory: Schema.String,
+  key: Schema.String,
+});
+
+export const BoardWriteResultSchema = Schema.Struct({
+  kind: Schema.Literals(["done", "failed"]),
+  error: Schema.String,
+});
+
 export const DetailReadSchema = Schema.Struct({
   kind: Schema.Literals(["ready", "incompatible", "missing", "error"]),
   error: Schema.String,
@@ -137,6 +155,14 @@ export const ZinnSnapshot = Rpc.define({
     receipt: {
       input: Schema.toStandardSchemaV1(SessionActivityInputSchema),
       output: Schema.toStandardSchemaV1(SessionActivitySchema),
+    },
+    move: {
+      input: Schema.toStandardSchemaV1(BoardMoveInputSchema),
+      output: Schema.toStandardSchemaV1(BoardWriteResultSchema),
+    },
+    archive: {
+      input: Schema.toStandardSchemaV1(BoardArchiveInputSchema),
+      output: Schema.toStandardSchemaV1(BoardWriteResultSchema),
     },
   },
   events: {},

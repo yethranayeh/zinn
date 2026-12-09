@@ -27,7 +27,7 @@ export const sectionId = (section: InspectorSection): string =>
   section.id ?? section.heading.toLowerCase().replaceAll(" ", "-");
 
 export const inspectorIntroduction =
-  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the task keys the active session handles, a composer pill with the routed session's current task, a session activity tab opened from the side panel's + menu or the command palette, a read-only board tab opened the same way, and a task detail dialog opened from the command palette, \`/detail\`, a row in a desktop key card or the composer pill's **Open task** row.";
+  "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the task keys the active session handles, a composer pill with the routed session's current task, a session activity tab opened from the side panel's + menu or the command palette, a board tab opened the same way, and a task detail dialog opened from the command palette, \`/detail\`, a row in a desktop key card or the composer pill's **Open task** row.";
 
 export const inspectorSections: InspectorSection[] = [
   {
@@ -118,7 +118,15 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         kind: "paragraph",
-        text: "The tab lists the board read-only, with each column in the CLI's order and its tasks in the board's order. Each task shows its key, title and priority in the CLI's words, how long since it last changed (`5 min ago`, `2 d ago`), and a claim mark: `◆` for a claim held in the session shown, `◇` for another holder, and none for no claim or an expired one.",
+        text: "The tab lists the board, with each column in the CLI's order and its tasks in the board's order. Each task shows its key, title and priority in the CLI's words, how long since it last changed (`5 min ago`, `2 d ago`), and a claim mark: `◆` for a claim held in the session shown, `◇` for another holder, and none for no claim or an expired one.",
+      },
+      {
+        kind: "paragraph",
+        text: "Hovering or focusing a task row shows its actions. **Move to…** lists the board's other columns in board order, and **Archive** takes the task off the board.",
+      },
+      {
+        kind: "paragraph",
+        text: "Both actions ask for confirmation, which names the task's key and title and, for a move, the destination. A move carries the column the row was drawn in, so a task that changed columns since the read fails and the dialog says what the CLI said. A successful write refreshes the board at once, so the row and the counts follow. A refused write leaves the task unchanged, and the board is re-read so it shows where the CLI says the task is.",
       },
       {
         kind: "paragraph",

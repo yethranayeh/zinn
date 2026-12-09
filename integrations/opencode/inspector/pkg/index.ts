@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin";
 
 import { createActivityReader } from "./activity.ts";
 import { createAttribution } from "./attribution.ts";
+import { createBoardWriter } from "./board-write.ts";
 import { createDetailReader } from "./detail-reader.ts";
 import { ZinnSnapshot } from "./rpc.ts";
 import { readSessionKeys } from "./sidecar.ts";
@@ -13,6 +14,7 @@ export default Plugin.define({
     const reader = createSnapshotReader();
     const details = createDetailReader();
     const activity = createActivityReader();
+    const writer = createBoardWriter();
     const attribution = createAttribution({
       reader,
       session: ctx.session,
@@ -26,6 +28,14 @@ export default Plugin.define({
       views: (input) => details.views(input.directory),
       pin: (input) => attribution.pin(input.session, input.key, input.pinned),
       receipt: (input) => activity.read(input.directory, input.session, input.force === true),
+      move: (input) =>
+        writer.write(input.directory, {
+          kind: "move",
+          key: input.key,
+          from: input.from,
+          to: input.to,
+        }),
+      archive: (input) => writer.write(input.directory, { kind: "archive", key: input.key }),
     });
 
     const hooks = await Promise.all([

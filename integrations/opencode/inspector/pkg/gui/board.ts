@@ -130,6 +130,18 @@ export function toggleCollapsed(collapsed: ReadonlySet<string>, name: string): S
   return next;
 }
 
+/** The board's other column names in board order, for a move from `current`. */
+export function moveTargets(columns: readonly { name: string }[], current: string): string[] {
+  const targets: string[] = [];
+  for (const column of columns) {
+    if (column.name === current) {
+      continue;
+    }
+    targets.push(column.name);
+  }
+  return targets;
+}
+
 /** The row's text fields for one task, with the marks the CLI's description supplies. */
 export function boardRow(
   task: TaskEntry,

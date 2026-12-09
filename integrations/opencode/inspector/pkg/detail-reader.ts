@@ -2,7 +2,7 @@ import type { DetailRead, Loaded, ViewsRead } from "./types.ts";
 import type { Views } from "./views-parse.ts";
 
 import { parseTaskDetail } from "./detail-parse.ts";
-import { errorText, zinnErrorCode, zinnErrorReason } from "./parse.ts";
+import { errorText, zinnErrorCode, zinnErrorReason, zinnErrorMessage } from "./parse.ts";
 import { resolveZinn, runZinn, ZinnRunError } from "./snapshot.ts";
 import { parseViews } from "./views-parse.ts";
 
@@ -18,14 +18,14 @@ type LoadedViews =
   | { kind: "ready"; views: Views }
   | { kind: "incompatible" | "error"; error: string };
 
-const runWithCli: DetailRunner = (directory, argv) =>
+export const runWithCli: DetailRunner = (directory, argv) =>
   runZinn(resolveZinn(), argv, directory).then(
     (value): Loaded<string> => ({ ok: true, value }),
     (error): Loaded<string> => {
       const stderr = error instanceof ZinnRunError ? error.stderr : "";
       return {
         ok: false,
-        error: errorText(error),
+        error: zinnErrorMessage(stderr) ?? errorText(error),
         code: zinnErrorCode(stderr),
         reason: zinnErrorReason(stderr),
       };

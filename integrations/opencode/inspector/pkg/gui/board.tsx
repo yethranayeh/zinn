@@ -1,6 +1,7 @@
 /** @jsxImportSource solid-js */
-import type { Ui } from "@opencode/plugin/gui";
+import type { Context, UiMenuEntry } from "@opencode/plugin/gui";
 import type { JSX } from "solid-js";
+import type { BoardWrite, BoardWriteResult } from "../board-write.ts";
 import type { BoardSummary, TaskEntry } from "../rpc.ts";
 import type { Views } from "../views-parse.ts";
 
@@ -12,10 +13,12 @@ import {
   boardFilterValues,
   boardRow,
   boardTotal,
+  moveTargets,
   toggleCollapsed,
   type BoardFilter,
   type BoardRow,
 } from "./board.ts";
+import { boardWriteConfirmation } from "./board-write.ts";
 import { ZINN_WORDMARK } from "./wordmark.ts";
 
 const PANEL_CSS = `
@@ -23,6 +26,8 @@ const PANEL_CSS = `
 [data-zinn-board] button:hover { opacity: .7; }
 [data-zinn-board] button:active { opacity: 1; }
 [data-zinn-board] button:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+[data-zinn-row-actions] { opacity: 0; }
+[data-zinn-row]:hover [data-zinn-row-actions], [data-zinn-row]:focus-within [data-zinn-row-actions] { opacity: 1; }
 `;
 
 const ROW_RULE = "color-mix(in srgb, currentColor 10%, transparent)";
@@ -150,7 +155,7 @@ const CLEAR_BUTTON: JSX.CSSProperties = {
 };
 
 type BoardPanelProps = {
-  ui: Ui;
+  ctx: Context;
   summary: () => BoardSummary | undefined;
   error: () => string;
   ready: () => boolean;
@@ -159,11 +164,13 @@ type BoardPanelProps = {
   session: () => string;
   onOpenTask: (key: string) => void;
   onOpenDocs: () => void;
+  onWrite: (write: BoardWrite) => Promise<BoardWriteResult>;
 };
 
 export function BoardPanel(props: BoardPanelProps) {
-  const TextInput = props.ui.TextInput;
-  const Select = props.ui.Select;
+  const TextInput = props.ctx.ui.TextInput;
+  const Select = props.ctx.ui.Select;
+  const Menu = props.ctx.ui.Menu;
 
   const [text, setText] = createSignal("");
   const [label, setLabel] = createSignal("");
@@ -199,6 +206,38 @@ export function BoardPanel(props: BoardPanelProps) {
     }
     const summary = props.summary();
     return summary === undefined ? "" : `${total()} ${total() === 1 ? "task" : "tasks"}`;
+  };
+
+  const writeWithConfirmation = async (task: TaskEntry, write: BoardWrite) => {
+    const confirmed = await props.ctx.dialogs.confirm(boardWriteConfirmation(write, task.title));
+    if (!confirmed) {
+      return;
+    }
+
+    const verb = write.kind === "move" ? "move" : "archive";
+
+    try {
+      const result = await props.onWrite(write);
+      if (result.kind === "failed") {
+        await props.ctx.dialogs.alert({
+          title: `Could not ${verb} ${write.key}`,
+          description: result.error,
+        });
+        return;
+      }
+
+      props.ctx.toast.show({
+        title: "Zinn",
+        description:
+          write.kind === "move" ? `Moved ${write.key} to ${write.to}.` : `Archived ${write.key}.`,
+        variant: "success",
+      });
+    } catch (cause) {
+      await props.ctx.dialogs.alert({
+        title: `Could not ${verb} ${write.key}`,
+        description: cause instanceof Error ? cause.message : String(cause),
+      });
+    }
   };
 
   return (
@@ -318,21 +357,63 @@ export function BoardPanel(props: BoardPanelProps) {
                     {(task) => {
                       const row = () =>
                         boardRow(task, props.views(), new Set([props.session()]), Date.now());
+                      const actionItems = (): UiMenuEntry[] => {
+                        const items: UiMenuEntry[] = [];
+                        const targets = moveTargets(columns(), column.name);
+                        if (targets.length > 0) {
+                          items.push({
+                            type: "group",
+                            label: "Move to…",
+                            items: targets.map((name) => ({
+                              label: name,
+                              onSelect: () => {
+                                void writeWithConfirmation(task, {
+                                  kind: "move",
+                                  key: task.key,
+                                  from: column.name,
+                                  to: name,
+                                });
+                              },
+                            })),
+                          });
+                          items.push({ type: "separator" });
+                        }
+                        items.push({
+                          label: "Archive",
+                          icon: "archive",
+                          onSelect: () => {
+                            void writeWithConfirmation(task, { kind: "archive", key: task.key });
+                          },
+                        });
+                        return items;
+                      };
 
                       return (
-                        <button
-                          type="button"
-                          title={row().title}
-                          aria-label={rowLabel(row())}
-                          onClick={() => props.onOpenTask(task.key)}
-                          style={ROW_BUTTON}
+                        <div
+                          data-zinn-row=""
+                          style={{
+                            display: "flex",
+                            "align-items": "center",
+                            gap: "4px",
+                          }}
                         >
-                          <span style={KEY}>{row().key}</span>
-                          <span style={TITLE}>{row().title}</span>
-                          <span style={PRIORITY}>{row().priority ?? ""}</span>
-                          <span style={AGE}>{row().age}</span>
-                          <span style={CLAIM}>{row().claim?.glyph ?? ""}</span>
-                        </button>
+                          <button
+                            type="button"
+                            title={row().title}
+                            aria-label={rowLabel(row())}
+                            onClick={() => props.onOpenTask(task.key)}
+                            style={{ ...ROW_BUTTON, flex: 1, "min-width": 0, width: "auto" }}
+                          >
+                            <span style={KEY}>{row().key}</span>
+                            <span style={TITLE}>{row().title}</span>
+                            <span style={PRIORITY}>{row().priority ?? ""}</span>
+                            <span style={AGE}>{row().age}</span>
+                            <span style={CLAIM}>{row().claim?.glyph ?? ""}</span>
+                          </button>
+                          <span data-zinn-row-actions="">
+                            <Menu label={`Actions for ${task.key}`} items={actionItems()} />
+                          </span>
+                        </div>
                       );
                     }}
                   </For>

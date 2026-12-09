@@ -11,6 +11,7 @@ import {
   boardTotal,
   EMPTY_FILTER,
   matchesFilter,
+  moveTargets,
   toggleCollapsed,
 } from "./board.ts";
 
@@ -249,6 +250,16 @@ describe("toggleCollapsed", () => {
     expect([...removed]).toEqual([]);
     expect([...added]).toEqual(["Todo"]);
     expect(removed).not.toBe(added);
+  });
+});
+
+describe("moveTargets", () => {
+  test("lists the other columns in board order", () => {
+    expect(moveTargets(columns("Backlog", "TODO", "Done"), "TODO")).toEqual(["Backlog", "Done"]);
+  });
+
+  test("a one-column board has no targets", () => {
+    expect(moveTargets(columns("Todo"), "Todo")).toEqual([]);
   });
 });
 

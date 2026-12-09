@@ -1,4 +1,5 @@
 /** @jsxImportSource solid-js */
+import type { BoardWrite, BoardWriteResult } from "../board-write.ts";
 import type { BoardSummary, SessionKey, TaskEntry } from "../rpc.ts";
 import type { Views } from "../views-parse.ts";
 import type { Settings } from "./prefs.ts";
@@ -16,6 +17,7 @@ import { createSignal } from "solid-js";
 
 import { ZinnSnapshot, taskMap } from "../rpc.ts";
 import { BoardPanel } from "./board.tsx";
+import { applyBoardWrite } from "./board-write.ts";
 import { openTaskDetail as openDetailDialog } from "./detail.tsx";
 import { SessionHeader } from "./header.tsx";
 import { ReceiptPanel } from "./receipt-panel.tsx";
@@ -136,6 +138,20 @@ export default Plugin.define({
       seconds: () => settings().refreshSeconds,
       read: readBoard,
     });
+
+    const writeTask = (write: BoardWrite): Promise<BoardWriteResult> =>
+      applyBoardWrite({
+        write: () =>
+          write.kind === "move"
+            ? ctx.client.rpc(ZinnSnapshot).move({
+                directory: directory(),
+                key: write.key,
+                from: write.from,
+                to: write.to,
+              })
+            : ctx.client.rpc(ZinnSnapshot).archive({ directory: directory(), key: write.key }),
+        refresh: () => board.force(),
+      });
 
     const update = (patch: Partial<Settings>) => {
       const next = { ...settings(), ...patch };
@@ -377,7 +393,7 @@ export default Plugin.define({
       render: (props) =>
         props.tab.id === "board" ? (
           <BoardPanel
-            ui={ctx.ui}
+            ctx={ctx}
             summary={summary}
             error={error}
             ready={() => ctx.sessions.current() !== undefined && directory() !== ""}
@@ -386,6 +402,7 @@ export default Plugin.define({
             session={() => props.session.id}
             onOpenTask={openTaskDetailForKey}
             onOpenDocs={() => ctx.system.openExternal("https://zinn.sh/docs")}
+            onWrite={writeTask}
           />
         ) : (
           <ReceiptPanel
