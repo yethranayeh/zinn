@@ -21,11 +21,84 @@ export function asStringArray(value: unknown): string[] {
 export function asFiniteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
-export function errorText(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
+const UNKNOWN_ERROR_TEXT = "unknown error";
+const MAX_ERROR_DEPTH = 4;
+function isNonBlank(value: string): boolean {
+  return value.trim().length > 0;
+}
+/** One-line JSON for a value, or undefined when it has none worth showing. */
+function jsonText(value: unknown): string | undefined {
+  try {
+    const text = JSON.stringify(value);
+    if (typeof text !== "string" || text === "{}") {
+      return undefined;
+    }
+    return text;
+  } catch {
+    return undefined;
   }
-  return String(error);
+}
+function errorTextAt(value: unknown, depth: number): string | undefined {
+  if (typeof value === "string") {
+    return isNonBlank(value) ? value : undefined;
+  }
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    return String(value);
+  }
+  if (
+    value === undefined ||
+    value === null ||
+    typeof value === "symbol" ||
+    typeof value === "function"
+  ) {
+    return undefined;
+  }
+  if (!isRecord(value)) {
+    return undefined;
+  }
+
+  const message = asString(value["message"]);
+  if (message !== undefined && isNonBlank(message)) {
+    return message;
+  }
+  if (depth < MAX_ERROR_DEPTH) {
+    // A deeper cause chain adds nothing to a one-line message and can loop forever.
+    const causeText = errorTextAt(value["cause"], depth + 1);
+    if (causeText !== undefined) {
+      return causeText;
+    }
+  }
+  const tag = asString(value["_tag"]);
+  if (tag !== undefined && isNonBlank(tag)) {
+    const data = value["data"];
+    const dataText = asString(data);
+    if (dataText !== undefined && isNonBlank(dataText)) {
+      return `${tag}: ${dataText}`;
+    }
+    const dataJson = jsonText(data);
+    if (dataJson !== undefined) {
+      return `${tag}: ${dataJson}`;
+    }
+    return tag;
+  }
+  return jsonText(value);
+}
+export function errorText(error: unknown): string {
+  return errorTextAt(error, 0) ?? UNKNOWN_ERROR_TEXT;
+}
+export function errorJson(error: unknown): string {
+  // message and stack are not enumerable, so a spread alone would drop them.
+  const source =
+    error instanceof Error
+      ? {
+          ...error,
+          name: error.name,
+          message: error.message,
+          stack: error.stack,
+          cause: error.cause,
+        }
+      : error;
+  return jsonText(source) ?? errorText(error);
 }
 export function zinnErrorCode(stderr: string): string | undefined {
   const trimmed = stderr.trim();

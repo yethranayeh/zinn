@@ -87,6 +87,9 @@ export function Sidebar(props: {
       return;
     }
 
+    // A host rejection can arrive as a plain object, so the panel's line is always a string.
+    const boardError = errorText(reading.error);
+
     if (reading.map) {
       log(props.ctx, "board keys loaded", {
         reason,
@@ -94,20 +97,21 @@ export function Sidebar(props: {
         readAt: reading.readAt,
       });
     } else {
-      log(props.ctx, "board keys failed", { reason, error: reading.error });
+      log(props.ctx, "board keys failed", { reason, error: boardError });
     }
 
     // One update, so a new key set and a due probe round start together.
     batch(() => {
       setLoading(false);
       if (!reading.map) {
-        setMap({ ok: false, error: reading.error });
+        setMap({ ok: false, error: boardError });
         setBoardError("");
         return;
       }
 
       setMap({ ok: true, value: reading.map });
-      setBoardError(reading.error);
+      // A clean read carries an empty message.
+      setBoardError(typeof reading.error === "string" ? reading.error : boardError);
       const now = Date.now();
       const zinnCommands = untrack(() => scan().zinnCommands);
       lastBoardReadAt = reading.readAt;

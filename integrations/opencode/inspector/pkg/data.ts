@@ -6,6 +6,7 @@ import packageJson from "../package.json" with { type: "json" };
 
 import {
   asString,
+  errorJson,
   errorText,
   isRecord,
   zinnErrorCode,
@@ -203,6 +204,7 @@ export async function loadKeyMap(ctx: Ctx, sessionID: string, force = false): Pr
     }
     return { map: undefined, readAt: 0, error: snapshot.error || "no board snapshot" };
   } catch (error) {
+    log(ctx, "board read failed", { directory, error: errorJson(error) });
     return { map: undefined, readAt: 0, error: errorText(error) };
   }
 }
