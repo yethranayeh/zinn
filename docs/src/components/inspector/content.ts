@@ -92,6 +92,10 @@ export const inspectorSections: InspectorSection[] = [
         kind: "paragraph",
         text: "Task details show what `zinn task view` shows, in the same words: the task with its due date, claim and labels, the description, relations, comments, and the created and updated times. When the terminal is short, later sections shorten first, then drop. A live claim carries `◆` when this conversation holds it, `◇` when another holder has it, and `?` while the conversation's sessions are not yet known. An expired claim says when it expired. A claim that records a session or thread shows it, live or expired and including this conversation's own claim. Select another OpenCode conversation's session ID to open that conversation. Task details need Zinn CLI 0.47.0 or newer, and with an older CLI the dialog names the version to install. When the detail is opened from a task key mentioned in this chat, it also says how many times that task was mentioned and shows a short excerpt of the latest mention. Select a related task to open it in the same dialog, then use back to return. Long relation lists scroll in place. Close the dialog with its close control or <kbd>Esc</kbd>. Unknown keys are shown when their project prefix appears among the loaded tasks. Select the ZINN heading to refresh task and label data.",
       },
+      {
+        kind: "paragraph",
+        text: "A board read that fails says its reason once as a toast, and further failing reads stay quiet until a read succeeds.",
+      },
     ],
   },
   {
@@ -99,7 +103,7 @@ export const inspectorSections: InspectorSection[] = [
     blocks: [
       {
         kind: "paragraph",
-        text: "OpenCode Desktop shows an experimental board summary in the bottom slot. It reads the default project's board in the current session's directory. A successful read stamps `synced HH:MM`. A failed read keeps the last counts and stamps `no read`, with the error on hover. With no routed session it says `no session`, and Home and drafts make no reads.",
+        text: "OpenCode Desktop shows an experimental board summary in the bottom slot. It reads the default project's board in the current session's directory. A successful read stamps `synced HH:MM`. A failed read keeps the last counts and stamps `no read`, with the error on hover. A failed read also says its reason once as a toast, and further failing reads stay quiet until a read succeeds. With no routed session it says `no session`, and Home and drafts make no reads.",
       },
       {
         kind: "paragraph",
@@ -146,7 +150,7 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         kind: "paragraph",
-        text: "Until the read lands the header says `reading…`. A failed read shows what the CLI said, above the last board it read. A read that finds no tasks says `The board has no tasks.`",
+        text: "Until the read lands the header says `reading…`. A failed read shows what the CLI said, above the last board it read, and says the reason once as a toast. A read that finds no tasks says `The board has no tasks.`",
       },
     ],
   },

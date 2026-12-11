@@ -23,6 +23,7 @@ import { Overflow, RailLine, Row } from "./components.tsx";
 import { openDetail, openPicker } from "./dialogs.tsx";
 
 import { columnGlyph } from "./presentation.ts";
+import { READ_ALERT_DURATION_MS, createReadAlert } from "./read-alert.ts";
 import { claimHolder, rowTone, stableRows, truncate } from "./rows.ts";
 import { renewDueClaims } from "./renew.ts";
 import { mentionCounts, newestIdleID, scanSession, turnEnded } from "./scan.ts";
@@ -81,6 +82,7 @@ export function Sidebar(props: {
   // Kept with the panel, so a due claim renews once and a refused key stays quiet at later turns.
   const renewedLocally = new Map<string, number>();
   const stoppedClaims = new Set<string>();
+  const readAlert = createReadAlert();
 
   const apply = (reading: BoardRead, reason: string, force: boolean) => {
     if (!alive) {
@@ -129,6 +131,22 @@ export function Sidebar(props: {
         setProbeDue((n) => n + 1);
       }
     });
+
+    // A failure says why once, and a read that succeeds lets the next failure speak.
+    const readMessage = typeof reading.error === "string" ? reading.error : boardError;
+    const alertText = reading.map ? readMessage : boardError;
+    const message = readAlert.observe(
+      alertText === "" ? { kind: "ok" } : { kind: "failed", reason: alertText },
+    );
+    if (message !== undefined) {
+      props.ctx.ui.toast.show({
+        variant: "warning",
+        title: "Zinn",
+        message,
+        duration: READ_ALERT_DURATION_MS,
+        sessionID: props.sessionID,
+      });
+    }
   };
 
   // Merge overlapping refresh requests into one read.
@@ -176,6 +194,7 @@ export function Sidebar(props: {
           lastReadZinn: lastBoardReadZinn,
           msSinceRead,
         });
+        readAlert.observe({ kind: "skipped" });
         if (showLoading) {
           setLoading(false);
         }

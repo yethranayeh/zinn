@@ -16,6 +16,8 @@ import {
 import { createSignal } from "solid-js";
 
 import { ZinnSnapshot, taskMap } from "../rpc.ts";
+import { errorText } from "../parse.ts";
+import { READ_ALERT_DURATION_MS, createReadAlert } from "../read-alert.ts";
 import { BoardPanel } from "./board.tsx";
 import { applyBoardWrite } from "./board-write.ts";
 import { openTaskDetail as openDetailDialog } from "./detail.tsx";
@@ -28,8 +30,6 @@ import { keysDue } from "./keys.ts";
 import { currentPill } from "./pill.ts";
 import { DEFAULT_SETTINGS, Prefs, REFRESH_CHOICES } from "./prefs.ts";
 import { createBoardRefresh } from "./refresh.ts";
-
-const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 const isRefreshChoice = (value: number): value is (typeof REFRESH_CHOICES)[number] =>
   REFRESH_CHOICES.includes(value as (typeof REFRESH_CHOICES)[number]);
@@ -52,6 +52,7 @@ export default Plugin.define({
     let keysSession = "";
     let keysAt = 0;
     let boardShown = false;
+    const readAlert = createReadAlert();
 
     const activeSessionId = () =>
       ctx.tabs.list().find((tab) => tab.active)?.session?.id ?? ctx.sessions.current()?.id ?? "";
@@ -69,6 +70,20 @@ export default Plugin.define({
         setKeysOwner(sessionID);
       } catch {
         // A failed read keeps the last keys for the same session.
+      }
+    };
+
+    const announceBoardRead = (reason: string) => {
+      const message = readAlert.observe(
+        reason === "" ? { kind: "ok" } : { kind: "failed", reason },
+      );
+      if (message !== undefined) {
+        ctx.toast.show({
+          title: "Zinn",
+          description: message,
+          variant: "error",
+          duration: READ_ALERT_DURATION_MS,
+        });
       }
     };
 
@@ -91,13 +106,16 @@ export default Plugin.define({
           });
         }
         setError(snapshot.error);
+        announceBoardRead(snapshot.error);
       } catch (cause) {
         if (request !== generation) {
           return;
         }
 
+        const reason = errorText(cause);
         // A failed read keeps the last counts. The stamp says no read.
-        setError(errorText(cause));
+        setError(reason);
+        announceBoardRead(reason);
       }
     };
 
