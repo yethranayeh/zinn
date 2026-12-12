@@ -23,9 +23,9 @@ bun run measure energy <version> [--rounds 5] [--check] [--sizes 100,10000] [--c
 bun run measure energy-analyze <power.plist> <blocks.tsv>
 ```
 
-Commands: `list`, `list-json`, `view`, `create`, `move`, `search`, `backup`. Each runs against task `BNCH-50` or project `BNCH` in the fixture (`zinn/commands.ts`).
+Commands: `list`, `list-json`, `list-all-json`, `view`, `create`, `move`, `search`, `backup`. Each runs against task `BNCH-50` or project `BNCH` in the fixture, except `list-all-json`, which lists every task with no project key, archived ones included (`zinn/commands.ts`).
 
-- **time** runs every selected command at every size through hyperfine. Each run starts from a fresh copy of the fixture. It also times `node -e 0` and `zinn --version`. Records: `t<size>.json` (hyperfine exports with peak memory), `startup.json`, `outputs.json` (stdout bytes, exit code, database size and files left per command).
+- **time** runs every selected command at every size through hyperfine. Each run starts from a fresh copy of the fixture. It also times commands that read no store: `node -e 0`, `zinn --version`, `zinn --help`, `zinn task list --help` and `zinn capabilities --json`. Records: `t<size>.json` (hyperfine exports with peak memory), `startup.json`, `outputs.json` (stdout bytes, exit code, database size and files left per command).
 - **disk** builds fixtures with and without comments and writes the bytes an empty database, a task and a comment take (`disk.json`).
 - **energy** alternates idle and work blocks in a seeded shuffled order while `powermetrics` samples processor power every 500 ms. Energy per command is work minus the neighbouring idle, as a median over rounds. Without `--commands` or `--sizes` it measures the fixed set: `node -e 0`, `list`, `list-json`, `view` and `create` at 100 tasks, and `list` at 10,000. `--check` is a short smoke run (one round of 5-second blocks). Records: `power.plist` (raw samples, about 65 MB for a full run), `blocks.tsv`, `analysis.json`.
 - **energy-analyze** reruns the analysis on a saved plist and block log, for checking a change to the method against an old run. Pass the session's `samples.tsv` as a third path to apply the contamination check too.

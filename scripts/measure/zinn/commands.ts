@@ -11,6 +11,7 @@ export const CREATE_TITLE = "insinking copleased rutinose stoach sari";
 export const MEASURED_COMMANDS: readonly CommandSpec[] = [
   { name: "list", args: ["task", "list", "BNCH"] },
   { name: "list-json", args: ["task", "list", "BNCH", "--json"] },
+  { name: "list-all-json", args: ["task", "list", "--all", "--json"] },
   { name: "view", args: ["task", "view", "BNCH-50"] },
   { name: "create", args: ["task", "create", "BNCH", "--title", CREATE_TITLE] },
   { name: "move", args: ["task", "move", "BNCH-50", "TODO"] },
@@ -36,4 +37,7 @@ export type StartupCommand = {
 export const STARTUP_COMMANDS: readonly StartupCommand[] = [
   { name: "node -e 0", args: ["-e", "0"], nodeOnly: true },
   { name: "zinn --version", args: ["--version"], nodeOnly: false },
+  { name: "zinn --help", args: ["--help"], nodeOnly: false },
+  { name: "zinn task list --help", args: ["task", "list", "--help"], nodeOnly: false },
+  { name: "zinn capabilities --json", args: ["capabilities", "--json"], nodeOnly: false },
 ];
