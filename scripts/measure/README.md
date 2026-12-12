@@ -1,6 +1,6 @@
 # Measurement harness
 
-Measures a published `@zinn-dev/cli` release: time, peak memory and output per command, database size on disk, and processor energy. Every run writes a dated record folder. Records are kept, never overwritten.
+Measures a published `@zinn-dev/cli` release, or a local build of the work tree: time, peak memory and output per command, database size on disk, and processor energy. Every run writes a dated record folder. Records are kept, never overwritten.
 
 Development only. Requires macOS, Node and [hyperfine](https://github.com/sharkdp/hyperfine) 2.x on `PATH`. Energy mode also needs `sudo` for `powermetrics`.
 
@@ -17,11 +17,13 @@ If a record for the same mode, version, sizes and commands exists and its load w
 ## Modes
 
 ```sh
-bun run measure time <version> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...]
-bun run measure disk <version>
-bun run measure energy <version> [--rounds 5] [--check] [--sizes 100,10000] [--commands list,view,...]
+bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...]
+bun run measure disk <version|local>
+bun run measure energy <version|local> [--rounds 5] [--check] [--sizes 100,10000] [--commands list,view,...]
 bun run measure energy-analyze <power.plist> <blocks.tsv>
 ```
+
+`local` takes the place of the version and measures the work tree as it is now (see Local builds).
 
 Commands: `list`, `list-json`, `list-all-json`, `view`, `create`, `move`, `search`, `backup`. Each runs against task `BNCH-50` or project `BNCH` in the fixture, except `list-all-json`, which lists every task with no project key, archived ones included (`zinn/commands.ts`).
 
@@ -35,6 +37,14 @@ A full energy run takes about 25 minutes and a full time run about 6.
 ## Installs and fixtures
 
 Each version is installed once from npm into `~/Library/Caches/zinn-measure/<version>/` (`ZINN_MEASURE_HOME` moves it). Fixtures are built there once with that version's own core and reused. Each task has a 40-character title, a 200-character description and, in `-c1` fixtures, one 200-character comment (`zinn/setup.ts`). Measured commands run with `ZINN_DIR` set to a scratch folder in the cache, so they never touch `~/.zinn`.
+
+## Local builds
+
+`local` measures a change before it ships. Every run first packs core and the CLI from the work tree, uncommitted changes included, the way `scripts/verify-installed.ts` does (`scripts/pack-work-tree.ts`). The packing happens in a temporary copy of the repository, which is removed afterwards, and the copy's package versions lose their `-dev` suffix so release preparation runs unchanged. The work tree's own files are never edited. The two packed files are installed with `file:` paths and a pnpm override, so the CLI gets the packed core.
+
+A build is named by its checksum, not its version: SHA-256 of the CLI archive followed by the core archive, and its first 12 hex characters give `local-<checksum>`. That name replaces the version in the cache folder (`~/Library/Caches/zinn-measure/local-<checksum>/`, which also keeps the two archives) and in the record folder (`<stamp>-<mode>-local-<checksum>`). Packing an unchanged tree gives the same bytes, so a second run reuses the install and fixtures (`Reusing install`), and a changed tree gets a new folder. Cache folders are never invalidated.
+
+`meta.json` of a local record has a `localBuild` entry: the full checksum, the work tree's CLI and core versions, and the release-form versions that were packed. Its `cli` and `core` fields hold the packed versions, which can equal a published release, so tell the two kinds apart by `localBuild` or by `-local-` in the folder name. Anything that publishes figures must skip local records.
 
 ## The record
 
@@ -81,6 +91,6 @@ Each session writes `.measure/sessions/<id>/`: `session.log`, `status.txt` (one-
 - `quiet-session/`: the session wrapper and its root restore guard. Knows nothing about Zinn.
 - `energy/`: the energy method (plist parsing, schedule, analysis, preflight). Knows nothing about Zinn.
 - `record.ts`: record folders and `meta.json` writing.
-- `zinn/`: everything Zinn-specific. Installs, fixtures, command sets, modes and the entry point.
+- `zinn/`: everything Zinn-specific. Installs, local builds, fixtures, command sets, modes and the entry point.
 
 Tests: `bun run test scripts/measure`.

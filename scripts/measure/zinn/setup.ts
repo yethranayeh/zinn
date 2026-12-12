@@ -1,12 +1,14 @@
-/** Installs a published CLI release and builds its fixture databases. */
+/** Installs a published CLI release or a packed local build, and builds its fixture databases. */
 
-import { existsSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { installPackedPackages } from "../../pack-work-tree.ts";
 import type { Runner } from "../quiet-session/runner.ts";
 import { assertInside, canonicalPath } from "./paths.ts";
 import { measuredEnvironment, runWithEnvironment } from "./exec.ts";
+import { packingCommandRunner, type LocalBuildMeta, type SavedLocalBuild } from "./local-build.ts";
 
 const CLI_PACKAGE = "@zinn-dev/cli";
 const CORE_PACKAGE = "@zinn-dev/core";
@@ -30,6 +32,8 @@ export type InstallInfo = {
   cliVersion: string;
   coreVersion: string;
   coreIndex: string;
+  /** Set for a local build. */
+  localBuild?: LocalBuildMeta;
 };
 
 export type FixtureSpec = {
@@ -46,16 +50,26 @@ export function fixtureDatabasePath(fixturesDirectory: string, name: string): st
   return path.join(fixturesDirectory, name, "data", "zinn.sqlite");
 }
 
-/** Reuses the install for this version, or installs it exactly from npm. */
+/** Reuses the install in the work directory, or installs the version from npm or a local build. */
 export async function ensureInstall(options: {
   version: string;
   workDirectory: string;
   runner: Runner;
+  localBuild?: SavedLocalBuild;
 }): Promise<InstallInfo> {
   const installDirectory = path.join(options.workDirectory, "install");
   const cliIndex = path.join(installDirectory, "node_modules", CLI_PACKAGE, "index.js");
   if (existsSync(cliIndex)) {
     console.log(`Reusing install in ${installDirectory}`);
+  } else if (options.localBuild !== undefined) {
+    await mkdir(installDirectory, { recursive: true });
+    console.log(`Installing the local build ${options.version} in ${installDirectory}`);
+    await installPackedPackages({
+      consumer: installDirectory,
+      tarballs: options.localBuild.tarballs,
+      run: packingCommandRunner(options.runner),
+      installArguments: ["--ignore-workspace"],
+    });
   } else {
     await mkdir(installDirectory, { recursive: true });
     console.log(`Installing ${CLI_PACKAGE}@${options.version} in ${installDirectory}`);
@@ -90,26 +104,33 @@ export async function ensureInstall(options: {
   if (corePackage === undefined) {
     throw new Error(`The install did not resolve ${CORE_PACKAGE}`);
   }
-  const coreIndex = path.join(
-    installDirectory,
-    "node_modules",
-    ".pnpm",
-    `@zinn-dev+core@${corePackage.version}`,
-    "node_modules",
-    "@zinn-dev",
-    "core",
-    "index.js",
-  );
-  if (!existsSync(coreIndex)) {
-    throw new Error(`The install has no core entry point at ${coreIndex}`);
-  }
+  const coreIndex = findCoreIndex(cliIndex);
   return {
     installDirectory,
     cliIndex,
     cliVersion: cliPackage.version,
     coreVersion: corePackage.version,
     coreIndex,
+    ...(options.localBuild === undefined
+      ? {}
+      : {
+          localBuild: {
+            checksum: options.localBuild.checksum,
+            workTreeVersions: options.localBuild.workTreeVersions,
+            packedVersions: options.localBuild.packedVersions,
+          },
+        }),
   };
+}
+
+/** The core the installed CLI loads: the one next to it, whether it came from npm or a tarball. */
+export function findCoreIndex(cliIndex: string): string {
+  const cliDirectory = path.dirname(realpathSync(cliIndex));
+  const coreIndex = path.join(path.dirname(cliDirectory), "core", "index.js");
+  if (!existsSync(coreIndex)) {
+    throw new Error(`The install has no core entry point at ${coreIndex}`);
+  }
+  return realpathSync(coreIndex);
 }
 
 async function listResolvedPackages(

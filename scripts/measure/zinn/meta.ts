@@ -41,6 +41,7 @@ export async function buildMeta(options: MetaOptions): Promise<unknown> {
     },
     startedAt: options.startedAt.toISOString(),
     endedAt: options.endedAt.toISOString(),
+    ...(options.install.localBuild === undefined ? {} : { localBuild: options.install.localBuild }),
     ...options.extra,
   };
 }

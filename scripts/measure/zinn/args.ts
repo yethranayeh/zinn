@@ -1,6 +1,7 @@
 /** Argument parsing for the Zinn release measurement tool. */
 
 import { COMMAND_NAMES, selectCommands } from "./commands.ts";
+import { LOCAL_BUILD } from "./local-build.ts";
 
 /** A published release version, with an optional prerelease or build suffix. */
 export const packageVersionPattern =
@@ -24,6 +25,7 @@ export const DEFAULT_ENERGY_SIZES: readonly number[] = [100, 10_000];
 
 export type TimeArguments = {
   kind: "time";
+  /** A release version, or "local" for a build of the work tree. */
   version: string;
   sizes: number[];
   runs: number;
@@ -55,7 +57,7 @@ export type ParsedArguments =
 export function parseArguments(args: readonly string[]): ParsedArguments {
   const mode = args[0];
   if (mode === undefined) {
-    return { kind: "error", message: "pass a mode and a release version" };
+    return { kind: "error", message: "pass a mode and a release version or local" };
   }
   if (mode === "energy-analyze") {
     if (args.length !== 3 && args.length !== 4) {
@@ -78,9 +80,9 @@ export function parseArguments(args: readonly string[]): ParsedArguments {
   }
   const version = args[1];
   if (version === undefined) {
-    return { kind: "error", message: `${mode} needs a release version` };
+    return { kind: "error", message: `${mode} needs a release version or local` };
   }
-  if (!packageVersionPattern.test(version)) {
+  if (version !== LOCAL_BUILD && !packageVersionPattern.test(version)) {
     return { kind: "error", message: `Not a release version: ${version}` };
   }
   if (mode === "disk") {
@@ -302,10 +304,12 @@ function parseNonNegativeInteger(text: string | undefined): number | undefined {
 
 export const USAGE = [
   "Usage:",
-  "  bun run measure time <version> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...]",
-  "  bun run measure energy <version> [--rounds 5] [--check] [--sizes 100,10000] [--commands list,view,...]",
+  "  bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...]",
+  "  bun run measure energy <version|local> [--rounds 5] [--check] [--sizes 100,10000] [--commands list,view,...]",
   "  bun run measure energy-analyze <power.plist> <blocks.tsv> [samples.tsv]",
-  "  bun run measure disk <version>",
+  "  bun run measure disk <version|local>",
+  "",
+  "  local packs the work tree and measures that build instead of a published version.",
   "",
   "Commands:",
   `  ${COMMAND_NAMES.join(", ")}`,

@@ -14,7 +14,8 @@ import { homedir, release, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { createPackageTestCopy, PACKAGE_NAMES, readNodeMinimum } from "./package-fixture.ts";
+import { readNodeMinimum } from "./package-fixture.ts";
+import { installPackedPackages, packWorkTree } from "./pack-work-tree.ts";
 import { readVerifiedDownload, removeUnusedDownloads } from "./archive-cache.ts";
 import { checkSkillExamples, readWorkflowSkill } from "./skill-checks.ts";
 import { runCli } from "../packages/cli/testing.ts";
@@ -199,39 +200,23 @@ async function installPackedZinnPackages(root: string) {
   console.log(
     "Building and packing Zinn in a temporary copy, then installing it in an empty test folder...",
   );
-  const repository = join(root, "repository");
-  createPackageTestCopy(REPOSITORY_DIRECTORY, repository);
-
+  // Pack the existing versions; release preparation rejects development versions.
+  const { repository, tarballs } = await packWorkTree({
+    repositoryDirectory: REPOSITORY_DIRECTORY,
+    root,
+    run: succeeds,
+    releaseVersions: false,
+  });
   const coreDirectory = join(repository, "packages", "core");
-
-  const tarballs = join(root, "tarballs");
-  mkdirSync(tarballs);
-
-  const packageTarballs: Record<string, string> = {};
-  for (const name of PACKAGE_NAMES) {
-    const directory = join(repository, "packages", name);
-    const manifest = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
-    // Pack the existing versions; release preparation rejects development versions.
-    await succeeds(["pnpm", "pack", "--dry-run=false", "--pack-destination", tarballs], directory);
-    packageTarballs[name] = join(tarballs, `zinn-dev-${name}-${manifest.version}.tgz`);
-  }
 
   const consumer = join(root, "consumer");
   mkdirSync(consumer);
-  writeFileSync(
-    join(consumer, "package.json"),
-    JSON.stringify({
-      private: true,
-      type: "module",
-      dependencies: {
-        "@zinn-dev/core": `file:${packageTarballs.core}`,
-        "@zinn-dev/cli": `file:${packageTarballs.cli}`,
-      },
-      pnpm: { overrides: { "@zinn-dev/core": `file:${packageTarballs.core}` } },
-    }),
-  );
-
-  await succeeds(["pnpm", "install", "--ignore-scripts"], consumer);
+  await installPackedPackages({
+    consumer,
+    tarballs,
+    run: succeeds,
+    installArguments: ["--ignore-scripts"],
+  });
   const installedCore = realpathSync(join(consumer, "node_modules/@zinn-dev/core"));
   const installedCli = realpathSync(join(consumer, "node_modules/@zinn-dev/cli"));
 

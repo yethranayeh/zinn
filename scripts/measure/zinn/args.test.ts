@@ -146,6 +146,21 @@ test("energy reads rounds, command and size overrides", () => {
   expect(parsed.sizes).toEqual([100, 1_000]);
 });
 
+test("local takes the place of the version in time, disk and energy", () => {
+  expect(timeArguments(["time", "local", "--sizes", "100"])).toMatchObject({
+    version: "local",
+    sizes: [100],
+  });
+  expect(parseArguments(["disk", "local"])).toEqual({ kind: "disk", version: "local" });
+  expect(energyArguments(["energy", "local", "--check"]).version).toBe("local");
+});
+
+test("local is not a version of its own and needs no look-alike", () => {
+  expect(errorArguments(["time", "locally"])).toContain("locally");
+  expect(errorArguments(["time", "Local"])).toContain("Local");
+  expect(errorArguments(["disk", "local", "--runs", "3"])).toContain("disk");
+});
+
 test("energy-analyze takes two paths and no version", () => {
   expect(parseArguments(["energy-analyze", "power.plist", "blocks.tsv"])).toEqual({
     kind: "energy-analyze",

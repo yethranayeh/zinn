@@ -89,6 +89,7 @@ test.each(["0.0.0", "999.0.0", undefined])(
         "verify-installed.ts",
         "skill-checks.ts",
         "package-fixture.ts",
+        "pack-work-tree.ts",
         "archive-cache.ts",
       ]) {
         copyFileSync(join(import.meta.dir, file), join(directory, "scripts", file));

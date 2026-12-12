@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** Measures a published @zinn-dev/cli release against cached fixtures. */
+/** Measures a published @zinn-dev/cli release, or a local build of the work tree, against cached fixtures. */
 
 import { readdirSync, realpathSync, statSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
@@ -26,6 +26,7 @@ import {
   type CommandTiming,
   type HyperfineEntry,
 } from "./hyperfine.ts";
+import { LOCAL_BUILD, packLocalBuild, saveLocalBuild } from "./local-build.ts";
 import { buildMeta } from "./meta.ts";
 import { canonicalPath, isInside, removeRunDirectory, resolveScratchDirectory } from "./paths.ts";
 import {
@@ -81,7 +82,11 @@ async function main(): Promise<number> {
   const measureRoot = canonicalPath(
     process.env.ZINN_MEASURE_HOME ?? path.join(homedir(), "Library", "Caches", "zinn-measure"),
   );
-  const workDirectory = canonicalPath(path.join(measureRoot, parsed.version));
+  // A local build is named by a checksum of its packed files, never by its version string.
+  const localBuild =
+    parsed.version === LOCAL_BUILD ? await packLocalBuild({ repositoryRoot, runner }) : undefined;
+  const buildName = localBuild?.name ?? parsed.version;
+  const workDirectory = canonicalPath(path.join(measureRoot, buildName));
   if (workDirectory === measureRoot || !isInside(workDirectory, measureRoot)) {
     throw new Error(`Refusing to use a work directory outside ${measureRoot}: ${workDirectory}`);
   }
@@ -89,10 +94,16 @@ async function main(): Promise<number> {
     throw new Error(`Refusing to use a work directory inside the repository: ${workDirectory}`);
   }
 
-  const install = await ensureInstall({ version: parsed.version, workDirectory, runner });
+  const install = await ensureInstall({
+    version: buildName,
+    workDirectory,
+    runner,
+    localBuild:
+      localBuild === undefined ? undefined : await saveLocalBuild(localBuild, workDirectory),
+  });
   const nodeVersion = await readNodeVersion(runner, nodePath);
   const common = {
-    version: parsed.version,
+    version: buildName,
     arguments: process.argv.slice(2),
     runner,
     repositoryRoot,
