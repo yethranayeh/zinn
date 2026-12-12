@@ -1,8 +1,20 @@
-/** Prepares fresh release output, refusing prerelease packages and workspace dependencies. */
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+/**
+ * Prepares fresh release output, refusing prerelease packages and workspace dependencies.
+ * With --bundle, the release is the CLI bundled with core and its registry dependencies.
+ */
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 import { isPrerelease } from "../packages/core/src/release.ts";
+import { PUBLISHED_IDENTITY, writeBundledRelease } from "./release-bundle.ts";
 
 const WORKSPACE_PREFIX = "workspace:";
 
@@ -11,6 +23,7 @@ type PackageJson = { name: string; version: string; dependencies?: Record<string
 const packageDirectory = process.cwd();
 const outputDirectory = join(packageDirectory, "dist");
 const stagingDirectory = join(packageDirectory, "release-dist");
+const bundlesRelease = process.argv.includes("--bundle");
 
 if (!process.env.npm_config_user_agent?.startsWith("pnpm/")) {
   throw new Error(
@@ -22,7 +35,7 @@ function readPackageJson(directory: string): PackageJson {
   return JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
 }
 
-/** The package.json of the sibling package with this name, from the folders next to this package. */
+/** The folder and package.json of the sibling package with this name, from the folders next to this package. */
 function findSiblingPackage(name: string) {
   const parentDirectory = dirname(packageDirectory);
 
@@ -33,7 +46,7 @@ function findSiblingPackage(name: string) {
       const sibling = readPackageJson(siblingDirectory);
 
       if (sibling.name === name) {
-        return sibling;
+        return { directory: siblingDirectory, manifest: sibling };
       }
     }
   }
@@ -50,7 +63,7 @@ function findPrereleases() {
 
   for (const [name, range] of Object.entries(own.dependencies ?? {})) {
     if (range.startsWith(WORKSPACE_PREFIX)) {
-      const sibling = findSiblingPackage(name);
+      const sibling = findSiblingPackage(name).manifest;
 
       if (isPrerelease(sibling.version)) {
         prereleases.push(`${sibling.name} ${sibling.version}`);
@@ -83,15 +96,21 @@ try {
     throw new Error(`Release build failed with exit code ${exitCode}`);
   }
 
-  cpSync(outputDirectory, stagingDirectory, {
-    recursive: true,
-    // Development dependency links must not enter release staging.
-    filter: (source) => source !== join(outputDirectory, "node_modules"),
-  });
-  writeFileSync(
-    join(stagingDirectory, "src", "release-identity.js"),
-    'export const RELEASE_MODE = "published";\n',
-  );
+  if (bundlesRelease) {
+    mkdirSync(join(stagingDirectory, "src"), { recursive: true });
+    await writeBundledRelease({
+      cliDirectory: packageDirectory,
+      coreDirectory: findSiblingPackage("@zinn-dev/core").directory,
+      stagingDirectory,
+    });
+  } else {
+    cpSync(outputDirectory, stagingDirectory, {
+      recursive: true,
+      // Development dependency links must not enter release staging.
+      filter: (source) => source !== join(outputDirectory, "node_modules"),
+    });
+    writeFileSync(join(stagingDirectory, "src", "release-identity.js"), PUBLISHED_IDENTITY);
+  }
 } catch (error) {
   rmSync(stagingDirectory, { recursive: true, force: true });
   throw error;

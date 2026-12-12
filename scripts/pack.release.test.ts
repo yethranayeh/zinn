@@ -48,6 +48,8 @@ type PackedPackage = {
 
 type PackFixture = {
   root: string;
+  /** Holds the extracted CLI alone, outside any folder with node_modules, so nothing but the package resolves. */
+  cliConsumer: string;
   consumer: string;
   stagedCoreIdentityUrl: string;
   sourceSnapshots: Array<{ directory: string; manifest: string; identity: string }>;
@@ -77,6 +79,7 @@ function createPackFixture(): PackFixture {
   }
 
   const root = mkdtempSync(join(tmpdir(), "zinn-pack-"));
+  const cliConsumer = realpathSync(mkdtempSync(join(tmpdir(), "zinn-pack-cli-")));
 
   try {
     createPackageTestCopy(REPOSITORY_DIRECTORY, root);
@@ -122,8 +125,12 @@ function createPackFixture(): PackFixture {
       run(["pnpm", "pack", "--pack-destination", packDirectory], directory);
       const archive = join(packDirectory, `zinn-dev-${name}-${version}.tgz`);
       const members = run(["tar", "-tzf", archive], root).trim().split("\n");
-      const extracted = join(consumer, name);
-      mkdirSync(extracted);
+      // The CLI bundles its dependencies, so it is extracted with no core, zod or other package beside it.
+      const extracted =
+        name === "core"
+          ? join(consumer, name)
+          : join(cliConsumer, "node_modules", "@zinn-dev", name);
+      mkdirSync(extracted, { recursive: true });
       run(["tar", "-xzf", archive, "-C", extracted, "--strip-components=1"], root);
       if (name === "core") {
         symlinkSync(
@@ -131,21 +138,6 @@ function createPackFixture(): PackFixture {
           join(extracted, "node_modules"),
           "junction",
         );
-      } else {
-        const cliManifest = JSON.parse(
-          readFileSync(join(REPOSITORY_DIRECTORY, "packages/cli/package.json"), "utf8"),
-        );
-        for (const [dependency, range] of Object.entries(cliManifest.dependencies)) {
-          if (!String(range).startsWith("workspace:")) {
-            const dependencyPath = join(extracted, "node_modules", dependency);
-            mkdirSync(join(dependencyPath, ".."), { recursive: true });
-            symlinkSync(
-              join(REPOSITORY_DIRECTORY, "packages/cli/node_modules", dependency),
-              dependencyPath,
-              "junction",
-            );
-          }
-        }
       }
       packages.set(name, { name, directory, version, archive, extracted, members });
     }
@@ -161,9 +153,10 @@ function createPackFixture(): PackFixture {
       join(coreStagingDirectory, "src/release-identity.js"),
     ).href;
 
-    return { root, consumer, stagedCoreIdentityUrl, sourceSnapshots, core, cli };
+    return { root, cliConsumer, consumer, stagedCoreIdentityUrl, sourceSnapshots, core, cli };
   } catch (error) {
     rmSync(root, { recursive: true, force: true });
+    rmSync(cliConsumer, { recursive: true, force: true });
     throw error;
   }
 }
@@ -175,6 +168,7 @@ beforeAll(() => {
 afterAll(() => {
   if (fixture !== undefined) {
     rmSync(fixture.root, { recursive: true, force: true });
+    rmSync(fixture.cliConsumer, { recursive: true, force: true });
   }
 });
 
@@ -194,6 +188,21 @@ test(
       expect(cli.members).toContain(`package/${path}`);
     }
     expect(cli.members).not.toContain("package/obsolete.js");
+    // The bundle replaces the module tree, so the CLI packs exactly these files.
+    expect(cli.members.toSorted()).toEqual(
+      [
+        "index.js",
+        "src/cli.js",
+        "src/flag-spellings.js",
+        "skills/zinn/SKILL.md",
+        "README.md",
+        "LICENSE",
+        "THIRD_PARTY_NOTICES.md",
+        "package.json",
+      ]
+        .map((path) => `package/${path}`)
+        .toSorted(),
+    );
 
     for (const packed of [core, cli]) {
       expect(packed.members.some((path) => path.endsWith(".ts") && !path.endsWith(".d.ts"))).toBe(
@@ -241,7 +250,6 @@ test(
     expect(core.members).toContain("package/included.txt");
     expect(core.members).not.toContain("package/excluded.txt");
 
-    const coreManifest = JSON.parse(readFileSync(join(core.directory, "package.json"), "utf8"));
     const packedCoreManifest = JSON.parse(
       readFileSync(join(core.extracted, "package.json"), "utf8"),
     );
@@ -254,8 +262,16 @@ test(
       default: "./src/sqlite/node.js",
     });
     const packedCliManifest = JSON.parse(readFileSync(join(cli.extracted, "package.json"), "utf8"));
-    expect(packedCliManifest.dependencies["@zinn-dev/core"]).toBe(coreManifest.version);
-    expect(packedCliManifest.dependencies.zod).toBe(coreManifest.dependencies.zod);
+    // The bundle names its modules by package-relative paths, never by build-machine folders.
+    const bundle = readFileSync(join(cli.extracted, "src/cli.js"), "utf8");
+    for (const buildFolder of [homedir(), tmpdir()]) {
+      expect(bundle).not.toContain(buildFolder);
+    }
+    // The CLI bundles core and the registry packages, and it has no library API to declare.
+    expect(packedCliManifest.dependencies).toBeUndefined();
+    expect(packedCliManifest.types).toBeUndefined();
+    expect(packedCliManifest.exports).toEqual({ ".": { import: "./index.js" } });
+    expect(packedCliManifest.type).toBe("module");
     expect(packedCliManifest.bin.zinn).toBe("./index.js");
     expect(readFileSync(join(cli.extracted, "index.js"), "utf8")).toStartWith(
       "#!/usr/bin/env node",
@@ -267,6 +283,55 @@ test(
     for (const { directory, manifest, identity } of sourceSnapshots) {
       expect(readFileSync(join(directory, "package.json"), "utf8")).toBe(manifest);
       expect(readFileSync(join(directory, "src/release-identity.ts"), "utf8")).toBe(identity);
+    }
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+/** The licence file a package ships, such as LICENSE or LICENSE.md. */
+const LICENCE_FILE = /^licen[cs]e(?:\.(?:md|txt))?$/i;
+
+test(
+  "the packed CLI's notices give the version and licence text of every package it bundles",
+  () => {
+    const { core, cli } = packedFixture();
+    const notices = readFileSync(join(cli.extracted, "THIRD_PARTY_NOTICES.md"), "utf8");
+    const bundled = [core, cli].flatMap(({ name }) => {
+      const directory = join(REPOSITORY_DIRECTORY, "packages", name);
+      const manifest = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
+      return Object.entries(manifest.dependencies as Record<string, string>)
+        .filter(([, range]) => !range.startsWith("workspace:"))
+        .map(([dependency]) => realpathSync(join(directory, "node_modules", dependency)));
+    });
+    expect(bundled.length).toBeGreaterThan(0);
+
+    for (const directory of new Set(bundled)) {
+      const manifest: { name: string; version: string; dependencies?: Record<string, string> } =
+        JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
+      // A bundled package with dependencies of its own would bundle those too, and this list would miss them.
+      expect(manifest.dependencies ?? {}, manifest.name).toEqual({});
+      expect(notices).toContain(`## ${manifest.name} ${manifest.version}\n`);
+      const licenceFile = readdirSync(directory).find((name) => LICENCE_FILE.test(name));
+      expect(licenceFile, manifest.name).toBeDefined();
+      expect(notices).toContain(readFileSync(join(directory, licenceFile!), "utf8").trim());
+    }
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+test(
+  "the packed CLI answers a lone version flag without loading its bundle",
+  () => {
+    const { root, cli } = packedFixture();
+    const withoutBundle = join(root, "cli-without-bundle");
+    cpSync(cli.extracted, withoutBundle, { recursive: true });
+    rmSync(join(withoutBundle, "src", "cli.js"));
+    for (const runtime of ["bun", "node"]) {
+      for (const flag of ["--version", "-v"]) {
+        expect(run([runtime, join(withoutBundle, "index.js"), flag], root).trim()).toBe(
+          cli.version,
+        );
+      }
     }
   },
   PACK_PHASE_TIMEOUT_MS,

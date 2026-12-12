@@ -164,6 +164,22 @@ test("a failed release build removes staging and leaves development identity sou
   });
 });
 
+test("ZINN-705: a failed bundle removes staging and leaves development identity source", () => {
+  withFixture("0.40.0", "0.29.0", (directory) => {
+    // The fixture's core has no built output, so bundling fails after the build.
+    const result = Bun.spawnSync(["bun", SCRIPT, "--bundle"], {
+      cwd: directory,
+      env: PREPARATION_ENV,
+    });
+    expect(result.exitCode).not.toBe(0);
+    expect(existsSync(join(directory, STAGING_DIRECTORY))).toBe(false);
+    expect(readOutputIdentity(directory)).toBe("source");
+    expect(readFileSync(join(directory, "src", "release-identity.ts"), "utf8")).toBe(
+      SOURCE_IDENTITY,
+    );
+  });
+});
+
 test("an interrupted preparation leaves source identity and the next build starts fresh", async () => {
   const root = mkdtempSync(join(tmpdir(), "zinn-interrupted-release-"));
 

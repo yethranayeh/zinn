@@ -30,10 +30,10 @@
   },
   "files": [
     "index.js",
-    "index.d.ts",
-    "src/**/*.js",
-    "src/**/*.d.ts",
+    "src/cli.js",
+    "src/flag-spellings.js",
     "skills/zinn/SKILL.md",
+    "THIRD_PARTY_NOTICES.md",
     "LICENSE"
   ],
   "type": "module",
@@ -52,7 +52,7 @@
   "scripts": {
     "build": "bun build.ts",
     "prepublishOnly": "bun ../../scripts/verify-installed.ts && bun run --cwd ../.. test:release",
-    "prepack": "bun ../../scripts/prepare-release.ts"
+    "prepack": "bun ../../scripts/prepare-release.ts --bundle"
   },
   "dependencies": {
     "@zinn-dev/core": "workspace:*",

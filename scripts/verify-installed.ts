@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { readNodeMinimum } from "./package-fixture.ts";
-import { installPackedPackages, packWorkTree } from "./pack-work-tree.ts";
+import { packWorkTree } from "./pack-work-tree.ts";
 import { readVerifiedDownload, removeUnusedDownloads } from "./archive-cache.ts";
 import { checkSkillExamples, readWorkflowSkill } from "./skill-checks.ts";
 import { runCli } from "../packages/cli/testing.ts";
@@ -196,9 +196,30 @@ async function prepareNodeRuntimes(
   return runtimes;
 }
 
+/** Installs one packed archive alone into a new, empty consumer folder and returns its installed folder. */
+async function installPackedPackage(consumer: string, name: string, tarball: string) {
+  mkdirSync(consumer);
+  writeFileSync(
+    join(consumer, "package.json"),
+    JSON.stringify({ private: true, type: "module", dependencies: { [name]: `file:${tarball}` } }),
+  );
+  await succeeds(["pnpm", "install", "--ignore-scripts"], consumer);
+  return realpathSync(join(consumer, "node_modules", name));
+}
+
+/** Whether a package name resolves from inside an installed package. */
+function resolvesFrom(directory: string, name: string) {
+  try {
+    createRequire(join(directory, "package.json")).resolve(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function installPackedZinnPackages(root: string) {
   console.log(
-    "Building and packing Zinn in a temporary copy, then installing it in an empty test folder...",
+    "Building and packing Zinn in a temporary copy, then installing each package alone in an empty test folder...",
   );
   // Pack the existing versions; release preparation rejects development versions.
   const { repository, tarballs } = await packWorkTree({
@@ -209,42 +230,32 @@ async function installPackedZinnPackages(root: string) {
   });
   const coreDirectory = join(repository, "packages", "core");
 
-  const consumer = join(root, "consumer");
-  mkdirSync(consumer);
-  await installPackedPackages({
-    consumer,
-    tarballs,
-    run: succeeds,
-    installArguments: ["--ignore-scripts"],
-  });
-  const installedCore = realpathSync(join(consumer, "node_modules/@zinn-dev/core"));
-  const installedCli = realpathSync(join(consumer, "node_modules/@zinn-dev/cli"));
+  const coreConsumer = join(root, "core-consumer");
+  const installedCore = await installPackedPackage(coreConsumer, "@zinn-dev/core", tarballs.core);
+  const cliConsumer = join(root, "cli-consumer");
+  const installedCli = await installPackedPackage(cliConsumer, "@zinn-dev/cli", tarballs.cli);
 
-  assert.equal(
-    realpathSync(join(installedCli, "../core")),
-    installedCore,
-    "CLI did not receive the packed core",
+  // The CLI bundles core and the registry packages both depend on, so its install brings none of them.
+  const bundledPackages = new Set(
+    ["cli", "core"].flatMap((name) =>
+      Object.keys(
+        JSON.parse(readFileSync(join(repository, "packages", name, "package.json"), "utf8"))
+          .dependencies,
+      ),
+    ),
+  );
+  for (const name of bundledPackages) {
+    assert.ok(!resolvesFrom(installedCli, name), `The installed CLI resolves ${name}`);
+  }
+  console.log(
+    `PASS installed CLI alone, with none of the packages it bundles beside it: ${[...bundledPackages].join(", ")}`,
   );
 
   assert.deepEqual(
     JSON.parse(readFileSync(join(installedCore, "package.json"), "utf8")),
     JSON.parse(readFileSync(join(coreDirectory, "release-dist/package.json"), "utf8")),
   );
-  console.log(`PASS installed CLI uses the core package built for this check: ${installedCore}`);
-
-  const coreZod = realpathSync(
-    createRequire(join(installedCore, "package.json")).resolve("zod/package.json"),
-  );
-  const cliZod = realpathSync(
-    createRequire(join(installedCli, "package.json")).resolve("zod/package.json"),
-  );
-
-  assert.equal(cliZod, coreZod, "Installed CLI and core resolved different Zod copies");
-  assert.equal(
-    JSON.parse(readFileSync(cliZod, "utf8")).version,
-    JSON.parse(readFileSync(join(installedCli, "package.json"), "utf8")).dependencies.zod,
-  );
-  console.log("PASS installed CLI and core share their declared Zod version");
+  console.log(`PASS installed core is the core package built for this check: ${installedCore}`);
 
   const sourceContract = await checkCapabilityDiscovery({
     runtime: process.execPath,
@@ -263,17 +274,18 @@ async function installPackedZinnPackages(root: string) {
     env: TOOL_ENVIRONMENT,
     expected: sourceContract,
   });
-  return { consumer, installedCore, installedCli, sourceContract };
+  return { coreConsumer, cliConsumer, installedCore, installedCli, sourceContract };
 }
 
 async function checkRuntime(
   runtime: Runtime,
   root: string,
-  consumer: string,
+  consumers: { core: string; cli: string },
   installedCli: string,
   installedCore: string,
   sourceContract: Capabilities,
 ) {
+  const consumer = consumers.cli;
   const directory = join(root, runtime.adapter + "-" + runtime.name.replaceAll(" ", "-"));
   const home = join(directory, "home");
   mkdirSync(home, { recursive: true });
@@ -283,10 +295,12 @@ async function checkRuntime(
   mkdirSync(env.ZINN_DIR);
   mkdirSync(join(directory, "capability-consumer"));
   const prefix = `[${runtime.name}]`;
-  const coreCheck = join(consumer, "runtime.mjs");
+  const coreCheck = join(consumers.core, "runtime.mjs");
   copyFileSync(join(PACKAGE_CHECKS_DIRECTORY, "runtime.mjs"), coreCheck);
 
-  const coreResult = JSON.parse(await succeeds([runtime.executable, coreCheck], consumer, env));
+  const coreResult = JSON.parse(
+    await succeeds([runtime.executable, coreCheck], consumers.core, env),
+  );
   assert.equal(coreResult.adapter, runtime.adapter);
   console.log(`${prefix} PASS core domain operation and ${runtime.adapter} SQLite adapter`);
 
@@ -438,7 +452,7 @@ try {
     `Test environment: ${process.platform} ${release()} ${process.arch}, Bun ${Bun.version}, pnpm ${(await succeeds(["pnpm", "--version"], REPOSITORY_DIRECTORY)).trim()}`,
   );
 
-  const { consumer, installedCore, installedCli, sourceContract } =
+  const { coreConsumer, cliConsumer, installedCore, installedCli, sourceContract } =
     await installPackedZinnPackages(root);
   const runtimeDirectory = join(root, "runtimes");
   mkdirSync(runtimeDirectory);
@@ -452,10 +466,17 @@ try {
   });
 
   for (const runtime of runtimes) {
-    await checkRuntime(runtime, root, consumer, installedCli, installedCore, sourceContract);
+    await checkRuntime(
+      runtime,
+      root,
+      { core: coreConsumer, cli: cliConsumer },
+      installedCli,
+      installedCore,
+      sourceContract,
+    );
   }
 
-  await checkDeclarations(consumer);
+  await checkDeclarations(coreConsumer);
   console.log("PASS installed Zinn checks; publishing may proceed");
 } catch (error) {
   console.error("Installed Zinn checks failed; publishing stopped.", error);
