@@ -60,7 +60,8 @@ export type ActivityTextMatch = Excerpt & { query: string; change: "added" | "re
 
 const MAX_SNIPPET_LENGTH = 120;
 const ELLIPSIS = "…";
-const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+// Built on first use, since a segmenter is slow to create.
+let graphemeSegmenter: Intl.Segmenter | undefined;
 
 /** Reads FTS markers into offsets in the original, unmarked text. */
 function splitHighlights(markedText: string, marker: string) {
@@ -79,6 +80,7 @@ function splitHighlights(markedText: string, marker: string) {
 
 /** Moves cuts inward so a grapheme stays intact within the code-point budget. */
 function wholeGraphemeWindow(points: Array<string>, start: number, end: number): Highlight {
+  graphemeSegmenter ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const segments = graphemeSegmenter.segment(points.join(""));
   const startOffset = points.slice(0, start).join("").length;
   const endOffset = startOffset + points.slice(start, end).join("").length;

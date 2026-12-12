@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import packageJson from "./package.json" with { type: "json" };
-import { isHelpFlag, versionSpellings } from "./src/input.js";
+import { isHelpFlag, versionSpellings } from "./src/flag-spellings.js";
 
 const args = process.argv.slice(2);
 const isVersionRequest = args.length === 1 && versionSpellings.includes(args[0]!);

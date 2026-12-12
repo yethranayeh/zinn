@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import { helpSpellings, versionSpellings } from "./flag-spellings.js";
+
+export { helpSpellings, isHelpFlag, versionSpellings } from "./flag-spellings.js";
+
 export const inputValueSchema = z.strictObject({
   kind: z.string(),
   name: z.string().optional(),
@@ -107,17 +111,11 @@ export const routerOptions = {
   [routerOptionNames.json]: { type: "boolean" },
   [routerOptionNames.plain]: { type: "boolean" },
 } as const;
-export const helpSpellings: readonly string[] = ["-h", "--help"];
-export const versionSpellings: readonly string[] = ["-v", "--version"];
 export const OPTION_SEPARATOR = "--";
 
 /** A flag the router reads wherever it appears before --, for every command. */
 export function isRouterFlag(flag: string) {
   return flag.startsWith("--") && Object.hasOwn(routerOptions, flag.slice(2));
-}
-
-export function isHelpFlag(flag: string) {
-  return helpSpellings.includes(flag);
 }
 
 /** The words before the first `--`, and the rest starting with that `--` */

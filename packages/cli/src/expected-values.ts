@@ -9,6 +9,7 @@ import {
   textOptionNames,
   textSourceConstraint,
 } from "./text-input.js";
+import { joinWithAnd } from "./word-list.js";
 
 const expectTextOption = { type: "string", value: { kind: "text", name: "text" } } as const;
 
@@ -41,10 +42,6 @@ const stringValue = (values: ParsedValues, name: string) => values[name] as stri
 
 const isTextGuard = (guard: ValueGuard | TextGuard): guard is TextGuard => "text" in guard;
 
-function joinFlags(flags: Array<string>) {
-  return flags.length < 2 ? flags.join("") : `${flags.slice(0, -1).join(", ")} and ${flags.at(-1)}`;
-}
-
 /**
  * Declares `--expect-<name>` flags, which give the stored values an edit expects to replace.
  * Each key is a flag name, and its guard names the core field the flag checks.
@@ -71,7 +68,7 @@ export function expectedValueFlags<const G extends Guards>(guards: G) {
   const guardSentence =
     flagNames.length === 1
       ? `${flagNames[0]} gives the value read before the edit, spelled as for the edit flag. If it no longer matches the stored value, the edit fails and changes nothing.`
-      : `${joinFlags(flagNames)} give the values read before the edit, spelled as for the edit flags. If one of them no longer matches the stored value, the edit fails and changes nothing.`;
+      : `${joinWithAnd(flagNames)} give the values read before the edit, spelled as for the edit flags. If one of them no longer matches the stored value, the edit fails and changes nothing.`;
   const help = [guardSentence, ...textFlags.map(textFileHelp)].join("\n");
 
   return {

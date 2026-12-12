@@ -32,13 +32,11 @@ import { FOLLOW_POLL_INTERVAL_MS, followUntilStopped, POLLING_FINISHED } from ".
 import { durationPattern, formatDurationInput, parseDurationInput } from "../duration-input.js";
 import { formatActivityList, presentActivities } from "../presentation/activity-presentation.js";
 import { readTerminalProps } from "../presentation/color.js";
+import { joinWithAnd } from "../word-list.js";
 
 const changedFieldList = activityChangedFieldSchema.options.join(", ");
-const changedFieldListFormatter = new Intl.ListFormat("en-GB");
-const changedFieldsWithoutValue = changedFieldListFormatter.format(
-  activityChangedFieldsWithoutValue,
-);
-const changedFieldsWithValue = changedFieldListFormatter.format(
+const changedFieldsWithoutValue = joinWithAnd(activityChangedFieldsWithoutValue);
+const changedFieldsWithValue = joinWithAnd(
   activityChangedFieldsWithOptionalValue.map((field) =>
     field === "labels" ? "added labels" : field,
   ),

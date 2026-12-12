@@ -1,11 +1,18 @@
 const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
 const ZERO_WIDTH_CODE_POINT = /^[\p{Mark}\p{Default_Ignorable_Code_Point}\p{Cc}]$/u;
-// The constructor permits Unicode-set matching with the ES2023 declaration target.
-const RGI_EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v");
-const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+// Built on first use, since both are slow to create and many commands never measure text.
+let rgiEmoji: RegExp | undefined;
+let segmenter: Intl.Segmenter | undefined;
 
 export function graphemes(text: string) {
+  segmenter ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
   return segmenter.segment(text);
+}
+
+function isRgiEmoji(segment: string) {
+  // The constructor permits Unicode-set matching with the ES2023 declaration target.
+  rgiEmoji ??= new RegExp("^\\p{RGI_Emoji}$", "v");
+  return rgiEmoji.test(segment);
 }
 
 function isWideEastAsian(codePoint: number) {
@@ -39,7 +46,7 @@ export function displayWidth(text: string) {
       continue;
     }
 
-    if (RGI_EMOJI.test(segment) || isWideEastAsian(segment.codePointAt(0)!)) {
+    if (isRgiEmoji(segment) || isWideEastAsian(segment.codePointAt(0)!)) {
       width += 2;
     } else {
       width += 1;
