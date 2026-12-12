@@ -3,19 +3,24 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import {
   appendFileSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { openDatabase } from "../packages/core/src/sqlite/bun.ts";
-import { seedBaseline } from "../packages/core/src/migrations/testing.ts";
+import { count, seedBaseline, snapshot } from "../packages/core/src/migrations/testing.ts";
+import { readSchemaVersion } from "../packages/core/src/migrations/runner.ts";
+import { resolveStorage } from "../packages/core/src/storage.ts";
 import { BASELINE_VERSION } from "../packages/core/src/migrations/baseline.ts";
 import { latestVersion, MIGRATIONS } from "../packages/core/src/migrations/registry.ts";
 import { createPackageTestCopy, PACKAGE_NAMES } from "./package-fixture.ts";
@@ -491,6 +496,249 @@ test(
         database.close();
       }
     }
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+/** The agent the upgrade checks run as, so the recorded attribution is known in advance. */
+const UPGRADE_CHECK_AGENT = { AI_AGENT: "release-check", ZINN_SESSION_ID: "release-check-session" };
+
+type InstalledRun = { exitCode: number; stdout: string; stderr: string };
+
+/** A new temporary HOME inside the fixture, and the environment that makes its .zinn folder the default store. */
+function createDefaultStoreHome(root: string, name: string) {
+  const home = join(root, name);
+  mkdirSync(home);
+  const env = { ...TEST_ENVIRONMENT, ...UPGRADE_CHECK_AGENT, HOME: home };
+  const storage = resolveStorage({ cwd: home, env, home });
+  expect(storage.source).toBe("default");
+  expect(storage.directory).toBe(join(home, ".zinn"));
+  expect(storage.databasePath.startsWith(join(homedir(), ".zinn"))).toBe(false);
+  return { home, env, store: storage.directory, databasePath: storage.databasePath };
+}
+
+/** Writes the baseline seed into the store's database, then sets its schema version when one is given. */
+function seedStore(databasePath: string, version?: number) {
+  mkdirSync(join(databasePath, ".."), { recursive: true });
+  const db = openDatabase(databasePath);
+  try {
+    db.exec("PRAGMA journal_mode = WAL");
+    seedBaseline(db);
+    if (version !== undefined) {
+      db.exec(`PRAGMA user_version = ${version}`);
+    }
+  } finally {
+    db.close();
+  }
+}
+
+function readStore(databasePath: string) {
+  const db = openDatabase(databasePath);
+  try {
+    return snapshot(db);
+  } finally {
+    db.close();
+  }
+}
+
+function backupsIn(store: string) {
+  const directory = join(store, "backups");
+  return existsSync(directory) ? readdirSync(directory) : [];
+}
+
+/** Runs an installed entry point under Node, the runtime the published CLI targets. */
+function runInstalled(
+  entryPoint: string,
+  args: Array<string>,
+  home: string,
+  env: Record<string, string | undefined>,
+): InstalledRun {
+  const result = Bun.spawnSync(["node", entryPoint, ...args], { cwd: home, env });
+  return {
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  };
+}
+
+function projectKeys(run: InstalledRun) {
+  expect(run.exitCode, run.stderr).toBe(0);
+  return (JSON.parse(run.stdout) as Array<{ key: string }>).map(({ key }) => key).sort();
+}
+
+/** The reason a refused command gives in its --json error. */
+function refusalReason(run: InstalledRun) {
+  expect(run.exitCode).toBe(1);
+  expect(run.stdout).toBe("");
+  return JSON.parse(run.stderr).error.details.reason;
+}
+
+/** The rows the baseline seed puts in each table. */
+function seededCounts(databasePath: string) {
+  const db = openDatabase(databasePath);
+  try {
+    return Object.fromEntries(
+      ["project", "project_column", "task", "task_relations", "label", "task_label", "comment"].map(
+        (table) => [table, count(db, table)],
+      ),
+    );
+  } finally {
+    db.close();
+  }
+}
+
+test(
+  "ZINN-702: the unpatched packed CLI upgrades an older default database once, keeping its data and a backup",
+  () => {
+    const { root, cli } = packedFixture();
+    const entryPoint = join(cli.extracted, "index.js");
+    const { home, env, store, databasePath } = createDefaultStoreHome(root, "upgrade-home");
+    seedStore(databasePath);
+    const seeded = seededCounts(databasePath);
+    const targetVersion = latestVersion(MIGRATIONS);
+
+    const first = runInstalled(entryPoint, ["project", "list", "--json"], home, env);
+    expect(projectKeys(first)).toEqual(["APP"]);
+    const backups = backupsIn(store);
+    expect(backups).toHaveLength(1);
+    expect(backups[0]).toContain(`-cli-${cli.version}-`);
+    const backupPath = join(store, "backups", backups[0]!);
+    // The upgrade notice names the backup it saved.
+    expect(first.stderr).toContain(backupPath);
+
+    const upgraded = openDatabase(databasePath);
+    try {
+      expect(readSchemaVersion(upgraded)).toBe(targetVersion);
+      expect(upgraded.query("PRAGMA foreign_key_check").all()).toEqual([]);
+      const events = upgraded
+        .query<Record<string, unknown>, []>(
+          "SELECT * FROM activity WHERE entity_type = 'database' AND action = 'upgrade'",
+        )
+        .all();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        entity_id: "database",
+        actor_name: UPGRADE_CHECK_AGENT.AI_AGENT,
+        actor_kind: "agent",
+        actor_source: "env:AI_AGENT",
+        actor_session_id: UPGRADE_CHECK_AGENT.ZINN_SESSION_ID,
+        actor_client: `zinn-cli/${cli.version}`,
+        actor_directory: realpathSync(home),
+      });
+      expect(JSON.parse(String(events[0]!.changes))).toEqual({
+        previous_version: BASELINE_VERSION,
+        version: targetVersion,
+        zinn_version: cli.version,
+        backup: backups[0],
+      });
+    } finally {
+      upgraded.close();
+    }
+    expect(seededCounts(databasePath)).toEqual(seeded);
+
+    const backup = openDatabase(backupPath);
+    try {
+      expect(readSchemaVersion(backup)).toBe(BASELINE_VERSION);
+      expect(backup.query("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
+    } finally {
+      backup.close();
+    }
+    expect(seededCounts(backupPath)).toEqual(seeded);
+
+    const second = runInstalled(entryPoint, ["project", "create", "NEW", "--json"], home, env);
+    expect(second.exitCode, second.stderr).toBe(0);
+    expect(second.stderr).toBe("");
+    expect(backupsIn(store)).toEqual(backups);
+    expect(projectKeys(runInstalled(entryPoint, ["project", "list", "--json"], home, env))).toEqual(
+      ["APP", "NEW"],
+    );
+    const db = openDatabase(databasePath);
+    try {
+      expect(readSchemaVersion(db)).toBe(targetVersion);
+      expect(
+        db
+          .query("SELECT id FROM activity WHERE entity_type = 'database' AND action = 'upgrade'")
+          .all(),
+      ).toHaveLength(1);
+    } finally {
+      db.close();
+    }
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+test(
+  "ZINN-702: a development build keeps an older default database read-only and upgrades an older ZINN_DIR database",
+  () => {
+    const { root, cli } = packedFixture();
+    run(["bun", "run", "build"], cli.directory);
+    const entryPoint = join(cli.directory, "dist", "index.js");
+
+    const protectedStore = createDefaultStoreHome(root, "development-protected-home");
+    seedStore(protectedStore.databasePath);
+    const before = readStore(protectedStore.databasePath);
+    const { home, env } = protectedStore;
+    expect(projectKeys(runInstalled(entryPoint, ["project", "list", "--json"], home, env))).toEqual(
+      ["APP"],
+    );
+    expect(
+      refusalReason(
+        runInstalled(entryPoint, ["project", "create", "REFUSED", "--json"], home, env),
+      ),
+    ).toBe("older_database");
+    expect(readStore(protectedStore.databasePath)).toEqual(before);
+    expect(backupsIn(protectedStore.store)).toEqual([]);
+
+    // The control: the same build upgrades a database that ZINN_DIR keeps away from the default folder.
+    const isolated = createDefaultStoreHome(root, "development-isolated-home");
+    const isolatedStore = join(isolated.home, "isolated-store");
+    const isolatedEnv = { ...isolated.env, ZINN_DIR: isolatedStore };
+    const isolatedStorage = resolveStorage({
+      cwd: isolated.home,
+      env: isolatedEnv,
+      home: isolated.home,
+    });
+    expect(isolatedStorage.source).toBe("env");
+    expect(isolatedStorage.directory).toBe(isolatedStore);
+    seedStore(isolatedStorage.databasePath);
+    const seeded = seededCounts(isolatedStorage.databasePath);
+    expect(
+      projectKeys(
+        runInstalled(entryPoint, ["project", "list", "--json"], isolated.home, isolatedEnv),
+      ),
+    ).toEqual(["APP"]);
+    expect(readStore(isolatedStorage.databasePath).version).toBe(latestVersion(MIGRATIONS));
+    expect(seededCounts(isolatedStorage.databasePath)).toEqual(seeded);
+    expect(backupsIn(isolatedStore)).toHaveLength(1);
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+test.each([
+  { state: "newer", version: latestVersion(MIGRATIONS) + 1, reads: true, reason: "newer_database" },
+  { state: "unmarked", version: 0, reads: false, reason: "unmarked_database" },
+] as const)(
+  "ZINN-702: the unpatched packed CLI leaves the $state default database unchanged",
+  ({ state, version, reads, reason }) => {
+    const { root, cli } = packedFixture();
+    const entryPoint = join(cli.extracted, "index.js");
+    const { home, env, store, databasePath } = createDefaultStoreHome(root, `${state}-home`);
+    seedStore(databasePath, version);
+    const before = readStore(databasePath);
+
+    const read = runInstalled(entryPoint, ["project", "list", "--json"], home, env);
+    if (reads) {
+      expect(projectKeys(read)).toEqual(["APP"]);
+    } else {
+      expect(refusalReason(read)).toBe(reason);
+    }
+    expect(
+      refusalReason(
+        runInstalled(entryPoint, ["project", "create", "REFUSED", "--json"], home, env),
+      ),
+    ).toBe(reason);
+    expect(readStore(databasePath)).toEqual(before);
+    expect(backupsIn(store)).toEqual([]);
   },
   PACK_PHASE_TIMEOUT_MS,
 );
