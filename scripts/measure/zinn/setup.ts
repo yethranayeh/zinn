@@ -104,7 +104,10 @@ export async function ensureInstall(options: {
   if (corePackage === undefined) {
     throw new Error(`The install did not resolve ${CORE_PACKAGE}`);
   }
-  const coreIndex = findCoreIndex(cliIndex);
+  const coreIndex =
+    options.localBuild === undefined
+      ? findCoreIndex(cliIndex)
+      : findInstalledCoreIndex(installDirectory);
   return {
     installDirectory,
     cliIndex,
@@ -123,10 +126,19 @@ export async function ensureInstall(options: {
   };
 }
 
-/** The core the installed CLI loads: the one next to it, whether it came from npm or a tarball. */
+/** The core a published CLI loads: the one next to its real folder. */
 export function findCoreIndex(cliIndex: string): string {
   const cliDirectory = path.dirname(realpathSync(cliIndex));
   const coreIndex = path.join(path.dirname(cliDirectory), "core", "index.js");
+  if (!existsSync(coreIndex)) {
+    throw new Error(`The install has no core entry point at ${coreIndex}`);
+  }
+  return realpathSync(coreIndex);
+}
+
+/** Core as the install lists it, for a local build whose CLI may not depend on core. */
+export function findInstalledCoreIndex(installDirectory: string): string {
+  const coreIndex = path.join(installDirectory, "node_modules", CORE_PACKAGE, "index.js");
   if (!existsSync(coreIndex)) {
     throw new Error(`The install has no core entry point at ${coreIndex}`);
   }
