@@ -106,7 +106,7 @@ export function installConsumer(fixture: ReturnType<typeof packInspector>) {
       type: "module",
       dependencies: {
         "@zinn-dev/opencode": `file:${fixture.archive}`,
-        "@zinn-dev/cli": "0.41.0",
+        "@zinn-dev/cli": "0.47.0",
         [hostPackage]: hostVersion,
       },
     }),

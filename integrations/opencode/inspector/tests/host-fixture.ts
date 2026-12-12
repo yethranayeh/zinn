@@ -238,7 +238,7 @@ export async function verifyHost(
       { ...env, OPENCODE_SESSION_ID: child.id },
     );
     const log = join(fixture.directory, "inspector.log");
-    // The released CLI predates the task detail description. Later launches use this source's CLI.
+    // The first launch uses the released CLI. Later launches use this source's CLI.
     let cli = consumer.releasedCLI;
     const calls = join(fixture.directory, "zinn-calls.log");
     const config = join(configDirectory, "cli.json");
@@ -500,22 +500,19 @@ export async function verifyHost(
             "The inspector read the CLI's description before a task was opened",
           );
           tui.terminal!.write("\r");
-          const expectedKind = cli === consumer.releasedCLI ? "incompatible" : "ready";
           await until(
-            () => readFileSync(log, "utf8").includes(`"kind":"${expectedKind}"`),
-            () => `Task detail did not settle as ${expectedKind}: ${readFileSync(log, "utf8")}`,
+            () => readFileSync(log, "utf8").includes('"kind":"ready"'),
+            () => `Task detail did not settle as ready: ${readFileSync(log, "utf8")}`,
           );
           assert.equal(
             capabilityCalls(),
             1,
             "Opening a task did not read the CLI's description once",
           );
-          if (expectedKind === "ready") {
-            await until(
-              () => readFileSync(log, "utf8").includes('"excerpt":true'),
-              () => `Task detail did not show the mention excerpt: ${readFileSync(log, "utf8")}`,
-            );
-          }
+          await until(
+            () => readFileSync(log, "utf8").includes('"excerpt":true'),
+            () => `Task detail did not show the mention excerpt: ${readFileSync(log, "utf8")}`,
+          );
           if (mode === "update") {
             const logLines = () => readFileSync(log, "utf8").split("\n");
             const logCount = (needle: string) =>
@@ -686,7 +683,7 @@ export async function verifyHost(
       "install",
     );
     cli = currentCLI;
-    // The released CLI has no claims, so they are recorded once the source's CLI takes over.
+    // Claims are recorded once the source's CLI takes over.
     run([process.execPath, currentCLI, "task", "claim", "PKG-1", "--lease", "1h"], app, {
       ...env,
       ZINN_SESSION_ID: unknownSession,

@@ -52,7 +52,7 @@ test("the packed inspector ships without OpenTUI peers and installs independentl
   ).toBe(false);
 });
 
-for (const version of ["0.41.0", "current"]) {
+for (const version of ["0.47.0", "current"]) {
   test(`the installed inspector reads session and native thread contracts from CLI ${version}`, () => {
     const cli =
       version === "current"
@@ -78,13 +78,12 @@ for (const version of ["0.41.0", "current"]) {
     const probe = join(consumer.consumer, "contracts.ts");
     writeFileSync(
       probe,
-      `import {probeAnySession} from ${JSON.stringify(join(consumer.installed, "dist/session.js"))};\nconsole.log(JSON.stringify(await Promise.all(${JSON.stringify([explicit.key, native.key, unrelated.key])}.map(key => probeAnySession(["ses_root", "ses_child"], key)))));\n`,
+      `import {readActivityMarks} from ${JSON.stringify(join(consumer.installed, "dist/session.js"))};\nconst read = await readActivityMarks(["ses_root", "ses_child"], ${JSON.stringify([explicit.key, native.key, unrelated.key])});\nconsole.log(JSON.stringify(read.ok ? Object.fromEntries(read.value) : read));\n`,
     );
-    expect(JSON.parse(run([process.execPath, probe], consumer.consumer, env))).toEqual([
-      { at: expect.any(Number), unsupported: false },
-      { at: expect.any(Number), unsupported: false },
-      { at: null, unsupported: false },
-    ]);
+    expect(JSON.parse(run([process.execPath, probe], consumer.consumer, env))).toEqual({
+      [explicit.key]: expect.any(Number),
+      [native.key]: expect.any(Number),
+    });
   });
 }
 

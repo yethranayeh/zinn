@@ -28,13 +28,9 @@ import { claimHolder, rowTone, stableRows, truncate } from "./rows.ts";
 import { renewDueClaims } from "./renew.ts";
 import { mentionCounts, newestIdleID, scanSession, turnEnded } from "./scan.ts";
 import {
-  PROBE_CONCURRENCY,
-  activityProbesSupported,
-  disableActivityProbes,
   isRecentActivity,
-  probeAnySession,
   probeSessions,
-  runPool,
+  readActivityMarks,
   sessionRunning,
   shouldProbe,
 } from "./session.ts";
@@ -382,9 +378,6 @@ export function Sidebar(props: {
   const sessions = createMemo(() => probeSessions(props.ctx, props.sessionID));
 
   createEffect(() => {
-    if (!activityProbesSupported) {
-      return;
-    }
     if (props.options.current === "off") {
       return;
     }
@@ -411,55 +404,31 @@ export function Sidebar(props: {
     if (pending.length === 0) {
       return;
     }
-    // Keep existing marks while new reads settle, avoiding transient blank states.
-    const settled = new Map<string, number>(marked);
-    let degraded = false;
-    void runPool(
-      pending,
-      PROBE_CONCURRENCY,
-      async (key) => {
-        const probe = await probeAnySession(sessionIDs, key);
-        if (!alive || cycle !== probeCycle) {
-          return;
-        }
-        if (probe.unsupported) {
-          degraded = true;
-          return;
-        }
-        let changed = false;
-        if (probe.at === null) {
-          if (settled.has(key)) {
-            settled.delete(key);
-            changed = true;
-          }
-        } else if (settled.get(key) !== probe.at) {
-          settled.set(key, probe.at);
-          changed = true;
-        }
-        if (changed) {
-          setMineKeyMap(new Map(settled));
-        }
-        setClock(Date.now());
-      },
-      () => !alive || cycle !== probeCycle,
-    ).then(() => {
+    void readActivityMarks(sessionIDs, pending).then((read) => {
       if (!alive || cycle !== probeCycle) {
         return;
       }
+      // A failed read keeps the existing marks.
+      if (!read.ok) {
+        log(props.ctx, "activity probe failed", { error: read.error });
+        return;
+      }
+      const settled = new Map<string, number>(marked);
+      for (const key of pending) {
+        const at = read.value.get(key);
+        if (at === undefined) {
+          settled.delete(key);
+        } else {
+          settled.set(key, at);
+        }
+      }
       const settledAt = Date.now();
+      setMineKeyMap(settled);
+      setClock(settledAt);
       const matches = [...settled]
         .filter(([, at]) => isRecentActivity(at, settledAt))
         .map(([key]) => key);
       log(props.ctx, "activity probes settled", { matches });
-      if (!degraded) {
-        return;
-      }
-      disableActivityProbes();
-      log(
-        props.ctx,
-        "Zinn rejected the activity session filter. The current-session mark requires Zinn 0.41.0 or newer.",
-        { sessions: sessionIDs },
-      );
     });
   });
   const knownRowCache = new Map<string, DisplayRow>();

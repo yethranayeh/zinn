@@ -7,10 +7,8 @@ import {
   ACTIVITY_MARK_TTL_MS,
   PROBE_RECHECK_MS,
   isRecentActivity,
-  probeAnySession,
   probeSessions,
-  probeSessionTask,
-  runPool,
+  readActivityMarks,
   sessionRunning,
   shouldProbe,
 } from "./session.ts";
@@ -24,6 +22,11 @@ const spawn = Bun.spawn;
 let restoreSpawn: (() => void) | undefined;
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 const wrapper = `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(cli)} "$@"\n`;
+/** The marks one read finds for the given sessions and keys, or the failure. */
+async function marks(sessions: string[], keys: string[]) {
+  const read = await readActivityMarks(sessions, keys);
+  return read.ok ? Object.fromEntries(read.value) : { failed: read.error };
+}
 function command(session: string, args: string[]) {
   const result = Bun.spawnSync([process.execPath, cli, ...args, "--json"], {
     env: { ...TEST_ENVIRONMENT, ZINN_DIR: store, ZINN_SESSION_ID: session, ZINN_AGENT: "opencode" },
@@ -66,24 +69,18 @@ afterAll(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 test("native activity associates a task without description metadata with its session", async () => {
-  expect(await probeSessionTask("ses_child", "PANEL-1")).toEqual({
-    at: expect.any(Number),
-    unsupported: false,
-  });
-  expect(await probeSessionTask("ses_root", "PANEL-1")).toEqual({ at: null, unsupported: false });
-  expect(await probeSessionTask("SES_CHILD", "PANEL-1")).toEqual({ at: null, unsupported: false });
+  expect(await marks(["ses_child"], ["PANEL-1"])).toEqual({ "PANEL-1": expect.any(Number) });
+  expect(await marks(["ses_root"], ["PANEL-1"])).toEqual({});
+  expect(await marks(["SES_CHILD"], ["PANEL-1"])).toEqual({});
 });
 test("a misleading description footer does not associate another session's task", async () => {
-  expect(await probeSessionTask("ses_root", "PANEL-2")).toEqual({ at: null, unsupported: false });
-  expect(await probeSessionTask("ses_other", "PANEL-2")).toEqual({
-    at: expect.any(Number),
-    unsupported: false,
-  });
+  expect(await marks(["ses_root"], ["PANEL-2"])).toEqual({});
+  expect(await marks(["ses_other"], ["PANEL-2"])).toEqual({ "PANEL-2": expect.any(Number) });
 });
 test("a later native write associates an already existing task", async () => {
-  expect((await probeSessionTask("ses_later", "PANEL-1")).at).toBeNull();
+  expect(await marks(["ses_later"], ["PANEL-1"])).toEqual({});
   command("ses_later", ["task", "comment", "create", "PANEL-1", "--text", "Verified the result"]);
-  expect((await probeSessionTask("ses_later", "PANEL-1")).at).toBeNumber();
+  expect(await marks(["ses_later"], ["PANEL-1"])).toEqual({ "PANEL-1": expect.any(Number) });
 });
 test("session-family attribution includes a child's native writes and excludes unrelated sessions", async () => {
   const context = {
@@ -93,68 +90,86 @@ test("session-family attribution includes a child's native writes and excludes u
   } as unknown as Context;
   const sessions = probeSessions(context, "ses_root");
   expect(sessions).toEqual(["ses_root", "ses_child"]);
-  expect(await probeAnySession(sessions, "PANEL-1")).toEqual({
-    at: expect.any(Number),
-    unsupported: false,
-  });
-  expect(await probeAnySession(sessions, "PANEL-2")).toEqual({ at: null, unsupported: false });
+  expect(await marks(sessions, ["PANEL-1", "PANEL-2"])).toEqual({ "PANEL-1": expect.any(Number) });
 });
 test("missing family APIs retain the open session", () => {
   const context = { data: { session: {} } } as unknown as Context;
   expect(probeSessions(context, "ses_open")).toEqual(["ses_open"]);
 });
-test("probes reject malformed data and activity attributed to another session", async () => {
-  for (const payload of ["null", "{}", "not json", '[{"actor_session_id":"ses_other"}]']) {
+test("a read that is not an activity list fails, and other sessions' activity marks nothing", async () => {
+  for (const payload of ["null", "{}", "not json"]) {
     writeFileSync(executable, `#!/bin/sh\nprintf '%s' ${quote(payload)}\n`);
-    expect(await probeSessionTask("ses_root", "PANEL-1")).toEqual({ at: null, unsupported: false });
+    expect(await marks(["ses_root"], ["PANEL-1"])).toEqual({ failed: expect.any(String) });
   }
+  const other = [{ task_key: "PANEL-1", actor_session_id: "ses_other", created_at: Date.now() }];
+  writeFileSync(executable, `#!/bin/sh\nprintf '%s' ${quote(JSON.stringify(other))}\n`);
+  expect(await marks(["ses_root"], ["PANEL-1"])).toEqual({});
 });
-test("a refused session filter is distinguished from ordinary read failures", async () => {
+test("a failed CLI read is a failure, not an empty result", async () => {
   writeFileSync(
     executable,
     '#!/bin/sh\nprintf \'%s\' \'{"error":{"code":"invalid_input"}}\' >&2\nexit 2\n',
   );
-  expect(await probeSessionTask("ses_root", "PANEL-1")).toEqual({ at: null, unsupported: true });
+  expect(await marks(["ses_root"], ["PANEL-1"])).toEqual({ failed: expect.any(String) });
+});
+test("a round with a 200-session family and five visible keys starts one activity read (ZOC-94)", async () => {
+  const recorded = join(directory, "round-calls.log");
+  writeFileSync(recorded, "");
   writeFileSync(
     executable,
-    '#!/bin/sh\nprintf \'%s\' \'{"error":{"code":"not_found"}}\' >&2\nexit 1\n',
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> ${quote(recorded)}\nprintf '%s' '[]'\n`,
   );
-  expect(await probeSessionTask("ses_root", "PANEL-1")).toEqual({ at: null, unsupported: false });
+  const family = Array.from({ length: 200 }, (_, index) => `ses_family_${index}`);
+  const keys = ["PANEL-1", "PANEL-2", "PANEL-3", "PANEL-4", "PANEL-5"];
+  expect(await marks(family, keys)).toEqual({});
+  const calls = (await Bun.file(recorded).text()).trim().split("\n");
+  expect(calls).toHaveLength(1);
+  expect(calls[0]!.startsWith("activity list")).toBe(true);
 });
-test("the probe pool limits in-flight reads and stops a superseded cycle", async () => {
-  const started: number[] = [];
-  const releases: Array<() => void> = [];
-  let stopped = false;
-  const work = runPool(
-    [1, 2, 3, 4],
-    2,
-    async (item) => {
-      started.push(item);
-      await new Promise<void>((resolve) => releases.push(resolve));
-    },
-    () => stopped,
+test("filtering by task key finds the same events as --task, whatever the key's case (ZOC-94)", async () => {
+  const session = "ses_parity";
+  command(session, ["project", "create", "PARITY"]);
+  command(session, ["task", "create", "PARITY", "--title", "Parity subject"]);
+  command(session, ["task", "create", "PARITY", "--title", "Parity neighbour"]);
+  command(session, ["task", "edit", "PARITY-1", "--title", "Parity subject edited"]);
+  command(session, ["task", "move", "PARITY-1", "Done"]);
+  command(session, ["task", "comment", "create", "PARITY-1", "--text", "Parity comment"]);
+  command(session, ["task", "claim", "PARITY-1", "--lease", "1h"]);
+  command(session, ["task", "heartbeat", "PARITY-1"]);
+  command(session, ["task", "release", "PARITY-1"]);
+  command(session, ["task", "archive", "PARITY-1"]);
+  command(session, ["task", "unarchive", "PARITY-1"]);
+  command(session, ["task", "edit", "PARITY-2", "--title", "Parity neighbour edited"]);
+  const byTask = command(session, ["activity", "list", "--task", "parity-1"]) as Array<{
+    id: string;
+    action: string;
+    created_at: number;
+  }>;
+  const window = command(session, [
+    "activity",
+    "list",
+    "--since",
+    String(Date.now() - ACTIVITY_MARK_TTL_MS),
+  ]) as Array<{ id: string; task_key: string | null }>;
+  expect(window.filter((row) => row.task_key === "PARITY-1").map((row) => row.id)).toEqual(
+    byTask.map((row) => row.id),
   );
-  expect(started).toEqual([1, 2]);
-  stopped = true;
-  for (const release of releases) {
-    release();
-  }
-  await work;
-  expect(started).toEqual([1, 2]);
-});
-test("the probe pool refills its lanes until every task has been read", async () => {
-  const completed: number[] = [];
-  let active = 0;
-  let peak = 0;
-  await runPool([1, 2, 3, 4, 5], 2, async (item) => {
-    active += 1;
-    peak = Math.max(peak, active);
-    await Promise.resolve();
-    completed.push(item);
-    active -= 1;
-  });
-  expect(completed.sort()).toEqual([1, 2, 3, 4, 5]);
-  expect(peak).toBe(2);
+  expect(new Set(byTask.map((row) => row.action))).toEqual(
+    new Set([
+      "create",
+      "edit",
+      "move",
+      "comment_create",
+      "claim",
+      "claim_heartbeat",
+      "claim_release",
+      "archive",
+      "unarchive",
+    ]),
+  );
+  const newest = Math.max(...byTask.map((row) => row.created_at));
+  expect(await marks([session], ["parity-1"])).toEqual({ "parity-1": newest });
+  expect(await marks([session], ["PARITY-1"])).toEqual({ "PARITY-1": newest });
 });
 function runningContext(input: {
   busy?: boolean;
@@ -217,21 +232,20 @@ test("native OpenCode thread activity marks root and child tasks without an iden
     ZINN_THREAD_ID: "ses_explicit_child",
   });
   const family = ["ses_native_root", "ses_native_child"];
-  expect(await probeAnySession(family, root)).toEqual({
-    at: expect.any(Number),
-    unsupported: false,
+  expect(await marks(family, [root, child, "PANEL-2"])).toEqual({
+    [root]: expect.any(Number),
+    [child]: expect.any(Number),
   });
-  expect(await probeAnySession(family, child)).toEqual({
-    at: expect.any(Number),
-    unsupported: false,
+  expect(await marks(["ses_native_other"], [override])).toEqual({});
+  expect(await marks(["ses_explicit_root"], [override])).toEqual({
+    [override]: expect.any(Number),
   });
-  expect(await probeAnySession(family, "PANEL-2")).toEqual({ at: null, unsupported: false });
-  expect((await probeSessionTask("ses_native_other", override)).at).toBeNull();
-  expect((await probeSessionTask("ses_explicit_root", override)).at).toBeNumber();
-  expect((await probeSessionTask("ses_explicit_child", override)).at).toBeNumber();
+  expect(await marks(["ses_explicit_child"], [override])).toEqual({
+    [override]: expect.any(Number),
+  });
 });
 
-test("probes use separate bounded session and thread filters", async () => {
+test("a round reads the mark window without task, session, thread or limit filters", async () => {
   const recorded = join(directory, "probe-args.jsonl");
   writeFileSync(
     executable,
@@ -239,76 +253,64 @@ test("probes use separate bounded session and thread filters", async () => {
 import {appendFileSync} from "node:fs";
 const args=process.argv.slice(2);
 appendFileSync(${JSON.stringify(recorded)}, JSON.stringify(args)+"\\n");
-console.log(JSON.stringify(args.includes("--thread") ? [{actor_thread_id:"ses_native",actor_session_id:"ses_different",created_at:Date.now()}] : []));
+console.log(JSON.stringify([{task_key:"PANEL-1",actor_thread_id:"ses_native",actor_session_id:"ses_different",created_at:Date.now()}]));
 `,
   );
-  expect(await probeSessionTask("ses_native", "PANEL-1")).toEqual({
-    at: expect.any(Number),
-    unsupported: false,
-  });
+  const before = Date.now();
+  expect(await marks(["ses_native"], ["PANEL-1"])).toEqual({ "PANEL-1": expect.any(Number) });
+  const after = Date.now();
   const calls = (await Bun.file(recorded).text())
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line) as string[]);
-  expect(calls).toHaveLength(2);
-  for (const [index, args] of calls.entries()) {
-    const flag = index === 0 ? "--session" : "--thread";
-    const otherFlag = index === 0 ? "--thread" : "--session";
-    expect(args.slice(0, 2)).toEqual(["activity", "list"]);
-    expect(args[args.indexOf("--task") + 1]).toBe("PANEL-1");
-    expect(args[args.indexOf(flag) + 1]).toBe("ses_native");
-    expect(args[args.indexOf("--limit") + 1]).toBe("1");
-    expect(args).toContain("--json");
-    expect(args).not.toContain(otherFlag);
+  expect(calls).toHaveLength(1);
+  const args = calls[0]!;
+  expect(args.slice(0, 2)).toEqual(["activity", "list"]);
+  expect(args).toContain("--json");
+  const since = Number(args[args.indexOf("--since") + 1]);
+  expect(since).toBeGreaterThanOrEqual(before - ACTIVITY_MARK_TTL_MS);
+  expect(since).toBeLessThanOrEqual(after - ACTIVITY_MARK_TTL_MS);
+  for (const filter of ["--task", "--session", "--thread", "--limit"]) {
+    expect(args).not.toContain(filter);
   }
 });
 
-test("the probe returns the newest activity time for the task", async () => {
+test("the read returns each key's newest activity time", async () => {
   const record = (createdAt: number) =>
-    `#!/bin/sh\nprintf '%s' ${quote(JSON.stringify([{ actor_session_id: "ses_root", created_at: createdAt }]))}\n`;
+    `#!/bin/sh\nprintf '%s' ${quote(JSON.stringify([{ task_key: "PANEL-1", actor_session_id: "ses_root", created_at: createdAt }]))}\n`;
   const recent = Date.now() - 5 * 60_000;
   const stale = Date.now() - 15 * 60_000;
   writeFileSync(executable, record(recent));
-  expect(await probeSessionTask("ses_root", "PANEL-1")).toEqual({ at: recent, unsupported: false });
+  expect(await marks(["ses_root"], ["PANEL-1"])).toEqual({ "PANEL-1": recent });
   writeFileSync(executable, record(stale));
-  expect(await probeSessionTask("ses_root", "PANEL-1")).toEqual({ at: stale, unsupported: false });
+  expect(await marks(["ses_root"], ["PANEL-1"])).toEqual({ "PANEL-1": stale });
   expect(isRecentActivity(recent)).toBe(true);
   expect(isRecentActivity(stale)).toBe(false);
 });
 
-test("the newer of the session and thread reads supplies the activity time", async () => {
+test("the newer of session and thread activity supplies the activity time", async () => {
   const stale = Date.now() - 15 * 60_000;
   const recent = Date.now() - 5 * 60_000;
-  writeFileSync(
-    executable,
-    `#!${process.execPath}
-const args = process.argv.slice(2);
-const rows = args.includes("--thread")
-  ? [{ actor_thread_id: "ses_root", created_at: ${recent} }]
-  : [{ actor_session_id: "ses_root", created_at: ${stale} }];
-console.log(JSON.stringify(rows));
-`,
-  );
-  expect(await probeSessionTask("ses_root", "PANEL-1")).toEqual({ at: recent, unsupported: false });
+  const rows = [
+    { task_key: "PANEL-1", actor_thread_id: "ses_root", created_at: recent },
+    { task_key: "PANEL-1", actor_session_id: "ses_root", created_at: stale },
+  ];
+  writeFileSync(executable, `#!/bin/sh\nprintf '%s' ${quote(JSON.stringify(rows))}\n`);
+  expect(await marks(["ses_root"], ["PANEL-1"])).toEqual({ "PANEL-1": recent });
 });
 
 test("the family's newest activity time wins across sessions", async () => {
   const older = Date.now() - 20 * 60_000;
   const newer = Date.now() - 4 * 60_000;
-  writeFileSync(
-    executable,
-    `#!${process.execPath}
-const args = process.argv.slice(2);
-const flag = args.includes("--session") ? "--session" : "--thread";
-const field = flag === "--session" ? "actor_session_id" : "actor_thread_id";
-const sid = args[args.indexOf(flag) + 1];
-const at = sid === "ses_older" ? ${older} : ${newer};
-console.log(JSON.stringify([{ [field]: sid, created_at: at }]));
-`,
-  );
-  expect(await probeAnySession(["ses_older", "ses_newer"], "PANEL-1")).toEqual({
-    at: newer,
-    unsupported: false,
+  const rows = [
+    { task_key: "PANEL-1", actor_session_id: "ses_older", created_at: older },
+    { task_key: "PANEL-1", actor_session_id: "ses_newer", created_at: newer },
+    { task_key: "PANEL-2", actor_session_id: "ses_older", created_at: older },
+  ];
+  writeFileSync(executable, `#!/bin/sh\nprintf '%s' ${quote(JSON.stringify(rows))}\n`);
+  expect(await marks(["ses_older", "ses_newer"], ["PANEL-1", "PANEL-2"])).toEqual({
+    "PANEL-1": newer,
+    "PANEL-2": older,
   });
 });
 
