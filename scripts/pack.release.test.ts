@@ -183,25 +183,19 @@ test(
   () => {
     const { root, core, cli, sourceSnapshots } = packedFixture();
 
+    // A user needs the entry, the workflow skill, the README, the licence and the manifest.
+    for (const path of [
+      "index.js",
+      "skills/zinn/SKILL.md",
+      "README.md",
+      "LICENSE",
+      "package.json",
+    ]) {
+      expect(cli.members).toContain(`package/${path}`);
+    }
+    expect(cli.members).not.toContain("package/obsolete.js");
+
     for (const packed of [core, cli]) {
-      const developmentIdentityUrl = pathToFileURL(
-        join(packed.directory, "dist", "src/release-identity.js"),
-      ).href;
-      expect(
-        run(
-          [
-            "bun",
-            "--eval",
-            `console.log((await import(${JSON.stringify(developmentIdentityUrl)})).RELEASE_MODE)`,
-          ],
-          root,
-        ).trim(),
-      ).toBe("source");
-      expect(packed.members).toContain("package/index.js");
-      expect(packed.members).toContain("package/index.d.ts");
-      expect(packed.members).toContain("package/README.md");
-      expect(packed.members).toContain("package/LICENSE");
-      expect(packed.members).toContain("package/src/release-identity.js");
       expect(packed.members.some((path) => path.endsWith(".ts") && !path.endsWith(".d.ts"))).toBe(
         false,
       );
@@ -212,12 +206,33 @@ test(
       ).toBe(false);
 
       const manifest = JSON.parse(readFileSync(join(packed.extracted, "package.json"), "utf8"));
-      expect(manifest.exports).toEqual({ ".": { types: "./index.d.ts", import: "./index.js" } });
-      expect(manifest.types).toBe("./index.d.ts");
       expect(manifest).not.toHaveProperty("zinnRelease");
       expect(manifest.scripts).toBeUndefined();
     }
 
+    // Core stays a library, so its files and entry points are part of what it publishes.
+    const developmentIdentityUrl = pathToFileURL(
+      join(core.directory, "dist", "src/release-identity.js"),
+    ).href;
+    expect(
+      run(
+        [
+          "bun",
+          "--eval",
+          `console.log((await import(${JSON.stringify(developmentIdentityUrl)})).RELEASE_MODE)`,
+        ],
+        root,
+      ).trim(),
+    ).toBe("source");
+    for (const path of [
+      "index.js",
+      "index.d.ts",
+      "README.md",
+      "LICENSE",
+      "src/release-identity.js",
+    ]) {
+      expect(core.members).toContain(`package/${path}`);
+    }
     expect(
       core.members.some((path) =>
         /testing[./]|schema-snapshots|node\.check|sqlite\/contract\./.test(path),
@@ -225,12 +240,15 @@ test(
     ).toBe(false);
     expect(core.members).toContain("package/included.txt");
     expect(core.members).not.toContain("package/excluded.txt");
-    expect(cli.members).toContain("package/skills/zinn/SKILL.md");
 
     const coreManifest = JSON.parse(readFileSync(join(core.directory, "package.json"), "utf8"));
     const packedCoreManifest = JSON.parse(
       readFileSync(join(core.extracted, "package.json"), "utf8"),
     );
+    expect(packedCoreManifest.exports).toEqual({
+      ".": { types: "./index.d.ts", import: "./index.js" },
+    });
+    expect(packedCoreManifest.types).toBe("./index.d.ts");
     expect(packedCoreManifest.imports["#sqlite"]).toEqual({
       bun: "./src/sqlite/bun.js",
       default: "./src/sqlite/node.js",
@@ -331,8 +349,18 @@ test(
   PACK_PHASE_TIMEOUT_MS,
 );
 
+/** The offset the timestamp checks write their arguments in, so a parser that ignored it would be caught. */
+const TIMESTAMP_OFFSET = { text: "+01:00", milliseconds: 3_600_000 };
+
+/** Writes an epoch time as an ISO time with a numeric offset and 1 to 3 fractional digits. */
+function formatWithOffset(epochMilliseconds: number, fractionDigits: number) {
+  const iso = new Date(epochMilliseconds + TIMESTAMP_OFFSET.milliseconds).toISOString();
+  const fraction = iso.slice(20, 23).slice(0, fractionDigits);
+  return `${iso.slice(0, 19)}.${fraction}${TIMESTAMP_OFFSET.text}`;
+}
+
 test(
-  "the packed CLI parses timestamp inputs under Bun and Node",
+  "the packed CLI parses timestamp arguments under Bun and Node",
   async () => {
     const { root, cli } = packedFixture();
     for (const runtime of ["bun", "node"]) {
@@ -352,45 +380,64 @@ test(
       const recorded = JSON.parse(
         (await runCli(["activity", "list", "--json"], timeOptions)).stdout,
       );
-      const timestamp = recorded[0].created_at;
-      const selected = await runCli(
-        [
-          "activity",
-          "list",
+      expect(recorded).toHaveLength(1);
+      const timestamp: number = recorded[0].created_at;
+      const listBetween = async (bounds: Array<string>) => {
+        const selected = await runCli(["activity", "list", ...bounds, "--json"], timeOptions);
+        expect(selected.code, selected.stderr).toBe(0);
+        return JSON.parse(selected.stdout);
+      };
+
+      expect(
+        await listBetween([
           "--since",
           new Date(timestamp).toISOString(),
           "--until",
           String(timestamp),
-          "--json",
-        ],
-        timeOptions,
-      );
-      expect(selected.code, selected.stderr).toBe(0);
-      expect(JSON.parse(selected.stdout)).toEqual(recorded);
-      const timeParserUrl = pathToFileURL(join(cli.extracted, "src/timestamp-input.js")).href;
-      const timeCode = `
-      const { timestampInputSchema: schema } = await import(${JSON.stringify(timeParserUrl)});
-      console.log(JSON.stringify({
-        fractions: ["1", "12", "123"].map(fraction => schema.parse("2026-10-25T13:00:00." + fraction + "+01:00")),
-        invalid: ["2026-02-29T00:00:00Z", "2026-10-25T24:00:00Z", "2016-12-31T23:59:60Z", "2026-10-25T12:00:00.1234Z", "8640000000000001"].map(value => schema.safeParse(value).success)
-      }));`;
-      expect(
-        JSON.parse(
-          run([runtime, "--input-type=module", "--eval", timeCode], root, timeOptions.env),
-        ),
-      ).toEqual({
-        fractions: [1_792_929_600_100, 1_792_929_600_120, 1_792_929_600_123],
-        invalid: [false, false, false, false, false],
-      });
+        ]),
+      ).toEqual(recorded);
+
+      // A fraction of 1, 2 or 3 digits counts tenths, hundredths or thousandths of a second.
+      // The time rounded down to that unit is at or before the event, and one unit later is after it.
+      for (const fractionDigits of [1, 2, 3]) {
+        const unit = 10 ** (3 - fractionDigits);
+        const roundedDown = Math.floor(timestamp / unit) * unit;
+        expect(
+          await listBetween(["--since", formatWithOffset(roundedDown, fractionDigits)]),
+          `${fractionDigits} fraction digits, at or before the event`,
+        ).toEqual(recorded);
+        expect(
+          await listBetween(["--since", formatWithOffset(roundedDown + unit, fractionDigits)]),
+          `${fractionDigits} fraction digits, after the event`,
+        ).toEqual([]);
+      }
+      const exact = formatWithOffset(timestamp, 3);
+      expect(await listBetween(["--since", exact, "--until", exact])).toEqual(recorded);
+
+      for (const invalid of [
+        "2026-02-29T00:00:00Z",
+        "2026-10-25T24:00:00Z",
+        "2016-12-31T23:59:60Z",
+        "2026-10-25T12:00:00.1234Z",
+        "8640000000000001",
+      ]) {
+        const refused = await runCli(
+          ["activity", "list", "--since", invalid, "--json"],
+          timeOptions,
+        );
+        expect(refused.code, invalid).toBe(1);
+        expect(refused.stdout, invalid).toBe("");
+        expect(JSON.parse(refused.stderr).error.details.argument, invalid).toBe("--since");
+      }
     }
   },
   PACK_PHASE_TIMEOUT_MS,
 );
 
 test(
-  "the packed packages report published identities",
+  "the packed core reports a published identity",
   () => {
-    const { root, core, cli, stagedCoreIdentityUrl } = packedFixture();
+    const { root, core, stagedCoreIdentityUrl } = packedFixture();
     // The CLI's core rebuild must leave the prepared core release intact.
     expect(
       run(
@@ -402,99 +449,11 @@ test(
         root,
       ).trim(),
     ).toBe("published");
-    const identitiesCode = `Promise.all([
-    import(${JSON.stringify(pathToFileURL(join(core.extracted, "src/release.js")).href)}),
-    import(${JSON.stringify(pathToFileURL(join(cli.extracted, "src/database.js")).href)})
-  ]).then(([core, cli]) => console.log(JSON.stringify({ core: core.readCoreReleaseMode(), cli: cli.getCliOpenPolicy().release })));`;
+    // Core stays a library, so its packed files are read directly. The CLI's identity is proven by the upgrade checks below.
+    const coreReleaseUrl = pathToFileURL(join(core.extracted, "src/release.js")).href;
+    const releaseCode = `import(${JSON.stringify(coreReleaseUrl)}).then((core) => console.log(core.readCoreReleaseMode()));`;
     for (const runtime of ["bun", "node"]) {
-      expect(JSON.parse(run([runtime, "--eval", identitiesCode], root))).toEqual({
-        core: "published",
-        cli: "published",
-      });
-    }
-  },
-  PACK_PHASE_TIMEOUT_MS,
-);
-
-test(
-  "the packed CLI protects databases and upgrades them across release combinations",
-  () => {
-    const { root, consumer } = packedFixture();
-    // The check patches the packed registry and release identities, so it uses its own copy.
-    const isolatedConsumer = join(root, "migration-consumer", "node_modules", "@zinn-dev");
-    mkdirSync(isolatedConsumer, { recursive: true });
-    for (const name of PACKAGE_NAMES) {
-      cpSync(join(consumer, name), join(isolatedConsumer, name), {
-        recursive: true,
-        verbatimSymlinks: true,
-      });
-    }
-    const packedCore = join(isolatedConsumer, "core");
-    const packedCli = join(isolatedConsumer, "cli");
-
-    // Only disposable packed output receives the test migration.
-    const registryPath = join(packedCore, "src/migrations/registry.js");
-    const testMigrationVersion = latestVersion(MIGRATIONS) + 1;
-    appendFileSync(
-      registryPath,
-      `\nMIGRATIONS.push({ version: ${testMigrationVersion}, name: "test upgrade", rebuilds: [], apply(db) { db.exec("CREATE TABLE pack_test (value TEXT)"); } });\n`,
-    );
-
-    const cases = [
-      { core: "source", cli: "source", isolated: false, upgrades: false },
-      { core: "published", cli: "source", isolated: false, upgrades: false },
-      { core: "source", cli: "published", isolated: false, upgrades: false },
-      { core: "published", cli: "published", isolated: false, upgrades: true },
-      { core: "source", cli: "source", isolated: true, upgrades: true },
-    ] as const;
-    for (const [index, state] of cases.entries()) {
-      writeFileSync(
-        join(packedCore, "src/release-identity.js"),
-        `export const RELEASE_MODE = "${state.core}";\n`,
-      );
-      writeFileSync(
-        join(packedCli, "src/release-identity.js"),
-        `export const RELEASE_MODE = "${state.cli}";\n`,
-      );
-      const home = join(root, `home-${index}`);
-      const store = join(home, state.isolated ? "isolated-store" : ".zinn");
-      mkdirSync(join(store, "data"), { recursive: true });
-      const databasePath = join(store, "data", "zinn.sqlite");
-      const seed = openDatabase(databasePath);
-      seedBaseline(seed);
-      seed.close();
-      const env = { ...TEST_ENVIRONMENT, HOME: home, ZINN_DIR: store };
-      run(["bun", join(packedCli, "index.js"), "project", "list", "--json"], home, env);
-      let database = openDatabase(databasePath);
-      expect(
-        database.query<{ user_version: number }>("PRAGMA user_version").get()!.user_version,
-      ).toBe(state.upgrades ? testMigrationVersion : BASELINE_VERSION);
-      expect(
-        database
-          .query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'pack_test'")
-          .get() !== null,
-      ).toBe(state.upgrades);
-      expect(database.query("PRAGMA foreign_key_check").all()).toEqual([]);
-      database.close();
-      if (!state.upgrades) {
-        const refused = Bun.spawnSync(
-          ["bun", join(packedCli, "index.js"), "project", "create", "REFUSED", "--json"],
-          { cwd: home, env },
-        );
-        expect(refused.exitCode).toBe(1);
-        expect(refused.stdout.toString()).toBe("");
-        run(["bun", join(packedCli, "index.js"), "migrate", "--json"], home, env);
-        database = openDatabase(databasePath);
-        expect(
-          database.query<{ user_version: number }>("PRAGMA user_version").get()!.user_version,
-        ).toBe(testMigrationVersion);
-        expect(
-          database
-            .query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'pack_test'")
-            .get(),
-        ).not.toBeNull();
-        database.close();
-      }
+      expect(run([runtime, "--eval", releaseCode], root).trim()).toBe("published");
     }
   },
   PACK_PHASE_TIMEOUT_MS,
@@ -552,8 +511,9 @@ function runInstalled(
   args: Array<string>,
   home: string,
   env: Record<string, string | undefined>,
+  cwd = home,
 ): InstalledRun {
-  const result = Bun.spawnSync(["node", entryPoint, ...args], { cwd: home, env });
+  const result = Bun.spawnSync(["node", entryPoint, ...args], { cwd, env });
   return {
     exitCode: result.exitCode,
     stdout: result.stdout.toString(),
@@ -739,6 +699,185 @@ test.each([
     ).toBe(reason);
     expect(readStore(databasePath)).toEqual(before);
     expect(backupsIn(store)).toEqual([]);
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+/** The reviewed version a skill file names, which the CLI compares with its bundled skill. */
+const REVIEWED_VERSION_LINE = /(zinn-cli-reviewed-version:\s*)"[^"]*"/;
+/** A reviewed version that no CLI release has. */
+const STALE_REVIEWED_VERSION = "0.0.1";
+
+/** A temporary HOME, a working folder whose path contains a space, and an npx stand-in that records its call. */
+function createSkillCommandSetup(root: string, name: string) {
+  const home = join(root, `${name}-home`);
+  const workingFolder = join(root, `${name} unrelated folder`, "working folder");
+  const standInDirectory = join(root, `${name}-bin`);
+  const record = join(root, `${name}-npx-call.txt`);
+  mkdirSync(join(home, "store"), { recursive: true });
+  mkdirSync(workingFolder, { recursive: true });
+  mkdirSync(standInDirectory);
+  // The stand-in installs nothing and prints nothing, so no network is used.
+  writeFileSync(
+    join(standInDirectory, "npx"),
+    `#!/bin/sh\n{ printf 'cwd=%s\\n' "$PWD"; for argument in "$@"; do printf 'argument=%s\\n' "$argument"; done; } > "$NPX_RECORD"\n`,
+    { mode: 0o755 },
+  );
+  const env = {
+    ...TEST_ENVIRONMENT,
+    ...UPGRADE_CHECK_AGENT,
+    HOME: home,
+    ZINN_DIR: join(home, "store"),
+    NPX_RECORD: record,
+    PATH: `${standInDirectory}:${TEST_ENVIRONMENT.PATH}`,
+  };
+  return { home, workingFolder, env, record };
+}
+
+/** What the npx stand-in recorded: the folder it ran in and its arguments in order. */
+function readNpxCall(record: string) {
+  const lines = readFileSync(record, "utf8").trimEnd().split("\n");
+  return {
+    cwd: lines.find((line) => line.startsWith("cwd="))!.slice("cwd=".length),
+    args: lines.filter((line) => line.startsWith("argument=")).map((line) => line.slice(9)),
+  };
+}
+
+test(
+  "the packed CLI installs its skill folder through the skills CLI from a folder with a space in its path",
+  () => {
+    const { root, cli } = packedFixture();
+    const entryPoint = join(cli.extracted, "index.js");
+    const skillFolder = realpathSync(join(cli.extracted, "skills", "zinn"));
+    const { workingFolder, env, record, home } = createSkillCommandSetup(root, "skill-install");
+
+    for (const scope of ["global", "project"] as const) {
+      const flags = scope === "project" ? ["--project"] : [];
+      const installed = runInstalled(
+        entryPoint,
+        ["skill", "install", ...flags, "--json"],
+        home,
+        env,
+        workingFolder,
+      );
+      expect(installed.exitCode, installed.stderr).toBe(0);
+      expect(installed.stderr).toBe("");
+      const { source } = JSON.parse(installed.stdout);
+      expect(realpathSync(source)).toBe(skillFolder);
+      expect(existsSync(join(source, "SKILL.md"))).toBe(true);
+
+      const call = readNpxCall(record);
+      expect(realpathSync(call.cwd)).toBe(realpathSync(workingFolder));
+      expect(call.args).toEqual([
+        "--yes",
+        "skills",
+        "add",
+        source,
+        ...(scope === "global" ? ["-g"] : []),
+        "-y",
+      ]);
+      rmSync(record);
+    }
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+test(
+  "the packed CLI's skill status and doctor compare skill copies with the packed skill",
+  () => {
+    const { root, cli } = packedFixture();
+    const entryPoint = join(cli.extracted, "index.js");
+    const skillFolder = realpathSync(join(cli.extracted, "skills", "zinn"));
+    const packedSkill = readFileSync(join(skillFolder, "SKILL.md"), "utf8");
+    const packedReviewedVersion = REVIEWED_VERSION_LINE.exec(packedSkill)![0].match(/"(.*)"/)![1]!;
+    const staleSkill = packedSkill.replace(REVIEWED_VERSION_LINE, `$1"${STALE_REVIEWED_VERSION}"`);
+    expect(staleSkill).not.toBe(packedSkill);
+    const { home, workingFolder, env } = createSkillCommandSetup(root, "skill-status");
+    const homeCopy = join(home, ".agents", "skills", "zinn", "SKILL.md");
+    const projectCopy = join(realpathSync(workingFolder), ".agents", "skills", "zinn", "SKILL.md");
+    const status = () =>
+      runInstalled(entryPoint, ["skill", "status", "--json"], home, env, workingFolder);
+    const doctor = () => runInstalled(entryPoint, ["doctor", "--json"], home, env, workingFolder);
+    const skillCheck = (run: InstalledRun) =>
+      (
+        JSON.parse(run.stdout).checks as Array<{
+          id: string;
+          status: string;
+          remedy: string | null;
+        }>
+      ).find(({ id }) => id === "agent_skill")!;
+
+    // No copy anywhere.
+    let result = status();
+    expect(result.exitCode, result.stderr).toBe(0);
+    let parsed = JSON.parse(result.stdout);
+    expect(realpathSync(parsed.bundled.path)).toBe(skillFolder);
+    expect(parsed.bundled.reviewedVersion).toBe(packedReviewedVersion);
+    expect(parsed.copies).toEqual([]);
+    result = doctor();
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(skillCheck(result)).toMatchObject({ status: "ok", remedy: null });
+
+    // A home copy that matches the packed skill.
+    mkdirSync(join(homeCopy, ".."), { recursive: true });
+    writeFileSync(homeCopy, packedSkill);
+    result = status();
+    expect(result.exitCode, result.stderr).toBe(0);
+    parsed = JSON.parse(result.stdout);
+    expect(parsed.copies).toEqual([
+      {
+        path: homeCopy,
+        links: [],
+        scope: "home",
+        reviewedVersion: packedReviewedVersion,
+        matches: true,
+        readable: true,
+        remedy: null,
+      },
+    ]);
+    result = doctor();
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(skillCheck(result)).toMatchObject({ status: "ok", remedy: null });
+
+    // A stale copy in the working folder next to the matching home copy.
+    mkdirSync(join(projectCopy, ".."), { recursive: true });
+    writeFileSync(projectCopy, staleSkill);
+    result = status();
+    // Status reports a differing copy and still exits 0. Doctor exits 1.
+    expect(result.exitCode, result.stderr).toBe(0);
+    parsed = JSON.parse(result.stdout);
+    expect(parsed.copies).toHaveLength(2);
+    expect(parsed.copies[0]).toMatchObject({ path: homeCopy, scope: "home", matches: true });
+    expect(parsed.copies[1]).toMatchObject({
+      path: projectCopy,
+      scope: "project",
+      reviewedVersion: STALE_REVIEWED_VERSION,
+      matches: false,
+      readable: true,
+    });
+    expect(parsed.copies[1].remedy).toContain("zinn skill install --project");
+    expect(parsed.copies[1].remedy).toContain(realpathSync(workingFolder));
+    result = doctor();
+    expect(result.exitCode, result.stderr).toBe(1);
+    expect(JSON.parse(result.stdout).ok).toBe(false);
+    const warning = skillCheck(result);
+    expect(warning.status).toBe("warning");
+    expect(warning.remedy).toContain("zinn skill install --project");
+
+    // A stale home copy needs the global install command.
+    writeFileSync(homeCopy, staleSkill);
+    result = status();
+    expect(result.exitCode, result.stderr).toBe(0);
+    parsed = JSON.parse(result.stdout);
+    expect(parsed.copies.map(({ matches }: { matches: boolean }) => matches)).toEqual([
+      false,
+      false,
+    ]);
+    expect(parsed.copies[0].remedy).toContain("zinn skill install");
+    expect(parsed.copies[0].remedy).not.toContain("--project");
+    result = doctor();
+    expect(result.exitCode, result.stderr).toBe(1);
+    expect(skillCheck(result).status).toBe("warning");
   },
   PACK_PHASE_TIMEOUT_MS,
 );

@@ -271,6 +271,7 @@ async function checkRuntime(
   root: string,
   consumer: string,
   installedCli: string,
+  installedCore: string,
   sourceContract: Capabilities,
 ) {
   const directory = join(root, runtime.adapter + "-" + runtime.name.replaceAll(" ", "-"));
@@ -317,8 +318,17 @@ async function checkRuntime(
   console.log(
     `${prefix} PASS CLI capabilities, source/build/installed contract, local schemas and manifest-driven consumer`,
   );
+  const coreManifest = JSON.parse(readFileSync(join(installedCore, "package.json"), "utf8"));
   assert.equal((await cli(["--version"])).trim(), manifest.version);
+  assert.deepEqual(JSON.parse(await cli(["capabilities", "--json"])).cli, {
+    name: manifest.name,
+    version: manifest.version,
+  });
   assert.equal(JSON.parse(await cli(["project", "create", "CLI", "--json"])).key, "CLI");
+  const { versions } = JSON.parse(await cli(["info", "--json"]));
+  assert.equal(versions.cli, manifest.version);
+  assert.equal(versions.core, coreManifest.version);
+  assert.equal(`${versions.runtime.name} ${versions.runtime.version}`, runtime.name);
 
   const task = JSON.parse(
     await cli(["task", "create", "CLI", "--title", "Installed CLI", "--json"]),
@@ -328,7 +338,9 @@ async function checkRuntime(
   const list = JSON.parse(await cli(["task", "list", "CLI", "--json"]));
   assert.equal(list.length, 1);
   assert.equal(list[0].title, "Installed CLI");
-  console.log(`${prefix} PASS installed bin version, project/task creation and JSON list`);
+  console.log(
+    `${prefix} PASS installed bin, capabilities and info versions match the packed manifests, project/task creation and JSON list`,
+  );
 
   await checkSkillExamples({
     packageDirectory: installedCli,
@@ -426,7 +438,8 @@ try {
     `Test environment: ${process.platform} ${release()} ${process.arch}, Bun ${Bun.version}, pnpm ${(await succeeds(["pnpm", "--version"], REPOSITORY_DIRECTORY)).trim()}`,
   );
 
-  const { consumer, installedCli, sourceContract } = await installPackedZinnPackages(root);
+  const { consumer, installedCore, installedCli, sourceContract } =
+    await installPackedZinnPackages(root);
   const runtimeDirectory = join(root, "runtimes");
   mkdirSync(runtimeDirectory);
 
@@ -439,7 +452,7 @@ try {
   });
 
   for (const runtime of runtimes) {
-    await checkRuntime(runtime, root, consumer, installedCli, sourceContract);
+    await checkRuntime(runtime, root, consumer, installedCli, installedCore, sourceContract);
   }
 
   await checkDeclarations(consumer);
