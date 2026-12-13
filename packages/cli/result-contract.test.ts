@@ -90,6 +90,74 @@ async function firstStreamedDocument(directory: string, args: string[]) {
   expect(stdout, await new Response(proc.stderr).text()).toContain("\n");
   return JSON.parse(stdout.split("\n")[0]!);
 }
+type JsonSchema = Record<string, any>;
+function resolveSchema(schema: JsonSchema): JsonSchema {
+  let current = schema;
+  while (typeof current.$ref === "string") {
+    current = document.definitions[current.$ref.split("/").at(-1)!]!;
+  }
+  return current;
+}
+function fitsObjectSchema(schema: JsonSchema, value: Record<string, unknown>) {
+  const resolved = resolveSchema(schema);
+  if (!resolved.properties) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  const required: string[] = resolved.required ?? [];
+  const allowsOtherKeys = resolved.additionalProperties !== false;
+  return (
+    required.every((key) => keys.includes(key)) &&
+    (allowsOtherKeys || keys.every((key) => key in resolved.properties))
+  );
+}
+/** Paths of produced objects whose keys are not in their schema's property order */
+function keyOrderMismatches(schema: JsonSchema, value: unknown, path = "$"): string[] {
+  const resolved = resolveSchema(schema);
+  const branches: JsonSchema[] | undefined = resolved.anyOf ?? resolved.oneOf;
+  if (branches) {
+    const isPlainObject = value !== null && typeof value === "object" && !Array.isArray(value);
+    const branch = branches.find((candidate) =>
+      isPlainObject
+        ? fitsObjectSchema(candidate, value as Record<string, unknown>)
+        : Array.isArray(value) === (resolveSchema(candidate).type === "array"),
+    );
+    return branch ? keyOrderMismatches(branch, value, path) : [];
+  }
+  if (Array.isArray(value)) {
+    const items = resolved.items;
+    if (!items) {
+      return [];
+    }
+    return value.flatMap((item, index) =>
+      keyOrderMismatches(
+        Array.isArray(items) ? (items[index] ?? {}) : items,
+        item,
+        `${path}[${index}]`,
+      ),
+    );
+  }
+  if (value === null || typeof value !== "object" || !resolved.properties) {
+    return [];
+  }
+  const schemaOrder = Object.keys(resolved.properties);
+  const produced = Object.keys(value).filter((key) => schemaOrder.includes(key));
+  const expected = schemaOrder.filter((key) => key in value);
+  const here =
+    produced.join() === expected.join()
+      ? []
+      : [`${path}: ${produced.join(",")} (schema: ${expected.join(",")})`];
+  return [
+    ...here,
+    ...produced.flatMap((key) =>
+      keyOrderMismatches(
+        resolved.properties[key],
+        (value as Record<string, unknown>)[key],
+        `${path}.${key}`,
+      ),
+    ),
+  ];
+}
 function fixtureDirectory(empty = false) {
   const directory = mkdtempSync(join(root, "case-"));
   if (!empty) {
@@ -839,6 +907,7 @@ for (const route of commands) {
       const ref = descriptor.schemaRef.replace("#/schemas/", "results#/");
       const validate = ajv.getSchema(ref)!;
       expect(validate(value), JSON.stringify(validate.errors)).toBe(true);
+      expect(keyOrderMismatches({ $ref: descriptor.schemaRef }, value)).toEqual([]);
       fixture.check?.(value);
       if (hasEntities) {
         expectEntityIds(fixture.schema, value, deletedRows ?? readEntityRows(directory));

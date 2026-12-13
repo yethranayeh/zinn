@@ -217,9 +217,12 @@ export const actorSchema = activitySchema.pick({
   actor_directory: true,
 });
 
-export const taskAttributionSchema = actorSchema.extend({
-  id: activitySchema.shape.id,
-  created_at: timestamp,
+export const taskAttributionSchema = activitySchema.omit({
+  entity_type: true,
+  entity_id: true,
+  task_key: true,
+  action: true,
+  changes: true,
 });
 
 export const taskDetailSchema = taskSchema.extend({
@@ -529,6 +532,20 @@ export type PresentedReindex = z.infer<typeof reindexSchema>;
 export type PresentedSkillInstall = z.infer<typeof skillInstallSchema>;
 export type PresentedSkillUninstall = z.infer<typeof skillUninstallSchema>;
 export type PresentedSkillStatus = z.infer<typeof skillStatusSchema>;
+
+/**
+ * The top-level keys a result offers to field selection, in schema order:
+ *  an object's properties, or an array item's or a nullable object's.
+ * `undefined` for a result that is not an object or an array of objects.
+ */
+export function resultFieldNames(name: ResultSchemaName): Array<string> | undefined {
+  let schema: z.ZodType = resultSchemas[name];
+  if (schema instanceof z.ZodArray || schema instanceof z.ZodNullable) {
+    schema = schema instanceof z.ZodArray ? schema.element : schema.unwrap();
+  }
+
+  return schema instanceof z.ZodObject ? Object.keys(schema.shape) : undefined;
+}
 
 /** Generates local references against the extracted schemas document in draft-07 spec */
 export function generateResultSchemas(schemas: Record<string, z.ZodType> = resultSchemas): {

@@ -430,7 +430,11 @@ export function recordActivity(actor: Actor, props: ActivityRecord) {
 export function attachActivityTaskKeys(
   events: Array<Activity>,
 ): Array<Activity & { task_key: string | null }> {
-  const records = events.map((event) => ({ ...event, task_key: findSnapshotTaskKey(event) }));
+  // task_key goes right after entity_id, the order of the activity result schema.
+  const records = events.map((event) => {
+    const { action, changes, ...identity } = event;
+    return { ...identity, task_key: findSnapshotTaskKey(event), action, changes };
+  });
   const unresolvedIds = new Set<string>();
   for (const record of records) {
     const taskId = activityTaskIdSchema.safeParse(record.entity_id);
