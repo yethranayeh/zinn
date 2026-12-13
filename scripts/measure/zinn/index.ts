@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /** Measures a published @zinn-dev/cli release, or a local build of the work tree, against cached fixtures. */
 
-import { readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -20,8 +20,10 @@ import { runEnergy } from "./energy.ts";
 import { measuredEnvironment, runWithEnvironment } from "./exec.ts";
 import {
   buildCommandLine,
+  buildCompileCacheResetCommand,
   buildHyperfineArguments,
   buildPrepareCommand,
+  joinPrepareCommands,
   readHyperfineSummary,
   type CommandTiming,
   type HyperfineEntry,
@@ -60,6 +62,9 @@ type SizeRecord = {
 };
 
 const USAGE_ERROR_EXIT = 2;
+
+/** The folder under a build's runs folder that holds Node's compile cache in --compile-cache runs. */
+const COMPILE_CACHE_FOLDER = "compile-cache";
 
 async function main(): Promise<number> {
   const parsed = parseArguments(process.argv.slice(2));
@@ -157,6 +162,20 @@ async function runTime(options: {
   await mkdir(fixturesDirectory, { recursive: true });
   await mkdir(runsDirectory, { recursive: true });
 
+  // The cache folder is checked to lie inside this build's runs folder, the only place a reset deletes.
+  const compileCacheMode = options.parsed.compileCache;
+  const compileCacheDirectory =
+    compileCacheMode === "off"
+      ? undefined
+      : resolveScratchDirectory(runsDirectory, COMPILE_CACHE_FOLDER);
+  if (compileCacheDirectory !== undefined) {
+    await removeRunDirectory(compileCacheDirectory, runsDirectory);
+  }
+  const compileCacheResets =
+    compileCacheMode === "cold" && compileCacheDirectory !== undefined
+      ? [buildCompileCacheResetCommand(compileCacheDirectory)]
+      : [];
+
   const selected = selectCommands(options.parsed.commands);
   for (const tasks of options.parsed.sizes) {
     const spec = fixtureSpec(tasks, true);
@@ -193,7 +212,7 @@ async function runTime(options: {
         [options.nodePath, options.install.cliIndex, ...command.args],
         {
           cwd: options.workDirectory,
-          environment: measuredEnvironment(scratch),
+          environment: measuredEnvironment(scratch, compileCacheDirectory),
         },
       );
       if (result.exitCode !== 0) {
@@ -216,21 +235,24 @@ async function runTime(options: {
     const entries: HyperfineEntry[] = selected.map((command) => ({
       name: command.name,
       command: buildCommandLine({
-        environment: measuredEnvironment(scratch),
+        environment: measuredEnvironment(scratch, compileCacheDirectory),
         argv: [options.nodePath, options.install.cliIndex, ...command.args],
       }),
     }));
-    const prepare = buildPrepareCommand({
-      databasePath: path.join(scratch, "data", "zinn.sqlite"),
-      backupDirectory: path.join(scratch, "backups"),
-      fixtureDatabasePath: fixturePath,
-    });
+    const prepare = joinPrepareCommands([
+      buildPrepareCommand({
+        databasePath: path.join(scratch, "data", "zinn.sqlite"),
+        backupDirectory: path.join(scratch, "backups"),
+        fixtureDatabasePath: fixturePath,
+      }),
+      ...compileCacheResets,
+    ]);
     await runHyperfine(
       options.runner,
       buildHyperfineArguments({
         runs: options.parsed.runs,
         warmup: options.parsed.warmup,
-        prepare,
+        ...(prepare === undefined ? {} : { prepare }),
         exportPath,
         entries,
       }),
@@ -253,18 +275,20 @@ async function runTime(options: {
   const startupEntries: HyperfineEntry[] = STARTUP_COMMANDS.map((command) => ({
     name: command.name,
     command: buildCommandLine({
-      environment: measuredEnvironment(startupScratch),
+      environment: measuredEnvironment(startupScratch, compileCacheDirectory),
       argv: command.nodeOnly
         ? [options.nodePath, ...command.args]
         : [options.nodePath, options.install.cliIndex, ...command.args],
     }),
   }));
   const startupExportPath = path.join(recordDirectory, "startup.json");
+  const startupPrepare = joinPrepareCommands(compileCacheResets);
   await runHyperfine(
     options.runner,
     buildHyperfineArguments({
       runs: options.parsed.runs,
       warmup: options.parsed.warmup,
+      ...(startupPrepare === undefined ? {} : { prepare: startupPrepare }),
       exportPath: startupExportPath,
       entries: startupEntries,
     }),
@@ -275,9 +299,18 @@ async function runTime(options: {
     STARTUP_COMMANDS.map((command) => command.name),
   );
 
+  const compileCache =
+    compileCacheDirectory === undefined
+      ? { mode: compileCacheMode }
+      : {
+          mode: compileCacheMode,
+          directory: compileCacheDirectory,
+          files: existsSync(compileCacheDirectory) ? listFiles(compileCacheDirectory) : [],
+        };
   await writeJson(recordDirectory, "outputs.json", {
     version: options.version,
     sizes: sizeRecords,
+    compileCache,
   });
 
   const endedAt = new Date();
@@ -297,6 +330,7 @@ async function runTime(options: {
       loadEnd,
       startedAt,
       endedAt,
+      extra: { compileCache: { mode: compileCacheMode, directory: compileCacheDirectory } },
     }),
   );
 

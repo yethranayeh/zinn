@@ -11,6 +11,10 @@ export const DEFAULT_SIZES: readonly number[] = [100, 1_000, 10_000];
 export const DEFAULT_RUNS = 30;
 export const DEFAULT_WARMUP = 3;
 
+/** Whether measured commands run with Node's compile cache, and whether each run starts with it empty. */
+export const COMPILE_CACHE_MODES = ["off", "warm", "cold"] as const;
+export type CompileCacheMode = (typeof COMPILE_CACHE_MODES)[number];
+
 export const DEFAULT_ENERGY_ROUNDS = 5;
 export const DEFAULT_ENERGY_IDLE_SECONDS = 20;
 export const DEFAULT_ENERGY_WORK_SECONDS = 20;
@@ -32,6 +36,7 @@ export type TimeArguments = {
   warmup: number;
   /** Selected command names, in definition order. */
   commands: string[];
+  compileCache: CompileCacheMode;
 };
 
 export type EnergyArguments = {
@@ -99,6 +104,7 @@ export function parseArguments(args: readonly string[]): ParsedArguments {
   let runs = DEFAULT_RUNS;
   let warmup = DEFAULT_WARMUP;
   let commands: string[] = [...COMMAND_NAMES];
+  let compileCache: CompileCacheMode = "off";
 
   for (let index = 2; index < args.length; index++) {
     const argument = args[index]!;
@@ -151,10 +157,28 @@ export function parseArguments(args: readonly string[]): ParsedArguments {
       index = option.index;
       continue;
     }
+    if (argument === "--compile-cache" || argument.startsWith("--compile-cache=")) {
+      const option = readOptionValue(argument, args, index);
+      const parsed = COMPILE_CACHE_MODES.find((mode) => mode === option.value);
+      if (parsed === undefined) {
+        return {
+          kind: "error",
+          message: `--compile-cache needs one of ${COMPILE_CACHE_MODES.join(", ")}`,
+        };
+      }
+      compileCache = parsed;
+      index = option.index;
+      continue;
+    }
     return { kind: "error", message: `unknown option: ${argument}` };
   }
 
-  return { kind: "time", version, sizes, runs, warmup, commands };
+  // A warm cache is filled by the warmup runs, so it needs at least one.
+  if (compileCache === "warm" && warmup === 0) {
+    return { kind: "error", message: "--compile-cache warm needs --warmup 1 or more" };
+  }
+
+  return { kind: "time", version, sizes, runs, warmup, commands, compileCache };
 }
 
 function parseEnergyArguments(args: readonly string[], version: string): ParsedArguments {
@@ -304,7 +328,7 @@ function parseNonNegativeInteger(text: string | undefined): number | undefined {
 
 export const USAGE = [
   "Usage:",
-  "  bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...]",
+  "  bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...] [--compile-cache off|warm|cold]",
   "  bun run measure energy <version|local> [--rounds 5] [--check] [--sizes 100,10000] [--commands list,view,...]",
   "  bun run measure energy-analyze <power.plist> <blocks.tsv> [samples.tsv]",
   "  bun run measure disk <version|local>",

@@ -4,6 +4,8 @@ export type FixedEnvironment = {
   PATH: string;
   HOME: string;
   ZINN_DIR: string;
+  /** Set only when a run measures Node's compile cache. */
+  NODE_COMPILE_CACHE?: string;
 };
 
 export type SpawnResult = {
@@ -12,11 +14,15 @@ export type SpawnResult = {
   stderr: string;
 };
 
-export function measuredEnvironment(zinnDir: string): FixedEnvironment {
+export function measuredEnvironment(
+  zinnDir: string,
+  compileCacheDirectory?: string,
+): FixedEnvironment {
   return {
     PATH: requireVariable("PATH"),
     HOME: requireVariable("HOME"),
     ZINN_DIR: zinnDir,
+    ...(compileCacheDirectory === undefined ? {} : { NODE_COMPILE_CACHE: compileCacheDirectory }),
   };
 }
 

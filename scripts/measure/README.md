@@ -17,7 +17,7 @@ If a record for the same mode, version, sizes and commands exists and its load w
 ## Modes
 
 ```sh
-bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...]
+bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...] [--compile-cache off|warm|cold]
 bun run measure disk <version|local>
 bun run measure energy <version|local> [--rounds 5] [--check] [--sizes 100,10000] [--commands list,view,...]
 bun run measure energy-analyze <power.plist> <blocks.tsv>
@@ -28,6 +28,7 @@ bun run measure energy-analyze <power.plist> <blocks.tsv>
 Commands: `list`, `list-json`, `list-all-json`, `view`, `create`, `move`, `search`, `backup`. Each runs against task `BNCH-50` or project `BNCH` in the fixture, except `list-all-json`, which lists every task with no project key, archived ones included (`zinn/commands.ts`).
 
 - **time** runs every selected command at every size through hyperfine. Each run starts from a fresh copy of the fixture. It also times commands that read no store: `node -e 0`, `zinn --version`, `zinn --help`, `zinn task list --help` and `zinn capabilities --json`. Records: `t<size>.json` (hyperfine exports with peak memory), `startup.json`, `outputs.json` (stdout bytes, exit code, database size and files left per command).
+- **time --compile-cache** runs every measured command with Node's compile cache (`NODE_COMPILE_CACHE`) in `runs/compile-cache/` of the build's cache folder. Without it, or with `off`, commands run without a cache as before. `warm` empties the folder once before timing and lets the single output runs and the warmup runs fill it, so it needs `--warmup` of 1 or more. `cold` also removes the folder in hyperfine's prepare step before every run, so each run compiles every module and writes the cache, as the first call after an install or a Node update does. The folder is checked to lie inside the build's `runs/` folder before anything is removed. `meta.json` records the mode and the folder, and `outputs.json` the files the cache held at the end.
 - **disk** builds fixtures with and without comments and writes the bytes an empty database, a task and a comment take (`disk.json`).
 - **energy** alternates idle and work blocks in a seeded shuffled order while `powermetrics` samples processor power every 500 ms. Energy per command is work minus the neighbouring idle, as a median over rounds. Without `--commands` or `--sizes` it measures the fixed set: `node -e 0`, `list`, `list-json`, `view` and `create` at 100 tasks, and `list` at 10,000. `--check` is a short smoke run (one round of 5-second blocks). Records: `power.plist` (raw samples, about 65 MB for a full run), `blocks.tsv`, `analysis.json`.
 - **energy-analyze** reruns the analysis on a saved plist and block log, for checking a change to the method against an old run. Pass the session's `samples.tsv` as a third path to apply the contamination check too.

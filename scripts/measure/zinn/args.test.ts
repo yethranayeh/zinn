@@ -190,3 +190,20 @@ test("bad energy arguments are refused", () => {
   expect(errorArguments(["energy-analyze"])).toContain("power plist");
   expect(errorArguments(["energy-analyze", "power.plist"])).toContain("power plist");
 });
+
+test("time runs without Node's compile cache unless --compile-cache names a mode", () => {
+  expect(timeArguments(["time", "0.44.0"]).compileCache).toBe("off");
+  expect(timeArguments(["time", "local", "--compile-cache", "warm"]).compileCache).toBe("warm");
+  expect(timeArguments(["time", "local", "--compile-cache=cold"]).compileCache).toBe("cold");
+  expect(timeArguments(["time", "local", "--compile-cache", "cold", "--warmup", "0"]).warmup).toBe(
+    0,
+  );
+});
+
+test("a bad compile cache mode, or a warm cache with no warmup to fill it, is refused", () => {
+  expect(errorArguments(["time", "local", "--compile-cache", "hot"])).toContain("--compile-cache");
+  expect(errorArguments(["time", "local", "--compile-cache"])).toContain("--compile-cache");
+  expect(errorArguments(["time", "local", "--compile-cache", "warm", "--warmup", "0"])).toContain(
+    "--warmup",
+  );
+});

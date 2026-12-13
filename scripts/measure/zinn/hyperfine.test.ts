@@ -1,12 +1,22 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
   buildCommandLine,
+  buildCompileCacheResetCommand,
   buildHyperfineArguments,
   buildPrepareCommand,
+  joinPrepareCommands,
   readHyperfineSummary,
 } from "./hyperfine.ts";
 
@@ -123,6 +133,53 @@ test("the hyperfine export is read from measurements, not the times array", asyn
     expect(await readHyperfineSummary(filePath, ["list"])).toEqual({
       list: { p50WallSeconds: 2, p95WallSeconds: 3, medianPeakBytes: 200 },
     });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a compile cache run adds NODE_COMPILE_CACHE and nothing else to the measured environment", () => {
+  expect(
+    buildCommandLine({
+      environment: { ...environment, NODE_COMPILE_CACHE: "/cache/0.44.0/runs/compile-cache" },
+      argv: [nodePath, cliIndex, "--help"],
+    }),
+  ).toBe(
+    "env -i PATH=/usr/bin:/bin HOME=/Users/test ZINN_DIR=/cache/0.44.0/runs/t100 " +
+      "NODE_COMPILE_CACHE=/cache/0.44.0/runs/compile-cache " +
+      "/usr/local/bin/node /cache/0.44.0/install/node_modules/@zinn-dev/cli/index.js --help",
+  );
+});
+
+test("the cold cache reset removes only the one quoted cache folder", () => {
+  expect(buildCompileCacheResetCommand("/cache/a b/runs/compile-cache")).toBe(
+    "rm -rf '/cache/a b/runs/compile-cache'",
+  );
+  expect(joinPrepareCommands(["reset database", "reset cache"])).toBe(
+    "reset database && reset cache",
+  );
+  expect(joinPrepareCommands([])).toBeUndefined();
+});
+
+test("running the cold cache reset leaves its neighbours and a linked folder's contents alone", async () => {
+  const root = mkdtempSync(join(tmpdir(), "zinn-cache-reset-"));
+  try {
+    const runs = join(root, "runs");
+    const cache = join(runs, "compile-cache");
+    const outside = join(root, "outside");
+    mkdirSync(join(cache, "v26"), { recursive: true });
+    writeFileSync(join(cache, "v26", "entry"), "cache");
+    mkdirSync(join(runs, "t100"), { recursive: true });
+    writeFileSync(join(runs, "t100", "keep"), "neighbour");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "keep"), "outside");
+    symlinkSync(outside, join(cache, "v26", "link"));
+
+    const reset = Bun.spawnSync(["sh", "-c", buildCompileCacheResetCommand(cache)]);
+    expect(reset.exitCode).toBe(0);
+    expect(existsSync(cache)).toBe(false);
+    expect(readFileSync(join(runs, "t100", "keep"), "utf8")).toBe("neighbour");
+    expect(readFileSync(join(outside, "keep"), "utf8")).toBe("outside");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

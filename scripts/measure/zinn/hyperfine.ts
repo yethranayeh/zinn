@@ -49,6 +49,9 @@ export function buildCommandLine(options: {
     `PATH=${shellQuote(options.environment.PATH)}`,
     `HOME=${shellQuote(options.environment.HOME)}`,
     `ZINN_DIR=${shellQuote(options.environment.ZINN_DIR)}`,
+    ...(options.environment.NODE_COMPILE_CACHE === undefined
+      ? []
+      : [`NODE_COMPILE_CACHE=${shellQuote(options.environment.NODE_COMPILE_CACHE)}`]),
     ...options.argv,
   ];
   return parts.map(shellQuote).join(" ");
@@ -68,6 +71,16 @@ export function buildPrepareCommand(options: {
   return `rm -rf ${targets.map(shellQuote).join(" ")} && cp ${shellQuote(
     options.fixtureDatabasePath,
   )} ${shellQuote(options.databasePath)}`;
+}
+
+/** Removes the compile cache folder, so the next run compiles every module afresh. */
+export function buildCompileCacheResetCommand(compileCacheDirectory: string): string {
+  return `rm -rf ${shellQuote(compileCacheDirectory)}`;
+}
+
+/** Joins prepare steps into one shell command that stops at the first failure. */
+export function joinPrepareCommands(commands: readonly string[]): string | undefined {
+  return commands.length === 0 ? undefined : commands.join(" && ");
 }
 
 type HyperfineValue = {
