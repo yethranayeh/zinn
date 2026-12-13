@@ -2,7 +2,7 @@
 
 Experimental. Three Claude Code plugins that bring Zinn into a Claude Code session. `zinn` and
 `zinn-identity` add no tool, prompt section or model turn, so they cost no tokens. `zinn-tools` gives the
-model a tool only when you turn it on.
+model a tool or a command only when you turn it on.
 
 - **`zinn`**: under each reply, a status mark and a short title for every Zinn task key the reply mentions,
   with a key the store does not have flagged as `✗ not in Zinn`. A task under a live claim says until when it
@@ -11,8 +11,12 @@ model a tool only when you turn it on.
   the plugin is loaded, and names the task this session holds: `zinn ◆ ABC-7`.
 - **`zinn-identity`**: declares the session, subagent, model and effort to Zinn in each shell Claude Code
   starts, so Zinn's activity log tells sessions apart. See [actor identity](https://zinn.sh/docs/cli/identity).
-- **`zinn-tools`**: a `task` tool the model can call to look up a Zinn task by key. It is off until you turn
-  on its `taskLookup` option. When on, the tool's definition is sent with every request, about 230 tokens.
+- **`zinn-tools`**: a `task` tool the model can call to look up a Zinn task by key, and a `/zinn-task KEY [request]`
+  command (short form `/zt`) that puts a task's JSON in front of the model. Each is off until you turn on its
+  option, `taskLookup` or `taskCommand`. The tool's definition is sent with every request, about 230 tokens.
+  Each command run adds the task's size to the conversation, about 1,200 tokens for a task with a long
+  description and comments. A request given to the command is read by the model with your next message.
+  The `taskCommandSubmit` option, also off by default, sends it right away instead, which starts one model turn.
 
 ## Requirements
 

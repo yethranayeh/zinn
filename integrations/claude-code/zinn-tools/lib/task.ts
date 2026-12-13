@@ -66,32 +66,58 @@ export function taskText(task: TaskView): string {
   return lines.join("\n");
 }
 
-/** Reads `zinn task view --json`: the task on exit 0, else the error envelope on stderr, by its code. */
-export function readLookup(r: { exitCode: number; stdout: string; stderr: string }): Lookup {
-  if (r.exitCode === 0) {
-    try {
-      const task: unknown = JSON.parse(r.stdout);
-      if (isTaskView(task)) {
-        return { ok: true, text: taskText(task) };
-      }
-    } catch {
-      // falls through to the shape error below
-    }
-    return { ok: false, text: "zinn task view printed something other than a task." };
+type CliRun = { exitCode: number; stdout: string; stderr: string };
+
+const NOT_A_TASK = "zinn task view printed something other than a task.";
+
+/** The task of a successful `zinn task view --json` run, or undefined when it printed anything else. */
+function parseTask(stdout: string): TaskView | undefined {
+  try {
+    const task: unknown = JSON.parse(stdout);
+    return isTaskView(task) ? task : undefined;
+  } catch {
+    return undefined;
   }
+}
+
+/** Reads `zinn task view --json`: the task on exit 0, else the error envelope on stderr, by its code. */
+export function readLookup(r: CliRun): Lookup {
+  if (r.exitCode === 0) {
+    const task = parseTask(r.stdout);
+    return task === undefined
+      ? { ok: false, text: NOT_A_TASK }
+      : { ok: true, text: taskText(task) };
+  }
+  return { ok: false, text: readFailure(r) };
+}
+
+export type TaskJson =
+  | { ok: true; key: string; title: string; json: string }
+  | { ok: false; text: string };
+
+/** Like readLookup, but keeps the CLI's JSON whole for a reader that wants every field. */
+export function readTaskJson(r: CliRun): TaskJson {
+  if (r.exitCode === 0) {
+    const task = parseTask(r.stdout);
+    return task === undefined
+      ? { ok: false, text: NOT_A_TASK }
+      : { ok: true, key: task.key, title: task.title, json: r.stdout.trim() };
+  }
+  return { ok: false, text: readFailure(r) };
+}
+
+/** A failed run as one line: the error envelope's message and code, else what the CLI printed. */
+function readFailure(r: CliRun): string {
   try {
     const envelope = JSON.parse(r.stderr) as { error?: { code?: unknown; message?: unknown } };
     const code = envelope.error?.code;
     const message = envelope.error?.message;
     if (typeof code === "string") {
-      return { ok: false, text: typeof message === "string" ? `${message} (${code})` : code };
+      return typeof message === "string" ? `${message} (${code})` : code;
     }
   } catch {
     // not an envelope: the raw output below
   }
   const output = r.stderr.trim();
-  return {
-    ok: false,
-    text: `zinn task view exited ${r.exitCode}${output === "" ? "" : `: ${output}`}`,
-  };
+  return `zinn task view exited ${r.exitCode}${output === "" ? "" : `: ${output}`}`;
 }

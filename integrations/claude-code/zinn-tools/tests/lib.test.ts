@@ -1,6 +1,7 @@
 // Pure-logic tests of the lookup tool. lib/ has no engine import. Only `test`/`expect` come from the kit.
 import { test, expect } from "claude-code/testing";
-import { lookupArgv, readLookup, taskText } from "../lib/task";
+import { lookupArgv, readLookup, readTaskJson, taskText } from "../lib/task";
+import { parseArgs } from "../lib/command";
 import { clientChain, clientToken } from "../lib/client";
 
 const VIEW = {
@@ -77,4 +78,23 @@ test("the client chain keeps the inherited chain and adds the tools token", () =
   expect(clientChain(undefined, clientToken("tools", "0.1.0"))).toBe(
     "zinn-claude-code:tools/0.1.0",
   );
+});
+
+test("the command's arguments: first word the key, the rest the request, one pair of quotes dropped", () => {
+  expect(parseArgs("TRY-7")).toEqual({ key: "TRY-7", request: "" });
+  expect(parseArgs("  TRY-7   ")).toEqual({ key: "TRY-7", request: "" });
+  expect(parseArgs('TRY-7 "what blocks it"')).toEqual({ key: "TRY-7", request: "what blocks it" });
+  expect(parseArgs("TRY-7 what blocks it")).toEqual({ key: "TRY-7", request: "what blocks it" });
+  expect(parseArgs('TRY-7 it\'s "fine"')).toEqual({ key: "TRY-7", request: 'it\'s "fine"' });
+  expect(parseArgs("")).toEqual({ key: "", request: "" });
+});
+
+test("readTaskJson keeps the CLI's JSON whole and reads a failure like readLookup", () => {
+  const stdout = JSON.stringify(VIEW, null, 2) + "\n";
+  const found = readTaskJson({ exitCode: 0, stdout, stderr: "" });
+  expect(found).toEqual({ ok: true, key: "TRY-7", title: VIEW.title, json: stdout.trim() });
+  const stderr = JSON.stringify({ error: { code: "not_found", message: "no such task" } });
+  const failed = { exitCode: 1, stdout: "", stderr };
+  expect(readTaskJson(failed)).toEqual({ ok: false, text: readLookup(failed).text });
+  expect(readTaskJson({ exitCode: 0, stdout: "[]", stderr: "" }).ok).toBe(false);
 });

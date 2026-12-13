@@ -1,7 +1,7 @@
 {
   "name": "zinn-tools",
   "version": "0.2.0-dev",
-  "description": "A tool the model can call to look up a Zinn task by key. Off by default: the tool definition is sent with every request, about 230 tokens.",
+  "description": "A tool and a command for the model's side of Zinn: look up a Zinn task by key, or load one into the conversation with /zinn-task. Both are off by default: the tool definition is sent with every request, about 230 tokens, and each /zinn-task run adds the task's JSON to the conversation.",
   "author": {
     "name": "Zinn"
   },
@@ -13,6 +13,18 @@
       "type": "boolean",
       "title": "Task lookup tool",
       "description": "Adds the tool task, which looks up a Zinn task by key through zinn task view and returns its title, column, priority, labels and first description paragraph. Its definition is sent with every request, about 230 tokens on Claude Code 2.1.332. It runs the CLI only when the model calls it. Off adds no tool.",
+      "default": false
+    },
+    "taskCommand": {
+      "type": "boolean",
+      "title": "Task command (/zinn-task, /zt)",
+      "description": "Adds /zinn-task KEY [request] and its short form /zt. The command runs zinn task view KEY --json, adds the task's JSON to the conversation, with your request when you give one. The model reads it with your next message. Each run adds the task's size to the conversation, about 1,200 tokens for a task with a long description and comments. It runs the CLI only when you type it. Off adds no command.",
+      "default": false
+    },
+    "taskCommandSubmit": {
+      "type": "boolean",
+      "title": "Send the /zinn-task request right away",
+      "description": "Needs the task command option. When you give /zinn-task a request, it is sent as your next message at once, so the model acts on it without waiting for you to write. The task's JSON is still added to the conversation, and the request is not repeated in it. Each such run starts one model turn. With no request nothing is sent. Off keeps the request with the task, for the model to read with your next message.",
       "default": false
     }
   }

@@ -1,11 +1,29 @@
-// The zinn-tools plugin: tools the model can call, each off until its option turns it on.
+// The zinn-tools plugin: a tool and a command the model sees, each off until its option turns it on.
 // Every $ call is here. lib/ imports nothing from the engine.
 import type { EngineInterface, Register } from "claude-code";
 import { clientChain, clientToken } from "../lib/client";
-import { INPUT_SCHEMA, TOOL_DESCRIPTION, TOOL_NAME, lookupArgv, readLookup } from "../lib/task";
+import {
+  COMMAND_ALIASES,
+  COMMAND_ARGUMENT_HINT,
+  COMMAND_DESCRIPTION,
+  COMMAND_NAME,
+  USAGE,
+  loadedLine,
+  parseArgs,
+  taskContext,
+} from "../lib/command";
+import {
+  INPUT_SCHEMA,
+  TOOL_DESCRIPTION,
+  TOOL_NAME,
+  lookupArgv,
+  readLookup,
+  readTaskJson,
+} from "../lib/task";
 
 const VERSION = "0.2.0-dev"; // the same as .claude-plugin/plugin.json. The check fails when the two differ
 const LOOKUP_TIMEOUT_MS = 10_000;
+const SUBMIT_DELAY_MS = 100; // lets the command's own row and context land before the prompt is queued
 
 export { VERSION };
 
@@ -21,10 +39,7 @@ async function lookUp($: EngineInterface, input: { key?: unknown }) {
   }
   let ran;
   try {
-    ran = await $.process.run(lookupArgv(key), {
-      timeoutMs: LOOKUP_TIMEOUT_MS,
-      env: await zinnEnv($),
-    });
+    ran = await runView($, key);
   } catch (error) {
     return { deny: `zinn did not run: ${error instanceof Error ? error.message : String(error)}` };
   }
@@ -32,19 +47,82 @@ async function lookUp($: EngineInterface, input: { key?: unknown }) {
   return answer.ok ? { result: answer.text } : { deny: answer.text };
 }
 
+async function runView($: EngineInterface, key: string) {
+  return $.process.run(lookupArgv(key), { timeoutMs: LOOKUP_TIMEOUT_MS, env: await zinnEnv($) });
+}
+
+// A line for the person alone: the model reads none of it.
+function say(text: string) {
+  return { text, isTextDisplayOnly: true as const };
+}
+
+/** /zinn-task KEY [request]: the task's JSON, and the request when given, go to the model as context. */
+async function loadTask($: EngineInterface, args: string, isSubmitting: boolean) {
+  const { key, request } = parseArgs(args);
+  if (key === "") {
+    return say(USAGE);
+  }
+  let ran;
+  try {
+    ran = await runView($, key);
+  } catch (error) {
+    return say(`zinn did not run: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const task = readTaskJson(ran);
+  if (!task.ok) {
+    return say(task.text);
+  }
+  // A command cannot start a turn: the engine refuses $.prompt.submit from inside command.run. Without the
+  // submit option the model reads the task and the request with the person's next message. With it, a timer
+  // submits the request after this hook has returned, and the context does not repeat it.
+  const isSent = isSubmitting && request !== "";
+  if (isSent) {
+    $.clock.after(SUBMIT_DELAY_MS, () => {
+      $.prompt.submit({ text: request, asUser: true }).catch((error: unknown) => {
+        $.ui.log(
+          `zinn-tools: the request was not sent: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+    });
+  }
+  return {
+    ...say(loadedLine(task.key, task.title, isSent)),
+    context: [taskContext(task.key, task.json, isSent ? "" : request)],
+  };
+}
+
 export const register: Register = (on, options) => {
-  if (options["taskLookup"] !== true) {
+  const hasLookup = options["taskLookup"] === true;
+  const hasCommand = options["taskCommand"] === true;
+  const isSubmitting = hasCommand && options["taskCommandSubmit"] === true;
+  if (!hasLookup && !hasCommand) {
     return;
   }
-  // isDeferred false: the tool is listed with every request, so the model needs no tool search to reach it.
+  // One session.start hook for both features: the check refuses two unmatched hooks of one event.
   on("session.start", async ($, e, next) => {
-    await $.tool.register({
-      name: TOOL_NAME,
-      description: TOOL_DESCRIPTION,
-      inputSchema: INPUT_SCHEMA,
-      isDeferred: false,
-    });
+    if (hasLookup) {
+      // isDeferred false: the tool is listed with every request, so the model needs no tool search to reach it.
+      await $.tool.register({
+        name: TOOL_NAME,
+        description: TOOL_DESCRIPTION,
+        inputSchema: INPUT_SCHEMA,
+        isDeferred: false,
+      });
+    }
+    if (hasCommand) {
+      await $.command.register({
+        name: COMMAND_NAME,
+        description: COMMAND_DESCRIPTION,
+        argumentHint: COMMAND_ARGUMENT_HINT,
+        aliases: COMMAND_ALIASES,
+      });
+    }
     return next(e);
   });
-  on("tool.run", { tool: "mcp__zinn-tools__task" }, ($, e) => lookUp($, e as { key?: unknown }));
+  if (hasLookup) {
+    on("tool.run", { tool: "mcp__zinn-tools__task" }, ($, e) => lookUp($, e as { key?: unknown }));
+  }
+  if (hasCommand) {
+    on("command.run", { command: COMMAND_NAME }, ($, e) => loadTask($, e.args, isSubmitting));
+  }
 };
