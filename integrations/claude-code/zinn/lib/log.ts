@@ -1,6 +1,7 @@
 // Timing records, the optional JSONL log and the status line. Pure: the hooks module does the I/O. No
 // transcript text is ever written, only counts and timings.
 import type { Look } from "./config";
+import type { MapFault } from "./state";
 
 export type RenderRecord = {
   ev: "render";
@@ -85,13 +86,44 @@ export function statusText(o: {
   return `zinn ${o.look} · ${o.mapNote}${timing}${views}`;
 }
 
+/** A fault the person should read. */
+export type Fault =
+  | MapFault
+  | { kind: "restart"; running: string; installed: string }
+  | { kind: "views"; message: string }
+  | { kind: "log"; detail: string };
+
+const NO_MARKS = "can't mark task keys";
+
+/** A fault in plain words. The engine draws the pinned line after its own `zinn: `, so this does not start with the name. */
+export function faultText(f: Fault): string {
+  switch (f.kind) {
+    case "truncated":
+      return `${NO_MARKS}: the task list is larger than Claude Code's 4 MiB output limit`;
+    case "exit":
+      return f.message === ""
+        ? `${NO_MARKS}: the Zinn CLI stopped with exit code ${f.exitCode}`
+        : `${NO_MARKS}: the Zinn CLI reported an error (${f.message})`;
+    case "json":
+      return `${NO_MARKS}: the Zinn CLI's task list is not valid JSON`;
+    case "run":
+      return `${NO_MARKS}: the Zinn CLI did not run (${f.detail})`;
+    case "restart":
+      return `restart Claude Code to turn the plugin back on: version ${f.running} is running and ${f.installed} is installed`;
+    case "views":
+      return f.message;
+    case "log":
+      return `the log is off because it could not be written (${f.detail})`;
+  }
+}
+
 /**
  * What is pinned under the prompt, or undefined for no line. The engine draws a pinned line as a notice, so
- * the default pins one only while there is a fault to read; `always` is the line of 0.1.0.
+ * the default pins one only while there is a fault, in plain words. `always` is the diagnostic line of 0.1.0.
  */
 export function pinnedStatus(
   mode: "problems" | "always" | "off",
-  o: Parameters<typeof statusText>[0] & { hasProblem: boolean },
+  o: Parameters<typeof statusText>[0] & { fault: Fault | null },
 ): string | undefined {
   if (mode === "off") {
     return undefined;
@@ -99,7 +131,7 @@ export function pinnedStatus(
   if (mode === "always") {
     return statusText(o);
   }
-  return o.hasProblem ? statusText(o) : undefined;
+  return o.fault === null ? undefined : faultText(o.fault);
 }
 
 /** The mode label at the right of the prompt footer: the one always-on sign that Zinn is loaded. */

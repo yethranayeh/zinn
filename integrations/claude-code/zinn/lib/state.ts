@@ -58,14 +58,21 @@ export function toState(
   };
 }
 
-/** The one-line reason a `zinn` run did not give a key map, from its result (its --json errors go to stderr). */
-export function failureReason(r: {
+/** Why the key map did not load. */
+export type MapFault =
+  | { kind: "truncated" }
+  | { kind: "exit"; exitCode: number; message: string }
+  | { kind: "json"; detail: string }
+  | { kind: "run"; detail: string };
+
+/** Why a `zinn` run did not give a key map, from its result (its --json errors go to stderr). */
+export function runFault(r: {
   exitCode: number;
   stderr: string;
   isStdoutTruncated: boolean;
-}): string {
+}): Extract<MapFault, { kind: "truncated" | "exit" }> {
   if (r.isStdoutTruncated) {
-    return "output over 4 MiB";
+    return { kind: "truncated" };
   }
   let why = "";
   try {
@@ -76,5 +83,18 @@ export function failureReason(r: {
   } catch {
     why = r.stderr.trim().split("\n")[0] ?? "";
   }
-  return `exit ${r.exitCode}${why ? ": " + why.slice(0, 120) : ""}`;
+  return { kind: "exit", exitCode: r.exitCode, message: why.slice(0, 120) };
+}
+
+/** The one-line reason a `zinn` run did not give a key map, for the diagnostic line and the log. */
+export function failureReason(r: {
+  exitCode: number;
+  stderr: string;
+  isStdoutTruncated: boolean;
+}): string {
+  const f = runFault(r);
+  if (f.kind === "truncated") {
+    return "output over 4 MiB";
+  }
+  return `exit ${f.exitCode}${f.message ? ": " + f.message : ""}`;
 }

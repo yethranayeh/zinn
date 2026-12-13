@@ -26,8 +26,9 @@ import {
 } from "../lib/plan";
 import { lineText, type Span } from "../lib/style";
 import { LEGENDS, parseConfig, parseProjects } from "../lib/config";
-import { failureReason, toState } from "../lib/state";
+import { failureReason, runFault, toState } from "../lib/state";
 import {
+  faultText,
   footerLabelText,
   hasFooterLabel,
   logDirFor,
@@ -520,6 +521,71 @@ test("state: the published map and the failure reason (zinn --json errors go to 
   );
 });
 
+// ZCC-38: in the default mode the pinned line states the fault alone, without the look, key counts or timing.
+const FAULT_CASES: [string, Parameters<typeof faultText>[0], string[]][] = [
+  [
+    "output over the limit",
+    runFault({ exitCode: 0, stderr: "", isStdoutTruncated: true }),
+    ["4 MiB"],
+  ],
+  [
+    "CLI error with a message",
+    runFault({
+      exitCode: 1,
+      stderr: '{"error":{"message":"database is locked"}}',
+      isStdoutTruncated: false,
+    }),
+    ["database is locked"],
+  ],
+  [
+    "CLI error without a message",
+    runFault({ exitCode: 3, stderr: "", isStdoutTruncated: false }),
+    ["3"],
+  ],
+  ["not JSON", { kind: "json", detail: "Unexpected end of JSON input" }, ["JSON"]],
+  ["did not run", { kind: "run", detail: "spawn zinn ENOENT" }, ["spawn zinn ENOENT"]],
+  [
+    "restart needed",
+    { kind: "restart", running: "2.1.296", installed: "2.1.297" },
+    ["2.1.296", "2.1.297", "Claude Code"],
+  ],
+  [
+    "log failed",
+    { kind: "log", detail: "EACCES: permission denied" },
+    ["EACCES: permission denied"],
+  ],
+];
+for (const [name, fault, facts] of FAULT_CASES) {
+  test(`pinned fault line, ${name}: the fault's facts, no look, no timing`, async () => {
+    const o = {
+      look: "under" as const,
+      enabled: true,
+      mapNote: "no decorations (x)",
+      restart: "",
+      own: stats([1.953]),
+      decorated: 691,
+      fault,
+    };
+    const line = pinnedStatus("problems", o)!;
+    for (const fact of facts) {
+      expect(line).toContain(fact);
+    }
+    expect(line).not.toContain("under");
+    expect(line).not.toContain("691");
+    expect(line).not.toContain("p95");
+    expect(line.startsWith("zinn")).toBe(false);
+    // `always` keeps the diagnostic line whatever the fault.
+    expect(pinnedStatus("always", o)).toBe(
+      "zinn under · no decorations (x) · 691 drawn, p95 1.953 ms",
+    );
+  });
+}
+
+test("pinned fault line, views: the views sentence as it is", async () => {
+  const message = "Update the Zinn CLI: 0.46.0 does not describe task views.";
+  expect(faultText({ kind: "views", message })).toBe(message);
+});
+
 test("log path is a sibling of the plugin folder, POSIX and Windows; status leads with a failure", async () => {
   expect(logDirFor("/home/a/src/plugins/zinn", "", "/home/a")).toBe("/home/a/.zinn/traces/zinn");
   expect(logDirFor("/home/a/src/plugins/zinn", "", "")).toBe("/home/a/src/plugins/zinn-logs");
@@ -543,10 +609,11 @@ test("log path is a sibling of the plugin folder, POSIX and Windows; status lead
     own: stats([]),
     decorated: 0,
   };
-  expect(pinnedStatus("problems", { ...well, hasProblem: false })).toBeUndefined();
-  expect(pinnedStatus("problems", { ...well, hasProblem: true })).toBe("zinn under · 7 keys");
-  expect(pinnedStatus("always", { ...well, hasProblem: false })).toBe("zinn under · 7 keys");
-  expect(pinnedStatus("off", { ...well, hasProblem: true })).toBeUndefined();
+  const fault = { kind: "log" as const, detail: "EACCES" };
+  expect(pinnedStatus("problems", { ...well, fault: null })).toBeUndefined();
+  expect(pinnedStatus("problems", { ...well, fault })).toBe(faultText(fault));
+  expect(pinnedStatus("always", { ...well, fault: null })).toBe("zinn under · 7 keys");
+  expect(pinnedStatus("off", { ...well, fault })).toBeUndefined();
   expect([footerLabelText(false), footerLabelText(true)]).toEqual(["zinn", "zinn ✗"]);
   expect([
     hasFooterLabel(["focus"]),

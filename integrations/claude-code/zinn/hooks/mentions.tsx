@@ -54,9 +54,10 @@ import {
   stillHeld,
   type LeftHeld,
 } from "../lib/claims";
-import { failureReason, toState } from "../lib/state";
+import { failureReason, runFault, toState, type MapFault } from "../lib/state";
 import {
   appendCapped,
+  faultText,
   footerLabelText,
   hasFooterLabel,
   logDirFor,
@@ -65,6 +66,7 @@ import {
   renderLine,
   stats,
   statusText,
+  type Fault,
 } from "../lib/log";
 import { restartVerdict, versionCheckApplies } from "../lib/version";
 import { sessionDatabase, setSessionDatabase } from "./database";
@@ -122,8 +124,10 @@ let ownTimes: number[] = [];
 let decorated = 0;
 let lastStatus: string | null = null; // null: nothing sent yet, so the first call always reaches the engine
 let lastProblem = false;
-let mapFailed = false;
-let logFailed = false;
+// Faults by source, for the pinned line. Null: none.
+let mapFault: MapFault | null = null;
+let logFault: Fault | null = null;
+let restartFault: Fault | null = null;
 let invalidateQueued = false;
 let loading: Promise<string> | null = null;
 // The live key map. Module variables, so a hot reload starts them over.
@@ -162,9 +166,18 @@ const errText = (err: unknown): string =>
 const clean = (v: string | undefined): string | null =>
   v !== undefined && v.trim() !== "" ? v.trim() : null;
 
+/** The fault the pinned line states: the most important one, as the engine not being the installed one stops everything. */
+function faultNow(): Fault | null {
+  const views = viewsProblem();
+  return (
+    restartFault ??
+    mapFault ??
+    (views === null ? null : { kind: "views", message: views }) ??
+    logFault
+  );
+}
 /** A fault the person should read: the engine is not the installed one, the key map did not load, the log failed. */
-const hasProblem = (): boolean =>
-  restartPrefix !== "" || mapFailed || logFailed || viewsProblem() !== null;
+const hasProblem = (): boolean => faultNow() !== null;
 const statusNow = () => ({
   look: cfg?.look ?? "off",
   enabled: cfg?.enabled ?? true,
@@ -181,9 +194,9 @@ const statusNow = () => ({
  * "loaded" is the dim `zinn` among the footer's mode labels. `/zinn` alone says the rest in a toast.
  */
 function setStatus($: Dollar): void {
-  const problem = hasProblem();
-  const text =
-    pinnedStatus(cfg?.statusLine ?? "problems", { ...statusNow(), hasProblem: problem }) ?? "";
+  const fault = faultNow();
+  const problem = fault !== null;
+  const text = pinnedStatus(cfg?.statusLine ?? "problems", { ...statusNow(), fault }) ?? "";
   if (text !== lastStatus) {
     lastStatus = text;
     $.ui.status(text === "" ? undefined : text);
@@ -210,7 +223,7 @@ async function flush($: Dollar, extra: string[] = []): Promise<void> {
     await $.fs.write(logPath, appendCapped(existing, lines, FILE_LINES));
   } catch (err) {
     logPath = null; // one failure stops the log. The transcript is never affected
-    logFailed = true;
+    logFault = { kind: "log", detail: errText(err) };
     mapNote += ` (log off: ${errText(err)})`;
   }
 }
@@ -231,6 +244,7 @@ function queueInvalidate($: Dollar, delayMs: number): void {
 async function loadMap($: Dollar): Promise<string> {
   const a = now();
   let error: string | null = null;
+  let fault: MapFault | null = null;
   let line: Record<string, unknown>;
   try {
     const r = await $.process.run([...ZINN_ARGV], {
@@ -240,6 +254,7 @@ async function loadMap($: Dollar): Promise<string> {
     const ms = Math.round(now() - a);
     if (r.exitCode !== 0 || r.isStdoutTruncated) {
       error = failureReason(r);
+      fault = runFault(r);
       line = { ev: "map", ok: false, ms, error };
     } else {
       try {
@@ -261,17 +276,19 @@ async function loadMap($: Dollar): Promise<string> {
         };
       } catch (err) {
         error = `bad JSON: ${errText(err)}`;
+        fault = { kind: "json", detail: errText(err) };
         line = { ev: "map", ok: false, ms, error };
       }
     }
   } catch (err) {
     error = `zinn did not run: ${errText(err)}`;
+    fault = { kind: "run", detail: errText(err) };
     line = { ev: "map", ok: false, ms: Math.round(now() - a), error };
   }
   if (error !== null) {
     map = null;
   }
-  mapFailed = error !== null;
+  mapFault = fault;
   mapNote = map === null ? `no decorations (${error})` : `${map.keys.size} keys`;
   const at = new Date(await $.clock.now().catch(() => 0)).toISOString();
   await $.state
@@ -1149,7 +1166,9 @@ export const registerMentions = (on: On, options: PluginOptions): void => {
       const line = await reload($);
       pending.push(line);
       setStatus($);
-      $.ui.toast(map === null ? `zinn: ${mapNote}` : `zinn: key map reloaded, ${mapNote}`);
+      $.ui.toast(
+        mapFault !== null ? `zinn: ${faultText(mapFault)}` : `zinn: key map reloaded, ${mapNote}`,
+      );
       $.ui.invalidate("ui.render");
       return {};
     }
@@ -1299,6 +1318,7 @@ export async function startMentions(
   // A running engine that is not the installed one draws nothing and says so.
   if (v.verdict === "restart needed") {
     restartPrefix = `RESTART NEEDED (running ${v.running}, installed ${v.installed}): `;
+    restartFault = { kind: "restart", running: String(v.running), installed: String(v.installed) };
     cfg = { ...cfg, look: "off", lookSource: "stopped" };
   }
   const startLine = JSON.stringify({

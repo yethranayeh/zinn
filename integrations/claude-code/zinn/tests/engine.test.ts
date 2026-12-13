@@ -1229,15 +1229,25 @@ test(
   "a fault: the line is pinned and the label says so; a refresh that works clears both",
   opts({ look: "under" }),
   async ($, on) => {
+    const locked = {
+      exitCode: 1,
+      stdout: "",
+      stderr: '{"error":{"message":"database is locked"}}',
+    };
     const w = world(on, {
-      zinn: [
-        { exitCode: 1, stdout: "", stderr: '{"error":{"message":"database is locked"}}' },
-        { exitCode: 0, stdout: JSON.stringify(ROWS) },
-      ],
+      zinn: [locked, locked, { exitCode: 0, stdout: JSON.stringify(ROWS) }],
     });
     await $.session.start(START);
-    expect(w.status.at(-1)).toBe("zinn under · no decorations (exit 1: database is locked)");
+    // ZCC-38: the line states the fault alone. /zinn keeps the diagnostic line.
+    const line = w.status.at(-1)!;
+    expect(line).toContain("database is locked");
+    expect(line).not.toContain("under");
     expect(await footer($, w)).toEqual(["focus", "zinn ✗"]);
+    await $.command.run(RUN("status"));
+    expect(w.toasts.at(-1)).toBe("zinn under · no decorations (exit 1: database is locked)");
+    // A refresh that fails again says so in the same words as the line.
+    await $.command.run(RUN("refresh"));
+    expect(w.toasts.at(-1)).toBe(`zinn: ${line}`);
     await $.command.run(RUN("refresh"));
     expect(w.status.at(-1)).toBe("");
     expect(await footer($, w)).toEqual(["focus", "zinn"]);
@@ -1251,6 +1261,18 @@ test(
     const w = world(on);
     await $.session.start(START);
     expect(w.status.at(-1)).toBe(`zinn suffix · ${ROWS.length} keys`);
+  },
+);
+
+test(
+  "ZCC-38 statusLine always with a fault: the diagnostic line, not the plain one",
+  opts({ look: "under", statusLine: "always" }),
+  async ($, on) => {
+    const w = world(on, {
+      zinn: { exitCode: 1, stdout: "", stderr: '{"error":{"message":"database is locked"}}' },
+    });
+    await $.session.start(START);
+    expect(w.status.at(-1)).toBe("zinn under · no decorations (exit 1: database is locked)");
   },
 );
 
@@ -2236,7 +2258,10 @@ for (const [name, zinn, why] of FAILS) {
     async ($, on) => {
       const w = world(on, { zinn });
       await $.session.start(START);
-      expect(w.status.at(-1)).toContain(why);
+      expect(w.status.at(-1)).not.toBe("");
+      expect(w.status.at(-1)).not.toContain("no decorations");
+      await $.command.run(RUN("status"));
+      expect(w.toasts.at(-1)).toContain(why);
       for (const surface of SURFACES) {
         const ui = await $.ui.mount({
           plugin: "zinn",
@@ -2264,7 +2289,14 @@ test(
   async ($, on) => {
     const w = world(on, { installed: "2.1.297" });
     await $.session.start(START);
-    expect(w.status.at(-1)).toBe(
+    const line = w.status.at(-1)!;
+    expect([line.includes("2.1.296"), line.includes("2.1.297"), line.includes("RESTART")]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    await $.command.run(RUN("status"));
+    expect(w.toasts.at(-1)).toBe(
       "RESTART NEEDED (running 2.1.296, installed 2.1.297): zinn draws nothing until then",
     );
     const ui = await $.ui.mount({
@@ -2277,6 +2309,20 @@ test(
     });
     await ui.drawn();
     expect(w.drawn.at(-1)).toBe("ZCC-8 here");
+  },
+);
+
+test(
+  "ZCC-38 version mismatch and a failing map: the line states the restart, the more important fault",
+  opts({ look: "colour" }),
+  async ($, on) => {
+    const w = world(on, {
+      installed: "2.1.297",
+      zinn: { exitCode: 1, stdout: "", stderr: '{"error":{"message":"database is locked"}}' },
+    });
+    await $.session.start(START);
+    const line = w.status.at(-1)!;
+    expect([line.includes("2.1.297"), line.includes("database is locked")]).toEqual([true, false]);
   },
 );
 
