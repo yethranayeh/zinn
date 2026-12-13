@@ -195,6 +195,9 @@ test("time runs without Node's compile cache unless --compile-cache names a mode
   expect(timeArguments(["time", "0.44.0"]).compileCache).toBe("off");
   expect(timeArguments(["time", "local", "--compile-cache", "warm"]).compileCache).toBe("warm");
   expect(timeArguments(["time", "local", "--compile-cache=cold"]).compileCache).toBe("cold");
+  expect(timeArguments(["time", "local", "--compile-cache", "disabled"]).compileCache).toBe(
+    "disabled",
+  );
   expect(timeArguments(["time", "local", "--compile-cache", "cold", "--warmup", "0"]).warmup).toBe(
     0,
   );

@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { helpSpellings, versionSpellings } from "./flag-spellings.js";
+import { helpSpellings, versionSpellings } from "./entry-spellings.js";
 
-export { helpSpellings, isHelpFlag, versionSpellings } from "./flag-spellings.js";
+export { helpSpellings, isHelpFlag, versionSpellings } from "./entry-spellings.js";
 
 export const inputValueSchema = z.strictObject({
   kind: z.string(),

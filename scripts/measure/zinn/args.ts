@@ -11,8 +11,11 @@ export const DEFAULT_SIZES: readonly number[] = [100, 1_000, 10_000];
 export const DEFAULT_RUNS = 30;
 export const DEFAULT_WARMUP = 3;
 
-/** Whether measured commands run with Node's compile cache, and whether each run starts with it empty. */
-export const COMPILE_CACHE_MODES = ["off", "warm", "cold"] as const;
+/**
+ * Whether measured commands run with a compile cache in the runs folder, and whether each run starts with it empty.
+ * off leaves the choice to the build, disabled turns every compile cache off.
+ */
+export const COMPILE_CACHE_MODES = ["off", "warm", "cold", "disabled"] as const;
 export type CompileCacheMode = (typeof COMPILE_CACHE_MODES)[number];
 
 export const DEFAULT_ENERGY_ROUNDS = 5;
@@ -328,7 +331,7 @@ function parseNonNegativeInteger(text: string | undefined): number | undefined {
 
 export const USAGE = [
   "Usage:",
-  "  bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...] [--compile-cache off|warm|cold]",
+  "  bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...] [--compile-cache off|warm|cold|disabled]",
   "  bun run measure energy <version|local> [--rounds 5] [--check] [--sizes 100,10000] [--commands list,view,...]",
   "  bun run measure energy-analyze <power.plist> <blocks.tsv> [samples.tsv]",
   "  bun run measure disk <version|local>",

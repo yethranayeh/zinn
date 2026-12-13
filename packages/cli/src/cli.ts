@@ -1,4 +1,4 @@
-import { isHelpFlag } from "./flag-spellings.js";
+import { isHelpFlag } from "./entry-spellings.js";
 
 /**
  * Runs one command line.

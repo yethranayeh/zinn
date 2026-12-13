@@ -52,6 +52,9 @@ export function buildCommandLine(options: {
     ...(options.environment.NODE_COMPILE_CACHE === undefined
       ? []
       : [`NODE_COMPILE_CACHE=${shellQuote(options.environment.NODE_COMPILE_CACHE)}`]),
+    ...(options.environment.NODE_DISABLE_COMPILE_CACHE === undefined
+      ? []
+      : ["NODE_DISABLE_COMPILE_CACHE=1"]),
     ...options.argv,
   ];
   return parts.map(shellQuote).join(" ");

@@ -115,6 +115,17 @@ export async function checkCapabilityDiscovery(options: {
   });
   assert.equal(intercepted.code, 0, intercepted.stderr);
   assert.deepEqual(JSON.parse(intercepted.stdout), manifest);
+  // Passing router flags before the command or using plain text output reads nothing either.
+  for (const args of [["--json", "capabilities"], ["capabilities"]]) {
+    const run = await runCli([options.entryPoint, ...args], {
+      runtime: options.runtime,
+      cliPath: guard,
+      cwd: directory,
+      env,
+      timeoutMs: options.timeoutMs,
+    });
+    assert.equal(run.code, 0, `${args.join(" ")}: ${run.stderr}`);
+  }
   const identity = JSON.parse(readFileSync(join(options.packageDirectory, "package.json"), "utf8"));
   assert.deepEqual(manifest.cli, { name: identity.name, version: identity.version });
   capabilityValidator(manifest);

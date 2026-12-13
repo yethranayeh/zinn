@@ -193,7 +193,8 @@ test(
       [
         "index.js",
         "src/cli.js",
-        "src/flag-spellings.js",
+        "src/compile-cache.js",
+        "src/entry-spellings.js",
         "skills/zinn/SKILL.md",
         "README.md",
         "LICENSE",
@@ -991,6 +992,191 @@ test(
         root,
       ).trim(),
     ).toBe("source");
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+/** A Zinn folder for the compile cache checks, with HOME beside it so nothing reaches the real home. */
+function compileCacheHome(root: string, name: string) {
+  const home = join(root, name);
+  const zinnFolder = join(home, "zinn");
+  mkdirSync(zinnFolder, { recursive: true });
+  const env = { ...TEST_ENVIRONMENT, HOME: home, ZINN_DIR: zinnFolder };
+  const [nodeVersion, arch] = run(["node", "-p", "process.version + ' ' + process.arch"], home)
+    .trim()
+    .split(" ");
+  return { home, zinnFolder, env, nodeVersion: nodeVersion!, arch: arch! };
+}
+
+function filesUnder(directory: string): Array<string> {
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+}
+
+/** Commands that load the bundle without opening a database. */
+const CACHED_COMMANDS = [["--help"], ["task", "list", "--help"], ["project", "create", "--help"]];
+
+test(
+  "ZINN-709: the packed CLI keeps Node's compile cache for its versions in the Zinn folder and removes an older version's",
+  () => {
+    const { root, cli } = packedFixture();
+    const entryPoint = join(cli.extracted, "index.js");
+    const { home, zinnFolder, env, nodeVersion, arch } = compileCacheHome(root, "cache-home");
+    const compile = join(zinnFolder, "cache", "compile");
+    writeFileSync(join(zinnFolder, "settings.json"), "{}");
+    mkdirSync(join(compile, "0.1.0-v24.16.0-arm64"), { recursive: true });
+    writeFileSync(join(compile, "0.1.0-v24.16.0-arm64", "entry"), "old");
+    mkdirSync(join(zinnFolder, "cache", "other"));
+    writeFileSync(join(zinnFolder, "cache", "other", "entry"), "kept");
+
+    const help = runInstalled(entryPoint, ["--help"], home, env);
+    expect(help.exitCode, help.stderr).toBe(0);
+
+    const current = `${cli.version}-${nodeVersion}-${arch}`;
+    expect(readdirSync(compile)).toEqual([current]);
+    expect(filesUnder(join(compile, current)).length).toBeGreaterThan(0);
+    expect(readFileSync(join(zinnFolder, "cache", "other", "entry"), "utf8")).toBe("kept");
+    expect(readFileSync(join(zinnFolder, "settings.json"), "utf8")).toBe("{}");
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+test(
+  "ZINN-709: the packed CLI writes no compile cache without a Zinn folder, with Node's opt-out or for --version",
+  () => {
+    const { root, cli } = packedFixture();
+    const entryPoint = join(cli.extracted, "index.js");
+    const { home, zinnFolder, env } = compileCacheHome(root, "no-cache-home");
+    const missing = join(home, "missing");
+
+    const withoutFolder = runInstalled(entryPoint, ["--help"], home, { ...env, ZINN_DIR: missing });
+    expect(withoutFolder.exitCode, withoutFolder.stderr).toBe(0);
+    expect(existsSync(missing)).toBe(false);
+
+    const optedOut = runInstalled(entryPoint, ["--help"], home, {
+      ...env,
+      NODE_DISABLE_COMPILE_CACHE: "1",
+    });
+    expect(optedOut.exitCode, optedOut.stderr).toBe(0);
+    const version = runInstalled(entryPoint, ["--version"], home, env);
+    expect(version.exitCode, version.stderr).toBe(0);
+    expect(existsSync(join(zinnFolder, "cache"))).toBe(false);
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+test(
+  "ZINN-709: damaged compile cache entries leave every command's output unchanged",
+  () => {
+    const { root, cli } = packedFixture();
+    const entryPoint = join(cli.extracted, "index.js");
+    const { home, zinnFolder, env } = compileCacheHome(root, "damaged-cache-home");
+    const compile = join(zinnFolder, "cache", "compile");
+    const expected = CACHED_COMMANDS.map((args) =>
+      runInstalled(entryPoint, args, home, { ...env, NODE_DISABLE_COMPILE_CACHE: "1" }),
+    );
+    for (const result of expected) {
+      expect(result.exitCode, result.stderr).toBe(0);
+    }
+
+    const damages: Record<string, (bytes: Buffer) => Buffer> = {
+      truncated: (bytes) => bytes.subarray(0, Math.floor(bytes.length / 2)),
+      "one byte flipped": (bytes) => {
+        const flipped = Buffer.from(bytes);
+        const middle = Math.floor(flipped.length / 2);
+        flipped[middle] = flipped[middle]! ^ 0xff;
+        return flipped;
+      },
+      empty: () => Buffer.alloc(0),
+      garbage: () => Buffer.from("not a compile cache entry"),
+    };
+
+    for (const [damage, apply] of Object.entries(damages)) {
+      // A clean run fills or rewrites every entry before it is damaged
+      runInstalled(entryPoint, ["--help"], home, env);
+      const entries = filesUnder(compile);
+      expect(entries.length, damage).toBeGreaterThan(0);
+      for (const entry of entries) {
+        writeFileSync(entry, apply(readFileSync(entry)));
+        // A writer that stopped before its rename leaves a temporary file beside the entry
+        writeFileSync(`${entry}.AbC123`, "partial");
+      }
+
+      CACHED_COMMANDS.forEach((args, index) => {
+        const result = runInstalled(entryPoint, args, home, env);
+        expect({ damage, args, ...result }).toEqual({ damage, args, ...expected[index]! });
+      });
+    }
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+test(
+  "ZINN-709: parallel first runs that all write the compile cache give the same output",
+  async () => {
+    const { root, cli } = packedFixture();
+    const entryPoint = join(cli.extracted, "index.js");
+    const { home, env } = compileCacheHome(root, "parallel-cache-home");
+    const expected = runInstalled(entryPoint, ["--help"], home, {
+      ...env,
+      NODE_DISABLE_COMPILE_CACHE: "1",
+    });
+    expect(expected.exitCode, expected.stderr).toBe(0);
+    const PARALLEL_RUNS = 24;
+
+    for (const round of ["cold", "warm"]) {
+      const results = await Promise.all(
+        Array.from({ length: PARALLEL_RUNS }, async () => {
+          const child = Bun.spawn(["node", entryPoint, "--help"], {
+            cwd: home,
+            env,
+            stdout: "pipe",
+            stderr: "pipe",
+          });
+          const [stdout, stderr, exitCode] = await Promise.all([
+            new Response(child.stdout).text(),
+            new Response(child.stderr).text(),
+            child.exited,
+          ]);
+          return { exitCode, stdout, stderr };
+        }),
+      );
+      for (const result of results) {
+        expect({ round, ...result }).toEqual({ round, ...expected });
+      }
+    }
+  },
+  PACK_PHASE_TIMEOUT_MS,
+);
+
+test(
+  "ZINN-709: discovery neither uses nor cleans the compile cache, and the next command does both",
+  () => {
+    const { root, cli } = packedFixture();
+    const entryPoint = join(cli.extracted, "index.js");
+    const { home, zinnFolder, env, nodeVersion, arch } = compileCacheHome(root, "discovery-home");
+    const compile = join(zinnFolder, "cache", "compile");
+    const older = "0.1.0-v24.16.0-arm64";
+    mkdirSync(join(compile, older), { recursive: true });
+    writeFileSync(join(compile, older, "entry"), "old");
+
+    for (const args of [
+      ["capabilities", "--json"],
+      ["--json", "capabilities"],
+      ["--plain", "capabilities"],
+      ["capabilities"],
+    ]) {
+      const result = runInstalled(entryPoint, args, home, env);
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect({ args, folders: readdirSync(compile) }).toEqual({ args, folders: [older] });
+    }
+
+    const help = runInstalled(entryPoint, ["--help"], home, env);
+    expect(help.exitCode, help.stderr).toBe(0);
+    const current = `${cli.version}-${nodeVersion}-${arch}`;
+    expect(readdirSync(compile)).toEqual([current]);
+    expect(filesUnder(join(compile, current)).length).toBeGreaterThan(0);
   },
   PACK_PHASE_TIMEOUT_MS,
 );

@@ -165,12 +165,13 @@ async function runTime(options: {
   // The cache folder is checked to lie inside this build's runs folder, the only place a reset deletes.
   const compileCacheMode = options.parsed.compileCache;
   const compileCacheDirectory =
-    compileCacheMode === "off"
+    compileCacheMode === "off" || compileCacheMode === "disabled"
       ? undefined
       : resolveScratchDirectory(runsDirectory, COMPILE_CACHE_FOLDER);
   if (compileCacheDirectory !== undefined) {
     await removeRunDirectory(compileCacheDirectory, runsDirectory);
   }
+  const isCompileCacheDisabled = compileCacheMode === "disabled";
   const compileCacheResets =
     compileCacheMode === "cold" && compileCacheDirectory !== undefined
       ? [buildCompileCacheResetCommand(compileCacheDirectory)]
@@ -212,7 +213,7 @@ async function runTime(options: {
         [options.nodePath, options.install.cliIndex, ...command.args],
         {
           cwd: options.workDirectory,
-          environment: measuredEnvironment(scratch, compileCacheDirectory),
+          environment: measuredEnvironment(scratch, compileCacheDirectory, isCompileCacheDisabled),
         },
       );
       if (result.exitCode !== 0) {
@@ -235,7 +236,7 @@ async function runTime(options: {
     const entries: HyperfineEntry[] = selected.map((command) => ({
       name: command.name,
       command: buildCommandLine({
-        environment: measuredEnvironment(scratch, compileCacheDirectory),
+        environment: measuredEnvironment(scratch, compileCacheDirectory, isCompileCacheDisabled),
         argv: [options.nodePath, options.install.cliIndex, ...command.args],
       }),
     }));
@@ -275,7 +276,11 @@ async function runTime(options: {
   const startupEntries: HyperfineEntry[] = STARTUP_COMMANDS.map((command) => ({
     name: command.name,
     command: buildCommandLine({
-      environment: measuredEnvironment(startupScratch, compileCacheDirectory),
+      environment: measuredEnvironment(
+        startupScratch,
+        compileCacheDirectory,
+        isCompileCacheDisabled,
+      ),
       argv: command.nodeOnly
         ? [options.nodePath, ...command.args]
         : [options.nodePath, options.install.cliIndex, ...command.args],

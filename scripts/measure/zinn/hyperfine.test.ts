@@ -151,6 +151,19 @@ test("a compile cache run adds NODE_COMPILE_CACHE and nothing else to the measur
   );
 });
 
+test("a disabled compile cache run adds NODE_DISABLE_COMPILE_CACHE to the measured environment", () => {
+  expect(
+    buildCommandLine({
+      environment: { ...environment, NODE_DISABLE_COMPILE_CACHE: "1" },
+      argv: [nodePath, cliIndex, "--help"],
+    }),
+  ).toBe(
+    "env -i PATH=/usr/bin:/bin HOME=/Users/test ZINN_DIR=/cache/0.44.0/runs/t100 " +
+      "NODE_DISABLE_COMPILE_CACHE=1 " +
+      "/usr/local/bin/node /cache/0.44.0/install/node_modules/@zinn-dev/cli/index.js --help",
+  );
+});
+
 test("the cold cache reset removes only the one quoted cache folder", () => {
   expect(buildCompileCacheResetCommand("/cache/a b/runs/compile-cache")).toBe(
     "rm -rf '/cache/a b/runs/compile-cache'",

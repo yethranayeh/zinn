@@ -31,7 +31,8 @@
   "files": [
     "index.js",
     "src/cli.js",
-    "src/flag-spellings.js",
+    "src/compile-cache.js",
+    "src/entry-spellings.js",
     "skills/zinn/SKILL.md",
     "THIRD_PARTY_NOTICES.md",
     "LICENSE"

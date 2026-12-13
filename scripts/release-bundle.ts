@@ -249,7 +249,13 @@ export async function writeBundledRelease(options: {
       allowedPackages,
     });
 
-    for (const path of ["index.js", join("src", "flag-spellings.js"), "README.md", "LICENSE"]) {
+    for (const path of [
+      "index.js",
+      join("src", "compile-cache.js"),
+      join("src", "entry-spellings.js"),
+      "README.md",
+      "LICENSE",
+    ]) {
       copyFileSync(join(cliOutput, path), join(stagingDirectory, path));
     }
     chmodSync(join(stagingDirectory, "index.js"), 0o755);
