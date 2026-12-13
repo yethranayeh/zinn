@@ -14,8 +14,8 @@ model a tool or a command only when you turn it on.
 - **`zinn-tools`**: a `task` tool the model can call to look up a Zinn task by key, and a `/zinn-task KEY [request]`
   command (short form `/zt`) that puts a task's JSON in front of the model. Each is off until you turn on its
   option, `taskLookup` or `taskCommand`. The tool's definition is sent with every request, about 230 tokens.
-  Each command run adds the task's size to the conversation, about 1,200 tokens for a task with a long
-  description and comments. A request given to the command is read by the model with your next message.
+  Each command run adds the task's size to the conversation, about 4,000 tokens for a task with a long
+  description and four comments (measured on Claude Code 2.1.346). A request given to the command is read by the model with your next message.
   The `taskCommandSubmit` option, also off by default, sends it right away instead, which starts one model turn.
 
 ## Requirements

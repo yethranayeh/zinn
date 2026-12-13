@@ -18,7 +18,7 @@
     "taskCommand": {
       "type": "boolean",
       "title": "Task command (/zinn-task, /zt)",
-      "description": "Adds /zinn-task KEY [request] and its short form /zt. The command runs zinn task view KEY --json, adds the task's JSON to the conversation, with your request when you give one. The model reads it with your next message. Each run adds the task's size to the conversation, about 1,200 tokens for a task with a long description and comments. It runs the CLI only when you type it. Off adds no command.",
+      "description": "Adds /zinn-task KEY [request] and its short form /zt. The command runs zinn task view KEY --json, adds the task's JSON to the conversation, with your request when you give one. The model reads it with your next message. Each run adds the task's size to the conversation, about 4,000 tokens for a task with a long description and four comments on Claude Code 2.1.346. It runs the CLI only when you type it. Off adds no command.",
       "default": false
     },
     "taskCommandSubmit": {
