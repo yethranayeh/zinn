@@ -9,7 +9,8 @@ import {
   relationTypeSchema,
   taskPrioritySchema,
 } from "@zinn-dev/core";
-import { generateResultSchemas, resultSchemas } from "./result-schemas";
+import { generateResultSchemas, resultFieldNames, resultSchemas } from "./result-schemas";
+import { parsedRoutes } from "./routes/routes";
 
 const document = generateResultSchemas();
 const ajv = new Ajv({ strict: true, allowUnionTypes: true });
@@ -286,4 +287,27 @@ test("blame requires nullable event projections and closes every nested result o
   expect(validate({ ...result, description: [{ line: 0, text: "", attribution: null }] })).toBe(
     false,
   );
+});
+
+test("ZINN-711: --fields offers the top-level keys of every command result, in schema order", () => {
+  const resolve = (schema: any): any =>
+    schema.$ref === undefined
+      ? schema
+      : resolve(document.definitions[schema.$ref.split("/").at(-1)]);
+  const propertiesOf = (name: string) => {
+    const definition = resolve(document.definitions[name]);
+    const item =
+      definition.items ??
+      definition.anyOf?.find((branch: any) => branch.type !== "null") ??
+      definition;
+    return Object.keys(resolve(item).properties);
+  };
+  for (const { results } of parsedRoutes) {
+    for (const { schemaRef } of results) {
+      const name = schemaRef.split("/").at(-1) as keyof typeof resultSchemas;
+      expect(resultFieldNames(name), name).toEqual(propertiesOf(name));
+    }
+  }
+  expect(resultFieldNames("NextTask")).toEqual(resultFieldNames("Task"));
+  expect(resultFieldNames("JsonValue")).toBeUndefined();
 });

@@ -69,6 +69,18 @@ export const capabilitiesSchema = z.strictObject({
       z.literal(invocation.canonicalArgv[3]),
       z.literal(invocation.canonicalArgv[4]),
     ]),
+    fieldSelection: z.strictObject({
+      option: z.literal(invocation.fieldSelection.option),
+      requires: z.literal(invocation.fieldSelection.requires),
+      value: z.literal(invocation.fieldSelection.value),
+      keys: z.literal(invocation.fieldSelection.keys),
+      order: z.literal(invocation.fieldSelection.order),
+      nullResult: z.literal(invocation.fieldSelection.nullResult),
+      unknownName: z.literal(invocation.fieldSelection.unknownName),
+      unsupportedResult: z.literal(invocation.fieldSelection.unsupportedResult),
+      canonicalArgv: z.literal(invocation.fieldSelection.canonicalArgv),
+      validation: z.literal(invocation.fieldSelection.validation),
+    }),
     version: z.strictObject({
       spellings: z.array(z.string()),
       placement: z.literal(invocation.version.placement),

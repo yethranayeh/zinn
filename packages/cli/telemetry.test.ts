@@ -87,6 +87,30 @@ describe("telemetry record", () => {
     });
   });
 
+  test("ZINN-711: --fields keeps its name and value form without its value", async () => {
+    await withIsolatedZinnDir(async (store) => {
+      await createProject(store);
+      for (const [words, valueForm] of [
+        [["--fields", "key,title"], "next"],
+        [["--fields=key,title"], "joined"],
+      ] as const) {
+        const result = await runZinn(
+          ["task", "create", "APP", "--title", "Example", "--json", ...words],
+          store,
+        );
+        expect(result.code, result.stderr).toBe(0);
+        const record = lastRecord(store);
+        expect(record.options).toEqual([
+          { name: "--title", valueForm: "next" },
+          { name: "--json", valueForm: "none" },
+          { name: "--fields", valueForm },
+        ]);
+        expect(record.positionals).toBe(1);
+        expect(JSON.stringify(record)).not.toContain("key,title");
+      }
+    });
+  });
+
   test("a successful write and read carry the run's facts", async () => {
     await withIsolatedZinnDir(async (store) => {
       await createProject(store);

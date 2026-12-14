@@ -1,6 +1,11 @@
 import type { ResultSchemaName } from "./result-schemas.js";
+import type { Command } from "./types.js";
 
+import { parseArgs } from "node:util";
 import { z } from "zod";
+
+import { optionAliasEntries, parseArgsOptions } from "./input.js";
+import { validateOrderForms } from "./lib.js";
 
 export const resultSelectorSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("always") }),
@@ -32,6 +37,8 @@ export type CommandResult = z.infer<typeof commandResultSchema> & {
   schemaRef: `#/schemas/definitions/${ResultSchemaName}`;
 };
 
+const RESULT_REFERENCE_PREFIX = "#/schemas/definitions/";
+
 export function jsonResult(
   schema: ResultSchemaName,
   selector: ResultSelector = { kind: "always" },
@@ -39,7 +46,7 @@ export function jsonResult(
 ): CommandResult {
   return {
     selector,
-    schemaRef: `#/schemas/definitions/${schema}`,
+    schemaRef: `${RESULT_REFERENCE_PREFIX}${schema}`,
     mode,
     stream: "stdout",
     exitCode: 0,
@@ -54,3 +61,61 @@ export const taskChangeResults = [
   jsonResult("TaskChange", { kind: "positionalCount", name: "task-key", min: 1, max: 1 }),
   jsonResult("TaskChanges", { kind: "positionalCount", name: "task-key", min: 2, max: null }),
 ];
+
+/**
+ * The result a command declares for these command words, or `undefined` when none matches,
+ *  as with a missing task key, which the command itself refuses.
+ */
+export function selectResult(
+  command: Pick<Command, "input" | "results">,
+  args: Array<string>,
+): CommandResult | undefined {
+  const { options, forms } = command.input;
+  const { values, positionals } = parseArgs({
+    args,
+    options: parseArgsOptions(options),
+    allowPositionals: true,
+    strict: false,
+  });
+  const aliases = optionAliasEntries(options);
+  const isSet = (name: string) =>
+    values[name] === true ||
+    aliases.some(([alias, aliasedName]) => aliasedName === name && values[alias] === true);
+
+  const selected = command.results.filter(({ selector }) => {
+    if (selector.kind === "always") {
+      return true;
+    }
+
+    if (selector.kind === "booleanOption") {
+      return isSet(selector.name) === selector.value;
+    }
+
+    if (selector.kind === "booleanOptions") {
+      return Object.entries(selector.values).every(([name, value]) => isSet(name) === value);
+    }
+
+    const hasDirection = forms[0]!.positionals.some((input) => input.name === "direction");
+    const form = hasDirection ? validateOrderForms(positionals, forms) : forms[0]!;
+    const isDeclared = form.positionals.some((positional) => positional.name === selector.name);
+
+    if (!isDeclared) {
+      throw new Error(`Result selector names undeclared positional "${selector.name}"`);
+    }
+
+    // The counted positional is the form's one repeating positional.
+    const count = positionals.length - (form.positionals.length - 1);
+    return count >= selector.min && (selector.max === null || count <= selector.max);
+  });
+
+  if (selected.length > 1) {
+    throw new Error("More than one declared result matches");
+  }
+
+  return selected[0];
+}
+
+/** The name of the result schema a declared result refers to */
+export function resultSchemaName(result: CommandResult) {
+  return result.schemaRef.slice(RESULT_REFERENCE_PREFIX.length) as ResultSchemaName;
+}

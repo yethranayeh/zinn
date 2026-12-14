@@ -8,8 +8,8 @@ import { classifyFailure } from "./errors.js";
 import {
   routerOptions,
   getOptionInputs,
-  isRouterFlag,
   splitAtOptionSeparator,
+  splitRouterWords,
   violatesConstraint,
 } from "./input.js";
 import { formatCommand, parseOptionArgs, UsageError } from "./lib.js";
@@ -102,10 +102,11 @@ export function quotedColumnHint(
   }
 
   try {
+    const { isRouterWord } = splitRouterWords(rawArgs);
     let argumentStart = 0;
     let wordsSeen = 0;
-    for (const [index, word] of rawArgs.entries()) {
-      if (!isRouterFlag(word)) {
+    for (const index of rawArgs.keys()) {
+      if (!isRouterWord(index)) {
         wordsSeen++;
       }
       if (wordsSeen === routeWordCount) {

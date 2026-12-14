@@ -380,7 +380,7 @@ for (const runtime of ["bun", "node"] as const) {
         expected: sourceContract,
       });
       mkdirSync(join(root, `capabilities-consumer-${runtime}`));
-      await checkCapabilityConsumer(contract, (args) =>
+      const invokePacked = (args: string[]) =>
         runCli(args, {
           runtime: Bun.which(runtime)!,
           cliPath: join(cli.extracted, "index.js"),
@@ -391,8 +391,23 @@ for (const runtime of ["bun", "node"] as const) {
             ZINN_DEBUG: undefined,
             DEBUG: undefined,
           },
-        }),
-      );
+        });
+      await checkCapabilityConsumer(contract, invokePacked);
+      // ZINN-711: a consumer narrows a result with the option the manifest describes.
+      const { option } = contract.invocation.fieldSelection;
+      const narrowed = await invokePacked([
+        "task",
+        "list",
+        "CAP",
+        "--json",
+        `--${option}=title,key`,
+      ]);
+      expect(narrowed.code, narrowed.stderr).toBe(0);
+      const tasks = JSON.parse(narrowed.stdout);
+      expect(tasks.length).toBeGreaterThan(0);
+      for (const task of tasks) {
+        expect(Object.keys(task)).toEqual(["key", "title"]);
+      }
     },
     PACK_PHASE_TIMEOUT_MS,
   );

@@ -20,10 +20,10 @@ import packageJson from "../package.json" with { type: "json" };
 import { detectAgent, readExecutionIdentity } from "./actor.js";
 import {
   isHelpFlag,
-  isRouterFlag,
   parseArgsOptions,
   routerOptions,
   splitAtOptionSeparator,
+  splitRouterWords,
 } from "./input.js";
 import { currentRuntime, readRunClock } from "./run-facts.js";
 import { ensureFolderInStore } from "./store-folder.js";
@@ -125,11 +125,12 @@ function readValueForm(
  * A single-dash word such as `-later` counts once, under its first letter,
  *  since the letters after it may be a value.
  * A word without an option's shape gets no entry, since it may be free text.
- * The router takes its own flags out first and reads nothing after a help flag,
+ * The router takes its own options and their values out first and reads nothing after a help flag,
  *  so neither kind of flag is ever a string option's value.
  */
 function describeOptions(words: Array<string>, known: ParseArgsOptionsConfig) {
   const { optionWords } = splitAtOptionSeparator(words);
+  const { isRouterWord } = splitRouterWords(optionWords);
   const options = { ...known, ...routerOptions };
   const describedByWord = new Map<number, DescribedOption>();
 
@@ -153,9 +154,22 @@ function describeOptions(words: Array<string>, known: ParseArgsOptionsConfig) {
   };
 
   let group: Array<number> = [];
+  const routerIndexes = [...optionWords.keys()].filter(isRouterWord);
+  // A router option's words are read on their own, so its value is never recorded.
+  for (const token of readTokens(
+    routerIndexes.map((index) => optionWords[index]!),
+    routerOptions,
+  )) {
+    if (token.kind === "option") {
+      describedByWord.set(routerIndexes[token.index]!, {
+        name: token.rawName,
+        valueForm: readValueForm(token, routerOptions),
+      });
+    }
+  }
+
   for (const [index, word] of optionWords.entries()) {
-    if (isRouterFlag(word)) {
-      describedByWord.set(index, { name: word, valueForm: "none" });
+    if (isRouterWord(index)) {
       continue;
     }
 

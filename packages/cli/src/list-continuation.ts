@@ -1,4 +1,5 @@
-import { formatCommand, getOutputMode } from "./lib.js";
+import { routerOptionNames } from "./input.js";
+import { formatCommand, getFieldSelection, getOutputMode } from "./lib.js";
 
 type ContinuationToken =
   | { kind: "option"; name: string; rawName: string; value: string | undefined }
@@ -22,6 +23,11 @@ export function formatListContinuation(
 
   if (getOutputMode() === "json") {
     continuation.push("--json");
+  }
+
+  const fieldSelection = getFieldSelection();
+  if (fieldSelection !== undefined) {
+    continuation.push(`--${routerOptionNames.fields}=${fieldSelection.value}`);
   }
 
   continuation.push(`--${cursorOption}`, cursorId);

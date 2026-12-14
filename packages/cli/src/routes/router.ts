@@ -9,11 +9,14 @@ import {
   versionSpellings,
   usageLabel,
   isHelpFlag,
-  isRouterFlag,
+  OPTION_SEPARATOR,
   optionAliasEntries,
   parseArgsOptions,
+  routerOptionNames,
   splitAtOptionSeparator,
+  splitRouterWords,
 } from "../input.js";
+import { resultSchemaName, selectResult } from "../results.js";
 import { getCommandAliases } from "./aliases.js";
 import { classifyFailure, CliError } from "../errors.js";
 import { quotedColumnHint } from "../column-hint.js";
@@ -26,6 +29,7 @@ import {
   diagnostic,
   failureMessage,
   finishRun,
+  getOutputMode,
   isDebugOutputEnabled,
   isParseArgsError,
   parseArgsFailure,
@@ -33,6 +37,7 @@ import {
   quit,
   renameFlag,
   renderFailure,
+  setFieldSelection,
   UsageError,
   validateUniqueOptions,
 } from "../lib.js";
@@ -42,16 +47,118 @@ function getIsRunnable(obj: any): obj is Command {
   return Object.hasOwn(obj, "run");
 }
 
-// Each router flag can be given once, like a command's own singular flags.
-function validateRouterFlags(routableArgs: Array<string>) {
-  const { tokens } = parseArgs({
-    args: routableArgs.filter(isRouterFlag),
-    options: routerOptions,
-    strict: true,
-    tokens: true,
-  });
+/** Reads router options that can appear once, like singular command options. */
+function readRouterOptions(rawArgs: Array<string>, route: Array<string>) {
+  const { routerWords, isRouterWord } = splitRouterWords(rawArgs);
+  rejectReservedFieldValues(routerWords);
 
-  validateUniqueOptions(tokens, routerOptions);
+  try {
+    const { tokens, values } = parseArgs({
+      args: routerWords,
+      options: routerOptions,
+      strict: true,
+      tokens: true,
+    });
+    validateUniqueOptions(tokens, routerOptions);
+    return values;
+  } catch (error) {
+    if (isParseArgsError(error)) {
+      noteParseArgsThrew();
+    }
+    throw (
+      parseArgsFailure(error, rawArgs, () => undefined, route, routerOptions, isRouterWord) ?? error
+    );
+  }
+}
+
+/** Words that keep their literal meaning and are never treated as a `--fields` list, whether joined or separate */
+const RESERVED_FIELD_VALUES = ["--help", `--${routerOptionNames.json}`, OPTION_SEPARATOR];
+const FIELDS_FLAG = `--${routerOptionNames.fields}`;
+
+function rejectReservedFieldValues(routerWords: Array<string>) {
+  for (const [index, word] of routerWords.entries()) {
+    const value = word.startsWith(`${FIELDS_FLAG}=`)
+      ? word.slice(FIELDS_FLAG.length + 1)
+      : word === FIELDS_FLAG
+        ? routerWords[index + 1]
+        : undefined;
+
+    if (value !== undefined && RESERVED_FIELD_VALUES.includes(value)) {
+      quit(
+        `--fields needs a comma-separated list of key names, such as --fields key,title, not "${value}"`,
+        undefined,
+        { argument: FIELDS_FLAG },
+      );
+    }
+  }
+}
+
+/** Whether args set `--fields` in either spelling before `--` */
+function hasFieldsOption(rawArgs: Array<string>) {
+  return splitRouterWords(rawArgs).routerFlags.some(
+    (word) => word === FIELDS_FLAG || word.startsWith(`${FIELDS_FLAG}=`),
+  );
+}
+
+/** Checks `--fields` against the fields selected by these command args before running the command */
+async function resolveFieldSelection(
+  match: ParsedRoute,
+  commandArgs: Array<string>,
+  value: string,
+) {
+  const details = { argument: "--fields" };
+  if (getOutputMode() !== "json") {
+    quit("--fields picks keys of the JSON result and needs --json", undefined, details);
+  }
+
+  const requested = new Set(value.split(","));
+  if (requested.has("")) {
+    quit(
+      "--fields needs a comma-separated list of key names, such as --fields key,title",
+      undefined,
+      details,
+    );
+  }
+
+  let result: ReturnType<typeof selectResult>;
+  try {
+    result = selectResult(match, commandArgs);
+  } catch (error) {
+    // The command rejects these words itself, along with its usage lines.
+    if (error instanceof UsageError) {
+      return;
+    }
+    throw error;
+  }
+
+  // Words that select no result are refused by the command itself, which then prints nothing.
+  if (result === undefined) {
+    return;
+  }
+
+  const { resultFieldNames } = await import("../result-schemas.js");
+  const validNames = resultFieldNames(resultSchemaName(result));
+  if (validNames === undefined) {
+    quit(
+      `The JSON result of zinn ${match.command} has no keys to pick with --fields`,
+      undefined,
+      details,
+    );
+  }
+
+  const unknownNames = [...requested].filter((name) => !validNames.includes(name));
+  if (unknownNames.length > 0) {
+    const quotedNames = unknownNames.map((name) => `"${name}"`).join(", ");
+    const reason = `Unknown ${unknownNames.length === 1 ? "field" : "fields"} ${quotedNames} for zinn ${match.command}.`;
+    const guidance = `Valid fields: ${validNames.join(", ")}`;
+    quit(boundParserMessage(`${reason} ${guidance}`, { reason, guidance }), undefined, {
+      ...details,
+      reason: "unknown_field",
+      validFields: validNames,
+    });
+  }
+
+  setFieldSelection({ names: validNames.filter((name) => requested.has(name)), value });
 }
 
 /** The usage lines that open a command's help, up to its first blank line. */
@@ -130,6 +237,7 @@ Options:
   ${versionSpellings.join(", ")}  Show version
   --json      Print command output as JSON
   --plain     Print text as if piped, without color
+  --fields <names>  With --json, print only these top-level keys, comma-separated
 
 Commands:
 ${formatCommands(parsedRoutes, "")}
@@ -172,6 +280,7 @@ function routeToNamespace(
   parsedRoutes: Array<ParsedRoute>,
   words: Array<string>,
   isHelpRequest: boolean,
+  rawArgs: Array<string>,
 ) {
   const { namespace, wordCount, help } = findNearestNamespace(parsedRoutes, words);
   const unknownWord = words[wordCount];
@@ -182,6 +291,11 @@ function routeToNamespace(
     help: isHelpRequest,
     ...(unknownWord == null ? {} : { unmatchedWord: unknownWord }),
   });
+
+  // Malformed `--fields` reports first on lines without help, while other lines keep their namespace errors.
+  if (!isHelpRequest && hasFieldsOption(rawArgs)) {
+    readRouterOptions(rawArgs, namespace === "" ? [] : namespace.split(" "));
+  }
 
   if (unknownWord == null && isHelpRequest) {
     console.info(help);
@@ -282,10 +396,12 @@ async function route(
   beforeRun?: (command: ParsedRoute) => void | Promise<void>,
 ) {
   prepareOutput(rawArgs);
+  setFieldSelection(undefined);
   // Anything after "--" belongs to the command
   const { optionWords: routableArgs, passthroughWords: passthroughArgs } =
     splitAtOptionSeparator(rawArgs);
-  const filteredRoutableArgs = routableArgs.filter((arg) => !isRouterFlag(arg));
+  // Indexes before `--` are the same in both lists, and no word after it is a router word.
+  const { otherWords: filteredRoutableArgs, isRouterWord } = splitRouterWords(routableArgs);
 
   // A help flag asks for help with the command words before it, so nothing after it is read.
   const helpFlagIndex = filteredRoutableArgs.findIndex(isHelpFlag);
@@ -304,7 +420,7 @@ async function route(
   }
 
   if (match == null) {
-    routeToNamespace(parsedRoutes, args, isHelpRequest);
+    routeToNamespace(parsedRoutes, args, isHelpRequest, rawArgs);
     return;
   }
 
@@ -321,7 +437,10 @@ async function route(
     return;
   }
 
-  validateRouterFlags(routableArgs);
+  const routerValues = readRouterOptions(rawArgs, match.command.split(" "));
+  if (routerValues.fields !== undefined) {
+    await resolveFieldSelection(match, commandArgs, routerValues.fields);
+  }
 
   try {
     await beforeRun?.(match);
@@ -393,6 +512,7 @@ async function route(
         suggestFor,
         match.command.split(" "),
         parseArgsOptions(match.input.options),
+        (index) => !isRouterWord(index),
       );
       parserFailure!.help = getUsage(match.help);
       throw parserFailure;

@@ -19,13 +19,13 @@ import {
 import { CliError, classifyFailure, recoveryHint } from "./errors.js";
 import { writeFailureLog } from "./failure-log.js";
 import {
-  isRouterFlag,
   optionAliasEntries,
   OPTION_SEPARATOR,
   parseArgsOptions,
   positionalWords,
   routerOptionNames,
   splitAtOptionSeparator,
+  splitRouterWords,
 } from "./input.js";
 import { isPlainOutputEnabled, setPlainOutput } from "./presentation/color.js";
 import { formatParserReasonPreview } from "./presentation/description-presentation.js";
@@ -43,8 +43,11 @@ type ParsedCommandArgs<Options extends ParseArgsOptionsConfig> = ReturnType<
   }>
 >;
 type OutputMode = "text" | "json";
+/** Field keys picked by `--fields` in schema order, plus the raw value passed by the caller. */
+type FieldSelection = { names: Array<string>; value: string };
 
 let outputMode: OutputMode = "text";
+let fieldSelection: FieldSelection | undefined;
 const diagnostics: Array<string> = [];
 /** Every notice of this run in order, kept for the failure log */
 const runNotices: Array<string> = [];
@@ -78,12 +81,43 @@ export function getOutputMode(): OutputMode {
   return outputMode;
 }
 
+/** Narrows every JSON result of this run to the picked keys. */
+export function setFieldSelection(selection: FieldSelection | undefined) {
+  fieldSelection = selection;
+}
+
+export function getFieldSelection(): FieldSelection | undefined {
+  return fieldSelection;
+}
+
+/** Keeps the picked keys of an object, or of each object in an array, in schema order. */
+function selectFields(data: unknown, names: Array<string>): unknown {
+  if (Array.isArray(data)) {
+    return data.map((item) => selectFields(item, names));
+  }
+
+  if (data === null || typeof data !== "object") {
+    return data;
+  }
+
+  return Object.fromEntries(
+    names
+      .filter((name) => Object.hasOwn(data, name))
+      .map((name) => [name, (data as Record<string, unknown>)[name]]),
+  );
+}
+
+function toJsonValue(data: unknown) {
+  return fieldSelection === undefined ? data : selectFields(data, fieldSelection.names);
+}
+
 /** Selects output before routing, without treating words after `--` as flags. */
 export function prepareOutput(args: Array<string>) {
-  const { optionWords } = splitAtOptionSeparator(args);
-  const isJson = optionWords.includes(`--${routerOptionNames.json}`);
+  const { routerFlags } = splitRouterWords(args);
+  const isJson = routerFlags.includes(`--${routerOptionNames.json}`);
+
   setOutputMode(isJson ? "json" : "text");
-  setPlainOutput(!isJson && optionWords.includes(`--${routerOptionNames.plain}`));
+  setPlainOutput(!isJson && routerFlags.includes(`--${routerOptionNames.plain}`));
 }
 
 function printDiagnostic(message: string) {
@@ -136,7 +170,7 @@ export function finishRun() {
 
 export function output<T>(data: T, transformToString: (data: T) => string) {
   if (outputMode === "json") {
-    console.info(JSON.stringify(data, null, 2));
+    console.info(JSON.stringify(toJsonValue(data), null, 2));
     return;
   }
 
@@ -162,7 +196,7 @@ export async function outputStream<T>(
 
   const text =
     outputMode === "json"
-      ? items.map((item) => JSON.stringify(item)).join("\n")
+      ? items.map((item) => JSON.stringify(toJsonValue(item))).join("\n")
       : transformToString(items);
 
   if (!process.stdout.write(`${text}\n`)) {
@@ -598,9 +632,15 @@ export function shellQuote(word: string) {
 /**
  * The message for `parseArgs` refusal of values that begin with a dash, showing the user's
  *  command with every such value joined to its flag.
+ * Only the words the failed parser read are parsed again, so a router option's value stays its own.
  * `null` for any other error
  */
-function dashValueMessage(error: any, args: Array<string>, options: ParseArgsOptionsConfig) {
+function dashValueMessage(
+  error: any,
+  args: Array<string>,
+  options: ParseArgsOptionsConfig,
+  isParsedWord: (index: number) => boolean,
+) {
   const isDashValueError =
     error?.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE" &&
     DASH_VALUE_ERROR_PATTERN.test(error.message);
@@ -608,9 +648,10 @@ function dashValueMessage(error: any, args: Array<string>, options: ParseArgsOpt
     return null;
   }
 
+  const parsedIndexes = [...args.keys()].filter(isParsedWord);
   // Without strict checks, parseArgs reads the word after a string flag as its value.
   const { tokens } = parseArgs({
-    args,
+    args: parsedIndexes.map((index) => args[index]!),
     options,
     allowPositionals: true,
     strict: false,
@@ -618,7 +659,14 @@ function dashValueMessage(error: any, args: Array<string>, options: ParseArgsOpt
   });
   const dashValues = tokens.flatMap((token) =>
     token.kind === "option" && !token.inlineValue && token.value?.startsWith("-")
-      ? [{ index: token.index, flag: token.rawName, value: token.value }]
+      ? [
+          {
+            index: parsedIndexes[token.index]!,
+            valueIndex: parsedIndexes[token.index + 1]!,
+            flag: token.rawName,
+            value: token.value,
+          },
+        ]
       : [],
   );
 
@@ -627,9 +675,9 @@ function dashValueMessage(error: any, args: Array<string>, options: ParseArgsOpt
   }
 
   const fixedWords = args.map(shellQuote);
-  for (const { index, flag, value } of dashValues) {
+  for (const { index, valueIndex, flag, value } of dashValues) {
     fixedWords[index] = `${flag}=${shellQuote(value)}`;
-    fixedWords[index + 1] = "";
+    fixedWords[valueIndex] = "";
   }
   const fixedCommand = ["zinn", ...fixedWords.filter((word) => word !== "")].join(" ");
 
@@ -710,8 +758,8 @@ function unknownOptionMessage(
     }
 
     const { optionWords, passthroughWords } = splitAtOptionSeparator(suggestion.args);
-    const routerFlags = splitAtOptionSeparator(args).optionWords.filter(isRouterFlag);
-    const correctedArgs = [...optionWords, ...routerFlags, ...passthroughWords];
+    const { routerWords } = splitRouterWords(args);
+    const correctedArgs = [...optionWords, ...routerWords, ...passthroughWords];
 
     return {
       message: boundParserMessage(`${reason}. Did you mean: ${formatCommand(correctedArgs)}`, {
@@ -739,9 +787,9 @@ function unknownOptionMessage(
     "If it is a value, put the original word after --. Full command omitted because it is long.";
 
   // Flags after the word must stay before --, and only the router's own flags are known to be flags.
-  const wordsAfter = args.slice(wordIndex + 1);
-  const routerFlagsAfter = wordsAfter.filter(isRouterFlag);
-  const plainWordsAfter = wordsAfter.filter((arg) => !isRouterFlag(arg));
+  const { routerWords: routerFlagsAfter, otherWords: plainWordsAfter } = splitRouterWords(
+    args.slice(wordIndex + 1),
+  );
   if (plainWordsAfter.some((arg) => arg.startsWith("-"))) {
     return {
       message: boundParserMessage(`${reason}.`, {
@@ -782,6 +830,7 @@ export function parseArgsFailure(
   suggestFor: SuggestFor,
   route: Array<string>,
   options: ParseArgsOptionsConfig,
+  isParsedWord: (index: number) => boolean = () => true,
 ) {
   if (!isParseArgsError(error)) {
     return null;
@@ -802,7 +851,7 @@ export function parseArgsFailure(
     return failure;
   }
 
-  const dashMessage = dashValueMessage(error, args, options);
+  const dashMessage = dashValueMessage(error, args, options, isParsedWord);
   const isMissingValue =
     code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE" && / argument missing$/.test(error.message);
   const reason =

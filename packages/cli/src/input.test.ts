@@ -11,6 +11,7 @@ import {
   generateInputUsage,
   getOptionInputs,
   routerOptions,
+  splitRouterWords,
   violatesConstraint,
   type CommandInput,
 } from "./input.js";
@@ -313,4 +314,33 @@ test("project resolution and order errors retain their validation precedence", a
     }
     expect(existsSync(join(directory, "data"))).toBe(false);
   });
+});
+
+test("ZINN-711: router words take --fields with its value, and nothing from -- on", () => {
+  expect(
+    splitRouterWords([
+      "--json",
+      "task",
+      "--fields",
+      "key,title",
+      "list",
+      "--fields=key",
+      "--",
+      "--fields",
+      "x",
+    ]),
+  ).toMatchObject({
+    routerWords: ["--json", "--fields", "key,title", "--fields=key"],
+    otherWords: ["task", "list", "--", "--fields", "x"],
+  });
+  // A value that looks like an option is taken, so the router's parser can refuse it.
+  expect(splitRouterWords(["--fields", "--title", "x"]).routerWords).toEqual([
+    "--fields",
+    "--title",
+  ]);
+  expect(splitRouterWords(["task", "list", "--fields"]).routerWords).toEqual(["--fields"]);
+  expect(splitRouterWords(["--fields", "--", "APP"]).routerWords).toEqual(["--fields"]);
+  expect(splitRouterWords(["--title=--fields", "--json=true", "--plain=yes"]).routerWords).toEqual(
+    [],
+  );
 });

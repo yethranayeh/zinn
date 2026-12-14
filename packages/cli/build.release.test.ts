@@ -139,6 +139,38 @@ for (const runtime of ["node", "bun"]) {
     });
   });
 
+  test(`${runtime}: ZINN-711: built --fields narrows results and refuses unknown names`, async () => {
+    await withIsolatedZinnDir(async (directory) => {
+      for (const args of [
+        ["project", "create", "APP"],
+        ["task", "create", "APP", "--title", "Example"],
+      ]) {
+        expect((await runBuilt(runtime, [...args, "--json"], directory)).code).toBe(0);
+      }
+      const narrowed = await runBuilt(
+        runtime,
+        ["--fields", "title,key", "task", "list", "APP", "--json"],
+        directory,
+      );
+      expect(narrowed.code, narrowed.stderr).toBe(0);
+      expect(JSON.parse(narrowed.stdout)).toEqual([{ key: "APP-1", title: "Example" }]);
+
+      const refused = await runBuilt(
+        runtime,
+        ["task", "create", "APP", "--title", "Never", "--json", "--fields=nope"],
+        directory,
+      );
+      expect(refused.code).toBe(1);
+      expect(refused.stdout).toBe("");
+      expect(errorDocumentSchema.parse(JSON.parse(refused.stderr)).error).toMatchObject({
+        code: "invalid_input",
+        details: { argument: "--fields", reason: "unknown_field" },
+      });
+      const listed = await runBuilt(runtime, ["task", "list", "APP", "--json"], directory);
+      expect(JSON.parse(listed.stdout)).toHaveLength(1);
+    });
+  });
+
   test(`${runtime}: built whoami reports declared identity without creating storage`, async () => {
     await withIsolatedZinnDir(async (directory) => {
       const declarations = {

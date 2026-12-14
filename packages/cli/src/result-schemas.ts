@@ -539,12 +539,15 @@ export type PresentedSkillStatus = z.infer<typeof skillStatusSchema>;
  * `undefined` for a result that is not an object or an array of objects.
  */
 export function resultFieldNames(name: ResultSchemaName): Array<string> | undefined {
-  let schema: z.ZodType = resultSchemas[name];
-  if (schema instanceof z.ZodArray || schema instanceof z.ZodNullable) {
-    schema = schema instanceof z.ZodArray ? schema.element : schema.unwrap();
-  }
+  const schema: z.ZodType = resultSchemas[name];
+  const itemSchema =
+    schema instanceof z.ZodArray
+      ? schema.element
+      : schema instanceof z.ZodNullable
+        ? schema.unwrap()
+        : schema;
 
-  return schema instanceof z.ZodObject ? Object.keys(schema.shape) : undefined;
+  return itemSchema instanceof z.ZodObject ? Object.keys(itemSchema.shape) : undefined;
 }
 
 /** Generates local references against the extracted schemas document in draft-07 spec */

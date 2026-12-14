@@ -106,16 +106,83 @@ export const archiveConstraint = {
   members: ["option:archived", "option:all"],
 } as const satisfies InputConstraint;
 
-export const routerOptionNames = { json: "json", plain: "plain" } as const;
+export const routerOptionNames = { json: "json", plain: "plain", fields: "fields" } as const;
 export const routerOptions = {
   [routerOptionNames.json]: { type: "boolean" },
   [routerOptionNames.plain]: { type: "boolean" },
-} as const;
+  [routerOptionNames.fields]: {
+    type: "string",
+    value: {
+      kind: "result-fields",
+      name: "names",
+      description: "Comma-separated top-level keys of the JSON result.",
+    },
+  },
+} as const satisfies InputOptions;
 export const OPTION_SEPARATOR = "--";
 
-/** A flag the router reads wherever it appears before --, for every command. */
+type RouterOptionName = keyof typeof routerOptions;
+
+function routerOptionType(name: string) {
+  return Object.hasOwn(routerOptions, name)
+    ? routerOptions[name as RouterOptionName].type
+    : undefined;
+}
+
+/**
+ * A word the router matches before `--` for any command:
+ *  either a router option's exact name or `option=value`.
+ */
 export function isRouterFlag(flag: string) {
-  return flag.startsWith("--") && Object.hasOwn(routerOptions, flag.slice(2));
+  if (!flag.startsWith("--")) {
+    return false;
+  }
+
+  const equalsIndex = flag.indexOf("=");
+  if (equalsIndex === -1) {
+    return routerOptionType(flag.slice(2)) !== undefined;
+  }
+
+  return routerOptionType(flag.slice(2, equalsIndex)) === "string";
+}
+
+/** Whether a router option word takes the next word as its value, as `--fields key,title` does */
+function takesNextWord(word: string) {
+  return routerOptionType(word.slice(2)) === "string";
+}
+
+/**
+ * Sorts words into the router's options, each with its value, and the rest.
+ * Words from the first `--` on are never router options. A router option that takes a value takes
+ *  the next word before `--`, whatever it looks like, so the router's parser can reject one that is an option.
+ */
+export function splitRouterWords(words: Array<string>) {
+  const { optionWords } = splitAtOptionSeparator(words);
+  const routerIndexes = new Set<number>();
+  const valueIndexes = new Set<number>();
+
+  for (let index = 0; index < optionWords.length; index++) {
+    const word = optionWords[index]!;
+    if (!isRouterFlag(word)) {
+      continue;
+    }
+
+    routerIndexes.add(index);
+    const hasValueWord = takesNextWord(word) && index + 1 < optionWords.length;
+    if (hasValueWord) {
+      index++;
+      routerIndexes.add(index);
+      valueIndexes.add(index);
+    }
+  }
+
+  return {
+    routerWords: words.filter((_, index) => routerIndexes.has(index)),
+    /** The router options themselves, without the values they took */
+    routerFlags: words.filter((_, index) => routerIndexes.has(index) && !valueIndexes.has(index)),
+    otherWords: words.filter((_, index) => !routerIndexes.has(index)),
+    isRouterWord: (index: number) => routerIndexes.has(index),
+  };
 }
 
 /** The words before the first `--`, and the rest starting with that `--` */
@@ -145,6 +212,19 @@ export const invocation = {
     "separator-if-positionals",
     "positionals",
   ],
+  fieldSelection: {
+    option: routerOptionNames.fields,
+    requires: routerOptionNames.json,
+    value: "comma-separated-names-each-repeated-name-once",
+    keys: "top-level-properties-of-each-result-object-array-item-or-json-lines-document",
+    order: "schema",
+    nullResult: "null",
+    unknownName: "invalid_input",
+    unsupportedResult: "invalid_input",
+    canonicalArgv: "after-json-option-with-equals-value",
+    validation:
+      "selected-schema-with-properties-and-required-limited-to-picked-names-keeping-array-and-nullable-structure",
+  },
   version: { spellings: versionSpellings, placement: "sole-argument", stdout: "text", exitCode: 0 },
   help: {
     spellings: helpSpellings,

@@ -48,6 +48,7 @@ export const errorDetailsSchema = z.strictObject({
       "missing_command",
       "missing_argument",
       "unexpected_argument",
+      "unknown_field",
       "unquoted_column",
       "confirmation_required",
       "invalid_json",
@@ -101,6 +102,10 @@ export const errorDetailsSchema = z.strictObject({
   expectedColumn: z.string().optional(),
   actualColumn: z.string().optional(),
   changedFields: z.array(z.string()).optional(),
+  validFields: z
+    .array(z.string())
+    .describe("The names --fields accepts for this command, in schema order.")
+    .optional(),
   claimExpiresAt: z
     .number()
     .int()

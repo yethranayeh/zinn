@@ -4,6 +4,7 @@ import type { Command, ParsedRoute, RouteDef } from "../types";
 import { test, expect, mock, spyOn } from "bun:test";
 import { createRouter, parseRoutes } from "./router";
 import { jsonResult } from "../results";
+import { output, setOutputMode } from "../lib";
 import { parsedRoutes } from "./routes";
 import { commandAliases } from "./aliases";
 
@@ -260,4 +261,51 @@ test("a help flag anywhere before -- prints help for the words before it and run
   } finally {
     info.mockRestore();
   }
+});
+
+test("ZINN-711: --fields of one routed line does not narrow the next line in the same process", async () => {
+  const info = spyOn(console, "info").mockImplementation(() => {});
+  const run = mock(() => output({ key: "APP-1", title: "Example" }, () => ""));
+  const router = createRouter({ foo: { ...commandMetadata, run, help: "" } });
+
+  try {
+    await router.route(["foo", "--json", "--fields", "key"]);
+    await router.route(["foo", "--json"]);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(info.mock.calls.map(([text]) => JSON.parse(text))).toEqual([
+      { key: "APP-1" },
+      { key: "APP-1", title: "Example" },
+    ]);
+  } finally {
+    info.mockRestore();
+    // Output mode is module state that later tests in this process read.
+    setOutputMode("text");
+  }
+});
+
+test("ZINN-711: --fields on a result that is not an object is refused before the command runs", () => {
+  const routerPath = new URL("./router.ts", import.meta.url).pathname;
+  const resultsPath = new URL("../results.ts", import.meta.url).pathname;
+  const result = Bun.spawnSync(
+    [
+      process.execPath,
+      "--eval",
+      `
+      import { createRouter } from ${JSON.stringify(routerPath)};
+      import { jsonResult } from ${JSON.stringify(resultsPath)};
+      const router = createRouter({ example: {
+        ...${JSON.stringify(commandMetadata)},
+        results: [jsonResult("JsonValue")],
+        help: "",
+        run: () => { process.stdout.write("ran"); },
+      } });
+      await router.route(["example", "--json", "--fields", "key"]);
+    `,
+    ],
+    { env: TEST_ENVIRONMENT },
+  );
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout.toString()).toBe("");
+  const { error } = JSON.parse(result.stderr.toString());
+  expect(error).toMatchObject({ code: "invalid_input", details: { argument: "--fields" } });
 });

@@ -208,6 +208,25 @@ test("column-option hints use explicit, default and all-project scope without di
   });
 });
 
+test("ZINN-711: column hints keep --fields and its value in place, before or after the command path", async () => {
+  await shopStore.withCopy(async (directory) => {
+    for (const args of [
+      ["--json", "--fields", "key", "task", "move", "SHOP-1", "In", "Progress"],
+      ["task", "move", "--fields", "key", "SHOP-1", "In", "Progress", "--json"],
+    ]) {
+      const before = snapshot(directory);
+      const result = await runZinn(args, directory);
+      expect(result.code).toBe(1);
+      const command = suggestion(result.stderr, true);
+      expect(command).toContain("--fields key");
+      expect(snapshot(directory)).toEqual(before);
+      const corrected = await runSuggestion(command, directory);
+      expect(corrected.code, corrected.stderr).toBe(0);
+      expect(JSON.parse(corrected.stdout)).toEqual({ key: "SHOP-1" });
+    }
+  });
+});
+
 test("column hints preserve shell-sensitive names, option values, aliases and separator boundaries", async () => {
   await shopStore.withCopy(async (directory) => {
     const name = "QA O'Brien; $(touch marker)";

@@ -3,14 +3,13 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseArgs } from "node:util";
 import Ajv from "ajv";
 import { Database } from "bun:sqlite";
 import { runCli, runCliInTerminal } from "./testing";
 import { createEmptyDatabase, stubNpx } from "./test-helpers";
 import { parseRoutes } from "./src/routes/router";
 import { routes } from "./src/routes/routes";
-import { validateOrderForms } from "./src/lib";
+import { selectResult as selectDeclaredResult } from "./src/results";
 import { generateResultSchemas, type ResultSchemaName } from "./src/result-schemas";
 import type { ParsedRoute } from "./src/types";
 import { createBaseline } from "../core/src/migrations/baseline";
@@ -827,36 +826,9 @@ const fixtures: Record<string, Fixture[]> = {
 };
 
 function selectResult(route: ParsedRoute, args: string[]) {
-  const { values, positionals } = parseArgs({
-    args,
-    options: route.input.options,
-    allowPositionals: true,
-  });
-  const selected = route.results.filter(({ selector }) => {
-    if (selector.kind === "always") {
-      return true;
-    }
-    if (selector.kind === "booleanOption") {
-      return (values[selector.name] === true) === selector.value;
-    }
-    if (selector.kind === "booleanOptions") {
-      return Object.entries(selector.values).every(
-        ([name, value]) => (values[name] === true) === value,
-      );
-    }
-    const hasDirection = route.input.forms[0]!.positionals.some(
-      (input) => input.name === "direction",
-    );
-    const form = hasDirection
-      ? validateOrderForms(positionals, route.input.forms)
-      : route.input.forms[0]!;
-    const index = form.positionals.findIndex((positional) => positional.name === selector.name);
-    expect(index).toBeGreaterThanOrEqual(0);
-    const count = positionals.length - (form.positionals.length - 1);
-    return count >= selector.min && (selector.max === null || count <= selector.max);
-  });
-  expect(selected).toHaveLength(1);
-  return selected[0]!;
+  const selected = selectDeclaredResult(route, args);
+  expect(selected).toBeDefined();
+  return selected!;
 }
 
 test("execution fixtures cover exactly every declared route and result variant", () => {
@@ -1307,4 +1279,362 @@ test.serial("a declined text confirmation succeeds and preserves the task", asyn
   });
   expect(result.code).toBe(0);
   expect((await success(directory, ["task", "view", "APP-1"])).key).toBe("APP-1");
+});
+
+/** The selected result schema restricted to the picked keys, keeping its array and nullable structure */
+function projectedSchema(schema: JsonSchema, names: string[]): JsonSchema {
+  const resolved = resolveSchema(schema);
+  const branches: JsonSchema[] | undefined = resolved.anyOf ?? resolved.oneOf;
+  if (branches) {
+    return { ...resolved, anyOf: branches.map((branch) => projectedSchema(branch, names)) };
+  }
+  if (resolved.type === "array") {
+    return { ...resolved, items: projectedSchema(resolved.items, names) };
+  }
+  if (!resolved.properties) {
+    return resolved;
+  }
+  return {
+    ...resolved,
+    properties: Object.fromEntries(
+      Object.entries(resolved.properties).filter(([key]) => names.includes(key)),
+    ),
+    required: (resolved.required ?? []).filter((key: string) => names.includes(key)),
+  };
+}
+function expectNarrowed(schemaName: ResultSchemaName, value: unknown, names: string[]) {
+  const schema = projectedSchema({ $ref: `#/definitions/${schemaName}` }, names);
+  const validate = new Ajv({ strict: true, allowUnionTypes: true }).compile({
+    ...schema,
+    definitions: document.definitions,
+  });
+  expect(validate(value), JSON.stringify(validate.errors)).toBe(true);
+  expect(keyOrderMismatches({ $ref: `#/definitions/${schemaName}` }, value)).toEqual([]);
+  const items = (Array.isArray(value) ? value : [value]).filter((item) => item !== null);
+  for (const item of items) {
+    expect(Object.keys(item)).toEqual(names);
+  }
+}
+/** Runs the words as written, for lines where `invoke` would put --json after -- */
+function invokeAsWritten(directory: string, args: string[]) {
+  return runCli(args, {
+    cwd: root,
+    env: {
+      ...TEST_ENVIRONMENT,
+      ZINN_DIR: directory,
+      AI_AGENT: "contract-test",
+      FORCE_COLOR: "0",
+      ZINN_DEBUG: undefined,
+      DEBUG: undefined,
+    },
+  });
+}
+function fieldsFailure(result: { code: number | null; stdout: string; stderr: string }) {
+  expect(result.code).toBe(1);
+  expect(result.stdout).toBe("");
+  const document = JSON.parse(result.stderr);
+  expect(ajv.getSchema("results#/definitions/ErrorEnvelope")!(document)).toBe(true);
+  expect(document.error.code).toBe("invalid_input");
+  return document.error;
+}
+
+test("ZINN-711: --fields narrows arrays, objects and null results to picked keys in schema order", async () => {
+  const directory = fixtureDirectory();
+  const list = await success(directory, ["task", "list", "APP", "--fields", "title,key,title"]);
+  expect(list).toHaveLength(2);
+  expectNarrowed("TaskList", list, ["key", "title"]);
+
+  const detail = await success(directory, ["task", "view", "APP-1", "--fields=comments,key"]);
+  expectNarrowed("TaskDetail", detail, ["key", "comments"]);
+  expect(detail.comments).toHaveLength(1);
+  expect(detail.comments[0]).toHaveProperty("text", "A comment");
+
+  const history = await success(directory, [
+    "task",
+    "view",
+    "APP-1",
+    "--history",
+    "--fields",
+    "activity",
+  ]);
+  expectNarrowed("TaskDetailHistory", history, ["activity"]);
+
+  const next = await success(directory, ["task", "next", "APP", "--fields", "key"]);
+  expectNarrowed("NextTask", next, ["key"]);
+
+  const moved = await success(directory, [
+    "task",
+    "move",
+    "APP-1",
+    "APP-2",
+    "Done",
+    "--fields",
+    "changed,key",
+  ]);
+  expectNarrowed("TaskChanges", moved, ["key", "changed"]);
+
+  const empty = fixtureDirectory(true);
+  await success(empty, ["project", "create", "NIL"]);
+  expect(await success(empty, ["task", "next", "NIL", "--fields", "key"])).toBeNull();
+
+  const manifest = await success(directory, ["capabilities", "--fields", "invocation"]);
+  expect(Object.keys(manifest)).toEqual(["invocation"]);
+  expect(manifest.invocation.canonicalArgv).toEqual([
+    "command-path",
+    "options-with-equals-values",
+    "--json",
+    "separator-if-positionals",
+    "positionals",
+  ]);
+  expect(manifest.invocation.fieldSelection).toMatchObject({
+    canonicalArgv: "after-json-option-with-equals-value",
+    option: "fields",
+    requires: "json",
+    order: "schema",
+    unknownName: "invalid_input",
+  });
+  expect(manifest.invocation.routerOptions.fields).toMatchObject({ type: "string" });
+});
+
+test("ZINN-711: --fields cuts each json-lines document", async () => {
+  const directory = fixtureDirectory();
+  const followed = await firstStreamedDocument(directory, [
+    "activity",
+    "list",
+    "--follow",
+    "--fields",
+    "task_key,action",
+  ]);
+  expectNarrowed("Activity", followed, ["task_key", "action"]);
+  expect(followed).toMatchObject({ action: "create" });
+
+  const waited = await firstStreamedDocument(directory, [
+    "activity",
+    "wait",
+    "--action",
+    "create",
+    "--fields",
+    "action,id",
+  ]);
+  expectNarrowed("Activity", waited, ["id", "action"]);
+});
+
+test("ZINN-711: --fields is read before and after the command path, joined or not, and never after --", async () => {
+  const directory = fixtureDirectory();
+  const full = await success(directory, ["task", "list", "APP"]);
+  const expected = full.map(({ key }: { key: string }) => ({ key }));
+  for (const args of [
+    ["--fields", "key", "task", "list", "APP"],
+    ["task", "--fields", "key", "list", "APP"],
+    ["task", "list", "--fields", "key", "APP"],
+    ["task", "list", "APP", "--fields=key"],
+  ]) {
+    expect(await success(directory, args)).toEqual(expected);
+  }
+
+  // A value that is an option name of the command is still the key list.
+  const created = await invokeAsWritten(directory, [
+    "task",
+    "create",
+    "--fields",
+    "title",
+    "--title",
+    "Plain",
+    "--json",
+    "--",
+    "APP",
+  ]);
+  expect(created.code, created.stderr).toBe(0);
+  expect(JSON.parse(created.stdout)).toEqual({ title: "Plain" });
+
+  // Words after -- belong to the command, and a value joined to another option stays that value.
+  const literal = await invokeAsWritten(directory, [
+    "task",
+    "create",
+    "--title=--fields",
+    "--json",
+    "--",
+    "APP",
+  ]);
+  expect(literal.code, literal.stderr).toBe(0);
+  expect(JSON.parse(literal.stdout)).toMatchObject({ title: "--fields", description: null });
+  const passthrough = await invokeAsWritten(directory, [
+    "task",
+    "list",
+    "--json",
+    "--",
+    "--fields",
+  ]);
+  expect(passthrough.code).toBe(1);
+  expect(JSON.parse(passthrough.stderr).error.details?.argument).not.toBe("--fields");
+});
+
+test("ZINN-711: --fields failures are invalid input, and a writing command never runs", async () => {
+  const directory = fixtureDirectory();
+  // A restore would remove this task, which the backup does not hold.
+  await success(directory, ["task", "create", "APP", "--title", "After the backup"]);
+  const before = readEntityRows(directory);
+
+  const unknown = fieldsFailure(
+    await invoke(directory, [
+      "task",
+      "create",
+      "APP",
+      "--title",
+      "Never",
+      "--fields",
+      "key,nope,bogus",
+    ]),
+  );
+  expect(unknown.details).toEqual({
+    argument: "--fields",
+    reason: "unknown_field",
+    validFields: Object.keys(resolveSchema({ $ref: "#/definitions/Task" }).properties),
+  });
+  expect(unknown.message).toContain("nope");
+  expect(unknown.message).toContain("bogus");
+
+  const restore = fieldsFailure(
+    await invoke(directory, ["restore", backupPath, "--yes", "--fields", "path"]),
+  );
+  expect(restore.details.validFields).toEqual([
+    "databasePath",
+    "previousVersion",
+    "restoredVersion",
+    "backupPath",
+  ]);
+
+  for (const args of [
+    ["task", "list", "APP", "--fields", ""],
+    ["task", "list", "APP", "--fields", "key,,title"],
+    ["task", "list", "APP", "--fields=key,"],
+    ["task", "list", "APP", "--fields", "key", "--fields", "title"],
+    ["task", "list", "APP", "--fields", "key", "--fields=key"],
+    ["task", "list", "APP", "--fields", "--help"],
+    ["task", "create", "APP", "--title", "Never", "--fields", "--json"],
+    ["task", "create", "APP", "--fields", "--title", "Never"],
+  ]) {
+    expect(fieldsFailure(await invoke(directory, args)).details?.argument, args.join(" ")).toBe(
+      "--fields",
+    );
+  }
+
+  for (const args of [
+    ["task", "list", "APP", "--json", "--fields"],
+    ["task", "list", "--json", "--fields", "--", "APP"],
+  ]) {
+    expect(fieldsFailure(await invokeAsWritten(directory, args)).details, args.join(" ")).toEqual({
+      argument: "--fields",
+      reason: "missing_argument",
+    });
+  }
+
+  // A malformed value fails before a namespace is looked up, and a real help flag still wins.
+  expect(
+    fieldsFailure(await invokeAsWritten(directory, ["task", "--json", "--fields", "--help"]))
+      .details,
+  ).toEqual({ argument: "--fields" });
+
+  // Words with their own meaning are refused as a list in both spellings, with no suggestion to join them.
+  for (const args of [
+    ["whoami", "--json", "--fields", "--help"],
+    ["whoami", "--json", "--fields", "--json"],
+    ["whoami", "--json", "--fields=--help"],
+    ["whoami", "--json", "--fields=--json"],
+    ["whoami", "--json", "--fields=--"],
+  ]) {
+    const refusal = fieldsFailure(await invokeAsWritten(directory, args));
+    expect(refusal.details, args.join(" ")).toEqual({ argument: "--fields" });
+    expect(refusal.message, args.join(" ")).not.toContain("--fields=");
+  }
+
+  // Lines without --fields keep their namespace errors.
+  const repeated = await invokeAsWritten(directory, ["task", "--json", "--json"]);
+  expect(repeated.code).toBe(1);
+  expect(JSON.parse(repeated.stderr).error.details).toMatchObject({
+    argument: "command",
+    reason: "missing_command",
+  });
+
+  // A long list of unknown names stays within the parser message bound, and the valid names stay complete.
+  const manyNames = Array.from({ length: 300 }, (_, index) => `unknown_name_${index}`).join(",");
+  const long = fieldsFailure(
+    await invoke(directory, ["task", "list", "APP", "--fields", manyNames]),
+  );
+  expect(long.message.length).toBeLessThanOrEqual(1024);
+  expect(long.details.validFields).toEqual(
+    Object.keys(resolveSchema({ $ref: "#/definitions/Task" }).properties),
+  );
+  const help = await invokeAsWritten(directory, ["task", "--help", "--json", "--fields", "--help"]);
+  expect(help.code, help.stderr).toBe(0);
+  expect(help.stdout).toContain("zinn task");
+
+  // The value of --fields never selects the output mode.
+  const textFailure = await invokeAsWritten(directory, [
+    "task",
+    "list",
+    "APP",
+    "--fields",
+    "--json",
+  ]);
+  expect(textFailure.code).toBe(1);
+  expect(textFailure.stdout).toBe("");
+  expect(() => JSON.parse(textFailure.stderr)).toThrow();
+
+  const text = await runCli(["task", "list", "APP", "--fields", "key"], {
+    cwd: root,
+    env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, FORCE_COLOR: "0" },
+  });
+  expect(text.code).toBe(1);
+  expect(text.stdout).toBe("");
+  expect(text.stderr).toContain("--json");
+
+  expect(readEntityRows(directory)).toEqual(before);
+});
+
+test("ZINN-711: suggested commands keep --fields with its value", async () => {
+  const directory = fixtureDirectory();
+  const guessed = await invoke(directory, [
+    "task",
+    "list",
+    "APP",
+    "--fields",
+    "key",
+    "--status",
+    "Backlog",
+  ]);
+  expect(guessed.code).toBe(1);
+  const guessedMessage = JSON.parse(guessed.stderr).error.message;
+  expect(guessedMessage).toContain("--column");
+  expect(guessedMessage).toContain("--fields key");
+
+  const shortWord = await invoke(directory, ["task", "list", "APP", "-x", "--fields", "key"]);
+  expect(shortWord.code).toBe(1);
+  expect(JSON.parse(shortWord.stderr).error.message).toContain("--fields key --json -- -x");
+
+  // The dash value is found among the words the command read, so --fields keeps its value.
+  const dashValue = fieldsFailure(
+    await invoke(directory, ["task", "create", "APP", "--title", "--fields", "key", "-foo"]),
+  );
+  expect(dashValue.details).toEqual({ argument: "--title", reason: "dash_value" });
+  expect(dashValue.message).toContain("--title=-foo --fields key");
+});
+
+test("ZINN-711: a paging continuation repeats --fields", async () => {
+  const directory = fixtureDirectory();
+  const result = await invoke(directory, [
+    "task",
+    "list",
+    "APP",
+    "--limit",
+    "1",
+    "--fields",
+    "title,key",
+  ]);
+  expect(result.code, result.stderr).toBe(0);
+  const [first] = await success(directory, ["task", "list", "APP"]);
+  expect(JSON.parse(result.stdout)).toEqual([{ key: first.key, title: first.title }]);
+  const continuation = /zinn task list .*--starting-after \S+/.exec(result.stderr)?.[0];
+  expect(continuation).toContain("--fields=title,key");
+  expect(continuation).toContain("--json");
 });
