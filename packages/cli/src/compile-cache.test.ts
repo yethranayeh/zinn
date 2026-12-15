@@ -10,8 +10,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { MAIN_FOLDER_NAME } from "../../core/src/constant";
+import { storagePaths } from "../../core/src/storage";
 
 import {
   compileCacheFolder,
@@ -108,5 +110,35 @@ test("under Bun the CLI leaves the compile cache off and writes nothing", () => 
   withFolder((root) => {
     enableCompileCache("1.2.3", { ZINN_DIR: root });
     expect(readdirSync(root)).toEqual([]);
+  });
+});
+
+/** Runs enableCompileCache under Node, since under Bun it does nothing */
+function enableUnderNode(zinnFolder: string) {
+  const moduleUrl = pathToFileURL(join(import.meta.dir, "compile-cache.ts")).href;
+  const script = `import(${JSON.stringify(moduleUrl)}).then((m) => m.enableCompileCache("1.2.3"))`;
+  const result = Bun.spawnSync(["node", "-e", script], {
+    env: { PATH: process.env.PATH ?? "", ZINN_DIR: zinnFolder },
+  });
+  expect(result.exitCode).toBe(0);
+}
+
+test("under Node an existing Zinn folder without a database gets no cache folder", () => {
+  withFolder((root) => {
+    writeFile(join(root, "settings.json"), "{}");
+    enableUnderNode(root);
+    expect(readdirSync(root)).toEqual(["settings.json"]);
+  });
+  withFolder((root) => {
+    enableUnderNode(root);
+    expect(readdirSync(root)).toEqual([]);
+  });
+});
+
+test("under Node a Zinn folder with a database gets a cache folder", () => {
+  withFolder((root) => {
+    writeFile(storagePaths(root).databasePath);
+    enableUnderNode(root);
+    expect(existsSync(join(root, "cache", "compile"))).toBe(true);
   });
 });

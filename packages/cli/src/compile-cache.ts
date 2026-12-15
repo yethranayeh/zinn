@@ -7,6 +7,8 @@ import { join } from "node:path";
 /** Core's MAIN_FOLDER_NAME, which this file cannot import */
 export const ZINN_FOLDER_NAME = ".zinn";
 const CACHE_FOLDER_NAMES = ["cache", "compile"] as const;
+/** Core's data folder and `DB_FILE_NAME`, which this file cannot import */
+const DATABASE_PATH_PARTS = ["data", "zinn.sqlite"] as const;
 
 type Environment = Record<string, string | undefined>;
 
@@ -54,7 +56,7 @@ export function removeOtherCompileCaches(zinnFolder: string, keep: string) {
 
 /**
  * Turns on Node's compile cache in the Zinn folder for this CLI and Node version.
- * It never creates the Zinn folder, and leaves the cache to the user when they set Node's own variables.
+ * It only writes into a Zinn folder that already holds the database, and leaves the cache to the user when they set Node's own variables.
  */
 export function enableCompileCache(cliVersion: string, env: Environment = process.env) {
   const isBun = process.versions.bun !== undefined;
@@ -73,7 +75,7 @@ export function enableCompileCache(cliVersion: string, env: Environment = proces
     arch: process.arch,
   });
 
-  if (!existsSync(folder.zinnFolder)) {
+  if (!existsSync(join(folder.zinnFolder, ...DATABASE_PATH_PARTS))) {
     return;
   }
 

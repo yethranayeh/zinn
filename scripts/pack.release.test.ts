@@ -1015,7 +1015,9 @@ test(
 function compileCacheHome(root: string, name: string) {
   const home = join(root, name);
   const zinnFolder = join(home, "zinn");
-  mkdirSync(zinnFolder, { recursive: true });
+  // The CLI keeps its compile cache only in a Zinn folder that holds a database
+  mkdirSync(join(zinnFolder, "data"), { recursive: true });
+  writeFileSync(join(zinnFolder, "data", "zinn.sqlite"), "");
   const env = { ...TEST_ENVIRONMENT, HOME: home, ZINN_DIR: zinnFolder };
   const [nodeVersion, arch] = run(["node", "-p", "process.version + ' ' + process.arch"], home)
     .trim()
@@ -1058,7 +1060,7 @@ test(
 );
 
 test(
-  "ZINN-709: the packed CLI writes no compile cache without a Zinn folder, with Node's opt-out or for --version",
+  "ZINN-709: the packed CLI writes no compile cache without a Zinn folder, in one without a database, with Node's opt-out or for --version",
   () => {
     const { root, cli } = packedFixture();
     const entryPoint = join(cli.extracted, "index.js");
@@ -1068,6 +1070,12 @@ test(
     const withoutFolder = runInstalled(entryPoint, ["--help"], home, { ...env, ZINN_DIR: missing });
     expect(withoutFolder.exitCode, withoutFolder.stderr).toBe(0);
     expect(existsSync(missing)).toBe(false);
+
+    const withoutDatabase = join(home, "without-database");
+    mkdirSync(withoutDatabase);
+    const empty = runInstalled(entryPoint, ["--help"], home, { ...env, ZINN_DIR: withoutDatabase });
+    expect(empty.exitCode, empty.stderr).toBe(0);
+    expect(existsSync(join(withoutDatabase, "cache"))).toBe(false);
 
     const optedOut = runInstalled(entryPoint, ["--help"], home, {
       ...env,
