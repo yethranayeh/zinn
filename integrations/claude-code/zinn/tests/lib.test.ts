@@ -1,7 +1,7 @@
 // Pure-logic tests of the transcript part. lib/ has no engine import. Only `test`/`expect` come from the kit.
 // `claude plugin test` runs them. No model call, no store.
 import { test, expect } from "claude-code/testing";
-import { findMentions, parseTaskList, type KeyMap } from "../lib/keys";
+import { KEY_MAP_FIELDS, findMentions, keyInfoOf, parseTaskList, type KeyMap } from "../lib/keys";
 import {
   cutTitle,
   decoFor,
@@ -26,7 +26,7 @@ import {
 } from "../lib/plan";
 import { lineText, type Span } from "../lib/style";
 import { LEGENDS, parseConfig, parseProjects } from "../lib/config";
-import { failureReason, runFault, toState } from "../lib/state";
+import { KEY_MAP_MIN_CLI, failureReason, runFault, toState } from "../lib/state";
 import {
   faultText,
   footerLabelText,
@@ -41,7 +41,7 @@ import { paintPlan, stripAnsi } from "../lib/paint";
 import { THEMES } from "../lib/themes";
 import { restartVerdict, versionCheckApplies } from "../lib/version";
 import { clientChain, clientToken } from "../lib/client";
-import { ROWS } from "./fixtures";
+import { HOUR, ROWS, claimJson } from "./fixtures";
 
 const MAP: KeyMap = parseTaskList(JSON.stringify(ROWS));
 const CFG = { marks: "shapes" as const, titleMax: 40, only: null };
@@ -521,12 +521,92 @@ test("state: the published map and the failure reason (zinn --json errors go to 
   );
 });
 
+// ZCC-37: the key map load asks the CLI for the fields keyInfoOf reads and nothing else, so none may go missing.
+const FULL_ROW = {
+  id: "01a1eb3b-1724-72b2-8ad9-14d434cf2a10",
+  key: "ZCC-6",
+  project_id: "01a1b607-90da-7702-bad8-c8242d225a56",
+  status: "Archived",
+  column: "In Progress",
+  column_id: "01a1b607-90db-709d-befc-c28b669424ea",
+  is_first: false,
+  is_last: true,
+  column_category: "in_progress",
+  title: "Build key-lines MVP",
+  description: "A long description the map never reads.",
+  priority: "High",
+  labels: ["Ad-hoc"],
+  due_at: null,
+  claim: claimJson("sess-1", Date.UTC(2026, 11, 16, 12) + 2 * HOUR),
+};
+const onlyFields = (row: Record<string, unknown>, fields: readonly string[]) =>
+  Object.fromEntries(Object.entries(row).filter(([k]) => fields.includes(k)));
+
+test("key map fields: keyInfoOf reads exactly the fields the load asks for", async () => {
+  const read = new Set<string>();
+  const spy = new Proxy(FULL_ROW, {
+    get(target, prop, receiver) {
+      read.add(String(prop));
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  expect(keyInfoOf(spy)).not.toBeNull();
+  expect([...read].sort()).toEqual([...KEY_MAP_FIELDS].sort());
+});
+
+test("key map fields: a list narrowed to them gives the same map as the full list", async () => {
+  const rows = [FULL_ROW, { ...FULL_ROW, key: "ZCC-7", status: "Active", claim: null }];
+  const full = parseTaskList(JSON.stringify(rows));
+  const narrowed = parseTaskList(JSON.stringify(rows.map((r) => onlyFields(r, KEY_MAP_FIELDS))));
+  expect(narrowed).toEqual(full);
+  const info = narrowed.keys.get("ZCC-6")!;
+  expect([info.category, info.pos, info.isArchived, info.claim?.sessionId, info.leaseMs]).toEqual([
+    "in_progress",
+    { isFirst: false, isLast: true },
+    true,
+    "sess-1",
+    2 * HOUR,
+  ]);
+});
+
+// What a CLI before 0.48.0 answers to `--fields` (an unknown option), on stderr with exit 1.
+const unknownOption = (argument: string) =>
+  JSON.stringify({
+    error: {
+      code: "invalid_input",
+      details: { argument, reason: "unknown_option" },
+      help: "Usage: zinn task list [<project-key>|--all-projects]",
+      message: `Unknown option "${argument}"`,
+    },
+  });
+const older = (stderr: string) => ({ exitCode: 1, stderr, isStdoutTruncated: false });
+
+test("an older CLI: the unknown --fields option is read by its code, not by its message", async () => {
+  expect(runFault(older(unknownOption("--fields")))).toEqual({ kind: "outdated" });
+  expect(failureReason(older(unknownOption("--fields")))).toContain(KEY_MAP_MIN_CLI);
+  // The same code for another option, or another reason, or with words that merely sound alike, is an ordinary exit.
+  expect(runFault(older(unknownOption("--bogus"))).kind).toBe("exit");
+  const other = JSON.stringify({
+    error: { code: "invalid_input", details: { reason: "missing_argument" }, message: "--fields" },
+  });
+  expect(runFault(older(other)).kind).toBe("exit");
+  const wrongCode = JSON.stringify({
+    error: { code: "storage", details: { argument: "--fields", reason: "unknown_option" } },
+  });
+  expect(runFault(older(wrongCode)).kind).toBe("exit");
+});
+
 // ZCC-38: in the default mode the pinned line states the fault alone, without the look, key counts or timing.
 const FAULT_CASES: [string, Parameters<typeof faultText>[0], string[]][] = [
   [
     "output over the limit",
     runFault({ exitCode: 0, stderr: "", isStdoutTruncated: true }),
     ["4 MiB"],
+  ],
+  [
+    "CLI older than --fields",
+    runFault(older(unknownOption("--fields"))),
+    [KEY_MAP_MIN_CLI, "update"],
   ],
   [
     "CLI error with a message",

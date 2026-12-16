@@ -5,7 +5,7 @@
  * Zero tokens: `ui.render` only. No tool, no prompt section, no `session.append`
  *
  * Reads the store by argv:
- *  `zinn task list --all --json`, at session.start and on `/zinn refresh`
+ *  `zinn task list --all --json --fields …`, at session.start and on `/zinn refresh`
  *
  * Its writes to a Zinn store are `zinn task heartbeat KEY` (option renewClaims) and `zinn task release KEY` (option
  * releaseClaims, off by default), both for this session's own claims.
@@ -30,7 +30,7 @@ import type { KeyMapState } from "../lib/state";
 import type { RenderRecord } from "../lib/log";
 import type { ViewResult } from "../lib/watch";
 
-import { findMentions, parseTaskList } from "../lib/keys";
+import { KEY_MAP_FIELDS, findMentions, parseTaskList } from "../lib/keys";
 import { parseConfig } from "../lib/config";
 import { planFor, UNDER_INDENT, type ClaimCtx } from "../lib/plan";
 import {
@@ -92,7 +92,16 @@ type Equal<A, B> =
 const CONTRACT_MATCHES: Equal<KeyMapState, ZinnKeysMap> = true;
 void CONTRACT_MATCHES;
 
-const ZINN_ARGV = ["zinn", "task", "list", "--all", "--json"] as const;
+// Every task, narrowed to the fields the key map reads, so the output stays under Claude Code's 4 MiB cap.
+const ZINN_ARGV = [
+  "zinn",
+  "task",
+  "list",
+  "--all",
+  "--json",
+  "--fields",
+  KEY_MAP_FIELDS.join(","),
+] as const;
 const ACTIVITY_ARGV = ["zinn", "activity", "list", "--limit", "1", "--json"] as const;
 const COMMAND = "zinn";
 const TICK_MS = 2000;

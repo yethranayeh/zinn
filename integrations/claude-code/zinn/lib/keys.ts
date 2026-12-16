@@ -19,6 +19,21 @@ export type KeyInfo = ColumnRef & {
   leaseMs: number | null;
 };
 
+/**
+ * The top-level keys of a task that `keyInfoOf` reads, and so the whole of `--fields` for the key map load. A key read
+ * there and missing here is silently empty in the map. `claim` comes whole, with its nested fields.
+ */
+export const KEY_MAP_FIELDS = [
+  "key",
+  "column",
+  "column_category",
+  "is_first",
+  "is_last",
+  "title",
+  "status",
+  "claim",
+] as const;
+
 /** One row of `zinn task list --all --json` or one `zinn task view KEY --json` as a KeyInfo. Null when it has no key. */
 export function keyInfoOf(row: unknown): KeyInfo | null {
   if (typeof row !== "object" || row === null) {

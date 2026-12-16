@@ -21,10 +21,12 @@ model a tool or a command only when you turn it on.
 ## Requirements
 
 - Claude Code 2.1.327 or newer, with mods (plugins with a hooks module). `zinn-tools` needs 2.1.346 or newer.
-- The Zinn CLI on `PATH` as `zinn`. Tested with 0.47.0. The plugins read the store through it. Marks follow
-  each column's category and claims show, both from 0.45.0. With an older CLI marks follow the column's name
-  or its place on the board. The pane and the footer's claim mark need 0.47.0 or newer. With an older CLI,
-  `/zinn-show` names the side to update instead of drawing a task or board.
+- The Zinn CLI on `PATH` as `zinn`. Tested with 0.48.0. The plugins read the database through it. The `zinn` plugin
+  0.4.0 needs 0.48.0 or newer: it loads its task list with `--fields`, which keeps the output under Claude Code's
+  4 MiB limit. With an older CLI it names the version to update to and marks no task keys. Before 0.4.0, marks
+  follow each column's category and claims show, both from 0.45.0, and with an older CLI marks follow the
+  column's name or its place on the board. The pane and the footer's claim mark need 0.47.0 or newer. With an
+  older CLI, `/zinn-show` names the side to update instead of drawing a task or board.
 
 ## Install
 

@@ -4,6 +4,12 @@
 import type { Category } from "./columns";
 import type { KeyMap } from "./keys";
 
+/** The first Zinn CLI that takes `--fields`, which the key map load needs. */
+export const KEY_MAP_MIN_CLI = "0.48.0";
+
+/** The option an older CLI refuses, named in the error it answers with. */
+const FIELDS_OPTION = "--fields";
+
 export type KeyEntry = {
   column: string;
   category: Category | null;
@@ -61,6 +67,8 @@ export function toState(
 /** Why the key map did not load. */
 export type MapFault =
   | { kind: "truncated" }
+  /** The CLI does not know `--fields`, so it is older than `KEY_MAP_MIN_CLI`. */
+  | { kind: "outdated" }
   | { kind: "exit"; exitCode: number; message: string }
   | { kind: "json"; detail: string }
   | { kind: "run"; detail: string };
@@ -70,13 +78,27 @@ export function runFault(r: {
   exitCode: number;
   stderr: string;
   isStdoutTruncated: boolean;
-}): Extract<MapFault, { kind: "truncated" | "exit" }> {
+}): Extract<MapFault, { kind: "truncated" | "outdated" | "exit" }> {
   if (r.isStdoutTruncated) {
     return { kind: "truncated" };
   }
   let why = "";
   try {
-    const e = JSON.parse(r.stderr) as { error?: { message?: unknown } };
+    const e = JSON.parse(r.stderr) as {
+      error?: {
+        code?: unknown;
+        message?: unknown;
+        details?: { reason?: unknown; argument?: unknown };
+      };
+    };
+    // A CLI before 0.48.0 refuses `--fields` as an unknown option. Read by code and details, never by message.
+    if (
+      e?.error?.code === "invalid_input" &&
+      e.error.details?.reason === "unknown_option" &&
+      e.error.details.argument === FIELDS_OPTION
+    ) {
+      return { kind: "outdated" };
+    }
     if (e && e.error && typeof e.error.message === "string") {
       why = e.error.message;
     }
@@ -95,6 +117,9 @@ export function failureReason(r: {
   const f = runFault(r);
   if (f.kind === "truncated") {
     return "output over 4 MiB";
+  }
+  if (f.kind === "outdated") {
+    return `Zinn CLI older than ${KEY_MAP_MIN_CLI}`;
   }
   return `exit ${f.exitCode}${f.message ? ": " + f.message : ""}`;
 }

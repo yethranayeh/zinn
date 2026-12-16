@@ -18,7 +18,8 @@ The intention to keep them separate is if and when a Claude Code update breaks `
 
 - Claude Code **2.1.327** or newer, and **2.1.346** or newer for `zinn-tools`. Each plugin declares its minimum.
 - The Zinn CLI on Claude Code's `PATH` as `zinn`. If you just follow [CLI installation](/docs/installation), you will be fine.
-  - Status marks from column categories and claims need CLI **0.45.0** or newer. With an older CLI, marks follow each column's name or its place on the board.
+  - From version **0.4.0**, the `zinn` plugin needs CLI **0.48.0** or newer. It loads its task list with `--fields`, which keeps the output under Claude Code's 4 MiB limit. With an older CLI, the plugin names the version to update to and marks no task keys.
+  - Before plugin 0.4.0, status marks from column categories and claims need CLI **0.45.0** or newer. With an older CLI, marks follow each column's name or its place on the board.
   - The pane and the footer's claim mark need CLI **0.47.0** or newer. See [the pane](#the-pane).
 
 The plugins read your database through the CLI, with the [environment](/docs/settings#choose-the-data-directory) Claude Code started with. `ZINN_DIR` set before starting Claude Code selects the database, as it does for any `zinn` command. Without it, Zinn uses `~/.zinn`. Every read is a CLI read. The writes are `zinn` renewing this session's own claims and, if you turn on `releaseClaims`, releasing them as the session ends. The activity log records both.

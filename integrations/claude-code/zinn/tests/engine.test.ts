@@ -271,7 +271,15 @@ const records = (w: World): Record<string, unknown>[] =>
         .filter(Boolean)
         .map((l) => JSON.parse(l) as Record<string, unknown>),
     );
-const ZINN = ["zinn", "task", "list", "--all", "--json"];
+const ZINN = [
+  "zinn",
+  "task",
+  "list",
+  "--all",
+  "--json",
+  "--fields",
+  "key,column,column_category,is_first,is_last,title,status,claim",
+];
 
 test(
   "session.start: two processes, both by argv; the map is published in $.state; /zinn registered; status",
@@ -2230,6 +2238,19 @@ test(
   },
 );
 
+// What a CLI before 0.48.0 answers to `--fields`: an unknown option.
+const OLD_CLI: Zinn = {
+  exitCode: 1,
+  stdout: "",
+  stderr: JSON.stringify({
+    error: {
+      code: "invalid_input",
+      details: { argument: "--fields", reason: "unknown_option" },
+      message: 'Unknown option "--fields"',
+    },
+  }),
+};
+
 const FAILS: [string, Zinn, string][] = [
   [
     "exit 1 with a JSON error on stderr",
@@ -2241,6 +2262,7 @@ const FAILS: [string, Zinn, string][] = [
     { exitCode: 0, stdout: JSON.stringify(ROWS).slice(0, 40), isStdoutTruncated: true },
     "no decorations (output over 4 MiB)",
   ],
+  ["a CLI older than --fields", OLD_CLI, "no decorations (Zinn CLI older than 0.48.0)"],
   ["bad JSON", { exitCode: 0, stdout: '[{"key":"SAM-1"' }, "no decorations (bad JSON"],
   [
     "an error object on stdout",
@@ -2282,6 +2304,18 @@ for (const [name, zinn, why] of FAILS) {
     },
   );
 }
+
+test(
+  "a CLI older than --fields: the pinned line names the version to update to",
+  opts({ look: "colour" }),
+  async ($, on) => {
+    const w = world(on, { zinn: OLD_CLI });
+    await $.session.start(START);
+    expect(w.status.at(-1)).toContain("0.48.0");
+    expect(w.status.at(-1)).not.toContain("exit 1");
+    expect(w.map()?.status).toBe("failed");
+  },
+);
 
 test(
   "version mismatch (running 2.1.296, installed 2.1.297): nothing drawn, status RESTART NEEDED",

@@ -1,7 +1,7 @@
 // Timing records, the optional JSONL log and the status line. Pure: the hooks module does the I/O. No
 // transcript text is ever written, only counts and timings.
 import type { Look } from "./config";
-import type { MapFault } from "./state";
+import { KEY_MAP_MIN_CLI, type MapFault } from "./state";
 
 export type RenderRecord = {
   ev: "render";
@@ -100,6 +100,8 @@ export function faultText(f: Fault): string {
   switch (f.kind) {
     case "truncated":
       return `${NO_MARKS}: the task list is larger than Claude Code's 4 MiB output limit`;
+    case "outdated":
+      return `${NO_MARKS}: the Zinn CLI is older than ${KEY_MAP_MIN_CLI}, so update it`;
     case "exit":
       return f.message === ""
         ? `${NO_MARKS}: the Zinn CLI stopped with exit code ${f.exitCode}`
