@@ -11,7 +11,7 @@ import Aside from "../../components/ui/aside/Aside.astro";
 
 ## Store files and paths
 
-Zinn stores every project in one local SQLite database. The default database is `~/.zinn/data/zinn.sqlite`. The backups of the database are stored in `~/.zinn/backups/`, [failure logs](#failure-logs) in `~/.zinn/logs/`, and [local telemetry records](/docs/data/telemetry) in `~/.zinn/telemetry/`.
+Zinn stores every project in one local SQLite database. The default database is `~/.zinn/data/zinn.sqlite`. The backups of the database are stored in `~/.zinn/backups/`, [failure logs](#failure-logs) in `~/.zinn/logs/`, [local telemetry records](/docs/data/telemetry) in `~/.zinn/telemetry/`, and Node's [compile cache](#compile-cache) in `~/.zinn/cache/compile/`.
 
 `ZINN_DIR` or a settings file can select another Zinn directory. See [Settings](/docs/settings) for directory selection and precedence.
 
@@ -109,6 +109,14 @@ A log holds the stack trace with its causes, the process id, the Zinn and runtim
 Arguments keep their values, so a log can contain private work such as a task's title or description. **Read** a log before sharing it.
 
 Writing a log keeps the newest 10 logs and removes older ones. Other files in `logs/` stay. Zinn writes logs only inside an existing Zinn directory. When a log cannot be written, the command reports its error without a path.
+
+## Compile cache
+
+Under Node, Zinn keeps Node's compile cache so that later commands start faster. It holds about 210 KB in `cache/compile/`, in one folder for the running Zinn and Node version. The first command after an install or a Node update fills it. When the version changes, Zinn removes the folders of earlier versions, so only one remains.
+
+Zinn turns the cache on only in a Zinn directory that already holds `data/zinn.sqlite`, and it never creates the directory for it. The directory is `ZINN_DIR` or `~/.zinn`. `storage.directory` does not move the cache. Under Bun, for `--version` and for `zinn capabilities`, Zinn keeps no cache.
+
+Set `NODE_DISABLE_COMPILE_CACHE=1` to turn the cache off. Zinn then writes and removes nothing in `cache/compile/`. When `NODE_COMPILE_CACHE` is set, Node's own cache applies instead and Zinn leaves `cache/compile/` alone. You can delete the folder at any time, and the next command fills it again.
 
 ## Related documentation
 
