@@ -1,10 +1,10 @@
 import Aside from "../ui/aside/Aside.astro";
 
-`zinn` and `zinn-identity` add no tools or a prompt section. They are intended to not cost any tokens when enabled. `zinn-tools` adds a tool only when you turn on its option.
+`zinn` and `zinn-identity` add no tools or a prompt section. They are intended to not cost any tokens when enabled. `zinn-tools` adds a tool or a command only when you turn on its option.
 
 - **`zinn`** marks every Zinn task key in Claude's replies with its status and title. It also flags keys that are not recgonized in the database. `/zinn-show` opens a task in a pane. A dim `zinn` in the prompt footer shows that the plugin is loaded. That slot is also used to name the task the current session has [claimed](/docs/cli/next#claim-tasks).
 - **`zinn-identity`** declares the Claude Code session, subagent, model and effort to Zinn in every shell Claude Code starts, so the [activity log](/docs/cli/activity) can tell sessions and subagents apart.
-- **`zinn-tools`** gives the model a `task` tool that looks up a task by key. It is off by default. See [task lookup tool](#task-lookup-tool).
+- **`zinn-tools`** gives the model a `task` tool that looks up a task by key, and adds a `/zinn-task` command that loads a task into the conversation. Both are off by default. See [task lookup tool](#task-lookup-tool) and [task command](#task-command).
 
 The intention to keep them separate is if and when a Claude Code update breaks `zinn` itself. It would be beneificial to have `zinn-identity` keep working regardless.
 
@@ -16,7 +16,7 @@ The intention to keep them separate is if and when a Claude Code update breaks `
 
 ## Requirements
 
-- Claude Code **2.1.327** or newer, and **2.1.332** or newer for `zinn-tools`. Each plugin declares its minimum.
+- Claude Code **2.1.327** or newer, and **2.1.346** or newer for `zinn-tools`. Each plugin declares its minimum.
 - The Zinn CLI on Claude Code's `PATH` as `zinn`. If you just follow [CLI installation](/docs/installation), you will be fine.
   - Status marks from column categories and claims need CLI **0.45.0** or newer. With an older CLI, marks follow each column's name or its place on the board.
   - The pane and the footer's claim mark need CLI **0.47.0** or newer. See [the pane](#the-pane).
@@ -64,7 +64,7 @@ The pane needs CLI **0.47.0** or newer. With an older CLI, `/zinn-show` names th
 
 ## Options
 
-Set options in `/config` by searching for "zinn", as below, or with `/plugin`, under the plugin's configuration. If you like torturing yourself, you can start Claude Code with the appropriate option names in the environment variable. Options set to `from-env` read it, but a variable applies to **that session only**. A change through `/plugin` is written to your user settings.
+Set options in `/config` (Settings, Config tab) by searching for "zinn", as below, or with `/plugin`, under the plugin's configuration. If you like torturing yourself, you can start Claude Code with the appropriate option names in the environment variable. Options set to `from-env` read it, but a variable applies to **that session only**. A change through `/plugin` is written to your user settings.
 
 ![Claude Code's /config list filtered to "zinn", showing the options of the zinn, zinn-identity and zinn-tools plugins with their values](https://res.cloudinary.com/drwbqceye/image/upload/f_auto,q_auto/v1797359968/claude-code-zinn-config_ecps8i.png)
 
@@ -120,6 +120,19 @@ The tool is off until you turn on the `taskLookup` option, set like the [options
 | Option       | Default | Variable | Sets                                                         |
 | ------------ | ------- | -------- | ------------------------------------------------------------ |
 | `taskLookup` | `false` |          | Adds the `task` tool. About 230 tokens per request while on. |
+
+## Task command
+
+`zinn-tools` also adds `/zinn-task KEY [request]`, and `/zt` as its short form. The command runs `zinn task view KEY --json` and puts the task's JSON in front of the model, with your request when you give one. The model reads both with your next message. Only the key reaches the shell. For example, `/zinn-task ZCC-21 summarize what is left` loads the task and the request together.
+
+The command is off until you turn on the `taskCommand` option, set like the [options](#options) above. It must start the prompt, and it is not recognized in the middle of a sentence. Each run adds the task's size to the conversation, about 4,000 tokens for a task with a long description and four comments (measured on Claude Code 2.1.346). The plugin runs the CLI only when you type the command, so it makes no calls you did not trigger.
+
+`taskCommandSubmit` sends the request right away, so the model acts on it without waiting for you to write. Each such run starts one model turn. With no request, nothing is sent.
+
+| Option              | Default | Variable | Sets                                                                                                                                  |
+| ------------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `taskCommand`       | `false` |          | Adds `/zinn-task` and `/zt`. About 4,000 tokens per run for a task with a long description and four comments.                         |
+| `taskCommandSubmit` | `false` |          | Needs `taskCommand`. Sends the request as your next message at once, which starts one model turn. Off keeps it for your next message. |
 
 ## Update, disable and remove
 
