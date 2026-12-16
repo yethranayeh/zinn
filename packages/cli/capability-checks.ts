@@ -116,7 +116,7 @@ export async function checkCapabilityDiscovery(options: {
   assert.equal(intercepted.code, 0, intercepted.stderr);
   assert.deepEqual(JSON.parse(intercepted.stdout), manifest);
   // Passing router flags before the command or using plain text output reads nothing either.
-  for (const args of [["--json", "capabilities"], ["capabilities"]]) {
+  for (const args of [["--json", "capabilities"], ["capabilities"], ["--plain", "capabilities"]]) {
     const run = await runCli([options.entryPoint, ...args], {
       runtime: options.runtime,
       cliPath: guard,

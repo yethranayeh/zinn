@@ -40,9 +40,7 @@ const mutations = [
   "truncate",
   "unlink",
   "utimes",
-  "write",
   "writeFile",
-  "writev",
 ];
 for (const name of mutations) {
   for (const module of [fs, fsp]) {
@@ -54,6 +52,21 @@ for (const name of mutations) {
   }
 }
 fs.createWriteStream = forbidden;
+
+// Output goes through file descriptors 1 and 2, so only those two may be written. Bun's stderr stream writes through these functions.
+const STDOUT_FD = 1;
+const STDERR_FD = 2;
+for (const name of ["write", "writev"]) {
+  for (const method of [name, `${name}Sync`]) {
+    const original = fs[method];
+    fs[method] = (fd, ...args) => {
+      if (fd !== STDOUT_FD && fd !== STDERR_FD) {
+        forbidden();
+      }
+      return original(fd, ...args);
+    };
+  }
+}
 
 function isProtectedPath(path) {
   if (typeof path === "number") {

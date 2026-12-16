@@ -51,6 +51,32 @@ for (const runtime of runtimes) {
     ).rejects.toThrow("Forbidden discovery access");
   });
 
+  test(`${runtime.name} guard lets discovery write to stdout and stderr`, async () => {
+    const directory = join(root, `${runtime.name}-streams`);
+    mkdirSync(directory, { recursive: true });
+    const fixture = join(directory, "fixture.mjs");
+    writeFileSync(
+      fixture,
+      `
+      import { writeSync } from "node:fs";
+      process.stderr.write("through stderr\\n");
+      writeSync(2, "descriptor stderr\\n");
+      writeSync(1, "descriptor stdout\\n");
+    `,
+    );
+    const result = await runCli([fixture], {
+      runtime: runtime.path,
+      cliPath: guard,
+      cwd: directory,
+      env: { ...env, ZINN_DIR: join(directory, "store") },
+      timeoutMs,
+    });
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain("through stderr");
+    expect(result.stderr).toContain("descriptor stderr");
+    expect(result.stdout).toContain("descriptor stdout");
+  });
+
   test(`${runtime.name} guard blocks SQLite, named reads, writes outside the store and child processes`, async () => {
     const directory = join(root, `${runtime.name}-apis`);
     const outsideStore = join(directory, "outside-store");
@@ -80,6 +106,10 @@ for (const runtime of runtimes) {
       `import { copyFile } from "node:fs/promises"; await copyFile(${JSON.stringify(source)}, ${JSON.stringify(destination)});`,
       `import { spawnSync } from "node:child_process"; spawnSync(process.execPath, ["--version"]);`,
       `import { readFileSync } from "node:fs"; readFileSync(${JSON.stringify(source)}, { flag: "w" });`,
+      ...["writeSync", "writevSync"].map(
+        (name) =>
+          `import { openSync, ${name} } from "node:fs"; ${name}(openSync(${JSON.stringify(source)}, "r"), ${name === "writevSync" ? '[Buffer.from("x")]' : '"x"'});`,
+      ),
     ];
     if (runtime.name === "Bun") {
       operations.push(`import { Database } from "bun:sqlite"; new Database(":memory:");`);
