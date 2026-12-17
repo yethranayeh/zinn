@@ -35,7 +35,7 @@ The error codes are:
 
 ## Details and diagnostics
 
-Optional `error.details` carries known facts: `argument`, `field` (an array of string or number path segments), `entity`, `key`, `source` (`explicit` or `defaultProject`), `settingsPath`, `reason`, `matchCount`, `candidateIds`, `taskCount` and `archivedTaskCount` (the active and archived tasks in a column whose category change needs `--yes`), `conflictingRelations` (the existing relations a confirmed `task relation create` would replace, each with `type`, `source` and `target`), `path`, `databasePath`, `backupDirectory`, `backupPath`, `applied`, `schemaVersion`, `supportedSchemaVersion`, `expectedColumn`, `actualColumn`, `changedFields`, `claimExpiresAt` (when a task's claim expires, in epoch milliseconds), `logPath`, `exitCode` (the exit code of a program Zinn ran), and `cause` (`message` and optional native `code` or `errcode`). Unknown facts are omitted.
+Optional `error.details` carries known facts: `argument`, `field` (an array of string or number path segments), `entity`, `key`, `source` (`explicit` or `defaultProject`), `settingsPath`, `reason`, `matchCount`, `candidateIds`, `taskCount` and `archivedTaskCount` (the active and archived tasks in a column whose category change needs `--yes`), `conflictingRelations` (the existing relations a confirmed `task relation create` would replace, each with `type`, `source` and `target`), `path`, `databasePath`, `backupDirectory`, `backupPath`, `applied`, `schemaVersion`, `supportedSchemaVersion`, `expectedColumn`, `actualColumn`, `changedFields`, `validFields` (the names `--fields` accepts for the command, in result order), `claimExpiresAt` (when a task's claim expires, in epoch milliseconds), `logPath`, `exitCode` (the exit code of a program Zinn ran), and `cause` (`message` and optional native `code` or `errcode`). Unknown facts are omitted.
 
 If connection cleanup fails after a database upgrade or restore commits, the command exits with a `storage` error and `error.details.applied` is `true`. If the upgrade was automatic, the command stops during initialization and the error message gives the previous and final schema versions. The details identify the database and its committed schema version. `backupPath` names the snapshot of the previous database when one was saved.
 
@@ -57,6 +57,7 @@ Parser and routing refusals identify these cases in `error.details.reason`, with
 - `missing_command`: a namespace was supplied without a command.
 - `missing_argument`: a required positional argument, required string option, or string option value is missing.
 - `unexpected_argument`: more positional arguments were supplied than the command accepts.
+- `unknown_field`: `--fields` names a key that the command's JSON result lacks. `validFields` lists the names it accepts. See [Select result fields](/docs/scripting/json#select-result-fields).
 
 A checked suggestion to quote a column name uses reason `unquoted_column`. It retains the underlying error code and other details, such as `not_found` with the missing column's `entity` and `key`. Existing recovery reasons, including `confirmation_required`, `older_database`, and `missing_index`, identify their respective refusals. Other validation errors retain their known `argument` or `field` facts. Usage help alone does not imply a reason.
 

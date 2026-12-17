@@ -52,3 +52,24 @@ The update time tracks meaningful task changes, including label attachments. Ope
 In relation create/delete results, `source_task_id` identifies the task named by `source`, and `target_task_id` identifies the task named by `target`. This also applies to symmetric `related` relations.
 
 Use a task's `id` with `activity list --task-id`, or a project's `id` with `activity list --project-id`, to select its history. Activity records have their own event `id` and the affected entity's `entity_id`. Recorded `changes` payloads are preserved as written.
+
+## Select result fields
+
+`--fields` narrows a `--json` result to the named top-level keys. Write it as `--fields=key,title` or `--fields key,title`. It fails without `--json`.
+
+```sh title="List only keys and titles"
+zinn task list MDR --json --fields key,title
+```
+
+```json
+[
+	{ "key": "MDR-1", "title": "Write the docs" },
+	{ "key": "MDR-2", "title": "Publish the release" }
+]
+```
+
+- Each item of an array result is narrowed, and so is each line of a command that prints [JSON lines](/docs/scripting/capabilities#results-and-schemas). A `null` result stays `null`.
+- Keys keep the order of the full result, whatever order `--fields` lists them in. A name repeated in the list counts once.
+- Only top-level keys are picked. A nested object or array that you pick stays whole.
+- The valid names are the keys of the command's result schema. `zinn capabilities` lists the schemas, and describes the option in `invocation.fieldSelection`.
+- An unknown name, an empty name or an empty list fails with `invalid_input` before the command runs. For an unknown name, `error.details.reason` is `unknown_field` and `error.details.validFields` lists the valid names. See [Errors and notices](/docs/scripting/errors#invocation-refusals).

@@ -24,6 +24,8 @@ On a Node.js 24 release older than {minimumNodeVersion}, npm installs Zinn with 
 npm i -g @zinn-dev/cli
 ```
 
+The CLI package is one bundled file that includes core and its dependencies, so installing it adds no other packages. It ships no TypeScript declarations. A program that uses Zinn as a library [installs core](#add-core-to-a-project) instead.
+
 Check that the `zinn` command is available:
 
 ```sh title="Check the installed version"
@@ -90,7 +92,7 @@ zinn backup
 
 ### Upgrade the CLI
 
-Then install the latest CLI. It brings the core release it was built with:
+Then install the latest CLI. It includes the core release it was built with:
 
 ```sh title="Upgrade the CLI"
 npm i -g @zinn-dev/cli@latest
@@ -136,7 +138,7 @@ If you installed the agent skill, remove it first, since `zinn skill uninstall` 
 zinn skill uninstall
 ```
 
-Uninstalling the CLI also removes the core it brought:
+Uninstalling the CLI removes the core it includes:
 
 ```sh title="Uninstall the CLI"
 npm uninstall -g @zinn-dev/cli
