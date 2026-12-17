@@ -10,7 +10,7 @@ import Kbd from "../../../components/ui/kbd/Kbd.astro";
 
 ## Confirm unattended changes
 
-Project, column, task, label, and comment deletion, and database restore, ask for confirmation. Use `--yes` to skip a prompt.
+Deleting projects, columns, tasks, labels, or comments, restoring the database, or changing a non-empty column's category requires confirmation. Use `--yes` to skip a prompt.
 
 For a disposable example, first create a task in an isolated store:
 
@@ -33,6 +33,10 @@ Project deletion has an additional rule: `--yes` skips confirmation only when th
 ## Relation replacement
 
 `task relation create` asks only when replacing existing links. A creation without conflicts does not warrant `--yes`, including with `--json`. Replacement requires `--yes` in JSON or without a terminal. The refusal names each relation it would replace, and with `--json` lists them in `error.details.conflictingRelations`. Successful replacement returns the same new-relation JSON shape as creation.
+
+## Column category changes
+
+`project column edit --category` asks only when the column holds tasks and the category changes. The refusal names the column and its active and archived task counts, and with `--json` gives them in `error.details.key`, `error.details.taskCount` and `error.details.archivedTaskCount`.
 
 ## Discover command help
 

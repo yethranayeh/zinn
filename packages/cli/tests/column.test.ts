@@ -166,6 +166,34 @@ test("projects with no columns support reads, maintenance, recovery and deletion
   });
 });
 
+test("ZINN-712: a refused category change names the column and its task counts", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    expect((await runZinn(["project", "create", "COL"], dir)).code).toBe(0);
+    expect((await runZinn(["task", "create", "COL", "--title", "Active"], dir)).code).toBe(0);
+    expect((await runZinn(["task", "create", "COL", "--title", "Archived"], dir)).code).toBe(0);
+    expect((await runZinn(["task", "archive", "COL-2"], dir)).code).toBe(0);
+    const args = ["project", "column", "edit", "COL", "Backlog", "--category", "todo"];
+
+    const plain = await runZinn(args, dir);
+    expect(plain.code).toBe(1);
+    expect(plain.stderr).toContain('Column "Backlog" holds 1 active and 1 archived tasks');
+
+    const json = await runZinn([...args, "--json"], dir);
+    expect(json.code).toBe(1);
+    expect(errorDocumentSchema.parse(JSON.parse(json.stderr)).error).toMatchObject({
+      code: "invalid_input",
+      details: {
+        argument: "--yes",
+        reason: "confirmation_required",
+        entity: "column",
+        key: "Backlog",
+        taskCount: 1,
+        archivedTaskCount: 1,
+      },
+    });
+  });
+});
+
 test("column colors follow the category through renames, reorders and category changes, and column lists and task rows agree", async () => {
   await withIsolatedZinnDir(async (dir) => {
     const run = (...args: Array<string>) => runZinn(args, dir);

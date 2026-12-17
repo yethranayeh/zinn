@@ -231,12 +231,12 @@ export function outputChanges<Change extends { changed: boolean }, Presented ext
 
 /**
  * What a refused confirmation can add to its error:
- *  the message for `--json`, and the conflicting items
+ *  the message for `--json`, and the facts a caller needs to judge `--yes`
  */
 export type ConfirmationRefusal = {
   jsonMessage?: string;
-  /** Names the items the change would replace. It follows the refusal message, and details join the error details. */
-  conflict?: { description: string; details: ErrorDetails };
+  /** Such as the items the change would replace. The description follows the refusal message, and details join the error details. */
+  facts?: { description: string; details: ErrorDetails };
 };
 
 /** Asks before a change that cannot be undone, unless --yes already confirmed it. */
@@ -264,15 +264,15 @@ export async function askConfirmation(
     return true;
   }
 
-  const { conflict } = refusal;
+  const { facts } = refusal;
   const refuse = (refusalMessage: string): never =>
     quit(
-      conflict === undefined ? refusalMessage : `${refusalMessage}. ${conflict.description}`,
+      facts === undefined ? refusalMessage : `${refusalMessage}. ${facts.description}`,
       undefined,
       {
         argument: "--yes",
         reason: "confirmation_required",
-        ...conflict?.details,
+        ...facts?.details,
       },
     );
 

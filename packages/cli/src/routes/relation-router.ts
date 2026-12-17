@@ -182,7 +182,7 @@ export const relationRouter = {
             formatRelationChange(created, { action: "replace", replaced }),
             false,
             {
-              conflict: {
+              facts: {
                 description: formatRelationChange(created, { action: "would-replace", replaced }),
                 details: {
                   entity: "relation",

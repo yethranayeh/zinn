@@ -93,6 +93,18 @@ export const errorDetailsSchema = z.strictObject({
     .optional(),
   matchCount: z.number().int().nonnegative().optional(),
   candidateIds: z.array(z.string()).optional(),
+  taskCount: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe("Active tasks the command would affect.")
+    .optional(),
+  archivedTaskCount: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe("Archived tasks the command would affect.")
+    .optional(),
   conflictingRelations: z
     .array(
       z.strictObject({

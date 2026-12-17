@@ -106,9 +106,16 @@ async function confirmCategoryChange(
     return true;
   }
 
+  const holdings = `Column "${columnMatch.name}" holds ${taskCount} active and ${archivedTaskCount} archived tasks`;
   return confirmAction(
-    `Column "${columnMatch.name}" holds ${taskCount} active and ${archivedTaskCount} archived tasks. Change its category from ${columnMatch.category} to ${category}?`,
+    `${holdings}. Change its category from ${columnMatch.category} to ${category}?`,
     false,
+    {
+      facts: {
+        description: holdings,
+        details: { entity: "column", key: columnMatch.name, taskCount, archivedTaskCount },
+      },
+    },
   );
 }
 
