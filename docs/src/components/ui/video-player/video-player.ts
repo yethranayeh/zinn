@@ -20,6 +20,52 @@ interface WebKitVideoElement extends HTMLVideoElement {
   webkitEnterFullscreen?: () => void;
 }
 
+// Draws the active cue in the player and the CC button turns it on and off.
+// The browser draws the captions itself where the player's own layer cannot show.
+function setupCaptions(player: HTMLElement, video: WebKitVideoElement) {
+  const trackElement = video.querySelector<HTMLTrackElement>("track[kind='captions']");
+
+  if (!trackElement) {
+    return;
+  }
+
+  const track = trackElement.track;
+  const overlay = player.querySelector<HTMLElement>("[data-video-captions]")!;
+  const overlayText = player.querySelector<HTMLElement>("[data-video-captions-text]")!;
+  const toggleButton = player.querySelector<HTMLButtonElement>("[data-video-captions-toggle]")!;
+  let captionsOn = true;
+
+  function updateOverlay() {
+    // `getCueAsHTML` parses the cue's WebVTT markup, so tags drop out and line breaks stay
+    const lines = [...(track.activeCues ?? [])].map(
+      (cue) => (cue as VTTCue).getCueAsHTML().textContent ?? "",
+    );
+    const text = lines.join("\n").trim();
+    overlayText.textContent = text;
+    overlay.hidden = !captionsOn || text === "";
+  }
+
+  function showInPlayer() {
+    track.mode = "hidden";
+    updateOverlay();
+  }
+
+  toggleButton.addEventListener("click", () => {
+    captionsOn = !captionsOn;
+    toggleButton.setAttribute("aria-pressed", String(captionsOn));
+    updateOverlay();
+  });
+
+  track.addEventListener("cuechange", updateOverlay);
+  trackElement.addEventListener("load", updateOverlay);
+  // iPhone Safari's own full screen shows only the video, so the browser draws the captions there
+  video.addEventListener("webkitbeginfullscreen", () => {
+    track.mode = captionsOn ? "showing" : "disabled";
+  });
+  video.addEventListener("webkitendfullscreen", showInPlayer);
+  showInPlayer();
+}
+
 export function setupVideoPlayers(root: ParentNode) {
   for (const player of root.querySelectorAll<HTMLElement>("[data-video-player]")) {
     const video = player.querySelector<WebKitVideoElement>("[data-video-media]")!;
@@ -265,6 +311,7 @@ export function setupVideoPlayers(root: ParentNode) {
     updatePlayback();
     updateVolume();
     updateFullscreen();
+    setupCaptions(player, video);
     video.controls = false;
     controls.hidden = false;
   }

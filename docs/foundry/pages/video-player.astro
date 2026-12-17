@@ -12,11 +12,21 @@ const video = {
 	title: "Zinn: Insert task in Rex",
 	description: "Zinn: Insert task, bound to ⌘ + I, pastes a task into a diary in vim, then into the commit message."
 };
+
+const narratedVideo = {
+	id: "wait-film",
+	src: "https://res.cloudinary.com/drwbqceye/video/upload/vc_h264,q_auto/v1797455158/wait-film_dptqxl.mp4",
+	poster:
+		"https://res.cloudinary.com/drwbqceye/video/upload/so_2,w_1280,f_auto,q_auto/v1797455158/wait-film_dptqxl.jpg",
+	title: "P.E.R.K.S. Training Film No. 3: Waiting",
+	description: "An operator waits decades at his post for a bell, until an automaton is set down to watch the drum for him, the way activity wait watches for matching activity while you get on with other work.",
+	captions: { src: "/captions/wait-film.vtt" }
+};
 ---
 
 <FoundryLayout
 	title='VideoPlayer'
-	description='VideoPlayer plays short demos with playback, seeking, volume and fullscreen controls.'>
+	description='VideoPlayer plays short demos with playback, seeking, volume, captions and fullscreen controls.'>
 	<ComponentHeading folder='video-player'>
 		<p>
 			A video player with playback, seeking, volume and fullscreen controls styled with Zinn's palette. Use it for short
@@ -27,9 +37,18 @@ const video = {
 			while it is paused. Playback, Halftone seeking, time, volume and fullscreen share one control row. Open Volume
 			controls to adjust the Rules track. The clip description is available to screen readers.
 		</p>
+		<p>
+			Pass a WebVTT file as <code>captions</code> for a narrated video. The current line shows over the bottom of the
+			video, in full screen too, and a CC button before the volume control hides and shows it. Captions are on at first.
+			Without JavaScript, and in iPhone full screen, the browser shows the same captions itself.
+		</p>
 	</ComponentHeading>
 
 	<Specimen label='Click the video, seek with Halftone and adjust volume in its popover' block>
 		<VideoPlayer {...video} />
+	</Specimen>
+
+	<Specimen label='Play the narrated film and turn its captions off and on with CC' block>
+		<VideoPlayer {...narratedVideo} />
 	</Specimen>
 </FoundryLayout>

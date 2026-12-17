@@ -12,6 +12,7 @@ const publicDir = fromDocs("./public");
 // The files from public/ that Foundry ships: what its pages and styles load, and their licenses
 export const shippedPublicFiles = [
   "art/halftone-ramp.svg",
+  "captions/wait-film.vtt",
   "favicon.svg",
   "fonts/AlanSans-OFL.txt",
   "fonts/AlanSans.ttf",

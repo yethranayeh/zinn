@@ -1,6 +1,14 @@
 ---
+import { twMerge } from "tailwind-merge";
 import Icon from "../icon/Icon.astro";
 import TextureSlider from "../texture-slider/TextureSlider.astro";
+
+interface Captions {
+	/** URL of a WebVTT file. Served from the page's own origin, since the video loads without CORS. */
+	src: string;
+	/** Language tag of the captions. */
+	language?: string;
+}
 
 interface Props {
 	id: string;
@@ -8,9 +16,16 @@ interface Props {
 	poster: string;
 	title: string;
 	description: string;
+	captions?: Captions;
+	class?: string;
 }
 
-const { id, src, poster, title, description } = Astro.props;
+const { id, src, poster, title, description, captions, class: className } = Astro.props;
+const captionsLanguage = captions?.language ?? "en";
+// The track's name in the browser's own caption menu, such as "English"
+const captionsLabel = new Intl.DisplayNames([captionsLanguage], { type: "language" }).of(
+	captionsLanguage
+);
 const seekId = id + "-seek";
 const volumeId = id + "-volume";
 const descriptionId = id + "-description";
@@ -18,8 +33,11 @@ const descriptionId = id + "-description";
 
 <figure
 	data-video-player
-	class='m-0 border border-soot/30 bg-limestone text-soot [&:fullscreen]:flex [&:fullscreen]:flex-col'>
-	<div class='scheme-dark relative bg-soot in-[:fullscreen]:min-h-0 in-[:fullscreen]:flex-1'>
+	class={twMerge(
+		"m-0 border border-soot/30 bg-limestone text-soot [&:fullscreen]:flex [&:fullscreen]:flex-col",
+		className
+	)}>
+	<div class='scheme-dark @container relative bg-soot in-[:fullscreen]:min-h-0 in-[:fullscreen]:flex-1'>
 		<video
 			data-video-media
 			class='block aspect-video w-full cursor-pointer bg-soot object-contain in-[:fullscreen]:aspect-auto in-[:fullscreen]:h-full'
@@ -32,7 +50,23 @@ const descriptionId = id + "-description";
 			aria-label={title}
 			aria-describedby={descriptionId}>
 			<source src={src} type='video/mp4' />
+			{captions && <track default kind='captions' src={captions.src} srclang={captionsLanguage} label={captionsLabel} />}
 		</video>
+
+		{
+			captions && (
+				<div
+					hidden
+					data-video-captions
+					aria-hidden='true'
+					class='pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-[4cqw] pb-[4cqw]'>
+					<p
+						data-video-captions-text
+						class='m-0 max-w-full bg-soot/85 px-[0.5em] py-[0.15em] text-center font-sans text-[clamp(0.875rem,3cqw,2.5rem)] leading-snug whitespace-pre-line text-limestone'
+					/>
+				</div>
+			)
+		}
 
 		<button
 			hidden
@@ -46,7 +80,7 @@ const descriptionId = id + "-description";
 	</div>
 
 	<div hidden data-video-custom-controls class='border-t border-soot/30 bg-limestone p-3 text-soot sm:p-4'>
-		<div class='flex min-w-0 items-center gap-2'>
+		<div class='flex min-w-0 flex-wrap items-center justify-end gap-2'>
 			<button
 				type='button'
 				data-video-toggle
@@ -65,9 +99,22 @@ const descriptionId = id + "-description";
 				step='0.001'
 				value='0'
 				aria-valuetext='00:00 of 00:00'
-				class='min-w-0 flex-1 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-soot'
+				class='min-w-16 flex-1 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-soot'
 			/>
 			<output data-video-time class='shrink-0 font-mono text-xs tabular-nums'>00:00 / 00:00</output>
+
+			{
+				captions && (
+					<button
+						type='button'
+						data-video-captions-toggle
+						aria-label='Captions'
+						aria-pressed='true'
+						class='inline-flex size-11 shrink-0 cursor-pointer items-center justify-center border border-soot/40 font-mono text-xs font-bold not-aria-pressed:hover:bg-soot/8 aria-pressed:bg-soot aria-pressed:text-limestone focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2'>
+						CC
+					</button>
+				)
+			}
 
 			<details data-video-volume-control class='relative shrink-0'>
 				<summary
