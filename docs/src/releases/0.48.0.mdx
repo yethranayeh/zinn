@@ -1,0 +1,33 @@
+---
+version: 0.48.0
+date: "2026-12-17"
+cli: 0.48.0
+core: 0.37.0
+---
+
+### Added
+
+- `activity wait` waits for matching activity, prints it and exits. A wait that runs out fails with the new error code `timed_out`. `activity list --follow --starting-after <id>` resumes a follower without missing events. See [Activity](/docs/cli/activity).
+- `activity list --changed-text <query>` lists the edits that added or removed a phrase, as `git log -S` does for commits. See [Activity](/docs/cli/activity).
+- `--fields` narrows any `--json` result to the named top-level keys, such as `--fields key,title`. See [JSON output](/docs/scripting/json).
+- In a terminal, task rows and `task view` mark a live claim with `◆` when you hold it and `◇` when someone else does. `task view` also names the holder's session. See [Claim tasks](/docs/cli/next#claim-tasks).
+- `--plain` prints plain text without color, also in a terminal. See [Color and debug output](/docs/scripting/errors#color-and-debug-output).
+- An automatic database upgrade reports the new schema version and the backup path, and records an activity event that `--action upgrade` selects. See [Upgrade a database](/docs/data#upgrade-a-database).
+- `zinn capabilities` adds the `views.taskRow` view, the `claimSession` item and a `booleanOptions` result selector. See [Capabilities](/docs/scripting/capabilities).
+
+### Changed
+
+- **Breaking CLI types:** `@zinn-dev/cli` ships as one bundled file with no dependencies and no TypeScript declarations. Programs that use Zinn as a library install `@zinn-dev/core`. See [installation](/docs/installation).
+- **Breaking core API:** `configureDatabase` requires an `actor`, and `migrate.run` takes it as its second argument. See [Core](/docs/core).
+- Moving a task into a review column releases its claim, as done and cancelled columns do. See [Claim tasks](/docs/cli/next#claim-tasks).
+- Commands start faster. Under Node, the CLI keeps a compile cache of about 210 KB in the Zinn folder. `NODE_DISABLE_COMPILE_CACHE=1` turns it off. See [Data and backups](/docs/data#compile-cache).
+- A refusal that needs `--yes` names what the change affects: the relations `task relation create` would replace, or the tasks in a column whose category changes. See [Confirmations](/docs/scripting/confirmations).
+- Activity output marks changes with `->` and separates its parts with ` | `. Comment summaries show the comment key and text. See [Activity](/docs/cli/activity).
+
+### Fixed
+
+- Text output shows control characters in descriptions and comments as `?`, so stored text cannot control the terminal. JSON keeps the stored text. See [Shared input rules](/docs/cli/conventions#names-and-descriptions).
+- `zinn doctor` explains a paused automatic upgrade and how to retry it. See [Health checks](/docs/cli/help#health-checks).
+- `zinn migrate` explains that a database without a schema version cannot be upgraded, and points to [`zinn restore`](/docs/data#restore-a-database).
+- JSON results list their keys in the order `zinn capabilities` describes.
+- `activity view --help` recommends the full activity ID or the prefix that `activity list` shows.

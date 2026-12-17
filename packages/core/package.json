@@ -1,6 +1,6 @@
 {
   "name": "@zinn-dev/core",
-  "version": "0.37.0-dev",
+  "version": "0.37.0",
   "private": false,
   "description": "Shared logic for zinn, a kanban workflow in the terminal. Experimental.",
   "keywords": [

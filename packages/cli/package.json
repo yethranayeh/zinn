@@ -1,6 +1,6 @@
 {
   "name": "@zinn-dev/cli",
-  "version": "0.48.0-dev",
+  "version": "0.48.0",
   "description": "A kanban workflow in the terminal. Experimental.",
   "keywords": [
     "cli",
