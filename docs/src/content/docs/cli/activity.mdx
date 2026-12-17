@@ -7,6 +7,8 @@ description: Read, filter and follow recorded changes to projects and tasks.
 # Activity
 
 import Kbd from "../../../components/ui/kbd/Kbd.astro";
+import VideoPlayer from "../../../components/ui/video-player/VideoPlayer.astro";
+import { films } from "../../../config/films";
 
 Zinn records changes to tasks, projects, columns, labels, relations, and comments, including who made them.
 
@@ -44,6 +46,8 @@ that names the database when its schema changes, including a restore, migration 
 or removed. Run the command again to follow from that point.
 
 ## Wait for activity
+
+<VideoPlayer id='wait-film' class='my-6' {...films.wait} />
 
 ```sh title="Wait for a comment on a task"
 zinn activity wait --task APP-2 --action comment_create

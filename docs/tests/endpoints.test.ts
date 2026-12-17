@@ -9,6 +9,7 @@ import {
   storageNote,
 } from "../src/components/pricing/figures";
 import { inspectorSections } from "../src/components/inspector/content";
+import { films } from "../src/config/films";
 import { firefoxTheme } from "../src/config/firefox-theme";
 import { integrationsHub } from "../src/config/integrations-hub";
 import { integrationGroups, integrations } from "../src/config/integrations";
@@ -140,6 +141,8 @@ async function expectMarkdownTwin(page: string, source: string) {
     .replace(/^import TerminalRelay from "[^"]+";\n/m, "")
     .replace(/^import TopicIndex from "[^"]+";\n/m, "")
     .replace(/^import TypeShape from "[^"]+";\n/m, "")
+    .replace(/^import VideoPlayer from "[^"]+";\n/m, "")
+    .replace(/^import \{ films \} from "[^"]+";\n/m, "")
     .replace(/^import \{ minimumNodeVersion \} from "[^"]+";\n/m, "")
     .replaceAll("{minimumNodeVersion}", minimumNodeVersion)
     .replace(/^\n/, "")
@@ -178,7 +181,7 @@ async function expectMarkdownTwin(page: string, source: string) {
     },
   );
   // Components whose Markdown text is generated at build time.
-  const generatedComponent = /<(?:JsonValue|TopicIndex|TypeShape)\b[^>]*\/>/;
+  const generatedComponent = /<(?:JsonValue|TopicIndex|TypeShape|VideoPlayer)\b[^>]*\/>/;
   if (generatedComponent.test(expectedMarkdown)) {
     const parts = expectedMarkdown.split(new RegExp(generatedComponent, "g"));
     expect(markdown).toStartWith(parts[0]!);
@@ -189,7 +192,7 @@ async function expectMarkdownTwin(page: string, source: string) {
       expect(found).toBeGreaterThanOrEqual(position);
       position = found + part.length;
     }
-    expect(markdown).not.toMatch(/<(?:JsonValue|TopicIndex|TypeShape)\b/);
+    expect(markdown).not.toMatch(/<(?:JsonValue|TopicIndex|TypeShape|VideoPlayer)\b/);
   } else {
     expect(markdown).toBe(expectedMarkdown);
   }
@@ -1167,6 +1170,37 @@ test("Rex actions page, its Markdown twin and each action file download", async 
       await Bun.file(join(actionsDirectory, name)).bytes(),
     );
   }
+});
+
+test("activity page plays the Wait film with captions from this site, and its Markdown twin links both", async () => {
+  const film = films.wait;
+  const html = await (await server.fetch("/docs/cli/activity")).text();
+  expect(html).toContain(film.src);
+  expect(html).toContain(film.poster);
+  expect(html).toMatch(/<track\b[^>]*kind="captions"/);
+  expect(html).toContain(`src="${film.captions.src}"`);
+  expect(html).toContain("data-video-captions-toggle");
+
+  const captions = await server.fetch(film.captions.src);
+  expect(captions.status).toBe(200);
+  expect(captions.headers.get("Content-Type")).toContain("text/vtt");
+  expect(await captions.text()).toBe(
+    await Bun.file(join(docsDirectory, "public", film.captions.src)).text(),
+  );
+
+  const markdown = await (await server.fetch("/docs/cli/activity.md")).text();
+  expect(markdown).toContain(film.description);
+  expect(markdown).toContain(film.src);
+  expect(markdown).toContain(film.captions.src);
+  expect(markdown).not.toContain("<VideoPlayer");
+  expect(markdown).not.toContain("import ");
+});
+
+test("a video without captions has no track and no captions button", async () => {
+  const html = await (await server.fetch(rexActions.path)).text();
+  expect(html).toContain("data-video-player");
+  expect(html).not.toContain("<track");
+  expect(html).not.toContain("data-video-captions");
 });
 
 test("Firefox theme page presents both add-on listings with Halftone first", async () => {
