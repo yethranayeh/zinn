@@ -1459,7 +1459,15 @@ const args = process.argv.slice(2); appendFileSync(${JSON.stringify(calls)}, JSO
 await import(${JSON.stringify(pathToFileURL(cliPath).href)});`,
   );
   const config = join(context.directory, "incompatible-newer-schema-config.json");
-  writeFileSync(config, JSON.stringify({ ...context.settings, store, cli: ["node", cli] }));
+  writeFileSync(
+    config,
+    JSON.stringify({
+      ...context.settings,
+      store,
+      cli: ["node", cli],
+      dataDirectory: join(context.directory, "incompatible-newer-schema-inspector"),
+    }),
+  );
   const client = await connect(config);
   try {
     const result = (await client.callTool({ name: "inspect_task", arguments: { key: "APP-1" } }))
