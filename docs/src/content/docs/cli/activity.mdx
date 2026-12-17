@@ -10,7 +10,7 @@ import Kbd from "../../../components/ui/kbd/Kbd.astro";
 import VideoPlayer from "../../../components/ui/video-player/VideoPlayer.astro";
 import { films } from "../../../config/films";
 
-Zinn records changes to tasks, projects, columns, labels, relations, and comments, including who made them.
+Zinn records changes to tasks, projects, columns, labels, relations, and comments, including who made them. It also records [database upgrades](#database-upgrades).
 
 Deleting a project records one project deletion rather than separate deletion activity for every cascaded row.
 Each removed cross-project relation records `relation_delete` activity on its surviving task, including archived tasks, without changing that task's `updated_at`.
@@ -137,6 +137,33 @@ zinn activity list --changed column=Review --changed column=Done --limit 10
 Repeat `--changed` for several filters. Filters for the same field match any of them, including a value-free filter alongside one with a value. For example, `--changed column=Review --changed column=Done` selects events entering either column. Different fields must match the same event, so `--changed priority=high --changed labels=bug` selects events that both set high priority and add bug. Other supplied filters must also match, before `--limit` applies. Unknown fields fail and name the accepted fields.
 
 Task creation snapshots include `due_at` as an integer epoch-millisecond value or `null`. A deadline edit records its previous and new values, with `null` for an unset deadline. Older activity payloads keep their recorded shape.
+
+## Find added or removed text
+
+```sh title="Find edits that added or removed a phrase"
+zinn activity list --changed-text 'release name'
+zinn activity list --task MDR-1 --changed-text draft --json --with-matches
+```
+
+`--changed-text <query>` selects the events that added or removed the query in a task title, description or comment, as `git log -S` does for commits. It finds text that `task search` no longer holds, such as an earlier description or a deleted comment. An event matches when the query occurs a different number of times in its new text than in its old text. Creating a task or comment adds its text. Deleting a comment removes its text, and deleting a task removes its title. An edit that leaves the count unchanged does not match, so a paragraph that survives several description edits matches only at the edits that added or removed it. Earlier text of a deleted task matches at the events that added it. Project, column and label names and descriptions are not searched.
+
+Matching works as in [task search](/docs/cli/tasks#search-tasks): case and accents are ignored and each word matches the start of a word. Several words are one phrase, in order and next to each other, with punctuation between them ignored. `task search` instead matches each word anywhere in the task. Repeat `--changed-text` to match events where any query changed. Other supplied filters must also match before `--limit` applies.
+
+Text output shows an excerpt for each title, description or comment where the query was added or removed. `--with-matches` adds a `matches` array to each record of the `--json` output. It requires `--json` and `--changed-text`. Each match has `field` (`title`, `description` or `comment`), `query` as given, `change` (`added` or `removed`), `snippet` and `highlights`, and a comment match has a `comment_key`. `snippet` and `highlights` are as in [task search](/docs/cli/tasks#search-tasks). Without `--with-matches`, `--json` returns the usual activity records. `activity wait` and `--follow` accept both options.
+
+## Database upgrades
+
+```sh title="List database upgrades"
+zinn activity list --action upgrade
+```
+
+A schema upgrade of the database records one event when it commits, whether it ran automatically when the database opened or through `zinn migrate`. An upgrade that applies several schema versions records one event, as the actor that opened the database. The event has `entity_type` `database`, `entity_id` `database` and the action `upgrade`, which text output shows as `upgraded`. Its `changes` hold:
+
+- `previous_version` and `version`: the schema versions before and after the upgrade.
+- `zinn_version`: the Zinn release that ran the upgrade.
+- `backup`: the file name of the backup saved before the upgrade, without its folder.
+
+Its `task_key` is `null`. `activity list` without a project or task selection includes the event, and `--project`, `--project-id`, `--task` and `--task-id` do not. [Hooks](/docs/hooks) do not receive it. Creating a database and `zinn restore` record no upgrade event. A restored backup with an older schema is upgraded when Zinn next opens it, and that upgrade records one. See [Upgrade a database](/docs/data#upgrade-a-database).
 
 ## View records and JSON
 

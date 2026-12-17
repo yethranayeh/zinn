@@ -53,7 +53,7 @@ zinn restore ~/.zinn/backups/2026-09-29T12-30-05Z-cli-0.32.0-b38178c0.sqlite
 
 Restore asks for confirmation unless `--yes` is used. It saves the current database first, then applies the restore completely or not at all. Restoring to a missing database creates it. With `--json`, it returns `databasePath`, `previousVersion`, `restoredVersion`, and `backupPath`. `backupPath` is `null` if the destination database was missing or empty. See [Confirmations in scripts](/docs/scripting/confirmations#confirm-unattended-changes) for confirmation behavior in unattended commands.
 
-A backup with an older schema version is restored at that version, then Zinn upgrades it under the normal upgrade policy. Restore works regardless of the version of the destination database, so you can return to an older Zinn and restore a backup saved by an upgrade. Missing, damaged, unmarked, non-Zinn, or newer-schema backups are **refused** without changing the database. So is a backup path that leads to the database itself, and a backup file that is deleted, replaced or overwritten after restore checked it. A failure before commit rolls back the restore and retains any backup already saved. If the destination database is damaged, restore leaves it unchanged and prints recovery steps.
+A backup with an older schema version is restored at that version, then Zinn upgrades it under the normal upgrade policy, which records its own upgrade event. Restore works regardless of the version of the destination database, so you can return to an older Zinn and restore a backup saved by an upgrade. Missing, damaged, unmarked, non-Zinn, or newer-schema backups are **refused** without changing the database. So is a backup path that leads to the database itself, and a backup file that is deleted, replaced or overwritten after restore checked it. A failure before commit rolls back the restore and retains any backup already saved. If the destination database is damaged, restore leaves it unchanged and prints recovery steps.
 
 ## Deleted projects and tasks
 
@@ -68,6 +68,8 @@ Deleting a task does not make its number available again within that project. De
 A newer Zinn upgrades an older database completely or not at all, saving a backup first. With a published release, the upgrade starts the first time any process runs a command that opens the database for normal use. This includes reads such as `zinn task list`, whether you run them yourself or a hook or integration runs them in the background. The upgrade can finish even if the command later fails. `zinn info` and `zinn doctor` only inspect the database.
 
 After an automatic upgrade commits and the connection opens, Zinn reports the previous and final schema versions and the backup path on stderr. If the command later fails with `--json`, the notice appears in `error.diagnostics` in the error document on stderr. See [Help and prior notices](/docs/scripting/errors#help-and-prior-notices).
+
+Every upgrade, automatic or through `zinn migrate`, also records an [activity event](/docs/cli/activity#database-upgrades) in the database. It names the schema versions, the Zinn release, the backup file and who opened the database. The notice and the [telemetry](/docs/data/telemetry) record do not last like it does: the event stays in the database, so backups saved afterwards carry it. `zinn activity list --action upgrade` lists these events.
 
 Before installing the new release, finish any work that requires the older release and [back up the database](#back-up-the-database).
 

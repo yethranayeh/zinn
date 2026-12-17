@@ -22,27 +22,31 @@ Core requires Node.js {minimumNodeVersion} or newer and also runs on Bun.
 
 ## Configure the library
 
-Configure the database before the first operation. Supply an explicit actor to every mutation:
+Configure the database before the first operation. The configuration and every mutation take an explicit actor:
 
 ```ts title="Configure core and create a project"
 import type { Actor } from "@zinn-dev/core";
 import { fileURLToPath } from "node:url";
 import { configureDatabase, project, task } from "@zinn-dev/core";
 
+const actor: Actor = { name: "Alper", email: null, kind: "human" };
+
 configureDatabase({
 	client: "example",
 	version: "0.1.0",
 	executable: fileURLToPath(import.meta.url),
-	release: "source"
+	release: "source",
+	actor
 });
 
-const actor: Actor = { name: "Alper", email: null, kind: "human" };
 const app = project.create({ key: "APP", name: "My project" }, actor);
 const createdTask = task.create({ project_id: app.id, title: "Ship the first feature" }, actor);
 
 console.log(createdTask.key); // APP-1
 console.log(task.getAll({ projectKey: app.key }));
 ```
+
+The `actor` in the configuration is recorded on the activity event of a [database upgrade](/docs/cli/activity#database-upgrades) that opening the database runs. `migrate.run` takes the actor as its second argument for the same event.
 
 Save the example as `example.ts` and run it with a separate Zinn directory:
 

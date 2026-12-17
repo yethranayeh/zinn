@@ -16,6 +16,8 @@ Core exports the `Activity` type for a recorded event. `created_at` is in epoch 
 
 The `id` identifies the activity event itself. `actor_name` can be `null` for an unnamed agent. Optional actor metadata is `null` when absent. Payloads and IDs are preserved in full, including after deletion. Project deletion events keep the project's `entity_id`, with removed task IDs in `changes.tasks`.
 
+`entity_type` is `task`, `project`, `column`, `label` or `database`. A schema upgrade records one `database` event with `entity_id` `database` and the action `upgrade`. Its `changes` hold `previous_version`, `version`, `zinn_version` and `backup`, the file name of the backup saved before the upgrade. Project and task selections do not include it, and [hooks](/docs/hooks) do not receive it. See [Database upgrades](/docs/cli/activity#database-upgrades).
+
 `activity.attachTaskKeys(events)` returns the given records with `task_key` added: the key of the task each event is about, or `null` for other entities and keys that cannot be recovered. A valid key in the event's own create or delete snapshot comes first, then the existing task, then the newest recorded deletion of that task, including a project deletion. [Hooks](/docs/hooks) and the CLI's activity JSON carry the same `task_key`.
 
 ## Read and page through activity
@@ -98,6 +100,12 @@ Use `{ field: "due_at" }` to match any recorded deadline change. Do not supply `
 Use `{ field, value }` with `column`, `priority` or `labels` to select recorded new values or added labels. Initial values on task creation also match. String values compare case-insensitively, using the names recorded at the time of the event. Use `{ field: "priority", value: null }` to match an unassigned priority on creation or a change that clears it. String values must be nonempty.
 
 Several filters for the same field match any of them, including a value-free filter alongside one with a value. Different fields must all match in the same event. For example, `activity.getAll({ actions: ["edit"], changed: [{ field: "description" }, { field: "priority", value: "high" }] })` selects edits that change the description and set high priority. Selection and identity filters must also match, and `limit` applies afterwards. The returned records retain their full payloads.
+
+## Filter by changed text
+
+`changedText` accepts an array of queries. An event matches when any query occurs a different number of times in its new text than in its old text, in a task title, a task description or a comment. Matching and counting follow [`--changed-text`](/docs/cli/activity#find-added-or-removed-text). Other supplied filters must also match, and `limit` applies afterwards.
+
+With `includeMatches: true`, `activity.getAll` and each poll of `activity.follow` also return `matchesByEventId`, a `Map` from event ID to an array of `ActivityTextMatch`. Each match has `field`, `query`, `change` (`"added"` or `"removed"`), `snippet` and `highlights`, and a comment match has `comment_key`.
 
 ## Resolve task identities
 
