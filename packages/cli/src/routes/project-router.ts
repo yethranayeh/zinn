@@ -475,7 +475,7 @@ Examples:
           `Are you sure you want to delete ${projectMatch.key} and all of its columns and tasks?`,
           values.yes === true && typedProjectKey !== undefined,
           typedProjectKey === undefined
-            ? "Project deletion with --json needs a typed <project-key> and --yes"
+            ? { jsonMessage: "Project deletion with --json needs a typed <project-key> and --yes" }
             : undefined,
         );
 

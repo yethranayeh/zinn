@@ -8,6 +8,7 @@ import {
   SqliteError,
   TextEditMatchError,
   isSqliteErrorFamily,
+  relationTypeSchema,
 } from "@zinn-dev/core";
 
 import { formatLocalTime } from "./presentation/time.js";
@@ -92,6 +93,16 @@ export const errorDetailsSchema = z.strictObject({
     .optional(),
   matchCount: z.number().int().nonnegative().optional(),
   candidateIds: z.array(z.string()).optional(),
+  conflictingRelations: z
+    .array(
+      z.strictObject({
+        type: relationTypeSchema,
+        source: z.string().describe("Source task key, in the stored direction."),
+        target: z.string().describe("Target task key, in the stored direction."),
+      }),
+    )
+    .describe("Existing relations that a confirmed command replaces.")
+    .optional(),
   path: z.string().optional(),
   databasePath: z.string().optional(),
   backupDirectory: z.string().optional(),

@@ -32,7 +32,7 @@ Project deletion has an additional rule: `--yes` skips confirmation only when th
 
 ## Relation replacement
 
-`task relation create` asks only when replacing existing links. A creation without conflicts does not warrant `--yes`, including with `--json`. Replacement requires `--yes` in JSON or without a terminal. Successful replacement returns the same new-relation JSON shape as creation.
+`task relation create` asks only when replacing existing links. A creation without conflicts does not warrant `--yes`, including with `--json`. Replacement requires `--yes` in JSON or without a terminal. The refusal names each relation it would replace, and with `--json` lists them in `error.details.conflictingRelations`. Successful replacement returns the same new-relation JSON shape as creation.
 
 ## Discover command help
 

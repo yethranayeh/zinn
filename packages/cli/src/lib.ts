@@ -229,16 +229,26 @@ export function outputChanges<Change extends { changed: boolean }, Presented ext
   }
 }
 
+/**
+ * What a refused confirmation can add to its error:
+ *  the message for `--json`, and the conflicting items
+ */
+export type ConfirmationRefusal = {
+  jsonMessage?: string;
+  /** Names the items the change would replace. It follows the refusal message, and details join the error details. */
+  conflict?: { description: string; details: ErrorDetails };
+};
+
 /** Asks before a change that cannot be undone, unless --yes already confirmed it. */
 export async function confirmAction(
   message: string,
   isPreconfirmed: boolean,
-  jsonRefusal?: string,
+  refusal?: ConfirmationRefusal,
 ) {
   // Throws on a read-only database, to avoid asking for confirmation to an already refused action
   assertWritable();
 
-  return askConfirmation(message, isPreconfirmed, jsonRefusal);
+  return askConfirmation(message, isPreconfirmed, refusal);
 }
 
 export const confirmationDescription =
@@ -248,23 +258,33 @@ export const confirmationDescription =
 export async function askConfirmation(
   message: string,
   isPreconfirmed: boolean,
-  jsonRefusal = "Commands that ask for confirmation need --yes when used with --json",
+  refusal: ConfirmationRefusal = {},
 ) {
   if (isPreconfirmed) {
     return true;
   }
 
+  const { conflict } = refusal;
+  const refuse = (refusalMessage: string): never =>
+    quit(
+      conflict === undefined ? refusalMessage : `${refusalMessage}. ${conflict.description}`,
+      undefined,
+      {
+        argument: "--yes",
+        reason: "confirmation_required",
+        ...conflict?.details,
+      },
+    );
+
   if (outputMode === "json") {
-    quit(jsonRefusal, undefined, { argument: "--yes", reason: "confirmation_required" });
+    refuse(
+      refusal.jsonMessage ?? "Commands that ask for confirmation need --yes when used with --json",
+    );
   }
 
   // Refuses rather than treating an unanswered prompt as declined, so scripts do not see a false success
   if (!canPrompt()) {
-    quit(
-      "Commands that ask for confirmation need --yes when not running in a terminal",
-      undefined,
-      { argument: "--yes", reason: "confirmation_required" },
-    );
+    refuse("Commands that ask for confirmation need --yes when not running in a terminal");
   }
 
   const prompt = createInterface({ input: process.stdin, output: process.stderr });

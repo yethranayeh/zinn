@@ -101,12 +101,16 @@ export function formatRelationChange(
   change: Pick<PresentedRelationChange, "type" | "source" | "target">,
   options:
     | { action: "create" | "delete" }
-    | { action: "replace"; replaced: Array<PresentedRelationChange> },
+    | { action: "replace" | "would-replace"; replaced: Array<PresentedRelationChange> },
 ): string {
-  if (options.action === "replace") {
+  if (options.action === "would-replace" || options.action === "replace") {
     const previous = options.replaced.map((entry) =>
       formatRelationChange(entry, { action: "create" }),
     );
+
+    if (options.action === "would-replace") {
+      return `Creating this relation would replace: ${previous.join(", ")}`;
+    }
 
     return `Replace these relations:\n${previous.join("\n")}\nWith:\n${formatRelationChange(change, { action: "create" })}?`;
   }

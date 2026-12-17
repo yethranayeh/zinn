@@ -43,10 +43,18 @@ test("ZINN-91: JSON creation needs no approval until a relation must be replaced
       expect(refused.code).toBe(1);
       expect(refused.stdout).toBe("");
       expect(refused.stderr).toContain("--yes");
+      expect(refused.stderr).toContain("APP-1");
+      expect(refused.stderr).toContain("APP-2");
+      expect(refused.stderr).toContain("related");
       if (flags.includes("--json")) {
         expect(errorDocumentSchema.parse(JSON.parse(refused.stderr)).error).toMatchObject({
           code: "invalid_input",
-          details: { reason: "confirmation_required", argument: "--yes" },
+          details: {
+            reason: "confirmation_required",
+            argument: "--yes",
+            entity: "relation",
+            conflictingRelations: [{ type: "related", source: "APP-1", target: "APP-2" }],
+          },
         });
       }
       expect(snapshot(directory)).toEqual(before);
@@ -148,6 +156,41 @@ test.serial(
     });
   },
 );
+
+test("ZINN-712: the refusal names every relation a new parent would replace", async () => {
+  await withIsolatedZinnDir(async (directory) => {
+    await seed(directory);
+    for (const [target, type] of [
+      ["APP-2", "subtask"],
+      ["APP-3", "related"],
+    ]) {
+      const created = await runZinn(
+        ["task", "relation", "create", "APP-1", target!, "--type", type!],
+        directory,
+      );
+      expect(created.code, created.stderr).toBe(0);
+    }
+    const before = snapshot(directory);
+    const refused = await runZinn(
+      ["task", "relation", "create", "APP-1", "APP-3", "--type", "subtask", "--json"],
+      directory,
+    );
+    expect(refused.code).toBe(1);
+    const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
+    expect(error.details?.reason).toBe("confirmation_required");
+    expect(error.details?.conflictingRelations).toHaveLength(2);
+    expect(error.details?.conflictingRelations).toEqual(
+      expect.arrayContaining([
+        { type: "subtask", source: "APP-1", target: "APP-2" },
+        { type: "related", source: expect.any(String), target: expect.any(String) },
+      ]),
+    );
+    for (const key of ["APP-1", "APP-2", "APP-3"]) {
+      expect(error.message).toContain(key);
+    }
+    expect(snapshot(directory)).toEqual(before);
+  });
+});
 
 test.serial(
   "a real competing CLI write during confirmation produces a visible failure without removing the new link",

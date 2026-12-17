@@ -174,17 +174,26 @@ export const relationRouter = {
       if (!isPreconfirmed) {
         const conflicts = relation.getConflicts(props);
         if (conflicts.length > 0) {
+          const created = { type: props.relation_type, source: source.key, target: target.key };
+          const replaced = conflicts.map((entry) =>
+            presentRelationChange(entry, entry.source, entry.target),
+          );
           const canReplace = await confirmAction(
-            formatRelationChange(
-              { type: props.relation_type, source: source.key, target: target.key },
-              {
-                action: "replace",
-                replaced: conflicts.map((entry) =>
-                  presentRelationChange(entry, entry.source, entry.target),
-                ),
-              },
-            ),
+            formatRelationChange(created, { action: "replace", replaced }),
             false,
+            {
+              conflict: {
+                description: formatRelationChange(created, { action: "would-replace", replaced }),
+                details: {
+                  entity: "relation",
+                  conflictingRelations: conflicts.map((entry) => ({
+                    type: entry.relation_type,
+                    source: entry.source.key,
+                    target: entry.target.key,
+                  })),
+                },
+              },
+            },
           );
 
           if (!canReplace) {
