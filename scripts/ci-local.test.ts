@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { readJobs, selectJobs } from "./ci-local.ts";
+import { formatResults, readJobs, selectJobs } from "./ci-local.ts";
 
 const repositoryDirectory = join(import.meta.dir, "..");
 
@@ -74,6 +74,16 @@ test.each([
   const jobNames = ["test", "release", "stress", "opencode", "rex", "codex"];
 
   expect(selectJobs(files, jobNames)).toEqual([...jobs]);
+});
+
+test("a skipped job names why it did not run", () => {
+  const job = { name: "opencode", commands: ["bun run opencode:test"], systems: ["ubuntu-latest"] };
+  expect(formatResults([{ job, outcome: "skipped", seconds: 0 }])).toEqual([
+    "  opencode  skipped  no changed file affects it",
+  ]);
+  expect(
+    formatResults([{ job, outcome: "skipped", seconds: 0, skipReason: "metered network" }]),
+  ).toEqual(["  opencode  skipped  metered network"]);
 });
 
 test("every change selects the lint job", () => {

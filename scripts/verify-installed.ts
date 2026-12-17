@@ -24,6 +24,7 @@ import {
   checkCapabilityConsumer,
 } from "../packages/cli/capability-checks.ts";
 import type { Capabilities } from "../packages/cli/src/capabilities.ts";
+import { ALLOW_METERED_VARIABLE, shouldSkipDownloads } from "./network-cost.ts";
 
 const REPOSITORY_DIRECTORY = fileURLToPath(new URL("..", import.meta.url));
 const PACKAGE_CHECKS_DIRECTORY = join(REPOSITORY_DIRECTORY, "packages/core/package-checks");
@@ -441,6 +442,14 @@ async function checkDeclarations(consumer: string) {
   assert.ok(checkedFiles.includes("index.d.ts"));
   assert.ok(!/bun-types|@types\/bun/.test(checkedFiles), "Consumer loaded Bun's types");
   console.log("PASS installed core declarations: strict TypeScript consumer without Bun types");
+}
+
+// It downloads Node release metadata and archives, so it stops before spending mobile data.
+if (shouldSkipDownloads()) {
+  console.error(
+    `Not verifying on a metered network: this check downloads Node releases. Set ${ALLOW_METERED_VARIABLE}=1 to run it anyway.`,
+  );
+  process.exit(1);
 }
 
 const root = mkdtempSync(join(tmpdir(), "zinn-installed-"));

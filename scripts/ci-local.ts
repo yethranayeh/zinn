@@ -1,6 +1,7 @@
 /** Runs locally the CI jobs that the changes since origin/main can affect, one after another, and prints a summary. */
 import { availableParallelism, loadavg } from "node:os";
 import { join } from "node:path";
+import { ALLOW_METERED_VARIABLE, shouldSkipDownloads } from "./network-cost.ts";
 
 const WORKFLOW_PATH = ".github/workflows/test.yml";
 const BASE_REF = "origin/main";
@@ -13,6 +14,9 @@ const INTEGRATIONS_DIRECTORY = "integrations/";
 const INTEGRATION_SHARED_JOBS = ["test", "release"];
 // A step's `bun run <script>`, without the arguments that only CI needs (shards, timings, runner paths).
 const RUN_SCRIPT_PATTERN = /^bun run ([\w:-]+)/;
+// Jobs that download packages: the OpenCode package test installs from npm.
+const DOWNLOADING_JOBS = new Set(["opencode"]);
+const METERED_SKIP_REASON = `metered network, set ${ALLOW_METERED_VARIABLE}=1 to run it`;
 
 export type Job = { name: string; commands: Array<string>; systems: Array<string> };
 type WorkflowJob = {
@@ -25,6 +29,7 @@ type JobResult = {
   outcome: "passed" | "failed" | "skipped";
   seconds: number;
   failedCommand?: string;
+  skipReason?: string;
 };
 
 /** Each workflow job with the package scripts its steps run and the systems CI runs it on. */
@@ -101,10 +106,10 @@ async function runJob(job: Job): Promise<JobResult> {
 
 export function formatResults(results: Array<JobResult>) {
   const width = Math.max(...results.map((result) => result.job.name.length));
-  return results.map(({ job, outcome, seconds, failedCommand }) => {
+  return results.map(({ job, outcome, seconds, failedCommand, skipReason }) => {
     const name = job.name.padEnd(width);
     if (outcome === "skipped") {
-      return `  ${name}  skipped  no changed file affects it`;
+      return `  ${name}  skipped  ${skipReason ?? "no changed file affects it"}`;
     }
     const detail = failedCommand === undefined ? job.commands.join(", ") : `at ${failedCommand}`;
     return `  ${name}  ${outcome.padEnd(7)}  ${seconds.toFixed(1).padStart(6)} s  ${detail}  (CI: ${job.systems.join(", ")})`;
@@ -140,19 +145,27 @@ async function main() {
     return;
   }
 
+  const isSkippingDownloads =
+    selected.some((name) => DOWNLOADING_JOBS.has(name)) && shouldSkipDownloads();
   const loadAtStart = loadavg()[0]!;
   const results: Array<JobResult> = [];
   for (const job of jobs) {
-    results.push(
-      selected.includes(job.name) ? await runJob(job) : { job, outcome: "skipped", seconds: 0 },
-    );
+    const isMeteredSkip = isSkippingDownloads && DOWNLOADING_JOBS.has(job.name);
+    if (!selected.includes(job.name)) {
+      results.push({ job, outcome: "skipped", seconds: 0 });
+    } else if (isMeteredSkip) {
+      results.push({ job, outcome: "skipped", seconds: 0, skipReason: METERED_SKIP_REASON });
+    } else {
+      results.push(await runJob(job));
+    }
   }
+  const meteredSkips = results.filter((result) => result.skipReason === METERED_SKIP_REASON).length;
   const failed = results.filter((result) => result.outcome === "failed").length;
   const ran = requested.length > 0 ? "the requested jobs" : "the jobs these changes affect";
   console.log(
     [
       "",
-      `Local CI ${failed > 0 ? `failed: ${failed} of ${selected.length} jobs` : "passed"}, ${ran}: ${changes}.`,
+      `Local CI ${failed > 0 ? `failed: ${failed} of ${selected.length} jobs` : "passed"}, ${ran}: ${changes}.${meteredSkips > 0 ? ` ${meteredSkips} of them did not run on this metered network.` : ""}`,
       ...formatResults(results),
       `Ran on ${process.platform}, load average ${loadAtStart.toFixed(1)} at start and ${loadavg()[0]!.toFixed(1)} at end, ${availableParallelism()} CPUs. CI runs each job on the systems in parentheses.`,
     ].join("\n"),
