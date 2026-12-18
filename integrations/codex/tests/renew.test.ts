@@ -36,6 +36,7 @@ function renewalFixture() {
     } finally {
       db.close();
     }
+    return task.id;
   };
   const history = (key: string) =>
     renewal
@@ -44,22 +45,20 @@ function renewalFixture() {
   return { ...renewal, store, cliAs, age, history };
 }
 
-test.serial(
-  "renewal uses verified tool turns and follows the life of each claim",
-  async () => {
-    const renewal = renewalFixture();
-    const { store, cliAs, age, history } = renewal;
-    const chat = "renew-root";
-    const child = "renew-child";
-    const other = "other-chat";
-    const wrapper = join(renewal.directory, "renew-cli.mjs");
-    const trace = join(renewal.directory, "renew-calls.jsonl");
-    const race = join(renewal.directory, "race.json");
-    const stale = join(renewal.directory, "stale.json");
-    const settings = { ...renewal.settings, cli: ["node", wrapper] };
-    writeFileSync(
-      wrapper,
-      `import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+function tracedRenewalFixture(scenario: string) {
+  const began = performance.now();
+  const renewal = renewalFixture();
+  const { store } = renewal;
+  const chat = "renew-root";
+  const other = "other-chat";
+  const wrapper = join(renewal.directory, "renew-cli.mjs");
+  const trace = join(renewal.directory, "renew-calls.jsonl");
+  const race = join(renewal.directory, "race.json");
+  const stale = join(renewal.directory, "stale.json");
+  const settings = { ...renewal.settings, cli: ["node", wrapper] };
+  writeFileSync(
+    wrapper,
+    `import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const args = process.argv.slice(2);
 const racePath = ${JSON.stringify(race)};
@@ -93,51 +92,72 @@ if (args[1] === "list" && existsSync(stalePath)) {
         await import(${JSON.stringify(pathToFileURL(cliPath).href)});
     }
 }`,
-    );
+  );
 
-    const signal = new AbortController().signal;
-    const renew = (event: string, turn: string, session = chat, agent?: string) =>
-      renewClaims(
-        {
-          hook_event_name: event,
-          session_id: session,
-          agent_id: agent,
-          turn_id: turn,
-          cwd: store,
-          model: "fixture-model",
-          agent_type: agent ? "worker" : undefined,
-          ...(event === "PostToolUse" ? { tool_name: "Bash", tool_use_id: "fixture-tool" } : {}),
-        },
-        settings,
-        performance.now() + RENEWAL_TEST_BUDGET_MS,
-        signal,
-      );
-    const count = (...args: string[]) =>
-      existsSync(trace)
-        ? readFileSync(trace, "utf8")
-            .trim()
-            .split("\n")
-            .map((line) => JSON.parse(line) as string[])
-            .filter((command) => args.every((arg, index) => command[index] === arg)).length
-        : 0;
-    const inherited = { ZINN_CLIENT: "fixture/1", CODEX_SESSION_ID: other, CODEX_THREAD_ID: other };
-    const previous = Object.entries(inherited).map(([name, value]) => {
-      const original = process.env[name];
-      process.env[name] = value;
-      return [name, original] as const;
-    });
+  const signal = new AbortController().signal;
+  const renew = (event: string, turn: string, session = chat, agent?: string) =>
+    renewClaims(
+      {
+        hook_event_name: event,
+        session_id: session,
+        agent_id: agent,
+        turn_id: turn,
+        cwd: store,
+        model: "fixture-model",
+        agent_type: agent ? "worker" : undefined,
+        ...(event === "PostToolUse" ? { tool_name: "Bash", tool_use_id: "fixture-tool" } : {}),
+      },
+      settings,
+      performance.now() + RENEWAL_TEST_BUDGET_MS,
+      signal,
+    );
+  const count = (...args: string[]) =>
+    existsSync(trace)
+      ? readFileSync(trace, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line) as string[])
+          .filter((command) => args.every((arg, index) => command[index] === arg)).length
+      : 0;
+  const inherited = { ZINN_CLIENT: "fixture/1", CODEX_SESSION_ID: other, CODEX_THREAD_ID: other };
+  const previous = Object.entries(inherited).map(([name, value]) => {
+    const original = process.env[name];
+    process.env[name] = value;
+    return [name, original] as const;
+  });
+  return {
+    ...renewal,
+    settings,
+    chat,
+    other,
+    renew,
+    count,
+    race,
+    stale,
+    cleanup() {
+      for (const [name, value] of previous) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
+      renewal.cleanup();
+      console.info(`Renewal ${scenario} timing (${Math.round(performance.now() - began)} ms)`);
+    },
+  };
+}
+
+test.serial(
+  "renewal uses verified tool turns and renews due claims across projects",
+  async () => {
+    const renewal = tracedRenewalFixture("tool turns and ownership");
+    const { store, cliAs, age, history, chat, other, renew, count, settings } = renewal;
+    const child = "renew-child";
     try {
       renewal.cli(["project", "create", "MAIN"]);
       renewal.cli(["project", "create", "SIDE"]);
-      for (const title of [
-        "Early",
-        "Expired",
-        "Foreign session",
-        "Child thread only",
-        "Released",
-        "Taken over",
-        "Work limit",
-      ]) {
+      for (const title of ["Early", "Expired", "Foreign session", "Child thread only"]) {
         renewal.cli(["task", "create", "MAIN", "--title", title]);
       }
       renewal.cli(["task", "create", "SIDE", "--title", "Unmentioned across projects"]);
@@ -185,35 +205,6 @@ if (args[1] === "list" && existsSync(stalePath)) {
         { actor_session_id: other, actor_thread_id: other },
       ]);
 
-      // Each race changes the isolated store after listing and before the heartbeat transaction.
-      for (const [key, action] of [
-        ["MAIN-5", "release"],
-        ["MAIN-6", "takeover"],
-        ["MAIN-7", "limit"],
-      ] as const) {
-        cliAs(chat, chat, "task", "claim", key, "--lease", "1h");
-        age(key, 35);
-        const taskId = renewal.cli(["task", "view", key]).id;
-        writeFileSync(race, JSON.stringify({ action, root: chat, taskId }));
-        await renew("PostToolUse", action);
-        expect(await renew("Stop", action)).toMatchObject({
-          systemMessage: expect.stringContaining(key),
-        });
-        expect(count("task", "heartbeat", key)).toBe(1);
-        await renew("PostToolUse", action + "-stale");
-        expect(await renew("Stop", action + "-stale")).toBeNull();
-        expect(count("task", "heartbeat", key)).toBe(1);
-        expect(history(key)).toHaveLength(0);
-        rmSync(stale);
-
-        cliAs(action === "takeover" ? "takeover-chat" : chat, chat, "task", "release", key);
-        cliAs(chat, chat, "task", "claim", key, "--lease", "1h");
-        age(key, 35);
-        await renew("PostToolUse", action + "-reacquired");
-        expect(await renew("Stop", action + "-reacquired")).toBeNull();
-        expect(history(key)).toHaveLength(1);
-      }
-
       age("SIDE-1", 35);
       const before = count();
       settings.renewClaims = false;
@@ -222,13 +213,44 @@ if (args[1] === "list" && existsSync(stalePath)) {
       expect(count()).toBe(before);
       expect(history("SIDE-1")).toHaveLength(1);
     } finally {
-      for (const [name, value] of previous) {
-        if (value === undefined) {
-          delete process.env[name];
-        } else {
-          process.env[name] = value;
-        }
-      }
+      renewal.cleanup();
+    }
+  },
+  30_000,
+);
+
+test.serial.each(["release", "takeover", "limit"] as const)(
+  "renewal handles a %s race, stale snapshots and reacquisition",
+  async (action) => {
+    const renewal = tracedRenewalFixture(action);
+    const { cliAs, age, history, chat, renew, count, race, stale } = renewal;
+    const key = "MAIN-1";
+    try {
+      renewal.cli(["project", "create", "MAIN"]);
+      renewal.cli(["task", "create", "MAIN", "--title", "Due claim"]);
+      cliAs(chat, chat, "task", "claim", key, "--lease", "1h");
+      const taskId = age(key, 35);
+
+      // Change the isolated store after listing and before the heartbeat transaction.
+      writeFileSync(race, JSON.stringify({ action, root: chat, taskId }));
+      await renew("PostToolUse", action);
+      expect(await renew("Stop", action)).toMatchObject({
+        systemMessage: expect.stringContaining(key),
+      });
+      expect(count("task", "heartbeat", key)).toBe(1);
+      await renew("PostToolUse", action + "-stale");
+      expect(await renew("Stop", action + "-stale")).toBeNull();
+      expect(count("task", "heartbeat", key)).toBe(1);
+      expect(history(key)).toHaveLength(0);
+      rmSync(stale);
+
+      cliAs(action === "takeover" ? "takeover-chat" : chat, chat, "task", "release", key);
+      cliAs(chat, chat, "task", "claim", key, "--lease", "1h");
+      age(key, 35);
+      await renew("PostToolUse", action + "-reacquired");
+      expect(await renew("Stop", action + "-reacquired")).toBeNull();
+      expect(history(key)).toHaveLength(1);
+    } finally {
       renewal.cleanup();
     }
   },
