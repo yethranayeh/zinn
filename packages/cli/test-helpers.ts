@@ -1,7 +1,7 @@
 import type { Activity } from "@zinn-dev/core";
 
-import { afterAll, expect } from "bun:test";
 import { Database } from "bun:sqlite";
+import { afterAll, expect } from "bun:test";
 import {
   chmodSync,
   cpSync,
@@ -16,8 +16,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
-import { TELEMETRY_FOLDER_NAME } from "../core/src/constant";
+
 import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { TELEMETRY_FOLDER_NAME } from "../core/src/constant";
 import { createSchema } from "../core/src/migrations/runner";
 import { openDatabase } from "../core/src/sqlite/bun";
 import { runCliInTerminal, runProcessAsync } from "./testing";

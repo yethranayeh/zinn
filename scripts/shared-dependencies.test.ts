@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import core from "../packages/core/package.json";
+
 import cli from "../packages/cli/package.json";
+import core from "../packages/core/package.json";
 
 test("core and CLI use matching versions of shared third-party runtime dependencies", () => {
   const cliDependencies: Record<string, string> = cli.dependencies;

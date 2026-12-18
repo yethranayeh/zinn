@@ -1,6 +1,7 @@
 import type { PresentedProjectView } from "../result-schemas";
 
 import { expect, test } from "bun:test";
+
 import { withEnvironment } from "../../../core/src/testing";
 import { formatProjectDetail } from "./project-presentation";
 

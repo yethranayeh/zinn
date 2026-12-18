@@ -1,4 +1,3 @@
-import { TEST_ENVIRONMENT } from "./test-isolation.ts";
 import { expect, test } from "bun:test";
 import {
   copyFileSync,
@@ -12,7 +11,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { readWorkflowSkill, checkSkillExamples } from "./skill-checks.ts";
+import { TEST_ENVIRONMENT } from "./test-isolation.ts";
 
 const repositoryDirectory = join(import.meta.dir, "..");
 const cliDirectory = join(repositoryDirectory, "packages/cli");

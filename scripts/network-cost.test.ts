@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { ALLOW_METERED_VARIABLE, isMeteredRating, shouldSkipDownloads } from "./network-cost.ts";
 
 test("expensive and constrained networks count as metered, others do not", () => {

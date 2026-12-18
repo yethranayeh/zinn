@@ -1,5 +1,5 @@
-import type { TerminalRelayVariant } from "../components/ui/terminal-relay/variants";
 import type { JsonValueName } from "../components/docs/json-value";
+import type { TerminalRelayVariant } from "../components/ui/terminal-relay/variants";
 
 import { jsonValue } from "../components/docs/json-value";
 import { getTopicIndex } from "../components/docs/topic-index";

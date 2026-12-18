@@ -1,7 +1,8 @@
+import type { TaskCreateInput } from "../index.js";
+
 import { expect, test } from "bun:test";
 
 import { column, project, task } from "../index.js";
-import type { TaskCreateInput } from "../index.js";
 import { removeColumnCategories, withTestHome, withTestStore } from "./testing.js";
 
 const actor = { name: "Task state", email: null, kind: "human" as const };

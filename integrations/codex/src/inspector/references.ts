@@ -1,10 +1,11 @@
-import type { Settings } from "../settings";
 import type { PresentedTask } from "../../../../packages/cli/src/result-schemas.js";
+import type { Settings } from "../settings";
 import type { CliReader } from "../shared/cli";
 
 import { createHash } from "node:crypto";
-import { readFeed } from "../shared/feed";
+
 import { readTaskList } from "../shared/cli";
+import { readFeed } from "../shared/feed";
 import { isLiveClaim, presentInspectorClaim, type InspectorClaim } from "./claims";
 
 type TaskSummary = Pick<PresentedTask, "id" | "key" | "title" | "column" | "status"> & {

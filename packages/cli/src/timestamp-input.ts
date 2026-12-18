@@ -1,5 +1,5 @@
-import { z } from "zod";
 import { timestampSchema } from "@zinn-dev/core";
+import { z } from "zod";
 
 import { quit } from "./lib.js";
 

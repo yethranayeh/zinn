@@ -1,6 +1,5 @@
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
-import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
 import {
   copyFileSync,
   existsSync,
@@ -17,8 +16,15 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { createBaseline } from "../../core/src/migrations/baseline";
+import { latestVersion, MIGRATIONS } from "../../core/src/migrations/registry";
+import { upgradeSchema } from "../../core/src/migrations/runner";
+import { taskKeyIndexMigration } from "../../core/src/migrations/task-key-index";
+import { seedBaseline } from "../../core/src/migrations/testing";
+import { openDatabase } from "../../core/src/sqlite/bun";
 import packageJson from "../package.json";
-import { runCliInTerminal } from "../testing";
+import { errorDocumentSchema } from "../src/errors";
 import {
   backupFiles,
   CLI_PATH,
@@ -32,13 +38,7 @@ import {
   withoutTelemetry,
   withTestDb,
 } from "../test-helpers";
-import { errorDocumentSchema } from "../src/errors";
-import { latestVersion, MIGRATIONS } from "../../core/src/migrations/registry";
-import { createBaseline } from "../../core/src/migrations/baseline";
-import { upgradeSchema } from "../../core/src/migrations/runner";
-import { taskKeyIndexMigration } from "../../core/src/migrations/task-key-index";
-import { seedBaseline } from "../../core/src/migrations/testing";
-import { openDatabase } from "../../core/src/sqlite/bun";
+import { runCliInTerminal } from "../testing";
 
 // ? End-to-end tests: each case spawns the real bin, so `ZINN_DIR` is passed
 // ? per-spawn rather than set on `process.env`.

@@ -1,9 +1,9 @@
-import type { LabelColor } from "./schemas/label.js";
-import type { TaskPriority } from "./schemas/task.js";
-import type { ColumnCategory } from "./schemas/column.js";
-import type { ActorKind } from "./schemas/actor.js";
-import type { RelationCreateInput } from "./schemas/relation.js";
 import type { ActivityAction, ActivityEntityType } from "./schemas/activity.js";
+import type { ActorKind } from "./schemas/actor.js";
+import type { ColumnCategory } from "./schemas/column.js";
+import type { LabelColor } from "./schemas/label.js";
+import type { RelationCreateInput } from "./schemas/relation.js";
+import type { TaskPriority } from "./schemas/task.js";
 
 export type { ActivityAction, ActivityEntityType } from "./schemas/activity.js";
 export type { LabelColor } from "./schemas/label.js";

@@ -2,13 +2,14 @@ import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { column, project, task } from "../index";
 import { resolveDatabasePath } from "./database-path";
 import { resetDatabaseForTests } from "./db";
-import { withTestStore } from "./testing";
-import { openDatabase } from "./sqlite/bun";
 import { withDatabaseInspection } from "./migrations/classify";
 import { latestVersion, MIGRATIONS } from "./migrations/registry";
+import { openDatabase } from "./sqlite/bun";
+import { withTestStore } from "./testing";
 
 test("column inspection reads names and requested task identities without initialization or migration", () => {
   withTestStore((directory) => {

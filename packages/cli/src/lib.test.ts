@@ -1,8 +1,8 @@
-import type { OpenPolicy } from "@zinn-dev/core";
 import type { InputForm, PositionalInput } from "./input";
+import type { OpenPolicy } from "@zinn-dev/core";
 
-import { expect, test, spyOn } from "bun:test";
 import { ReadOnlyDatabaseError, TextEditMatchError } from "@zinn-dev/core";
+import { expect, test, spyOn } from "bun:test";
 import { parseArgs } from "node:util";
 
 import { withEnvironment } from "../../core/src/testing";

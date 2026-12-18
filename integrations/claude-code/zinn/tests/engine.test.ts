@@ -6,14 +6,17 @@
 //
 // The kit exercises hooks, never a surface's paint. The colour test
 // (colour.test.ts) paints the plans. Only a live run shows the terminal.
-import { test, expect, mock } from "claude-code/testing";
-import type { TestBody } from "claude-code/testing";
+
+import type { KeyMapState } from "../lib/state";
 import type { On, PluginOptions, SessionEndReason } from "claude-code";
+import type { TestBody } from "claude-code/testing";
+
+import { test, expect, mock } from "claude-code/testing";
+
+import { VERSION } from "../hooks/client";
+import { END_RESERVE_MS, heldColor } from "../lib/claims";
 import { claimJson, HOUR, ROWS } from "./fixtures";
 import { CAPABILITIES, VIEWS } from "./pane-fixtures";
-import { END_RESERVE_MS, heldColor } from "../lib/claims";
-import type { KeyMapState } from "../lib/state";
-import { VERSION } from "../hooks/client";
 
 declare const console: { log: (...args: unknown[]) => void };
 

@@ -1,6 +1,7 @@
 import type { Activity } from "@zinn-dev/core";
 
 import { expect, test } from "bun:test";
+
 import { abbreviateActivityIds, formatActivityList } from "./activity-presentation";
 
 test("activity abbreviations are shortest unique canonical prefixes across all supplied IDs", () => {

@@ -1,11 +1,13 @@
+import type { Database, SqliteDriver } from "../sqlite/database";
+import type { Migration } from "./registry";
+
 import { expect, test } from "bun:test";
+
 import { getDb } from "../db";
 import { driver as bunDriver } from "../sqlite/bun";
-import type { Database, SqliteDriver } from "../sqlite/database";
 import { openWith, SqliteError } from "../sqlite/database";
 import { withStore } from "../testing";
 import { createBaseline } from "./baseline";
-import type { Migration } from "./registry";
 import { assertMigrationOrder, latestVersion, MIGRATIONS } from "./registry";
 import { createSchema, readSchemaVersion, upgradeSchema } from "./runner";
 import {

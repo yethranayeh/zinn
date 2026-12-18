@@ -2,6 +2,7 @@ import type { Actor } from "@zinn-dev/core";
 
 import { execFileSync } from "node:child_process";
 import { userInfo } from "node:os";
+
 import packageJson from "../package.json" with { type: "json" };
 
 type Env = Record<string, string | undefined>;

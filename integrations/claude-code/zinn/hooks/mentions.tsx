@@ -11,6 +11,15 @@
  * releaseClaims, off by default), both for this session's own claims.
  * Nothing under ~/.claude/
  */
+
+import type { Config, EnvReads } from "../lib/config";
+import type { KeyMap, Mention } from "../lib/keys";
+import type { RenderRecord } from "../lib/log";
+import type { Plan } from "../lib/plan";
+import type { KeyMapState } from "../lib/state";
+import type { Span } from "../lib/style";
+import type { ViewResult } from "../lib/watch";
+import type { ZinnKeysMap } from "../types/index";
 import type {
   EngineInterface,
   NextBudget,
@@ -21,18 +30,7 @@ import type {
   RenderInput,
   Timer,
 } from "claude-code";
-import type { ZinnKeysMap } from "../types/index";
-import type { KeyMap, Mention } from "../lib/keys";
-import type { Config, EnvReads } from "../lib/config";
-import type { Plan } from "../lib/plan";
-import type { Span } from "../lib/style";
-import type { KeyMapState } from "../lib/state";
-import type { RenderRecord } from "../lib/log";
-import type { ViewResult } from "../lib/watch";
 
-import { KEY_MAP_FIELDS, findMentions, parseTaskList } from "../lib/keys";
-import { parseConfig } from "../lib/config";
-import { planFor, UNDER_INDENT, type ClaimCtx } from "../lib/plan";
 import {
   alertId,
   alertsFor,
@@ -54,7 +52,8 @@ import {
   stillHeld,
   type LeftHeld,
 } from "../lib/claims";
-import { failureReason, runFault, toState, type MapFault } from "../lib/state";
+import { parseConfig } from "../lib/config";
+import { KEY_MAP_FIELDS, findMentions, parseTaskList } from "../lib/keys";
 import {
   appendCapped,
   faultText,
@@ -68,11 +67,9 @@ import {
   statusText,
   type Fault,
 } from "../lib/log";
+import { planFor, UNDER_INDENT, type ClaimCtx } from "../lib/plan";
+import { failureReason, runFault, toState, type MapFault } from "../lib/state";
 import { restartVerdict, versionCheckApplies } from "../lib/version";
-import { sessionDatabase, setSessionDatabase } from "./database";
-import { showKey } from "./pane";
-import { VERSION, zinnEnv } from "./client";
-import { viewsNow, viewsProblem } from "./views";
 import {
   applyViews,
   changedColumns,
@@ -85,6 +82,10 @@ import {
   type HeartbeatResult,
   type ReleaseResult,
 } from "../lib/watch";
+import { VERSION, zinnEnv } from "./client";
+import { sessionDatabase, setSessionDatabase } from "./database";
+import { showKey } from "./pane";
+import { viewsNow, viewsProblem } from "./views";
 
 // The state contract (types/index.d.ts) and the shape lib/state.ts builds must be the same type.
 type Equal<A, B> =

@@ -1,6 +1,6 @@
+import { styleOutputText } from "./color.js";
 import { replaceControlCharacters } from "./control-characters.js";
 import { formatCellSeparator } from "./row-layout.js";
-import { styleOutputText } from "./color.js";
 
 export function formatSearchExcerpt(
   source: string,

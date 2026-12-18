@@ -1,7 +1,8 @@
-import type { CollectionEntry } from "astro:content";
 import type { IntegrationLine } from "./release-lines";
+import type { CollectionEntry } from "astro:content";
 
 import { getCollection } from "astro:content";
+
 import { integrationLines } from "./release-lines";
 import { projectLinks } from "./site";
 

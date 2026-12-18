@@ -1,8 +1,7 @@
+import type { CommandInput } from "../input.js";
 import type { PresentedRestore } from "../result-schemas.js";
 import type { Command } from "../types.js";
-import type { CommandInput } from "../input.js";
 
-import { resolve } from "node:path";
 import {
   backup,
   DatabaseChangeAppliedError,
@@ -10,13 +9,14 @@ import {
   getBackupStorage,
   isSqliteErrorFamily,
 } from "@zinn-dev/core";
+import { resolve } from "node:path";
 
-import { jsonResult } from "../results.js";
-import { reportLockWait } from "../database.js";
-import { confirmationDescription } from "../lib.js";
-import { generateCommandUsage } from "../input.js";
-import { askConfirmation, diagnostic, output, parseCommandArgs } from "../lib.js";
 import packageJson from "../../package.json" with { type: "json" };
+import { reportLockWait } from "../database.js";
+import { generateCommandUsage } from "../input.js";
+import { confirmationDescription } from "../lib.js";
+import { askConfirmation, diagnostic, output, parseCommandArgs } from "../lib.js";
+import { jsonResult } from "../results.js";
 
 const build = { client: "cli", version: packageJson.version };
 

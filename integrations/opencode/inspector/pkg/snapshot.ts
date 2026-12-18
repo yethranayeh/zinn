@@ -4,8 +4,8 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import packageJson from "../package.json" with { type: "json" };
 
+import packageJson from "../package.json" with { type: "json" };
 import {
   asFiniteNumber,
   asString,

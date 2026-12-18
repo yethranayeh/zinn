@@ -1,7 +1,7 @@
 import type { Bind, TaskClaimRecord } from "../types.js";
 
-import { getDb, hasSchemaVersion } from "../db.js";
 import { DB_TABLE } from "../constant.js";
+import { getDb, hasSchemaVersion } from "../db.js";
 import { TASK_CLAIM_VERSION } from "../migrations/task-claim.js";
 import { CLAIM_WORK_LIMIT_MS } from "../schemas/task.js";
 

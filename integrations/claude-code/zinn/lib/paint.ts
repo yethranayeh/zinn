@@ -16,9 +16,10 @@
 // the engine's Markdown layout (it imitates the subset lib/markdown.ts draws), wrapping, the reply bullet,
 // what a terminal's palette makes of a 16-colour code, or anything about the live surface.
 import type { Plan, PlanBlock } from "./plan";
-import { drawBlock, classify } from "./markdown";
 import type { Span, SpanStyle } from "./style";
 import type { Theme } from "./themes";
+
+import { drawBlock, classify } from "./markdown";
 
 export type Depth = 0 | 1 | 2;
 export type Rgb256 = "chalk" | "engine";

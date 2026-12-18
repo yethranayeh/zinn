@@ -3,9 +3,10 @@ import type { Activity, TaskAttribution, TaskBlame } from "../types.js";
 import { readSnapshot } from "../db.js";
 import * as dbActivity from "../db/activity.js";
 import * as dbColumn from "../db/column.js";
-import * as dbTask from "../db/task.js";
-import * as dbTaskLabel from "../db/task-label.js";
 import * as dbRelation from "../db/relation.js";
+import * as dbTaskLabel from "../db/task-label.js";
+import * as dbTask from "../db/task.js";
+import { attributeLines, descriptionLines } from "../line-attribution.js";
 import {
   getChangedLabelNames,
   getRecordedLabelNames,
@@ -14,7 +15,6 @@ import {
   isRecord,
 } from "./recorded-changes.js";
 import { attachTaskKey, getTaskByKey } from "./shared.js";
-import { attributeLines, descriptionLines } from "../line-attribution.js";
 
 /** The task events blame replays. Comment events can hold large text it would parse and ignore. */
 const REPLAYED_ACTIONS: Array<Activity["action"]> = [

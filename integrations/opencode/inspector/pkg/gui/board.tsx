@@ -1,13 +1,14 @@
 /** @jsxImportSource solid-js */
-import type { Context, UiMenuEntry } from "@opencode/plugin/gui";
-import type { JSX } from "solid-js";
+
 import type { BoardWrite, BoardWriteResult } from "../board-write.ts";
 import type { BoardSummary, TaskEntry } from "../rpc.ts";
 import type { Views } from "../views-parse.ts";
+import type { Context, UiMenuEntry } from "@opencode/plugin/gui";
+import type { JSX } from "solid-js";
 
 import { createSignal, For, Show } from "solid-js";
 
-import { MONO } from "./card.tsx";
+import { boardWriteConfirmation } from "./board-write.ts";
 import {
   boardColumns,
   boardFilterValues,
@@ -18,7 +19,7 @@ import {
   type BoardFilter,
   type BoardRow,
 } from "./board.ts";
-import { boardWriteConfirmation } from "./board-write.ts";
+import { MONO } from "./card.tsx";
 import { ZINN_WORDMARK } from "./wordmark.ts";
 
 const PANEL_CSS = `

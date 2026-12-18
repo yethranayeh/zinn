@@ -1,8 +1,10 @@
-import { expect, spyOn, test } from "bun:test";
-import { activity, comment, project, task } from "../index";
 import type { Activity, ActivityListInput } from "../index";
-import * as dbActivity from "./db/activity";
+
+import { expect, spyOn, test } from "bun:test";
+
+import { activity, comment, project, task } from "../index";
 import { getDb } from "./db";
+import * as dbActivity from "./db/activity";
 import { withTestStore } from "./testing";
 
 const actor = {

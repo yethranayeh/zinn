@@ -1,6 +1,7 @@
 // Timing records, the optional JSONL log and the status line. Pure: the hooks module does the I/O. No
 // transcript text is ever written, only counts and timings.
 import type { Look } from "./config";
+
 import { KEY_MAP_MIN_CLI, type MapFault } from "./state";
 
 export type RenderRecord = {

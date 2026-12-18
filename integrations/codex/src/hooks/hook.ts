@@ -1,12 +1,12 @@
 import type { HookPayload } from "./types";
 
 import { loadSettings } from "../settings";
-import { rewrite } from "./identity";
+import { HOOK_VERIFICATION_BUDGET_MS } from "../shared/cli";
 import { lookupEffort } from "./effort";
+import { rewrite } from "./identity";
 import { observe } from "./observe";
 import { remindPickup } from "./pickup";
 import { renewClaims } from "./renew";
-import { HOOK_VERIFICATION_BUDGET_MS } from "../shared/cli";
 
 const MAX_INPUT_BYTES = 1024 * 1024;
 const verificationDeadline = performance.now() + HOOK_VERIFICATION_BUDGET_MS;

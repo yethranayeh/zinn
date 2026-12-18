@@ -3,8 +3,8 @@ import type { Migration } from "./registry";
 
 import { expect, test } from "bun:test";
 
-import { createSchema, readSchemaVersion, upgradeSchema } from "./runner";
 import { actorIdentityMigration } from "./actor-identity";
+import { createSchema, readSchemaVersion, upgradeSchema } from "./runner";
 import { count, seedBaseline, snapshot, withDatabase } from "./testing";
 
 const EXISTING_ACTIVITY_COLUMNS = [

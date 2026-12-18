@@ -1,11 +1,4 @@
-import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 import type { JobSpec } from "./jobs.ts";
-import { runRestoreCommand } from "./restore.ts";
-import { parseSamplesFile, SESSION_SAMPLES_ENV } from "./sampler.ts";
 import type {
   CommandResult,
   OutputLine,
@@ -14,6 +7,14 @@ import type {
   Runner,
   SpawnOptions,
 } from "./runner.ts";
+
+import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { runRestoreCommand } from "./restore.ts";
+import { parseSamplesFile, SESSION_SAMPLES_ENV } from "./sampler.ts";
 import {
   runSession,
   sessionFolderId,

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { typeShape, typeShapeProps } from "../src/components/docs/type-shape";
 import { exportedPropertyNames } from "./type-shape-source";
 

@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import { rexScenes, rexTheme } from "../../../config/rex-theme";
 import { projectLinks } from "../../../config/site";
 

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
-import { runCliInTerminal } from "../testing";
 import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import { runCliInTerminal } from "../testing";
 
 test("project, column, label and comment edits distinguish no-ops from changes in text and JSON", async () => {
   for (const json of [false, true]) {

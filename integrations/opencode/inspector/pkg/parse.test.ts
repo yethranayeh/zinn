@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { errorJson, errorText } from "./parse.ts";
 
 function expectFallback(text: string) {

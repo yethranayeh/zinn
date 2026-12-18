@@ -1,6 +1,5 @@
 import type { SqlitePrimaryCode } from "@zinn-dev/core";
 
-import { z } from "zod";
 import {
   AutomaticUpgradePausedError,
   CoreError,
@@ -10,6 +9,7 @@ import {
   isSqliteErrorFamily,
   relationTypeSchema,
 } from "@zinn-dev/core";
+import { z } from "zod";
 
 import { formatLocalTime } from "./presentation/time.js";
 

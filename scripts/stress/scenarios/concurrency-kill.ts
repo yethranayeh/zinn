@@ -30,8 +30,8 @@ import {
   WRAPPER_WORKER,
 } from "../harness.ts";
 import { createRandom, deriveSeed, type Random } from "../random.ts";
-import { checkWrapperDatabase, readWorkerLog } from "../wrapper-checks.ts";
 import { completeLines, CONTEND_PROJECT_KEY } from "../workload.ts";
+import { checkWrapperDatabase, readWorkerLog } from "../wrapper-checks.ts";
 import { checkZinnInvariants, withDatabase } from "../zinn-checks.ts";
 import { runtimeCommand } from "./concurrency-mixed.ts";
 

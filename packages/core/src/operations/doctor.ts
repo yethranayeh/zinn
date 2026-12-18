@@ -1,6 +1,6 @@
+import type { DatabaseClassification, DatabaseState } from "../migrations/classify.js";
 import type { SettingsInputs } from "../settings.js";
 import type { Database } from "../sqlite/database.js";
-import type { DatabaseClassification, DatabaseState } from "../migrations/classify.js";
 import type { Storage } from "../storage.js";
 import type { StoreInfo } from "./info.js";
 

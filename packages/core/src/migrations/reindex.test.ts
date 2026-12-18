@@ -5,11 +5,10 @@ import type { FreeSpace } from "./space";
 import { expect, test } from "bun:test";
 
 import { openDatabase } from "#sqlite";
-
 import { SEARCH_COMMENT_SEPARATOR } from "../search-entry";
+import { latestVersion, MIGRATIONS } from "./registry";
 import { reindexSearch } from "./reindex";
 import { readSchemaVersion, upgradeSchema } from "./runner";
-import { latestVersion, MIGRATIONS } from "./registry";
 import { regenerateSearch } from "./search";
 import { readDatabaseFile } from "./space";
 import { seedBaseline, snapshot, withDatabase } from "./testing";

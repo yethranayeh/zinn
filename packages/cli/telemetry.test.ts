@@ -1,3 +1,4 @@
+import { BYTES_PER_MEGABYTE } from "@zinn-dev/core";
 import { describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -11,7 +12,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { BYTES_PER_MEGABYTE } from "@zinn-dev/core";
 
 import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import packageJson from "./package.json" with { type: "json" };

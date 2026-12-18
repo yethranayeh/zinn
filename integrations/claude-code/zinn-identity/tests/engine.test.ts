@@ -1,8 +1,10 @@
 // The guard cases, against the kit's stubbed engine (no model, no real Bash).
 // The stub's tool.call bottom stands in for the engine spawning the shell: it records what the
 // environment held at that moment, which is what a real child would have copied (a child's environment is copied at spawn).
-import { test, expect, type Engine } from "claude-code/testing";
+
 import type { On, TurnStepInput } from "claude-code";
+
+import { test, expect, type Engine } from "claude-code/testing";
 
 // The kit runs tests where timers exist. The hooks environment's declarations do not list them.
 declare const setTimeout: (f: () => void, ms: number) => unknown;

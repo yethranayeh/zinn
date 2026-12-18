@@ -1,4 +1,5 @@
 import type { APIRoute, GetStaticPaths } from "astro";
+
 import { rexActions } from "../../../../../config/rex-actions";
 
 const sources = import.meta.glob<string>("../../../../../../../integrations/rex/zinn/*.lua", {

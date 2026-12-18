@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { claimHolder, rowTone, sameDisplayRow, stableRows } from "./rows.ts";
 type Row = Parameters<typeof stableRows>[1][number];
 type Claim = NonNullable<Row["claim"]>;

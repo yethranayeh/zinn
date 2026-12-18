@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
+
 import { selectDevelopmentDatabase } from "./dev-environment";
 
 const developmentDirectory = selectDevelopmentDatabase();

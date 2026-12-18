@@ -8,13 +8,13 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 
 import packageJson from "../../package.json" with { type: "json" };
-import { chooseDefaultProject, inspectSettings, resolveTelemetry } from "../settings.js";
-import { resolveStorage } from "../storage.js";
-import { resolveDatabasePath } from "../database-path.js";
 import { TELEMETRY_FOLDER_NAME } from "../constant.js";
+import { resolveDatabasePath } from "../database-path.js";
 import { errorMessage, isMissingFileError } from "../errors.js";
 import { classifyDatabase, databaseStateSchema } from "../migrations/classify.js";
 import { latestVersion, MIGRATIONS } from "../migrations/registry.js";
+import { chooseDefaultProject, inspectSettings, resolveTelemetry } from "../settings.js";
+import { resolveStorage } from "../storage.js";
 
 export const infoDatabaseStateSchema = z.enum([...databaseStateSchema.options, "unavailable"]);
 

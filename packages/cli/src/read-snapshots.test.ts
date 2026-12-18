@@ -1,10 +1,7 @@
-import type { Database as WriterConnection } from "bun:sqlite";
 import type { SqliteParams } from "../../core/src/sqlite/database.js";
 import type { Command } from "./types.js";
+import type { Database as WriterConnection } from "bun:sqlite";
 
-import { expect, spyOn, test } from "bun:test";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   activity,
   column,
@@ -15,6 +12,10 @@ import {
   relation,
   task,
 } from "@zinn-dev/core";
+import { expect, spyOn, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { getDb } from "../../core/src/db.js";
 import { Database } from "../../core/src/sqlite/database.js";
 import { withTestStore } from "../../core/src/testing.js";

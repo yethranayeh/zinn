@@ -1,17 +1,21 @@
-import { readFile } from "node:fs/promises";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
   registerAppTool,
   registerAppResource,
   RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/server";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 
-import { loadSettings, resolveSettings } from "../settings";
 import { INSPECTOR_VERSION } from "../runtime";
-import { readInspectorTask, rememberSelection } from "./selection";
+import { loadSettings, resolveSettings } from "../settings";
+import { createCliReader } from "../shared/cli";
 import { createCapabilitiesReader, readTaskViews } from "./capabilities";
+import { claimSessionId } from "./claims";
+import { readRecent } from "./references";
+import { readRexSessions, resumeInRex, type RexResumeResult } from "./rex";
+import { readInspectorTask, rememberSelection } from "./selection";
 import {
   createHumanActionReader,
   editTask,
@@ -19,10 +23,6 @@ import {
   readTaskColumns,
   readTaskEditOptions,
 } from "./task-actions";
-import { readRecent } from "./references";
-import { createCliReader } from "../shared/cli";
-import { claimSessionId } from "./claims";
-import { readRexSessions, resumeInRex, type RexResumeResult } from "./rex";
 
 const startup = new AbortController();
 const cancelStartup = () => startup.abort();

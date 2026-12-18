@@ -1,5 +1,4 @@
 import { transformSync } from "@babel/core";
-import { build as viteBuild } from "vite";
 import {
   mkdirSync,
   mkdtempSync,
@@ -10,6 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { build as viteBuild } from "vite";
 
 const packageDirectory = resolve(import.meta.dir, "..");
 const argument = (name) => {

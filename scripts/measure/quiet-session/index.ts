@@ -7,8 +7,8 @@ import { resolve } from "node:path";
 
 import { parseArguments, USAGE } from "./args.ts";
 import { commandJob, readJobsFile } from "./jobs.ts";
-import { createRunner } from "./runner.ts";
 import { runRestoreCommand } from "./restore.ts";
+import { createRunner } from "./runner.ts";
 import { runSession, sessionFolderId } from "./session.ts";
 import { resolveStatePath } from "./state.ts";
 

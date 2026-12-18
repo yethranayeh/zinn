@@ -1,8 +1,9 @@
 /** @jsxImportSource solid-js */
-import type { Accessor, JSX } from "solid-js";
+
 import type { BoardSummary, SessionKey, TaskEntry } from "../rpc.ts";
 import type { KeyNode, StripNode } from "./dom.ts";
 import type { KeysCell } from "./keys.ts";
+import type { Accessor, JSX } from "solid-js";
 
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 

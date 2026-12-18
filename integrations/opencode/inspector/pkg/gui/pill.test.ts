@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
-
 import type { SessionKey, TaskEntry } from "../rpc.ts";
+
+import { describe, expect, test } from "bun:test";
 
 import { currentPill, rungText } from "./pill.ts";
 

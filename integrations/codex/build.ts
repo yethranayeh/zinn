@@ -8,9 +8,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+
+import { buildPanel } from "./build-panel";
 import { EVENTS } from "./src/hooks/observe";
 import { INSPECTOR_VERSION } from "./src/runtime";
-import { buildPanel } from "./build-panel";
 
 const root = import.meta.dir;
 export async function build(output = join(root, "dist")) {

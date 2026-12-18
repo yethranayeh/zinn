@@ -1,9 +1,8 @@
-import type { RouteDef } from "../types.js";
 import type { CommandInput, InputConstraint, InputOption } from "../input.js";
 import type { PresentedProjectView, PresentedProjectListEntry } from "../result-schemas.js";
+import type { RouteDef } from "../types.js";
 import type { ColumnCategory } from "@zinn-dev/core";
 
-import { jsonResult } from "../results.js";
 import {
   column,
   project,
@@ -15,7 +14,9 @@ import {
   projectEditSchema,
 } from "@zinn-dev/core";
 
+import { currentActor } from "../actor.js";
 import { CliError } from "../errors.js";
+import { expectedValueFlags } from "../expected-values.js";
 import { generateCommandUsage, getOptionInputs, noInput, violatesConstraint } from "../input.js";
 import {
   confirmationDescription,
@@ -30,21 +31,7 @@ import {
   validateOrderForms,
   requireStringOption,
 } from "../lib.js";
-import {
-  resolveTextEdit,
-  textEditHelp,
-  textEditOptions,
-  textEditConstraints,
-} from "../text-edit.js";
-import { expectedValueFlags } from "../expected-values.js";
-import {
-  checkFieldsBeforeText,
-  checkSingleStdinReader,
-  resolveTextInput,
-  textFileHelp,
-  textFileOption,
-  textSourceConstraint,
-} from "../text-input.js";
+import { readTerminalProps } from "../presentation/color.js";
 import {
   formatColumnList,
   presentColumn,
@@ -55,14 +42,27 @@ import {
   formatProjectList,
   presentProject,
 } from "../presentation/project-presentation.js";
-import { readTerminalProps } from "../presentation/color.js";
-import { currentActor } from "../actor.js";
 import {
   checkDefaultProject,
   chooseProjectKey,
   resolveProjectKey,
   requiredProjectDescription,
 } from "../project.js";
+import { jsonResult } from "../results.js";
+import {
+  resolveTextEdit,
+  textEditHelp,
+  textEditOptions,
+  textEditConstraints,
+} from "../text-edit.js";
+import {
+  checkFieldsBeforeText,
+  checkSingleStdinReader,
+  resolveTextInput,
+  textFileHelp,
+  textFileOption,
+  textSourceConstraint,
+} from "../text-input.js";
 
 const projectEditConstraint = {
   kind: "atLeastOne",

@@ -1,8 +1,9 @@
 /** Turns power samples and a block log into energy per command, with a drop rule. */
 
-import { median } from "../zinn/stats.ts";
 import type { BlockKind, BlockRow } from "./blocks.ts";
 import type { ContaminatedBlock } from "./gate.ts";
+
+import { median } from "../zinn/stats.ts";
 import { meanPowerMw, samplesInside, type PowerSample } from "./samples.ts";
 
 /** Spread above this fraction means the figure is not stated. */

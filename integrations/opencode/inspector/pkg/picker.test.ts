@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
-import { pickerOptions } from "./picker.ts";
 import type { TaskSummary } from "./types.ts";
+
+import { expect, test } from "bun:test";
+
+import { pickerOptions } from "./picker.ts";
 
 const summary = (over: Partial<TaskSummary> = {}): TaskSummary => ({
   id: "ZTP-1",

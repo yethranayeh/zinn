@@ -1,7 +1,7 @@
+import { isMissingFileError } from "@zinn-dev/core";
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMissingFileError } from "@zinn-dev/core";
 
 /** The name the skills CLI and agents know the workflow skill by */
 export const SKILL_NAME = "zinn";

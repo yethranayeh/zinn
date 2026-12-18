@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import worker from "./index";
 
 function assets(status = 404) {

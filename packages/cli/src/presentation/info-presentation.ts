@@ -1,5 +1,5 @@
-import type { StoreInfo } from "@zinn-dev/core";
 import type { PresentedInfo } from "../result-schemas.js";
+import type { StoreInfo } from "@zinn-dev/core";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { currentRuntime } from "../run-facts.js";

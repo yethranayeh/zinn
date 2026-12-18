@@ -11,10 +11,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+
 import { backup, comment, CoreError, project, RestoreRefusedError, task } from "../index";
-import { getStorage } from "./storage";
 import { getDb } from "./db";
 import { latestVersion, MIGRATIONS } from "./migrations/registry";
+import { getStorage } from "./storage";
 import { withTestStore } from "./testing";
 
 test("same-time backups preserve earlier snapshots and include uncheckpointed WAL writes", () => {

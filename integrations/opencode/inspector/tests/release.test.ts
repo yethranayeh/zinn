@@ -3,9 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import manifest from "../package.json";
 import { latestReleaseVersion } from "../../../../docs/src/config/latest-release.ts";
 import { TEST_ENVIRONMENT } from "../../../../scripts/test-isolation.ts";
+import manifest from "../package.json";
 
 let directory: string;
 beforeEach(() => {

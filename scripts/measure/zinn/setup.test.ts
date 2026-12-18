@@ -1,9 +1,10 @@
+import type { Runner } from "../quiet-session/runner.ts";
+
+import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test } from "bun:test";
 
-import type { Runner } from "../quiet-session/runner.ts";
 import { ensureInstall, findCoreIndex } from "./setup.ts";
 
 test("core is found beside the CLI's real folder, however the package manager links them", () => {

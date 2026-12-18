@@ -1,4 +1,4 @@
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { readOutputFileName } from "@zinn-dev/core";
 import { beforeAll, expect, test } from "bun:test";
 import {
   existsSync,
@@ -14,13 +14,13 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { readOutputFileName } from "@zinn-dev/core";
 
-import packageJson from "./package.json";
-import { runCli, runCliInTerminal } from "./testing";
-import { withIsolatedZinnDir, withoutTelemetry } from "./test-helpers";
-import { errorDocumentSchema } from "./src/errors";
 import { readNodeMinimum } from "../../scripts/package-fixture.ts";
+import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import packageJson from "./package.json";
+import { errorDocumentSchema } from "./src/errors";
+import { withIsolatedZinnDir, withoutTelemetry } from "./test-helpers";
+import { runCli, runCliInTerminal } from "./testing";
 
 const packageDirectory = fileURLToPath(new URL(".", import.meta.url));
 const repositoryDirectory = fileURLToPath(new URL("../..", import.meta.url));

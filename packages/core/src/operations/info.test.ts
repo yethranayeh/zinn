@@ -11,12 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { info } from "./info.js";
 import { resolveDatabasePath } from "../database-path.js";
-import { resolveSettings } from "../settings.js";
-import { openDatabase } from "../sqlite/bun.ts";
 import { withDatabaseInspection } from "../migrations/classify.js";
 import { latestVersion, MIGRATIONS } from "../migrations/registry.js";
+import { resolveSettings } from "../settings.js";
+import { openDatabase } from "../sqlite/bun.ts";
+import { info } from "./info.js";
 
 let root: string;
 let home: string;

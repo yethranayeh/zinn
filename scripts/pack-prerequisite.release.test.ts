@@ -1,9 +1,10 @@
-import { TEST_ENVIRONMENT } from "./test-isolation.ts";
 import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { TEST_ENVIRONMENT } from "./test-isolation.ts";
 
 test("packing checks fail clearly when pnpm is unavailable", () => {
   const directory = mkdtempSync(join(tmpdir(), "zinn-pack-prerequisite-"));

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { durationInputSchema, formatDurationInput } from "./duration-input";
 
 const MINUTE_MS = 60_000;

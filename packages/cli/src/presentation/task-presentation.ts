@@ -1,23 +1,23 @@
-import type { Actor, ClaimHolderMatch, TaskSearchMatch, TaskWithKey } from "@zinn-dev/core";
-import type { RowCell } from "./row-layout.js";
 import type { PresentedTask, PresentedTaskDetail } from "../result-schemas.js";
-import type { ColumnBoard } from "./column-presentation.js";
 import type { PresentedActivity } from "./activity-presentation.js";
 import type { TerminalProps } from "./color.js";
+import type { ColumnBoard } from "./column-presentation.js";
+import type { RowCell } from "./row-layout.js";
+import type { Actor, ClaimHolderMatch, TaskSearchMatch, TaskWithKey } from "@zinn-dev/core";
 
 import { label, matchClaimHolder, task } from "@zinn-dev/core";
 
 import { claimSessionItem, views } from "../views.js";
-import { columnNameCell, columnPlacement, createColumnBoard } from "./column-presentation.js";
-import { labelNameCell } from "./label-presentation.js";
-import { formatCell, formatCellSeparator, formatRows } from "./row-layout.js";
-import { formatLocalTime } from "./time.js";
 import { formatActivityList, formatActorLabel } from "./activity-presentation.js";
+import { columnNameCell, columnPlacement, createColumnBoard } from "./column-presentation.js";
 import { formatCommentList } from "./comment-presentation.js";
 import { replaceControlCharacters } from "./control-characters.js";
 import { formatSearchExcerpt } from "./excerpt-presentation.js";
+import { labelNameCell } from "./label-presentation.js";
 import { formatRelationList } from "./relation-presentation.js";
+import { formatCell, formatCellSeparator, formatRows } from "./row-layout.js";
 import { formatSection } from "./section.js";
+import { formatLocalTime } from "./time.js";
 
 const EMPTY_CELL_MARKER = "-";
 const LABEL_NAME_SEPARATOR = ", ";

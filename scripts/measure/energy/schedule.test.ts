@@ -1,6 +1,7 @@
+import type { Runner } from "../quiet-session/runner.ts";
+
 import { expect, test } from "bun:test";
 
-import type { Runner } from "../quiet-session/runner.ts";
 import { roundOrders, runBlocks, type Workload } from "./schedule.ts";
 
 test("the seeded round order is stable and holds every label once", () => {

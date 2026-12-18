@@ -1,8 +1,9 @@
 // Pure-logic tests of the lookup tool. lib/ has no engine import. Only `test`/`expect` come from the kit.
 import { test, expect } from "claude-code/testing";
-import { lookupArgv, readLookup, readTaskJson, taskText } from "../lib/task";
-import { parseArgs } from "../lib/command";
+
 import { clientChain, clientToken } from "../lib/client";
+import { parseArgs } from "../lib/command";
+import { lookupArgv, readLookup, readTaskJson, taskText } from "../lib/task";
 
 const VIEW = {
   key: "TRY-7",

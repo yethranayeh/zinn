@@ -1,11 +1,11 @@
 import type { Command } from "../types.js";
 
-import { jsonResult } from "../results.js";
 import { info } from "@zinn-dev/core";
 
 import { generateCommandUsage, noInput } from "../input.js";
 import { output, parseCommandArgs } from "../lib.js";
 import { formatInfo, presentInfo } from "../presentation/info-presentation.js";
+import { jsonResult } from "../results.js";
 
 export const infoCommand = {
   summary:

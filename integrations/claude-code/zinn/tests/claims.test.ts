@@ -1,5 +1,6 @@
 // Who holds a task: the claim as the CLI prints it, drawn in the legend, the board and the task pane. Pure.
 import { test, expect } from "claude-code/testing";
+
 import {
   alertsFor,
   alertText,
@@ -25,18 +26,18 @@ import {
   WARN_LEAD_MAX_MS,
   type Claim,
 } from "../lib/claims";
+import { parseViews, type Views } from "../lib/cli-views";
 import { findMentions, parseTaskList } from "../lib/keys";
+import { parseBoard } from "../lib/pane/board";
+import { layoutRows, rowText } from "../lib/pane/layouts";
+import { LAYOUTS } from "../lib/pane/resolve";
+import { parseTask } from "../lib/pane/task";
+import { boardRows } from "../lib/pane/views";
 import { HELD_TITLE_MIN, underLines } from "../lib/plan";
 import { lineText } from "../lib/style";
-import { parseBoard } from "../lib/pane/board";
-import { parseTask } from "../lib/pane/task";
-import { layoutRows, rowText } from "../lib/pane/layouts";
-import { boardRows } from "../lib/pane/views";
-import { LAYOUTS } from "../lib/pane/resolve";
 import { readHeartbeat, readRelease } from "../lib/watch";
 import { claimJson, HOUR } from "./fixtures";
 import { CAPABILITIES, PROJECT, TASK } from "./pane-fixtures";
-import { parseViews, type Views } from "../lib/cli-views";
 
 const V = (parseViews(JSON.stringify(CAPABILITIES)) as { ok: true; views: Views }).views;
 const GLYPHS = V.claimHolder;

@@ -14,7 +14,6 @@ import { pathToFileURL } from "node:url";
 
 import { MAIN_FOLDER_NAME } from "../../core/src/constant";
 import { storagePaths } from "../../core/src/storage";
-
 import {
   compileCacheFolder,
   enableCompileCache,

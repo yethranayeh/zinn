@@ -1,7 +1,8 @@
 /** @jsxImportSource solid-js */
+
+import type { SessionActivity } from "../rpc.ts";
 import type { Context, MountedSession } from "@opencode/plugin/gui";
 import type { JSX } from "solid-js";
-import type { SessionActivity } from "../rpc.ts";
 
 import { usePanel } from "@opencode/plugin/gui";
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";

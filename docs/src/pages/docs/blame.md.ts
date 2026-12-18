@@ -1,8 +1,8 @@
 import type { APIRoute } from "astro";
 
 import answers from "../../components/blame/answers.mdx?raw";
-import rules from "../../components/blame/rules.mdx?raw";
 import { notes, outputLines } from "../../components/blame/example";
+import rules from "../../components/blame/rules.mdx?raw";
 import { markdownBody } from "../../markdown/markdown-body";
 
 const intro =

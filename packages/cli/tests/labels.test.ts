@@ -4,7 +4,6 @@ import { join } from "node:path";
 
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
-import { runCliInTerminal } from "../testing";
 import {
   DIM_SEPARATOR,
   runZinn,
@@ -13,6 +12,7 @@ import {
   withIsolatedZinnDir,
   withTestDb,
 } from "../test-helpers";
+import { runCliInTerminal } from "../testing";
 
 test("global label workflows support repeated create/edit flags and preserve task content", async () => {
   await withIsolatedZinnDir(async (dir) => {

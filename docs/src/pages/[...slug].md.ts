@@ -1,5 +1,7 @@
 import type { APIRoute, GetStaticPaths } from "astro";
+
 import { getCollection } from "astro:content";
+
 import { markdownBody } from "../markdown/markdown-body";
 
 export const getStaticPaths = (async () => {

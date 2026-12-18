@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { openDatabase } from "#sqlite";
-
 import {
   activityActionSchema,
   column,
@@ -19,12 +18,12 @@ import {
 } from "../index";
 import { getDb, writeTransaction } from "./db";
 import * as dbClaim from "./db/claim";
-import { CLAIM_WORK_LIMIT_MS, MIN_CLAIM_LEASE_MS } from "./schemas/task";
-import { recordTaskActivity } from "./operations/shared";
 import { MIGRATIONS } from "./migrations/registry";
-import { taskClaimMigration } from "./migrations/task-claim";
 import { upgradeSchema } from "./migrations/runner";
+import { taskClaimMigration } from "./migrations/task-claim";
 import { seedBaseline } from "./migrations/testing";
+import { recordTaskActivity } from "./operations/shared";
+import { CLAIM_WORK_LIMIT_MS, MIN_CLAIM_LEASE_MS } from "./schemas/task";
 import { storagePaths } from "./storage";
 import { withEnvironment, withTestStore } from "./testing";
 

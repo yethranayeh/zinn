@@ -1,19 +1,19 @@
-import type { APIRoute } from "astro";
 import type {
   RexActionBlock,
   RexActionSection,
   RexProseElement,
 } from "../../../components/rex-actions/content";
+import type { APIRoute } from "astro";
 
+import {
+  inlineMarkdown,
+  inlineMarkdownWithLinkOverrides,
+} from "../../../components/inspector/inline";
 import {
   actionIntroduction,
   actionSections,
   actionSummaries,
 } from "../../../components/rex-actions/content";
-import {
-  inlineMarkdown,
-  inlineMarkdownWithLinkOverrides,
-} from "../../../components/inspector/inline";
 import { rexActions } from "../../../config/rex-actions";
 import { projectLinks } from "../../../config/site";
 

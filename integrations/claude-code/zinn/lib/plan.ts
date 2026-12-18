@@ -4,11 +4,12 @@
 // - hooks/mentions.tsx turns it into the engine's props or elements (the only version-bound step).
 // - lib/paint.ts turns it into terminal text at a colour depth (the colour test).
 import type { KeyMap, Mention } from "./keys";
-import { findMentions } from "./keys";
+
+import { legendClaim, type ClaimCtx } from "./claims";
 import { DEFAULT_LEGEND, DEFAULT_MAX_ENTRIES, type Config, type Legend, type Look } from "./config";
 import { decoFor, markAndTitle, rewriteText, SEPARATOR, UNKNOWN_MARK, type Deco } from "./decorate";
+import { findMentions } from "./keys";
 import { drawBlock, drawPlain } from "./markdown";
-import { legendClaim, type ClaimCtx } from "./claims";
 import {
   DIM,
   KEY_STYLE,

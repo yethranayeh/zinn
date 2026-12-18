@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { createSchema, readSchemaVersion, upgradeSchema } from "./runner";
+
 import { actorIdentityMigration } from "./actor-identity";
+import { createSchema, readSchemaVersion, upgradeSchema } from "./runner";
 import { taskDeadlineMigration } from "./task-deadline";
 import { seedBaseline, snapshot, withDatabase } from "./testing";
 

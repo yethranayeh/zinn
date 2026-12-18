@@ -1,4 +1,4 @@
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { readOutputFileName } from "@zinn-dev/core";
 import { afterAll, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -16,7 +16,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readOutputFileName } from "@zinn-dev/core";
+
+import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { MIGRATIONS, latestVersion } from "../../core/src/migrations/registry";
 import packageJson from "../package.json";
 import { runProcessAsync } from "../testing";

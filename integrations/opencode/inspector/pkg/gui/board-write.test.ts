@@ -1,6 +1,7 @@
+import type { BoardWrite, BoardWriteResult } from "../board-write.ts";
+
 import { describe, expect, test } from "bun:test";
 
-import type { BoardWrite, BoardWriteResult } from "../board-write.ts";
 import { applyBoardWrite, boardWriteConfirmation } from "./board-write.ts";
 
 const move: BoardWrite = { kind: "move", key: "APP-1", from: "Backlog", to: "Doing" };

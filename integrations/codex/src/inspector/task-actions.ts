@@ -1,15 +1,15 @@
-import type { Settings } from "../settings";
-import type { CliReader, CliResult } from "../shared/cli";
-import type { InspectorCapabilities } from "./capabilities";
 import type {
   PresentedColumnTaskCount,
   PresentedTaskChange,
 } from "../../../../packages/cli/src/result-schemas.js";
+import type { Settings } from "../settings";
+import type { CliReader, CliResult } from "../shared/cli";
+import type { InspectorCapabilities } from "./capabilities";
 
+import { inputValueSchema } from "../../../../packages/cli/src/input";
 import { createCliReader } from "../shared/cli";
 import { argvKeys, projectOf } from "../shared/keys";
 import { readTask } from "./task-reader";
-import { inputValueSchema } from "../../../../packages/cli/src/input";
 
 const HUMAN_ACTOR_ENVIRONMENT: NodeJS.ProcessEnv = {
   AI_AGENT: undefined,

@@ -1,3 +1,5 @@
+import type { Board, BoardTask, ClaimFacts, Observation, SidecarEntry } from "./sidecar.ts";
+
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,7 +29,6 @@ import {
   writeSidecarFile,
   zinnInvocations,
 } from "./sidecar.ts";
-import type { Board, BoardTask, ClaimFacts, Observation, SidecarEntry } from "./sidecar.ts";
 
 const T0 = "2026-10-28T08:00:00.000Z";
 const T1 = "2026-10-28T08:01:00.000Z";

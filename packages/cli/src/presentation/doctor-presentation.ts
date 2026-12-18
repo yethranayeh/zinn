@@ -1,6 +1,6 @@
-import type { DoctorCheck, DoctorStatus } from "@zinn-dev/core";
 import type { PresentedDoctor } from "../result-schemas.js";
 import type { StyleFormat } from "./color.js";
+import type { DoctorCheck, DoctorStatus } from "@zinn-dev/core";
 
 import { styleOutputText } from "./color.js";
 

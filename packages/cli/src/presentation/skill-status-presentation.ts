@@ -1,8 +1,8 @@
 import type { PresentedSkillStatus } from "../result-schemas.js";
 import type { SkillCopies } from "../skill-copies.js";
 
-import { formatStatusRows } from "./doctor-presentation.js";
 import { skillInstallCommand } from "../skill-copies.js";
+import { formatStatusRows } from "./doctor-presentation.js";
 
 /** What a skill file's frontmatter says about the CLI version it was reviewed for */
 export function describeSkillCopy({

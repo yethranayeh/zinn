@@ -1,8 +1,8 @@
 /** Controls the powermetrics sampler and names its timing constants. */
 
-import { userInfo } from "node:os";
-
 import type { Runner } from "../quiet-session/runner.ts";
+
+import { userInfo } from "node:os";
 
 /** One sample every 500 ms, the interval the analysis expects. */
 export const SAMPLE_INTERVAL_MS = 500;

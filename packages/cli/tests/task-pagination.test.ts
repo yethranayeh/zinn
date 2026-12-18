@@ -1,7 +1,9 @@
-import { expect, test } from "bun:test";
 import { MAX_LIST_LIMIT } from "@zinn-dev/core";
+import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+
+import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { parsedRoutes } from "../src/routes/routes";
 import {
   CLI_PATH,
@@ -10,7 +12,6 @@ import {
   withIsolatedZinnDir,
   withTestDb,
 } from "../test-helpers";
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 
 function extractContinuation(stderr: string) {
   const commandStart = stderr.indexOf("zinn task list");

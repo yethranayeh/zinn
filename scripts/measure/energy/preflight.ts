@@ -1,9 +1,10 @@
 /** Checks the machine and the sampler before a real energy run. */
 
+import type { Runner } from "../quiet-session/runner.ts";
+
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import type { Runner } from "../quiet-session/runner.ts";
 import { isPlistDict, parsePlist, plistPath, type PlistDict, type PlistValue } from "./plist.ts";
 import { PREFLIGHT_SAMPLES, powermetricsArguments, SAMPLE_INTERVAL_MS } from "./powermetrics.ts";
 import { parsePowerLog } from "./samples.ts";

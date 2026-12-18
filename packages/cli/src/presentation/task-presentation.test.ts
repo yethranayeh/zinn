@@ -2,10 +2,11 @@ import type { PresentedTaskDetail } from "../result-schemas";
 import type { PresentedActivity } from "./activity-presentation";
 
 import { expect, test } from "bun:test";
+
 import { withEnvironment } from "../../../core/src/testing";
+import { views } from "../views";
 import { formatRelationList } from "./relation-presentation";
 import { formatTaskDetail, formatTaskList, taskPriorityCell } from "./task-presentation";
-import { views } from "../views";
 
 const NO_LABEL_COLORS = new Map<string, string>();
 

@@ -1,5 +1,5 @@
-import type { Activity } from "./types.js";
 import type { HookSettings } from "./schemas/settings.js";
+import type { Activity } from "./types.js";
 import type { SpawnSyncOptions } from "node:child_process";
 
 import { spawnSync } from "node:child_process";

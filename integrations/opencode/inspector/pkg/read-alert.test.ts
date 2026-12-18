@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { createReadAlert } from "./read-alert.ts";
 
 test("the first failure returns its reason", () => {

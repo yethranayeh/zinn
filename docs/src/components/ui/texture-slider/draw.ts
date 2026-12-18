@@ -1,4 +1,5 @@
 import type { TextureName } from "./variants";
+
 import { drawScatter, fit, ink } from "./canvas";
 
 // A dot every 4 px, with every other row shifted by 2 px

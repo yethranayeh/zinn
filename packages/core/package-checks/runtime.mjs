@@ -1,7 +1,8 @@
 // Runs one domain operation through the installed core and checks it chose this runtime's SQLite adapter.
+
+import * as core from "@zinn-dev/core";
 import { strict as assert } from "node:assert";
 import { fileURLToPath } from "node:url";
-import * as core from "@zinn-dev/core";
 
 const adapter = typeof Bun === "undefined" ? "node" : "bun";
 const coreUrl = import.meta.resolve("@zinn-dev/core");

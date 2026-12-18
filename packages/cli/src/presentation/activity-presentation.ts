@@ -1,3 +1,5 @@
+import type { PresentedActor } from "../result-schemas.js";
+import type { TerminalProps } from "./color.js";
 import type {
   Activity,
   ActivityAction,
@@ -5,8 +7,6 @@ import type {
   ActivityTextMatch,
   Actor,
 } from "@zinn-dev/core";
-import type { PresentedActor } from "../result-schemas.js";
-import type { TerminalProps } from "./color.js";
 
 import {
   activity,
@@ -19,6 +19,7 @@ import {
   task,
   timestampSchema,
 } from "@zinn-dev/core";
+
 import { replaceControlCharacters } from "./control-characters.js";
 import { formatDescriptionPreview } from "./description-presentation.js";
 import { formatSearchExcerpt } from "./excerpt-presentation.js";

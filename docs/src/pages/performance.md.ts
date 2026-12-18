@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import {
   commands,
   count,
@@ -12,8 +13,8 @@ import {
   storage,
   flows,
 } from "../components/performance/flow-data";
-import { formatMs } from "../components/performance/flow-ui";
 import { kindLabels } from "../components/performance/flow-palette";
+import { formatMs } from "../components/performance/flow-ui";
 import {
   benchdownCredit,
   energyLabel,

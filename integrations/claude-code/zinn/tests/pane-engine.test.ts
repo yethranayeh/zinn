@@ -2,8 +2,13 @@
 // terminal and desktop surfaces. `claude plugin test` calls no model. `process.run` is stubbed, so no
 // store is touched. The kit exercises hooks, never a surface's paint: the colour, the
 // seating width and the j-goes-back, q-closes keys are looked at live.
-import { test, expect, mock } from "claude-code/testing";
+
 import type { On, PluginOptions } from "claude-code";
+
+import { test, expect, mock } from "claude-code/testing";
+
+import { VERSION } from "../hooks/client";
+import { claimJson } from "./fixtures";
 import {
   BARE,
   BOARD_TASKS,
@@ -14,8 +19,6 @@ import {
   TASK,
   VIEWS,
 } from "./pane-fixtures";
-import { VERSION } from "../hooks/client";
-import { claimJson } from "./fixtures";
 
 declare const console: { log: (...args: unknown[]) => void };
 

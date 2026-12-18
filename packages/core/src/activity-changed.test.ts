@@ -1,4 +1,7 @@
+import type { ActivityListInput } from "../index";
+
 import { expect, test } from "bun:test";
+
 import {
   activity,
   activityActionSchema,
@@ -9,7 +12,6 @@ import {
   project,
   task,
 } from "../index";
-import type { ActivityListInput } from "../index";
 import { getDb } from "./db";
 import * as dbActivity from "./db/activity";
 import { withTestStore } from "./testing";

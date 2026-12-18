@@ -1,11 +1,10 @@
 import type { ParsedRoute } from "./types.js";
 
+import packageJson from "../package.json" with { type: "json" };
 import { invocation } from "./input.js";
 import { generateResultSchemas } from "./result-schemas.js";
 import { parsedRoutes } from "./routes/routes.js";
 import { views } from "./views.js";
-
-import packageJson from "../package.json" with { type: "json" };
 
 export type Capabilities = {
   manifestVersion: 1;

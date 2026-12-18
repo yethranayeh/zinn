@@ -1,14 +1,15 @@
 /** Installs a published CLI release or a packed local build, and builds its fixture databases. */
 
+import type { Runner } from "../quiet-session/runner.ts";
+
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { installPackedPackages } from "../../pack-work-tree.ts";
-import type { Runner } from "../quiet-session/runner.ts";
-import { assertInside, canonicalPath } from "./paths.ts";
 import { measuredEnvironment, runWithEnvironment } from "./exec.ts";
 import { packingCommandRunner, type LocalBuildMeta, type SavedLocalBuild } from "./local-build.ts";
+import { assertInside, canonicalPath } from "./paths.ts";
 
 const CLI_PACKAGE = "@zinn-dev/cli";
 const CORE_PACKAGE = "@zinn-dev/core";

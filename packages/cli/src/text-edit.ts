@@ -1,9 +1,9 @@
-import type { TextEdit } from "@zinn-dev/core";
-import type { TextFlag, TextValues } from "./text-input.js";
 import type { InputConstraint } from "./input.js";
+import type { TextFlag, TextValues } from "./text-input.js";
+import type { TextEdit } from "@zinn-dev/core";
 
-import { quit } from "./lib.js";
 import { getOptionInputs, violatesConstraint } from "./input.js";
+import { quit } from "./lib.js";
 import { resolveTextInput, textOptionNames, textSourceConstraint } from "./text-input.js";
 
 /** The flags that change how a text flag (--description, --text) is applied to the stored text. */

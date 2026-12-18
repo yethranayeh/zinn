@@ -1,7 +1,8 @@
 /** Runs shuffled rounds of idle and work blocks and records their exact times. */
 
-import { createRandom } from "../../stress/random.ts";
 import type { Runner } from "../quiet-session/runner.ts";
+
+import { createRandom } from "../../stress/random.ts";
 import { type BlockRow } from "./blocks.ts";
 
 /** Fixed seed so every run has the same block order. */

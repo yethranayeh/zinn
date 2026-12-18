@@ -1,6 +1,6 @@
-import type { Activity, ActivityAction, ActivityEntityType, Bind } from "../types.js";
 import type { Actor } from "../schemas/actor.js";
 import type { Database } from "../sqlite/database.js";
+import type { Activity, ActivityAction, ActivityEntityType, Bind } from "../types.js";
 
 import { v7 as uuidv7 } from "uuid";
 

@@ -1,5 +1,6 @@
 import type { ResolvedPath } from "../database-path.ts";
 import type { OpenOptions, SqliteDriver } from "./database.ts";
+
 import { Database as BunDatabase } from "bun:sqlite";
 
 import { openResolvedWith, openWith, opensExistingOnly } from "./database.ts";

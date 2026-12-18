@@ -1,4 +1,5 @@
 import type { Database } from "./sqlite/database.js";
+
 import { getProcessSettings } from "./storage.js";
 
 const DEFAULT_BUSY_TIMEOUT_MS = 30_000;

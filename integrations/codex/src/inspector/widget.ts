@@ -1,4 +1,7 @@
+import type { PresentedTaskDetail } from "../../../../packages/cli/src/result-schemas.js";
+import type { TaskViews, ViewSection } from "./capabilities";
 import type { RecentRead } from "./references";
+import type { RexResumeResult, RexSession } from "./rex";
 import type { InspectorRead, SelectionSave } from "./selection";
 import type {
   TaskColumnsRead,
@@ -6,16 +9,13 @@ import type {
   TaskEdits,
   TaskEditOptionsRead,
 } from "./task-actions";
-import type { PresentedTaskDetail } from "../../../../packages/cli/src/result-schemas.js";
-import type { TaskViews, ViewSection } from "./capabilities";
 import type { TaskRead } from "./task-reader";
-import type { RexResumeResult, RexSession } from "./rex";
 
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
+
 import { INSPECTOR_VERSION, RECENT_POLL_MS } from "../runtime";
-import { claimSessionId, isLiveClaim, type InspectorClaim } from "./claims";
 import { ClaimNotices } from "./claim-notices";
-import { firstParagraph, priorityWord, relationWord, taskDetailLayout } from "./task-detail";
+import { claimSessionId, isLiveClaim, type InspectorClaim } from "./claims";
 import {
   EDIT_FIELDS,
   applyConflictChoices,
@@ -25,6 +25,7 @@ import {
   type EditField,
   type EditValues,
 } from "./edit-draft";
+import { firstParagraph, priorityWord, relationWord, taskDetailLayout } from "./task-detail";
 
 const app = new App({ name: "Zinn task inspector", version: INSPECTOR_VERSION });
 const detail = document.querySelector<HTMLElement>("#detail")!;

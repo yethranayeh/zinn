@@ -1,11 +1,10 @@
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+
+import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { withIsolatedZinnDir } from "../test-helpers.js";
 import { runCli } from "../testing.js";
-import { routes } from "./routes/routes.js";
-import { parseRoutes } from "./routes/router.js";
 import {
   generateCommandUsage,
   generateInputUsage,
@@ -15,6 +14,8 @@ import {
   violatesConstraint,
   type CommandInput,
 } from "./input.js";
+import { parseRoutes } from "./routes/router.js";
+import { routes } from "./routes/routes.js";
 
 const commands = parseRoutes(routes);
 

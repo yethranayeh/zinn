@@ -1,7 +1,7 @@
 import type { Task, Label } from "../types.js";
 
-import { getDb } from "../db.js";
 import { DB_TABLE } from "../constant.js";
+import { getDb } from "../db.js";
 import { compareNames } from "../lib.js";
 
 /** Returns the labels of each given task in one query, keyed by task ID and sorted by name */

@@ -1,7 +1,6 @@
 import type { CommandInput, InputOption } from "../input.js";
 import type { RouteDef } from "../types.js";
 
-import { jsonResult } from "../results.js";
 import {
   label,
   labelColorSchema,
@@ -10,7 +9,9 @@ import {
   labelEditSchema,
 } from "@zinn-dev/core";
 
+import { currentActor } from "../actor.js";
 import { CliError } from "../errors.js";
+import { expectedValueFlags } from "../expected-values.js";
 import { generateCommandUsage, noInput } from "../input.js";
 import {
   confirmationDescription,
@@ -20,13 +21,14 @@ import {
   outputChanges,
   parseCommandArgs,
 } from "../lib.js";
+import { formatLabelList, presentLabel } from "../presentation/label-presentation.js";
+import { jsonResult } from "../results.js";
 import {
   resolveTextEdit,
   textEditHelp,
   textEditOptions,
   textEditConstraints,
 } from "../text-edit.js";
-import { expectedValueFlags } from "../expected-values.js";
 import {
   checkFieldsBeforeText,
   checkSingleStdinReader,
@@ -35,8 +37,6 @@ import {
   textFileOption,
   textSourceConstraint,
 } from "../text-input.js";
-import { currentActor } from "../actor.js";
-import { formatLabelList, presentLabel } from "../presentation/label-presentation.js";
 
 const colorOption = {
   type: "string",

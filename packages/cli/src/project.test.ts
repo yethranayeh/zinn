@@ -1,11 +1,11 @@
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runCli, runCliInTerminal, runProcessAsync } from "../testing";
+import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { createEmptyDatabase } from "../test-helpers";
+import { runCli, runCliInTerminal, runProcessAsync } from "../testing";
 import { errorDocumentSchema } from "./errors";
 
 const PREFIX = join(tmpdir(), "zinndefaulttest-");

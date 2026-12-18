@@ -1,10 +1,12 @@
 /** @jsxImportSource @opentui/solid */
-import type { JSX } from "@opentui/solid";
+
 import type { PanelSnapshot } from "./commands.ts";
+import type { BoardRead } from "./data.ts";
 import type { InspectorOptions } from "./options.ts";
 import type { DisplayRow } from "./rows.ts";
 import type { ScanCache } from "./scan.ts";
 import type { Ctx, Loaded, Scan, TaskSummary } from "./types.ts";
+import type { JSX } from "@opentui/solid";
 
 import {
   For,
@@ -20,20 +22,8 @@ import {
 
 import { clearPanel, publishPanel } from "./commands.ts";
 import { Overflow, RailLine, Row } from "./components.tsx";
+import { errorText, flaggedFor, loadKeyMap, log, refreshKeyMap, shouldReadBoard } from "./data.ts";
 import { openDetail, openPicker } from "./dialogs.tsx";
-
-import { columnGlyph } from "./presentation.ts";
-import { READ_ALERT_DURATION_MS, createReadAlert } from "./read-alert.ts";
-import { claimHolder, rowTone, stableRows, truncate } from "./rows.ts";
-import { renewDueClaims } from "./renew.ts";
-import { mentionCounts, newestIdleID, scanSession, turnEnded } from "./scan.ts";
-import {
-  isRecentActivity,
-  probeSessions,
-  readActivityMarks,
-  sessionRunning,
-  shouldProbe,
-} from "./session.ts";
 import {
   PRIORITY_COLUMNS,
   RAIL_COLUMNS,
@@ -42,10 +32,20 @@ import {
   SECTION_ROWS,
   SLOT_COLUMNS,
 } from "./options.ts";
-import { inspectorTheme } from "./theme.ts";
-import { errorText, flaggedFor, loadKeyMap, log, refreshKeyMap, shouldReadBoard } from "./data.ts";
-import type { BoardRead } from "./data.ts";
+import { columnGlyph } from "./presentation.ts";
+import { READ_ALERT_DURATION_MS, createReadAlert } from "./read-alert.ts";
+import { renewDueClaims } from "./renew.ts";
+import { claimHolder, rowTone, stableRows, truncate } from "./rows.ts";
 import { BOARD_TTL_MS, activeTaskMap } from "./rpc.ts";
+import { mentionCounts, newestIdleID, scanSession, turnEnded } from "./scan.ts";
+import {
+  isRecentActivity,
+  probeSessions,
+  readActivityMarks,
+  sessionRunning,
+  shouldProbe,
+} from "./session.ts";
+import { inspectorTheme } from "./theme.ts";
 
 // Re-render the mark's expiry while the panel is idle.
 const MARK_CLOCK_INTERVAL_MS = 30 * 1000;

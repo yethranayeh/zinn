@@ -1,6 +1,6 @@
-import { test, expect } from "bun:test";
-
 import type { Task } from "../types";
+
+import { test, expect } from "bun:test";
 
 // ? The test preload already ran this; importing it also isolates a run without the preload.
 import { TEST_RUN_DIR } from "../../../../scripts/test-isolation";

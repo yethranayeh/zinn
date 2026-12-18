@@ -1,12 +1,12 @@
 import type { PresentedBackup } from "../result-schemas.js";
 import type { Command } from "../types.js";
 
-import { jsonResult } from "../results.js";
 import { backup } from "@zinn-dev/core";
 
+import packageJson from "../../package.json" with { type: "json" };
 import { generateCommandUsage, noInput } from "../input.js";
 import { output, parseCommandArgs } from "../lib.js";
-import packageJson from "../../package.json" with { type: "json" };
+import { jsonResult } from "../results.js";
 
 export const backupCommand = {
   summary:

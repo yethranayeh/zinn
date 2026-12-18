@@ -1,16 +1,16 @@
+import type { AttributionSession, AttributionSessionInfo } from "./attribution.ts";
+import type { Snapshot, TaskClaim, TaskEntry } from "./rpc.ts";
+import type { Observation } from "./sidecar.ts";
+
 import { describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { TEST_ENVIRONMENT } from "../../../../scripts/test-isolation.ts";
-import type { AttributionSession, AttributionSessionInfo } from "./attribution.ts";
-import type { Snapshot, TaskClaim, TaskEntry } from "./rpc.ts";
-import type { Observation } from "./sidecar.ts";
-
 import { createAttribution } from "./attribution.ts";
-import { createSnapshotReader, resolveZinn } from "./snapshot.ts";
 import { mergeSidecar, readSidecarFile, sidecarFileName, writeSidecarFile } from "./sidecar.ts";
+import { createSnapshotReader, resolveZinn } from "./snapshot.ts";
 
 const CLI_ENTRY = resolve(import.meta.dir, "../../../../packages/cli/index.ts");
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;

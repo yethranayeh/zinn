@@ -1,6 +1,6 @@
-import type { RGBA } from "@opentui/core";
 import type { RowTone } from "./rows.ts";
 import type { Ctx } from "./types.ts";
+import type { RGBA } from "@opentui/core";
 
 export type InspectorTheme = {
   text: RGBA;

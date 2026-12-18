@@ -1,4 +1,6 @@
-import { openDatabase } from "#sqlite";
+import type { Migration } from "./migrations/registry";
+import type { ReleaseMode } from "./release";
+
 import { expect, spyOn, test } from "bun:test";
 import { strict as assert } from "node:assert";
 import {
@@ -14,17 +16,17 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { openDatabase } from "#sqlite";
 import * as core from "../index";
 import { CoreError, ReadOnlyDatabaseError } from "../index";
-import { getStorage } from "./storage";
 import { getDb } from "./db";
 import { BASELINE_VERSION, createBaseline } from "./migrations/baseline";
-import type { Migration } from "./migrations/registry";
 import { latestVersion, MIGRATIONS } from "./migrations/registry";
 import { applyPendingMigrations, readSchemaVersion, upgradeSchema } from "./migrations/runner";
 import { schemaObjects, seedBaseline, snapshot } from "./migrations/testing";
-import type { ReleaseMode } from "./release";
 import * as release from "./release";
+import { getStorage } from "./storage";
 import { withEnvironment } from "./testing";
 
 const actor = { name: "Test Human", email: null, kind: "human" as const };

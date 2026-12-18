@@ -1,8 +1,8 @@
 import type { Capabilities } from "../src/capabilities";
 
+import { relationTypeSchema } from "@zinn-dev/core";
 import { expect, test } from "bun:test";
 
-import { relationTypeSchema } from "@zinn-dev/core";
 import { errorDocumentSchema } from "../src/errors";
 import { DIM_SEPARATOR, runZinn, withIsolatedZinnDir } from "../test-helpers";
 

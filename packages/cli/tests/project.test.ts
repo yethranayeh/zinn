@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
-import { runCliInTerminal } from "../testing";
 import { createEmptyDatabase, runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import { runCliInTerminal } from "../testing";
 
 test("project create requires a key", async () => {
   await withIsolatedZinnDir(async (testDir) => {

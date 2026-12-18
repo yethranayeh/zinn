@@ -1,8 +1,9 @@
+import type { TaskPageInput, TaskWithKey } from "../index.js";
+
 import { expect, spyOn, test } from "bun:test";
 import { Buffer } from "node:buffer";
 
 import { column, label, project, task } from "../index.js";
-import type { TaskPageInput, TaskWithKey } from "../index.js";
 import { getDb } from "./db.js";
 import { MAX_LIST_LIMIT } from "./schemas/integer.js";
 import { Statement } from "./sqlite/database.js";

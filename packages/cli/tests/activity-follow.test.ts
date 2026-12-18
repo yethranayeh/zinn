@@ -1,7 +1,8 @@
-import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
+
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { TELEMETRY_FOLDER_NAME } from "../../core/src/constant";
 import { latestVersion, MIGRATIONS } from "../../core/src/migrations/registry";

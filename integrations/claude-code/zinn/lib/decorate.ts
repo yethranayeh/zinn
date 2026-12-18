@@ -1,9 +1,11 @@
 // What a decoration says (status first, then a title of at most about 40 characters. Priority and labels
 // are left to the pane), and the text-rewrite looks. Pure.
-import type { KeyInfo, Mention } from "./keys";
+
 import type { Config, Look, Marks } from "./config";
-import { lookOf } from "./columns";
+import type { KeyInfo, Mention } from "./keys";
 import type { ThemeColor } from "./style";
+
+import { lookOf } from "./columns";
 
 /** `shapes`: the column's mark (lib/columns.ts). `words`: the column in lower case, readable without a legend and without colour. */
 export const ARCHIVED_SHAPE = "▪";

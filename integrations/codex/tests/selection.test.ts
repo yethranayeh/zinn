@@ -1,3 +1,6 @@
+import type { Settings } from "../src/settings";
+import type { CliReader, CliResult } from "../src/shared/cli";
+
 import { expect, test } from "bun:test";
 import {
   chmodSync,
@@ -14,10 +17,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CliReader, CliResult } from "../src/shared/cli";
-import type { Settings } from "../src/settings";
-import { resolveSettings } from "../src/settings";
+
 import { readInspectorTask, rememberSelection } from "../src/inspector/selection";
+import { resolveSettings } from "../src/settings";
 
 const metadata = { thread_id: "chat-one", threadId: "chat-one" };
 function fixture() {

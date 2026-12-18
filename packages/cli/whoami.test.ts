@@ -1,5 +1,5 @@
-import packageJson from "./package.json";
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import type { PresentedActor } from "./src/result-schemas.ts";
+
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import {
@@ -15,8 +15,9 @@ import {
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 
+import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import packageJson from "./package.json";
 import { runCli } from "./testing.ts";
-import type { PresentedActor } from "./src/result-schemas.ts";
 
 let directory: string;
 let env: Record<string, string | undefined>;

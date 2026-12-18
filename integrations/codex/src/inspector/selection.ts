@@ -1,8 +1,8 @@
 import type { Settings } from "../settings";
 import type { CliReader } from "../shared/cli";
-import type { TaskRead } from "./task-reader";
 import type { TaskViews } from "./capabilities";
 import type { RexSession } from "./rex";
+import type { TaskRead } from "./task-reader";
 
 import { randomUUID } from "node:crypto";
 import {
@@ -16,10 +16,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+
 import { argvKeys } from "../shared/keys";
+import { presentInspectorClaim, type InspectorClaim } from "./claims";
 import { chatStoreScope, resolveChat } from "./references";
 import { readTask } from "./task-reader";
-import { presentInspectorClaim, type InspectorClaim } from "./claims";
 
 type SelectionSettings = Pick<Settings, "store" | "dataDirectory">;
 export type SelectionContext = { scope: string | null; warning?: string };

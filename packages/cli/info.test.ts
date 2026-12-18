@@ -1,4 +1,6 @@
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import type { PresentedInfo } from "./src/result-schemas.ts";
+
+import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   existsSync,
@@ -10,16 +12,15 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { Database } from "bun:sqlite";
+import { dirname, join } from "node:path";
 
-import { runCli } from "./testing.ts";
-import cliPackage from "./package.json";
+import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import corePackage from "../core/package.json";
 import { latestVersion, MIGRATIONS } from "../core/src/migrations/registry.ts";
-import type { PresentedInfo } from "./src/result-schemas.ts";
+import cliPackage from "./package.json";
 import { presentInfo } from "./src/presentation/info-presentation.ts";
+import { runCli } from "./testing.ts";
 
 let root: string;
 let home: string;

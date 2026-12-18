@@ -1,15 +1,13 @@
-import type { ParseArgsOptionsConfig } from "node:util";
-import type { TaskChange, TaskRelationType } from "@zinn-dev/core";
+import type { CommandInput, InputConstraint } from "../input.js";
 import type {
   PresentedTask,
   PresentedTaskDetail,
   PresentedTaskDetailHistory,
 } from "../result-schemas.js";
 import type { FlagCorrection, RouteDef } from "../types.js";
-import type { CommandInput, InputConstraint } from "../input.js";
+import type { TaskChange, TaskRelationType } from "@zinn-dev/core";
+import type { ParseArgsOptionsConfig } from "node:util";
 
-import { jsonResult, taskDetailResults, taskChangeResults } from "../results.js";
-import { parseArgs } from "node:util";
 import {
   activity,
   task,
@@ -26,12 +24,12 @@ import {
   MIN_CLAIM_LEASE_MS,
   CoreError,
 } from "@zinn-dev/core";
+import { parseArgs } from "node:util";
 
-import { listLimitOption, listLimitDescription, parseListLimit } from "../list-limit.js";
-import { formatListContinuation } from "../list-continuation.js";
-import { parseTimestampInput } from "../timestamp-input.js";
+import { currentActor } from "../actor.js";
 import { durationPattern, formatDurationInput, parseDurationInput } from "../duration-input.js";
 import { CliError } from "../errors.js";
+import { expectedValueFlags } from "../expected-values.js";
 import {
   generateCommandUsage,
   taskKeyPositional,
@@ -54,37 +52,14 @@ import {
   validateOrderForms,
   requireStringOption,
 } from "../lib.js";
-import {
-  resolveTextEdit,
-  textEditHelp,
-  textEditOptions,
-  textEditConstraints,
-} from "../text-edit.js";
-import { expectedValueFlags } from "../expected-values.js";
-import {
-  checkFieldsBeforeText,
-  checkSingleStdinReader,
-  resolveTextInput,
-  textFileHelp,
-  textFileOption,
-  textSourceConstraint,
-} from "../text-input.js";
-import { currentActor } from "../actor.js";
-import {
-  checkDefaultProject,
-  chooseProjectKey,
-  projectScopeConstraint,
-  requiredProjectDescription,
-  projectScopeDescription,
-} from "../project.js";
-import { relationRouter } from "./relation-router.js";
-import { commentRouter } from "./comment-router.js";
-import { presentRelations } from "../presentation/relation-presentation.js";
-import { presentComments } from "../presentation/comment-presentation.js";
+import { formatListContinuation } from "../list-continuation.js";
+import { listLimitOption, listLimitDescription, parseListLimit } from "../list-limit.js";
 import { abbreviateActivityIds, presentActivities } from "../presentation/activity-presentation.js";
-import { formatTaskBlame } from "../presentation/task-blame-presentation.js";
 import { readTerminalProps } from "../presentation/color.js";
 import { createColumnBoard } from "../presentation/column-presentation.js";
+import { presentComments } from "../presentation/comment-presentation.js";
+import { presentRelations } from "../presentation/relation-presentation.js";
+import { formatTaskBlame } from "../presentation/task-blame-presentation.js";
 import {
   formatTaskDetail,
   formatTaskList,
@@ -93,6 +68,31 @@ import {
   presentTaskSearchResults,
   presentTasks,
 } from "../presentation/task-presentation.js";
+import {
+  checkDefaultProject,
+  chooseProjectKey,
+  projectScopeConstraint,
+  requiredProjectDescription,
+  projectScopeDescription,
+} from "../project.js";
+import { jsonResult, taskDetailResults, taskChangeResults } from "../results.js";
+import {
+  resolveTextEdit,
+  textEditHelp,
+  textEditOptions,
+  textEditConstraints,
+} from "../text-edit.js";
+import {
+  checkFieldsBeforeText,
+  checkSingleStdinReader,
+  resolveTextInput,
+  textFileHelp,
+  textFileOption,
+  textSourceConstraint,
+} from "../text-input.js";
+import { parseTimestampInput } from "../timestamp-input.js";
+import { commentRouter } from "./comment-router.js";
+import { relationRouter } from "./relation-router.js";
 
 // A column is changed with task move, so a guessed --status or --column suggests it with the same task keys.
 function suggestTaskMove(

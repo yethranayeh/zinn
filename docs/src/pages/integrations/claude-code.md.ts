@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import body from "../../components/claude-code/body.mdx?raw";
 import { claudeCode, claudeCodeScenes } from "../../config/claude-code";
 import { projectLinks } from "../../config/site";

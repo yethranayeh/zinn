@@ -1,8 +1,10 @@
-import type { Command, FlagCorrection, ParsedRoute, RouteDef } from "../types.js";
 import type { InputOptions } from "../input.js";
+import type { Command, FlagCorrection, ParsedRoute, RouteDef } from "../types.js";
 
 import { parseArgs } from "node:util";
 
+import { quotedColumnHint } from "../column-hint.js";
+import { classifyFailure, CliError } from "../errors.js";
 import {
   routerOptions,
   helpSpellings,
@@ -16,13 +18,6 @@ import {
   splitAtOptionSeparator,
   splitRouterWords,
 } from "../input.js";
-import { resultSchemaName, selectResult } from "../results.js";
-import { getCommandAliases } from "./aliases.js";
-import { classifyFailure, CliError } from "../errors.js";
-import { quotedColumnHint } from "../column-hint.js";
-import { formatCell } from "../presentation/row-layout.js";
-import { formatOverview } from "../overview.js";
-
 import {
   boundParserMessage,
   dashValueHelp,
@@ -41,7 +36,11 @@ import {
   UsageError,
   validateUniqueOptions,
 } from "../lib.js";
+import { formatOverview } from "../overview.js";
+import { formatCell } from "../presentation/row-layout.js";
+import { resultSchemaName, selectResult } from "../results.js";
 import { noteMatchedRun, noteParseArgsThrew, noteUnmatchedRun } from "../telemetry.js";
+import { getCommandAliases } from "./aliases.js";
 
 function getIsRunnable(obj: any): obj is Command {
   return Object.hasOwn(obj, "run");

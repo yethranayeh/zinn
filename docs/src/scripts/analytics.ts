@@ -1,4 +1,5 @@
 import type { EventData, WebsiteEvent } from "./site-events";
+
 import { isProductionSite } from "../config/site";
 
 export type { WebsiteEvent } from "./site-events";

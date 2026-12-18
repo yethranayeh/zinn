@@ -1,6 +1,7 @@
 // The zinn-tools plugin: a tool and a command the model sees, each off until its option turns it on.
 // Every $ call is here. lib/ imports nothing from the engine.
 import type { EngineInterface, Register } from "claude-code";
+
 import { clientChain, clientToken } from "../lib/client";
 import {
   COMMAND_ALIASES,

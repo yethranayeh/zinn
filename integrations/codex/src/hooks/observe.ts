@@ -1,15 +1,15 @@
-import type { SettingsOptions } from "../settings";
-import type { HookPayload } from "./types";
-import type { Observation, Reference } from "../shared/feed";
 import type { PresentedInfo } from "../../../../packages/cli/src/result-schemas.js";
+import type { SettingsOptions } from "../settings";
+import type { Observation, Reference } from "../shared/feed";
+import type { HookPayload } from "./types";
 
 import { isAbsolute, resolve } from "node:path";
-import { resolveSettings } from "../settings";
 
-import { createCliReader, HOOK_VERIFICATION_BUDGET_MS, readTaskList } from "../shared/cli";
+import { resolveSettings } from "../settings";
 import { calls } from "../shared/calls";
-import { argvKeys, keyCandidates, projectOf } from "../shared/keys";
+import { createCliReader, HOOK_VERIFICATION_BUDGET_MS, readTaskList } from "../shared/cli";
 import { persist } from "../shared/feed";
+import { argvKeys, keyCandidates, projectOf } from "../shared/keys";
 
 export const EVENTS = ["PreToolUse", "PostToolUse", "SubagentStop", "Stop"] as const;
 

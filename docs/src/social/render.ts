@@ -1,9 +1,9 @@
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 
+import mono from "../../public/fonts/monoMMM_5.ttf?inline";
 import alanRegular from "../assets/fonts/AlanSans-400.ttf?inline";
 import alanSemibold from "../assets/fonts/AlanSans-600.ttf?inline";
-import mono from "../../public/fonts/monoMMM_5.ttf?inline";
 
 const cardWidth = 1200;
 const cardHeight = 630;

@@ -1,4 +1,5 @@
 import type { AnnotatedFigureData } from "../components/inspector/annotated-figure";
+
 import { latestReleaseVersion } from "./latest-release";
 
 const packageName = "@zinn-dev/opencode";

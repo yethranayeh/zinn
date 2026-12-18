@@ -1,4 +1,5 @@
 import type { SuggestedLink } from "steerdown/browser";
+
 import { loadPage, originRange, readSentences } from "steerdown/browser";
 
 /** A sentence that links grow out of, numbered once in page order. The key is stable while the page is open. */

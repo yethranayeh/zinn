@@ -1,6 +1,8 @@
+import type { Activity } from "@zinn-dev/core";
+
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import type { Activity } from "@zinn-dev/core";
+
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { runProcessAsync, runZinn, withIsolatedZinnDir } from "../test-helpers";
 

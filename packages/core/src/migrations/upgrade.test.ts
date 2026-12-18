@@ -18,7 +18,6 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 import { openDatabase } from "#sqlite";
-
 import * as dbBackup from "../db/backup";
 import { DatabaseChangeAppliedError } from "../errors";
 import { driver as bunDriver } from "../sqlite/bun.ts";

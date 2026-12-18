@@ -1,7 +1,8 @@
+import type { DetailRunner } from "./detail-reader.ts";
+
 import { expect, test } from "bun:test";
 
 import { views as cliViews } from "../../../../packages/cli/src/views.ts";
-import type { DetailRunner } from "./detail-reader.ts";
 import { createDetailReader } from "./detail-reader.ts";
 import { FIRST_VIEWS_CLI_VERSION } from "./views-parse.ts";
 

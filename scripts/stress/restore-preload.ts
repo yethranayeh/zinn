@@ -1,6 +1,7 @@
 /** Test-only observation and pauses around the real restore and ordinary write transactions. */
-import type { Database } from "../../packages/core/src/sqlite/database.ts";
+
 import type { LockOptions } from "../../packages/core/src/migrations/upgrade.ts";
+import type { Database } from "../../packages/core/src/sqlite/database.ts";
 
 import { mock } from "bun:test";
 import { appendFileSync, existsSync } from "node:fs";

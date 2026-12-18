@@ -5,7 +5,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { openDatabase } from "#sqlite";
-
 import { BASELINE_VERSION } from "./baseline";
 import { MIGRATIONS } from "./registry";
 import { checkBackup } from "./restore";

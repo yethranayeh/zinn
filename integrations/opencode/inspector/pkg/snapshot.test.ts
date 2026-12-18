@@ -1,12 +1,13 @@
+import type { TaskEntry } from "./rpc.ts";
+
 import { describe, expect, test } from "bun:test";
+import { Schema } from "effect";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Schema } from "effect";
 
 import packageJson from "../package.json" with { type: "json" };
 import { SnapshotSchema, SessionKeysSchema, activeTaskMap, taskMap, taskMapById } from "./rpc.ts";
-import type { TaskEntry } from "./rpc.ts";
 import { createSnapshotReader, parseBoard, parseTasks, runZinn, summarize } from "./snapshot.ts";
 
 const BOARD_JSON = JSON.stringify([

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { replaceControlCharacters } from "./control-characters";
 
 test("control characters print as one question mark each, keeping tabs and line breaks", () => {

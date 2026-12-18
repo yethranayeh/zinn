@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+
 import {
   column,
   comment,
@@ -10,8 +11,8 @@ import {
   type TaskAttribution,
 } from "../index";
 import { getDb } from "./db";
-import { withTestStore } from "./testing";
 import { attributeLines } from "./line-attribution";
+import { withTestStore } from "./testing";
 
 const human = { name: "Original Human", email: "human@example.test", kind: "human" as const };
 const agent = {

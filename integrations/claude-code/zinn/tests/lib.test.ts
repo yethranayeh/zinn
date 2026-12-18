@@ -1,7 +1,9 @@
 // Pure-logic tests of the transcript part. lib/ has no engine import. Only `test`/`expect` come from the kit.
 // `claude plugin test` runs them. No model call, no store.
 import { test, expect } from "claude-code/testing";
-import { KEY_MAP_FIELDS, findMentions, keyInfoOf, parseTaskList, type KeyMap } from "../lib/keys";
+
+import { clientChain, clientToken } from "../lib/client";
+import { LEGENDS, parseConfig, parseProjects } from "../lib/config";
 import {
   cutTitle,
   decoFor,
@@ -12,7 +14,19 @@ import {
   titleEchoed,
   UNKNOWN_MARK,
 } from "../lib/decorate";
+import { KEY_MAP_FIELDS, findMentions, keyInfoOf, parseTaskList, type KeyMap } from "../lib/keys";
+import {
+  faultText,
+  footerLabelText,
+  hasFooterLabel,
+  logDirFor,
+  logFileFor,
+  pinnedStatus,
+  statusText,
+  stats,
+} from "../lib/log";
 import { classify, drawBlock, inline } from "../lib/markdown";
+import { paintPlan, stripAnsi } from "../lib/paint";
 import {
   keyWidth,
   KEY_FLOOR_WIDTH,
@@ -24,23 +38,10 @@ import {
   underLines,
   UNDER_INDENT,
 } from "../lib/plan";
-import { lineText, type Span } from "../lib/style";
-import { LEGENDS, parseConfig, parseProjects } from "../lib/config";
 import { KEY_MAP_MIN_CLI, failureReason, runFault, toState } from "../lib/state";
-import {
-  faultText,
-  footerLabelText,
-  hasFooterLabel,
-  logDirFor,
-  logFileFor,
-  pinnedStatus,
-  statusText,
-  stats,
-} from "../lib/log";
-import { paintPlan, stripAnsi } from "../lib/paint";
+import { lineText, type Span } from "../lib/style";
 import { THEMES } from "../lib/themes";
 import { restartVerdict, versionCheckApplies } from "../lib/version";
-import { clientChain, clientToken } from "../lib/client";
 import { HOUR, ROWS, claimJson } from "./fixtures";
 
 const MAP: KeyMap = parseTaskList(JSON.stringify(ROWS));

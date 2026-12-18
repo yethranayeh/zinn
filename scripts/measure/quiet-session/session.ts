@@ -1,8 +1,8 @@
 /** Prepares the Mac, runs the jobs and restores every changed setting on the way out. */
 
-import type { CommandResult, PipeProcess, ProcessHandle, Runner } from "./runner.ts";
 import type { JobSpec } from "./jobs.ts";
 import type { RestoreResult } from "./restore.ts";
+import type { CommandResult, PipeProcess, ProcessHandle, Runner } from "./runner.ts";
 import type { PlannedChange, SettingFlags } from "./settings.ts";
 import type { RestoreEntry, RestoreState } from "./state.ts";
 

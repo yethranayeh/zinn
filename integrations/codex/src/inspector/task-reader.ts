@@ -1,8 +1,8 @@
-import type { Settings } from "../settings";
 import type {
   PresentedActivity,
   PresentedTaskDetail,
 } from "../../../../packages/cli/src/result-schemas.js";
+import type { Settings } from "../settings";
 import type { CliReader } from "../shared/cli";
 
 import { argvKeys } from "../shared/keys";

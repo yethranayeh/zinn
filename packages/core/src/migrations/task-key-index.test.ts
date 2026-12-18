@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 
 import { CoreError } from "../errors";
-import { taskKeyIndexMigration } from "./task-key-index";
 import { MIGRATIONS } from "./registry";
 import { createSchema, readSchemaVersion, upgradeSchema } from "./runner";
+import { taskKeyIndexMigration } from "./task-key-index";
 import { seedBaseline, snapshot, withDatabase } from "./testing";
 
 const INDEX_NAME = "task_project_number";

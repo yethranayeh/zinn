@@ -1,13 +1,13 @@
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { checkCapabilityDiscovery, inventory } from "./capability-checks";
 import packageJson from "./package.json";
 import { generateCapabilities } from "./src/capabilities";
-import { checkCapabilityDiscovery, inventory } from "./capability-checks";
 import { runCli } from "./testing";
 
 const root = mkdtempSync(join(tmpdir(), "zinn-discovery-guard-"));

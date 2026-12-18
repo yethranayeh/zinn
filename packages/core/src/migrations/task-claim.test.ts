@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 
-import { taskClaimMigration } from "./task-claim";
 import { MIGRATIONS } from "./registry";
 import { createSchema, readSchemaVersion, upgradeSchema } from "./runner";
+import { taskClaimMigration } from "./task-claim";
 import { count, seedBaseline, snapshot, withDatabase } from "./testing";
 
 const previousMigrations = MIGRATIONS.filter(({ version }) => version < taskClaimMigration.version);

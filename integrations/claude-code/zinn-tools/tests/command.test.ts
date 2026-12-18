@@ -1,6 +1,9 @@
 // /zinn-task against the kit's stubbed engine. process.run is stubbed, so no store is touched and no model runs.
-import { test, expect, mock, type Engine } from "claude-code/testing";
+
 import type { On } from "claude-code";
+
+import { test, expect, mock, type Engine } from "claude-code/testing";
+
 import { VERSION } from "../hooks/register";
 
 const ON = { options: { taskCommand: true } };

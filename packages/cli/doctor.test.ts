@@ -1,4 +1,5 @@
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import type { PresentedDoctor } from "./src/result-schemas.ts";
+
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   existsSync,
@@ -11,16 +12,16 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
-import { runCli } from "./testing.ts";
-import type { PresentedDoctor } from "./src/result-schemas.ts";
+import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { readFileIdentity } from "../core/src/database-path.ts";
 import { latestVersion, MIGRATIONS } from "../core/src/migrations/registry.ts";
 import { readSchemaVersion } from "../core/src/migrations/runner.ts";
 import { seedBaseline } from "../core/src/migrations/testing.ts";
 import { openDatabase } from "../core/src/sqlite/bun.ts";
+import { runCli } from "./testing.ts";
 
 // ZINN-134: zinn doctor.
 

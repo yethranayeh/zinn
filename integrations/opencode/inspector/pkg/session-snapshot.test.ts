@@ -1,6 +1,6 @@
-import { expect, test } from "bun:test";
-
 import type { Scan, TaskSummary } from "./types.ts";
+
+import { expect, test } from "bun:test";
 
 import { loadSessionSnapshot } from "./session-snapshot.ts";
 

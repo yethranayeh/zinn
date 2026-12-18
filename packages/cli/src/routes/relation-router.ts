@@ -1,11 +1,11 @@
-import type { TaskRelationType } from "@zinn-dev/core";
 import type { CommandInput } from "../input.js";
 import type { RouteDef } from "../types.js";
+import type { TaskRelationType } from "@zinn-dev/core";
 
-import { parseArgs } from "node:util";
 import { readSnapshot, relation, relationTypeSchema, task } from "@zinn-dev/core";
+import { parseArgs } from "node:util";
 
-import { jsonResult } from "../results.js";
+import { currentActor } from "../actor.js";
 import { generateCommandUsage, taskKeyPositional } from "../input.js";
 import {
   output,
@@ -17,13 +17,13 @@ import {
   parseCommandArgs,
   validateTaskKey,
 } from "../lib.js";
-import { currentActor } from "../actor.js";
 import {
   formatRelationChange,
   formatRelationList,
   presentRelations,
   presentRelationChange,
 } from "../presentation/relation-presentation.js";
+import { jsonResult } from "../results.js";
 
 const guessedRelationTypes = new Map<string, TaskRelationType>([
   ["depends-on", "dependency"],

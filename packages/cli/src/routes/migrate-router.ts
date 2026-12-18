@@ -1,15 +1,15 @@
 import type { PresentedMigrate } from "../result-schemas.js";
 import type { Command } from "../types.js";
 
-import { jsonResult } from "../results.js";
 import { migrate, DatabaseChangeAppliedError, MigrationRefusedError } from "@zinn-dev/core";
 
-import { generateCommandUsage, noInput } from "../input.js";
-import { formatDatabaseUpgrade, reportLockWait } from "../database.js";
-import { diagnostic, output, parseCommandArgs } from "../lib.js";
-import { noteCommittedUpgrade } from "../telemetry.js";
-import { currentActor } from "../actor.js";
 import packageJson from "../../package.json" with { type: "json" };
+import { currentActor } from "../actor.js";
+import { formatDatabaseUpgrade, reportLockWait } from "../database.js";
+import { generateCommandUsage, noInput } from "../input.js";
+import { diagnostic, output, parseCommandArgs } from "../lib.js";
+import { jsonResult } from "../results.js";
+import { noteCommittedUpgrade } from "../telemetry.js";
 
 export const migrateCommand = {
   summary: "Upgrade an existing database to the latest schema version.",

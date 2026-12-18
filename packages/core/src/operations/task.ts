@@ -1,11 +1,5 @@
-import type {
-  KeyedTask,
-  KeyedTaskChange,
-  Project,
-  Task,
-  TaskChange,
-  TaskWithKey,
-} from "../types.js";
+import type { Actor } from "../schemas/actor.js";
+import type { TaskLabelInput } from "../schemas/label.js";
 import type {
   TaskCreateInput,
   TaskEditInput,
@@ -15,27 +9,31 @@ import type {
   TaskSearchInput,
   TaskOrderManyInput,
 } from "../schemas/task.js";
-import type { TaskLabelInput } from "../schemas/label.js";
-import type { Actor } from "../schemas/actor.js";
+import type {
+  KeyedTask,
+  KeyedTaskChange,
+  Project,
+  Task,
+  TaskChange,
+  TaskWithKey,
+} from "../types.js";
 import type { OrderPlacement } from "./shared.js";
 
-import { v7 as uuidv7 } from "uuid";
 import { generateKeyBetween } from "fractional-indexing";
+import { v7 as uuidv7 } from "uuid";
 
-import { CoreError } from "../errors.js";
 import { readSnapshot, writeTransaction } from "../db.js";
-import { rethrowSearchError } from "../search-error.js";
-import { taskLabelSchema } from "../schemas/label.js";
-import { CLOSED_COLUMN_CATEGORIES } from "../schemas/column.js";
-
-import * as dbProject from "../db/project.js";
-import * as dbColumn from "../db/column.js";
-import * as dbTask from "../db/task.js";
-import * as dbTaskLabel from "../db/task-label.js";
-import * as dbSearch from "../db/search.js";
-import * as dbRelation from "../db/relation.js";
 import * as dbActivity from "../db/activity.js";
-
+import * as dbColumn from "../db/column.js";
+import * as dbProject from "../db/project.js";
+import * as dbRelation from "../db/relation.js";
+import * as dbSearch from "../db/search.js";
+import * as dbTaskLabel from "../db/task-label.js";
+import * as dbTask from "../db/task.js";
+import { CoreError } from "../errors.js";
+import { actorSchema } from "../schemas/actor.js";
+import { CLOSED_COLUMN_CATEGORIES } from "../schemas/column.js";
+import { taskLabelSchema } from "../schemas/label.js";
 import {
   validateTaskInput,
   taskCreateSchema,
@@ -46,14 +44,11 @@ import {
   taskOrderManySchema,
   taskDeleteManySchema,
 } from "../schemas/task.js";
-import { actorSchema } from "../schemas/actor.js";
 import { taskPageSchema } from "../schemas/task.js";
+import { rethrowSearchError } from "../search-error.js";
 import { decodeTaskCursor, encodeTaskCursor } from "../task-cursor.js";
-
 import { relation } from "./relation.js";
-import { blameTask } from "./task-blame.js";
 import { getSearchMatches, getSearchMatchExpression } from "./search.js";
-import { releaseTaskClaim, taskClaim } from "./task-claim.js";
 import {
   attachChangeClaims,
   attachClaim,
@@ -73,6 +68,8 @@ import {
   resolveDescription,
   requireExpectedValues,
 } from "./shared.js";
+import { blameTask } from "./task-blame.js";
+import { releaseTaskClaim, taskClaim } from "./task-claim.js";
 
 const guardedTaskFields = ["title", "description", "priority", "due_at"] as const;
 

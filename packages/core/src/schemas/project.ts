@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { InputValidationError } from "../errors.js";
-import { titleTextSchema } from "./title-text.js";
 import { descriptionSchema, descriptionEditSchema } from "./description.js";
+import { titleTextSchema } from "./title-text.js";
 
 export const projectNameSchema = titleTextSchema(
   "Project name cannot be blank or contain line breaks or control characters",

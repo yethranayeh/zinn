@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import { isProductionSite } from "../config/site";
 
 export const GET: APIRoute = ({ site }) => {

@@ -1,5 +1,5 @@
-import { defineConfig } from "vite";
 import { gui } from "@opencode/plugin/gui/vite";
+import { defineConfig } from "vite";
 
 /**
  * The GUI files carry a `@jsxImportSource solid-js` pragma for the repo typecheck.

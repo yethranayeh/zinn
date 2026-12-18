@@ -1,7 +1,8 @@
+import type { BoardWrite } from "./board-write.ts";
+import type { DetailRunner } from "./detail-reader.ts";
+
 import { describe, expect, test } from "bun:test";
 
-import type { DetailRunner } from "./detail-reader.ts";
-import type { BoardWrite } from "./board-write.ts";
 import { boardWriteArgv, createBoardWriter } from "./board-write.ts";
 
 const move: BoardWrite = { kind: "move", key: "APP-1", from: "Backlog", to: "Doing" };

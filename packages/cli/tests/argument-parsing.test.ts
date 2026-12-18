@@ -1,8 +1,8 @@
+import { relationTypeSchema } from "@zinn-dev/core";
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { relationTypeSchema } from "@zinn-dev/core";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { parseRoutes } from "../src/routes/router";

@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
-
 import type { TaskEntry } from "../rpc.ts";
+
+import { describe, expect, test } from "bun:test";
 
 import { insertText, taskPickerOptions } from "./task-picker.ts";
 

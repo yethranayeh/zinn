@@ -3,9 +3,10 @@
  *  so callers that arrive together take turns and each rereads the version once it has the lock.
  * Before A writes anything, a second connection, B, snapshots the file into the backup directory.
  */
+
+import type { ResolvedPath } from "../database-path.js";
 import type { BackupCreateInput } from "../db/backup.js";
 import type { Actor } from "../schemas/actor.js";
-import type { ResolvedPath } from "../database-path.js";
 import type { Database } from "../sqlite/database.js";
 import type { Migration } from "./registry.js";
 import type { FreeSpace } from "./space.js";
@@ -13,10 +14,10 @@ import type { FreeSpace } from "./space.js";
 import { mkdirSync } from "node:fs";
 import { basename } from "node:path";
 
+import { activityRow, insertActivity } from "../db/activity-insert.js";
 import * as dbBackup from "../db/backup.js";
 import { CoreError, DatabaseChangeAppliedError } from "../errors.js";
 import { isSqliteErrorFamily } from "../sqlite/database.js";
-import { activityRow, insertActivity } from "../db/activity-insert.js";
 import {
   checkAutomaticUpgrade,
   readOwnPause,

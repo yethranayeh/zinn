@@ -1,5 +1,5 @@
-import type { SnapshotReader } from "./snapshot.ts";
 import type { Board, Observation, ObservedSource, SessionKeyView } from "./sidecar.ts";
+import type { SnapshotReader } from "./snapshot.ts";
 
 import { join } from "node:path";
 

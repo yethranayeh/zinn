@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { settingsSchema } from "./settings";
 
 test("settings accept an empty file, a $schema and a storage directory", () => {

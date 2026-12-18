@@ -2,12 +2,12 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import packageJson from "../package.json";
-import { backupFiles, runZinn, runZinnAs, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 import { latestVersion, MIGRATIONS } from "../../core/src/migrations/registry";
 import { upgradeSchema } from "../../core/src/migrations/runner";
 import { seedBaseline } from "../../core/src/migrations/testing";
 import { openDatabase } from "../../core/src/sqlite/bun";
+import packageJson from "../package.json";
+import { backupFiles, runZinn, runZinnAs, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 const CURRENT_VERSION = latestVersion(MIGRATIONS);
 const PREVIOUS_VERSION = CURRENT_VERSION - 1;

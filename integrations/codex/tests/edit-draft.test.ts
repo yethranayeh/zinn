@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { applyConflictChoices, changedEdits, editValues } from "../src/inspector/edit-draft";
 
 test("keeping a draft adopts the reviewed expected value without changing other fields", () => {

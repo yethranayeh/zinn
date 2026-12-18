@@ -1,5 +1,6 @@
-import type { APIRoute } from "astro";
 import type { InspectorBlock, InspectorSection } from "../../../components/inspector/content";
+import type { APIRoute } from "astro";
+
 import { inspectorIntroduction, inspectorSections } from "../../../components/inspector/content";
 import { inlineMarkdown } from "../../../components/inspector/inline";
 import { inspectorCollage, opencodeInspector } from "../../../config/opencode-inspector";

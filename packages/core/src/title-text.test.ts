@@ -1,13 +1,15 @@
+import type { Activity } from "./types";
+
 import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { column, comment, label, project, task } from "../index";
 import { getDb } from "./db";
 import { CoreError } from "./errors";
 import { withStore } from "./testing";
-import type { Activity } from "./types";
 
 type StoredActivity = Omit<Activity, "changes"> & { changes: string | null };
 

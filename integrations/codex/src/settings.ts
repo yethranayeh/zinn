@@ -1,9 +1,10 @@
-import type { CliResult } from "./shared/cli";
 import type { PresentedInfo } from "../../../packages/cli/src/result-schemas.js";
+import type { CliResult } from "./shared/cli";
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+
 import { createCliReader } from "./shared/cli";
 
 export type Settings = {

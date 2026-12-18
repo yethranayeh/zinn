@@ -1,7 +1,7 @@
-import type { TaskWithKey } from "@zinn-dev/core";
 import type { PresentedRelation, PresentedRelationChange } from "../result-schemas.js";
 import type { ColumnBoard } from "./column-presentation.js";
 import type { RowCell } from "./row-layout.js";
+import type { TaskWithKey } from "@zinn-dev/core";
 
 import { relation } from "@zinn-dev/core";
 

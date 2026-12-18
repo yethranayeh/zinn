@@ -1,12 +1,13 @@
-import { TEST_ENVIRONMENT } from "../../../../scripts/test-isolation.ts";
 import type { Command, ParsedRoute, RouteDef } from "../types";
 
 import { test, expect, mock, spyOn } from "bun:test";
-import { createRouter, parseRoutes } from "./router";
-import { jsonResult } from "../results";
+
+import { TEST_ENVIRONMENT } from "../../../../scripts/test-isolation.ts";
 import { output, setOutputMode } from "../lib";
-import { parsedRoutes } from "./routes";
+import { jsonResult } from "../results";
 import { commandAliases } from "./aliases";
+import { createRouter, parseRoutes } from "./router";
+import { parsedRoutes } from "./routes";
 
 // Metadata for commands used in routing tests.
 const commandMetadata = {

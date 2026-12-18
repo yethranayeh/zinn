@@ -10,9 +10,9 @@ import { statfsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname } from "node:path";
 
+import { CoreError } from "../errors.js";
 import { SEARCH_COMMENT_SEPARATOR } from "../search-entry.js";
 import { readSchemaVersion } from "./runner.js";
-import { CoreError } from "../errors.js";
 
 // The guesses below were checked on small test databases. They are cautious estimates, not SQLite limits.
 

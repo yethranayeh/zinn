@@ -1,14 +1,17 @@
 // The live key map. The mod loaded by the engine's own host, a stubbed world beneath
 // it: `tool.call` answers a fixed result, `process.run` answers `zinn` from a function, the clock is the kit's
 // mocked clock. No store, no model, no session. Not covered here: a real session.
-import { test, expect, mock } from "claude-code/testing";
-import type { TestBody } from "claude-code/testing";
+
+import type { KeyMapState } from "../lib/state";
 import type { On } from "claude-code";
+import type { TestBody } from "claude-code/testing";
+
+import { test, expect, mock } from "claude-code/testing";
+
+import { VERSION } from "../hooks/client";
+import { classify } from "../lib/watch";
 import { claimJson, HOUR, ROWS } from "./fixtures";
 import { CAPABILITIES } from "./pane-fixtures";
-import type { KeyMapState } from "../lib/state";
-import { classify } from "../lib/watch";
-import { VERSION } from "../hooks/client";
 
 const SESSION = "b7e1c0de-0000-4000-8000-000000000007";
 const RUNNING = "2.1.296";

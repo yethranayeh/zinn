@@ -1,10 +1,11 @@
-import { expect, spyOn, test } from "bun:test";
 import { Database } from "bun:sqlite";
+import { expect, spyOn, test } from "bun:test";
 import { renameSync } from "node:fs";
 import { join } from "node:path";
+
 import { activity, backup, CoreError, InputValidationError, project, task } from "../index";
-import * as dbActivity from "./db/activity";
 import { getDb } from "./db";
+import * as dbActivity from "./db/activity";
 import { latestVersion, MIGRATIONS } from "./migrations/registry";
 import { withTestStore } from "./testing";
 

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
+
 import { generateCapabilities } from "../../packages/cli/src/capabilities";
 import { exportedPropertyNames } from "./type-shape-source";
 

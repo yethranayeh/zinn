@@ -5,10 +5,10 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { z } from "zod";
 
-import { resolveBackupDirectory, resolveDatabasePath, type ResolvedPath } from "./database-path.js";
-import { resolveSettings } from "./settings.js";
-import { CoreError, isMissingFileError } from "./errors.js";
 import { DB_FILE_NAME, MAIN_FOLDER_NAME } from "./constant.js";
+import { resolveBackupDirectory, resolveDatabasePath, type ResolvedPath } from "./database-path.js";
+import { CoreError, isMissingFileError } from "./errors.js";
+import { resolveSettings } from "./settings.js";
 
 /** If `storage.directory` has `~`, or starts with `~/`, it is interpreted as home directory. */
 const HOME_SHORTHAND = "~";

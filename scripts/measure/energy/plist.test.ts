@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import { knownGoodPath } from "./preflight.ts";
 import { parsePlist, plistPath } from "./plist.ts";
+import { knownGoodPath } from "./preflight.ts";
 import { parsePowerLog } from "./samples.ts";
 
 const BUILD = "24G517";

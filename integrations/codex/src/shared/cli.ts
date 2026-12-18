@@ -1,5 +1,5 @@
-import type { SettingsOptions } from "../settings";
 import type { PresentedTask } from "../../../../packages/cli/src/result-schemas.js";
+import type { SettingsOptions } from "../settings";
 
 import { spawn } from "node:child_process";
 

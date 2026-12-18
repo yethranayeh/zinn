@@ -1,4 +1,7 @@
 /** Checks locally packed core and CLI on Node and Bun before publishing. */
+
+import type { Capabilities } from "../packages/cli/src/capabilities.ts";
+
 import { strict as assert } from "node:assert";
 import {
   copyFileSync,
@@ -10,21 +13,21 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { homedir, release, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { readNodeMinimum } from "./package-fixture.ts";
-import { packWorkTree } from "./pack-work-tree.ts";
-import { readVerifiedDownload, removeUnusedDownloads } from "./archive-cache.ts";
-import { checkSkillExamples, readWorkflowSkill } from "./skill-checks.ts";
-import { runCli } from "../packages/cli/testing.ts";
+
 import {
   checkCapabilityDiscovery,
   checkCapabilityConsumer,
 } from "../packages/cli/capability-checks.ts";
-import type { Capabilities } from "../packages/cli/src/capabilities.ts";
+import { runCli } from "../packages/cli/testing.ts";
+import { readVerifiedDownload, removeUnusedDownloads } from "./archive-cache.ts";
 import { ALLOW_METERED_VARIABLE, shouldSkipDownloads } from "./network-cost.ts";
+import { packWorkTree } from "./pack-work-tree.ts";
+import { readNodeMinimum } from "./package-fixture.ts";
+import { checkSkillExamples, readWorkflowSkill } from "./skill-checks.ts";
 
 const REPOSITORY_DIRECTORY = fileURLToPath(new URL("..", import.meta.url));
 const PACKAGE_CHECKS_DIRECTORY = join(REPOSITORY_DIRECTORY, "packages/core/package-checks");

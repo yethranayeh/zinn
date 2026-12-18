@@ -1,3 +1,4 @@
+import type { ResolvedPath } from "../database-path.js";
 import type { Database } from "../sqlite/database.js";
 import type { Migration } from "./registry.js";
 
@@ -5,8 +6,6 @@ import { statSync } from "node:fs";
 import { z } from "zod";
 
 import { openResolvedDatabase } from "#sqlite";
-
-import type { ResolvedPath } from "../database-path.js";
 import { applyConnectionSettings } from "../connection.js";
 import { isMissingFileError } from "../errors.js";
 import { attachSuppressed } from "../sqlite/database.js";

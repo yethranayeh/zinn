@@ -3,6 +3,7 @@ import type { ErrorCode } from "../src/errors";
 import { expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation";
 import { errorDocumentSchema } from "../src/errors";
 import {

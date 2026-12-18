@@ -1,23 +1,24 @@
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { relationTypeSchema, taskPrioritySchema } from "@zinn-dev/core";
 import { afterAll, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { rmSync } from "node:fs";
-import { generateCapabilities } from "./src/capabilities";
-import { parseRoutes } from "./src/routes/router";
-import { routes } from "./src/routes/routes";
-import { runCli, runProcessAsync } from "./testing";
-import { stubNpx } from "./test-helpers";
+
+import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import {
   capabilityValidator,
   checkCapabilityConsumer,
   checkCapabilityDiscovery,
   inventory,
 } from "./capability-checks";
+import { generateCapabilities } from "./src/capabilities";
 import { commandAliases } from "./src/routes/aliases";
-import { relationTypeSchema, taskPrioritySchema } from "@zinn-dev/core";
+import { parseRoutes } from "./src/routes/router";
+import { routes } from "./src/routes/routes";
+import { stubNpx } from "./test-helpers";
+import { runCli, runProcessAsync } from "./testing";
 
 const root = mkdtempSync(join(tmpdir(), "zinn-capabilities-"));
 const packageDirectory = fileURLToPath(new URL(".", import.meta.url));

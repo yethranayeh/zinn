@@ -13,14 +13,13 @@ import {
 import { basename, join } from "node:path";
 
 import { openDatabase } from "#sqlite";
-
 import { resolveDatabasePath } from "../database-path";
 import { classifyDatabase } from "./classify";
 import { migrateDatabase, MigrationRefusedError } from "./migrate";
-import { createLatestSchema, upgradeSchema } from "./runner";
 import { latestVersion, MIGRATIONS } from "./registry";
-import { upgradeDatabase } from "./upgrade";
+import { createLatestSchema, upgradeSchema } from "./runner";
 import { rebuildTask, seedBaseline, snapshot, withDirectory } from "./testing";
+import { upgradeDatabase } from "./upgrade";
 
 const PLENTY_OF_SPACE = { availableBytes: 2 ** 40, blockBytes: 4096, device: 1 };
 // Without search permission, stat of a path inside the folder fails with EACCES.

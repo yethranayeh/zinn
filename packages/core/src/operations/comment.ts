@@ -1,20 +1,17 @@
-import type { CommentChange, CommentWithKey } from "../types.js";
+import type { Actor } from "../schemas/actor.js";
 import type {
   CommentCreateInput,
   CommentDeleteInput,
   CommentEditInput,
 } from "../schemas/comment.js";
-import type { Actor } from "../schemas/actor.js";
+import type { CommentChange, CommentWithKey } from "../types.js";
 
 import { writeTransaction } from "../db.js";
-
-import * as dbTask from "../db/task.js";
 import * as dbComment from "../db/comment.js";
-
-import { validateTaskInput } from "../schemas/task.js";
+import * as dbTask from "../db/task.js";
 import { actorSchema } from "../schemas/actor.js";
 import { commentCreateSchema, commentDeleteSchema, commentEditSchema } from "../schemas/comment.js";
-
+import { validateTaskInput } from "../schemas/task.js";
 import {
   getTaskByKey,
   readTaskByKey,

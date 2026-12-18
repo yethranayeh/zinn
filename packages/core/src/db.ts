@@ -1,5 +1,3 @@
-import type { ConfiguredStorage, Storage } from "./storage.js";
-import type { Database } from "./sqlite/database.js";
 import type { DatabaseClassification } from "./migrations/classify.js";
 import type {
   DatabaseFacts,
@@ -8,13 +6,16 @@ import type {
   OpenPolicy,
   ReadOnlyReason,
 } from "./migrations/open-policy.js";
+import type { Database } from "./sqlite/database.js";
+import type { ConfiguredStorage, Storage } from "./storage.js";
 
 import { existsSync } from "node:fs";
-import { openResolvedDatabase } from "#sqlite";
 
-import { getBackupStorage, getStorage, resetStorageForTests } from "./storage.js";
+import { openResolvedDatabase } from "#sqlite";
 import { ensureDataDirectory } from "./config.js";
 import { applyConnectionSettings } from "./connection.js";
+import { CoreError, DatabaseChangeAppliedError } from "./errors.js";
+import { withChangeHooks } from "./hooks.js";
 import { classifyConnection } from "./migrations/classify.js";
 import {
   decideOpen,
@@ -24,17 +25,16 @@ import {
   ReadOnlyDatabaseError,
   UnmarkedDatabaseError,
 } from "./migrations/open-policy.js";
+import { AutomaticUpgradePausedError } from "./migrations/pause.js";
 import { MIGRATIONS } from "./migrations/registry.js";
 import { createLatestSchema, readSchemaVersion, SchemaNotEmptyError } from "./migrations/runner.js";
 import { getFailedUpgradeBackupPath, upgradeDatabase } from "./migrations/upgrade.js";
 import { readCoreReleaseMode } from "./release.js";
-import { attachSuppressed, isSqliteErrorCode } from "./sqlite/database.js";
-import { rethrowSearchError } from "./search-error.js";
-import { withChangeHooks } from "./hooks.js";
 import { actorSchema } from "./schemas/actor.js";
 import { validateTaskInput } from "./schemas/task.js";
-import { CoreError, DatabaseChangeAppliedError } from "./errors.js";
-import { AutomaticUpgradePausedError } from "./migrations/pause.js";
+import { rethrowSearchError } from "./search-error.js";
+import { attachSuppressed, isSqliteErrorCode } from "./sqlite/database.js";
+import { getBackupStorage, getStorage, resetStorageForTests } from "./storage.js";
 
 let db: Database | null = null;
 let policy: EffectiveOpenPolicy = DEFAULT_OPEN_POLICY;

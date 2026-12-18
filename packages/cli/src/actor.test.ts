@@ -2,8 +2,8 @@ import type { Actor } from "@zinn-dev/core";
 
 import { expect, test } from "bun:test";
 
-import { detectAgent, resolveActor } from "./actor";
 import packageJson from "../package.json";
+import { detectAgent, resolveActor } from "./actor";
 
 type Env = Record<string, string | undefined>;
 

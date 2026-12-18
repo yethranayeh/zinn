@@ -13,8 +13,9 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { openDatabase } from "../../../packages/core/src/sqlite/bun.ts";
+
 import { seedBaseline, snapshot } from "../../../packages/core/src/migrations/testing.ts";
+import { openDatabase } from "../../../packages/core/src/sqlite/bun.ts";
 
 export const repository = resolve(import.meta.dir, "../../..");
 export const cliPath = join(repository, "packages/cli/dist/index.js");

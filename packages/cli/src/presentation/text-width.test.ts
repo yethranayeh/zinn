@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { displayWidth } from "./text-width";
 
 test("terminal width counts graphemes, emoji, and East Asian cells", () => {

@@ -1,9 +1,11 @@
-import { expect, test } from "bun:test";
 import type { ChildEnvironment } from "./data.ts";
+import type { RenewRun } from "./renew.ts";
 import type { Ctx, Loaded, TaskClaim } from "./types.ts";
+
+import { expect, test } from "bun:test";
+
 import { buildChildEnvironment, CLI_READ_TIMEOUT_MS } from "./data.ts";
 import { holderEnvironment, renewalsDue, renewDueClaims } from "./renew.ts";
-import type { RenewRun } from "./renew.ts";
 import { turnEnded } from "./scan.ts";
 
 const LEASE_MS = 1_800_000;

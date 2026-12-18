@@ -12,7 +12,6 @@ import {
 } from "node:fs";
 import { availableParallelism, constants, loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
-
 import ts from "typescript";
 
 // More CLI subprocesses at once make the timeout measure queueing instead of test work.

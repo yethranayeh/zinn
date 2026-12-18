@@ -1,5 +1,7 @@
-import { expect, test } from "bun:test";
 import type { Ctx } from "./types.ts";
+
+import { expect, test } from "bun:test";
+
 import { lastMentionExcerpt } from "./scan.ts";
 
 const ctxWith = (messages: unknown[]): Ctx =>

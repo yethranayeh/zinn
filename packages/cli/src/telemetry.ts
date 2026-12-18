@@ -1,12 +1,8 @@
-import type { MigrateResult } from "@zinn-dev/core";
-import type { ParseArgsOptionsConfig } from "node:util";
 import type { ClassifiedFailure } from "./errors.js";
 import type { ParsedRoute } from "./types.js";
+import type { MigrateResult } from "@zinn-dev/core";
+import type { ParseArgsOptionsConfig } from "node:util";
 
-import { closeSync, openSync, readdirSync, rmSync, statSync, writeSync } from "node:fs";
-import { join } from "node:path";
-import { isatty } from "node:tty";
-import { parseArgs } from "node:util";
 import {
   BYTES_PER_MEGABYTE,
   TELEMETRY_FOLDER_NAME,
@@ -15,6 +11,10 @@ import {
   isMissingFileError,
   resolveTelemetry,
 } from "@zinn-dev/core";
+import { closeSync, openSync, readdirSync, rmSync, statSync, writeSync } from "node:fs";
+import { join } from "node:path";
+import { isatty } from "node:tty";
+import { parseArgs } from "node:util";
 
 import packageJson from "../package.json" with { type: "json" };
 import { detectAgent, readExecutionIdentity } from "./actor.js";

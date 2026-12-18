@@ -1,3 +1,6 @@
+import type { HookPayload } from "../src/hooks/types";
+import type { Settings } from "../src/settings";
+
 import { afterAll, expect, test } from "bun:test";
 import {
   existsSync,
@@ -10,12 +13,22 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { build } from "../build";
-import { rewrite } from "../src/hooks/identity";
+import { fromJSONSchema } from "zod/v4";
+
 import cliPackage from "../../../packages/cli/package.json";
+import { infoDatabaseStateSchema } from "../../../packages/core/src/operations/info";
+import { build } from "../build";
 import { fromTranscript } from "../src/hooks/effort";
-import type { HookPayload } from "../src/hooks/types";
-import type { Settings } from "../src/settings";
+import { rewrite } from "../src/hooks/identity";
+import { EVENTS } from "../src/hooks/observe";
+import { readRecent } from "../src/inspector/references";
+import { loadSettings } from "../src/settings";
+import {
+  CODEX_CLIENT,
+  createCliReader,
+  HOOK_VERIFICATION_BUDGET_MS,
+  MINIMUM_CLI_VERSION,
+} from "../src/shared/cli";
 import {
   readFeed,
   sessionDirectory,
@@ -25,19 +38,8 @@ import {
   persist,
   type Observation,
 } from "../src/shared/feed";
-import { readRecent } from "../src/inspector/references";
-import {
-  CODEX_CLIENT,
-  createCliReader,
-  HOOK_VERIFICATION_BUDGET_MS,
-  MINIMUM_CLI_VERSION,
-} from "../src/shared/cli";
-import { loadSettings } from "../src/settings";
 import { argvKeys, keyCandidates } from "../src/shared/keys";
 import { cliPath, fixture, inspectStore, seedOlderStore, traceHook } from "./helpers";
-import { infoDatabaseStateSchema } from "../../../packages/core/src/operations/info";
-import { fromJSONSchema } from "zod/v4";
-import { EVENTS } from "../src/hooks/observe";
 const context = fixture();
 const reader = createCliReader(context.settings);
 afterAll(() => reader.close());

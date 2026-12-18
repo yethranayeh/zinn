@@ -1,8 +1,10 @@
-import { expect, test } from "bun:test";
-import { editTask, readTaskEditOptions } from "../src/inspector/task-actions";
-import type { CliReader, CliResult } from "../src/shared/cli";
-import type { Settings } from "../src/settings";
 import type { InspectorCapabilities } from "../src/inspector/capabilities";
+import type { Settings } from "../src/settings";
+import type { CliReader, CliResult } from "../src/shared/cli";
+
+import { expect, test } from "bun:test";
+
+import { editTask, readTaskEditOptions } from "../src/inspector/task-actions";
 
 const settings: Settings = {
   store: "/synthetic/selected-store",

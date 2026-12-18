@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { installConsumer, packInspector, run } from "./package-fixture.ts";
 
 let fixture: ReturnType<typeof packInspector>;

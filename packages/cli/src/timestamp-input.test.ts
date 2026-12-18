@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { timestampInputSchema } from "./timestamp-input";
 
 test("time inputs preserve equivalent instants, scaled fractions and epoch milliseconds", () => {

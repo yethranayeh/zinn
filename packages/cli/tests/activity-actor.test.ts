@@ -1,8 +1,10 @@
+import type { Activity } from "@zinn-dev/core";
+
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
-import type { Activity } from "@zinn-dev/core";
+
 import { runZinn, runZinnAs, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 function lastActor(testDir: string) {

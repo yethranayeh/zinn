@@ -1,9 +1,10 @@
 /** @jsxImportSource @opentui/solid */
-import type { RGBA } from "@opentui/core";
-import type { JSX } from "@opentui/solid";
-import type { Ctx } from "./types.ts";
+
 import type { CurrentMark } from "./options.ts";
 import type { DisplayRow } from "./rows.ts";
+import type { Ctx } from "./types.ts";
+import type { RGBA } from "@opentui/core";
+import type { JSX } from "@opentui/solid";
 
 import { For, Show, createMemo, createSignal } from "solid-js";
 

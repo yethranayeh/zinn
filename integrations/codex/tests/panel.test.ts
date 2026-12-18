@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { buildPanel } from "../build-panel";
 
 test("compiled panel contains its styles, controls and one portable browser module", async () => {

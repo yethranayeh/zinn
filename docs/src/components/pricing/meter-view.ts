@@ -1,8 +1,8 @@
 import type { HistoryKey, Kind, RequestRecord, Snapshot } from "./meter-data";
 
 import { sizeLabel } from "../../config/pricing-labels";
-import { drawStrip } from "./meter-draw";
 import { createMonitor } from "./meter-data";
+import { drawStrip } from "./meter-draw";
 import { clsLabel, lcpLabel, msLabel, values } from "./meter-format";
 
 /** Rows that fit the module at three columns without crowding the meter */

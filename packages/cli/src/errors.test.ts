@@ -1,14 +1,15 @@
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
-import { expect, test } from "bun:test";
+import { CoreError, SqliteError } from "@zinn-dev/core";
 import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CoreError, SqliteError } from "@zinn-dev/core";
-import { CliError, classifyFailure, errorDetailsSchema, errorDocumentSchema } from "./errors";
-import { runProcessAsync } from "../testing";
-import { openDatabase } from "../../core/src/sqlite/bun";
+
+import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { MIGRATIONS, latestVersion } from "../../core/src/migrations/registry";
+import { openDatabase } from "../../core/src/sqlite/bun";
+import { runProcessAsync } from "../testing";
+import { CliError, classifyFailure, errorDetailsSchema, errorDocumentSchema } from "./errors";
 
 const CLI_PATH = new URL("../index.ts", import.meta.url).pathname;
 

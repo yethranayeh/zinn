@@ -1,6 +1,8 @@
-import { expect, spyOn, test } from "bun:test";
-import { activity, project, task } from "../index";
 import type { ActivityListInput } from "../index";
+
+import { expect, spyOn, test } from "bun:test";
+
+import { activity, project, task } from "../index";
 import { getDb } from "./db";
 import * as dbActivity from "./db/activity";
 import { withTestStore } from "./testing";

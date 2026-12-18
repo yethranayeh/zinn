@@ -1,9 +1,10 @@
 /** hyperfine arguments and reading its 2.x JSON export. */
 
+import type { FixedEnvironment } from "./exec.ts";
+
 import { readFile } from "node:fs/promises";
 
 import { shellQuote } from "../quiet-session/format.ts";
-import type { FixedEnvironment } from "./exec.ts";
 import { median, p95 } from "./stats.ts";
 
 export type HyperfineEntry = {

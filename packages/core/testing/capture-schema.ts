@@ -4,7 +4,6 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { openDatabase } from "#sqlite";
-
 import { createSchema, readSchemaVersion } from "../src/migrations/runner";
 import { applicationSchema } from "../src/migrations/testing";
 

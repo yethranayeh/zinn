@@ -1,10 +1,11 @@
-import type { Task } from "../types.js";
 import type { Database } from "../sqlite/database.js";
+import type { Task } from "../types.js";
 
 import { randomUUID } from "node:crypto";
+
 import { openDatabase } from "#sqlite";
-import { getDb } from "../db.js";
 import { DB_TABLE } from "../constant.js";
+import { getDb } from "../db.js";
 import { TASK_SEARCH_DEFINITION } from "../migrations/baseline.js";
 
 export function addTask(entry: {

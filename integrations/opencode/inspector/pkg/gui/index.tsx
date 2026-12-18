@@ -15,21 +15,21 @@ import {
 } from "@opencode/plugin/gui";
 import { createSignal } from "solid-js";
 
-import { ZinnSnapshot, taskMap } from "../rpc.ts";
 import { errorText } from "../parse.ts";
 import { READ_ALERT_DURATION_MS, createReadAlert } from "../read-alert.ts";
-import { BoardPanel } from "./board.tsx";
+import { ZinnSnapshot, taskMap } from "../rpc.ts";
 import { applyBoardWrite } from "./board-write.ts";
+import { BoardPanel } from "./board.tsx";
 import { openTaskDetail as openDetailDialog } from "./detail.tsx";
 import { SessionHeader } from "./header.tsx";
-import { ReceiptPanel } from "./receipt-panel.tsx";
-import { SettingsView } from "./settings.tsx";
-import { BoardStrip } from "./strip.tsx";
-import { insertText, taskPickerOptions } from "./task-picker.ts";
 import { keysDue } from "./keys.ts";
 import { currentPill } from "./pill.ts";
 import { DEFAULT_SETTINGS, Prefs, REFRESH_CHOICES } from "./prefs.ts";
+import { ReceiptPanel } from "./receipt-panel.tsx";
 import { createBoardRefresh } from "./refresh.ts";
+import { SettingsView } from "./settings.tsx";
+import { BoardStrip } from "./strip.tsx";
+import { insertText, taskPickerOptions } from "./task-picker.ts";
 
 const isRefreshChoice = (value: number): value is (typeof REFRESH_CHOICES)[number] =>
   REFRESH_CHOICES.includes(value as (typeof REFRESH_CHOICES)[number]);

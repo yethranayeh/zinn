@@ -1,10 +1,11 @@
-import { expect, spyOn, test } from "bun:test";
 import { column } from "@zinn-dev/core";
+import { expect, spyOn, test } from "bun:test";
+
 import { quotedColumnHint } from "./column-hint";
 import { CliError } from "./errors";
 import { UsageError } from "./lib";
-import { parsedRoutes } from "./routes/routes";
 import { createRouter } from "./routes/router";
+import { parsedRoutes } from "./routes/routes";
 
 test("successful column commands do not inspect diagnostic context", async () => {
   const inspection = spyOn(column, "inspect").mockImplementation(() => {

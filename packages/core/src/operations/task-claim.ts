@@ -1,14 +1,12 @@
-import type { KeyedTask, TaskChange, TaskClaimChange, TaskClaimRecord } from "../types.js";
-import type { TaskClaimInput } from "../schemas/task.js";
 import type { Actor } from "../schemas/actor.js";
+import type { TaskClaimInput } from "../schemas/task.js";
+import type { KeyedTask, TaskChange, TaskClaimChange, TaskClaimRecord } from "../types.js";
 
-import { CoreError } from "../errors.js";
 import { writeTransaction } from "../db.js";
+import * as dbClaim from "../db/claim.js";
+import { CoreError } from "../errors.js";
 import { actorSchema } from "../schemas/actor.js";
 import { CLAIM_WORK_LIMIT_MS, taskClaimSchema, validateTaskInput } from "../schemas/task.js";
-
-import * as dbClaim from "../db/claim.js";
-
 import {
   attachClaim,
   describeClaim,

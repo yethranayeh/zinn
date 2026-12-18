@@ -1,16 +1,15 @@
-import type { LabelCreateInput, LabelDeleteInput, LabelEditInput } from "../schemas/label.js";
 import type { Actor } from "../schemas/actor.js";
+import type { LabelCreateInput, LabelDeleteInput, LabelEditInput } from "../schemas/label.js";
 import type { LabelChange } from "../types.js";
 
 import { getDb, writeTransaction } from "../db.js";
-import * as dbTask from "../db/task.js";
-import * as dbTaskLabel from "../db/task-label.js";
 import * as dbLabel from "../db/label.js";
-
+import * as dbTaskLabel from "../db/task-label.js";
+import * as dbTask from "../db/task.js";
 import { CoreError } from "../errors.js";
+import { actorSchema } from "../schemas/actor.js";
 import { labelCreateSchema, labelDeleteSchema, labelEditSchema } from "../schemas/label.js";
 import { validateTaskInput } from "../schemas/task.js";
-import { actorSchema } from "../schemas/actor.js";
 import {
   findByName,
   resolveLabels,

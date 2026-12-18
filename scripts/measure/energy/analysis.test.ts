@@ -1,3 +1,5 @@
+import type { BlockRow } from "./blocks.ts";
+
 import { expect, test } from "bun:test";
 
 import {
@@ -6,7 +8,6 @@ import {
   MINIMUM_CLEAN_ROUNDS,
   workloadsShortOfCleanRounds,
 } from "./analysis.ts";
-import type { BlockRow } from "./blocks.ts";
 import { samplesInside, type PowerSample } from "./samples.ts";
 
 function sample(startSeconds: number, powerMw: number, seconds = 1): PowerSample {

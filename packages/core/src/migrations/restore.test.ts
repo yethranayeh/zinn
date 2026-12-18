@@ -1,7 +1,7 @@
 import type { Database, SqliteDriver } from "../sqlite/database";
 import type { Migration } from "./registry";
-import type { LockWait } from "./upgrade";
 import type { RestoreOptions } from "./restore";
+import type { LockWait } from "./upgrade";
 
 import { expect, test } from "bun:test";
 import {
@@ -20,12 +20,11 @@ import {
 import { join } from "node:path";
 
 import { openDatabase } from "#sqlite";
-
+import { applyConnectionSettings } from "../connection";
 import { resolveDatabasePath } from "../database-path";
 import * as dbBackup from "../db/backup";
 import { driver as bunDriver } from "../sqlite/bun.ts";
 import { openWith } from "../sqlite/database";
-import { applyConnectionSettings } from "../connection";
 import { checkBackup, restoreBackup, restoreDatabase, RestoreRefusedError } from "./restore";
 import { readSchemaVersion } from "./runner";
 import { foreignKeys, rebuildTask, schemaObjects, seedBaseline, withDirectory } from "./testing";

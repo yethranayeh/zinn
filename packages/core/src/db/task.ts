@@ -1,14 +1,14 @@
-import type { Bind, Task } from "../types.js";
 import type { TaskArchiveFilter, TaskListInput, TaskStateFilter } from "../schemas/task.js";
+import type { Bind, Task } from "../types.js";
 
 export type { TaskArchiveFilter } from "../schemas/task.js";
 
-import { getDb, hasSchemaVersion } from "../db.js";
-import { taskPrioritySchema } from "../schemas/task.js";
-import { CLOSED_COLUMN_CATEGORIES, READY_COLUMN_CATEGORIES } from "../schemas/column.js";
 import { DB_TABLE } from "../constant.js";
+import { getDb, hasSchemaVersion } from "../db.js";
 import { COLUMN_CATEGORY_VERSION } from "../migrations/column-category.js";
 import { TASK_DEADLINE_VERSION } from "../migrations/task-deadline.js";
+import { CLOSED_COLUMN_CATEGORIES, READY_COLUMN_CATEGORIES } from "../schemas/column.js";
+import { taskPrioritySchema } from "../schemas/task.js";
 import { getLiveClaimCondition } from "./claim.js";
 
 function getArchiveCondition(filter: TaskArchiveFilter) {

@@ -1,4 +1,5 @@
 import { listLimitMessage, listLimitPattern } from "@zinn-dev/core";
+
 import { quit } from "./lib.js";
 
 export const listLimitDescription = "Return at most n results after all filters.";

@@ -1,13 +1,13 @@
 import type { Database } from "../sqlite/database.js";
 
-import { BASELINE_VERSION } from "./baseline.js";
-import { actorIdentityMigration } from "./actor-identity.js";
-import { taskDeadlineMigration } from "./task-deadline.js";
 import { actorClientMigration } from "./actor-client.js";
+import { actorDirectoryMigration } from "./actor-directory.js";
+import { actorIdentityMigration } from "./actor-identity.js";
+import { BASELINE_VERSION } from "./baseline.js";
 import { columnCategoryMigration } from "./column-category.js";
 import { taskClaimMigration } from "./task-claim.js";
+import { taskDeadlineMigration } from "./task-deadline.js";
 import { taskKeyIndexMigration } from "./task-key-index.js";
-import { actorDirectoryMigration } from "./actor-directory.js";
 
 export type ForeignKeyDefinition = {
   table: string;

@@ -1,5 +1,5 @@
-import { drawFillMove } from "./draw";
 import { drawScatter, onResize, stepper } from "../texture-slider/canvas";
+import { drawFillMove } from "./draw";
 
 export interface ProgressHandle {
   set(value: number): void;

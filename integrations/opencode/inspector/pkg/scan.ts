@@ -1,4 +1,5 @@
 import type { Ctx, Excerpt, Mention, Scan, TaskSummary } from "./types.ts";
+
 import { asString, isRecord, log } from "./data.ts";
 import { excerptAround } from "./rows.ts";
 

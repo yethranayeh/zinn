@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
-import { integrationsHub } from "../config/integrations-hub";
+
 import { integrationGroups, integrations } from "../config/integrations";
+import { integrationsHub } from "../config/integrations-hub";
 
 const groups = integrationGroups.map(({ kind, title }) => {
   const entries = integrations

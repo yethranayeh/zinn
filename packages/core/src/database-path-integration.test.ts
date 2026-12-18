@@ -10,17 +10,17 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 
+import { openDatabase } from "#sqlite";
 import { backup, configureDatabase, info, project, reindex } from "../index";
 import { resolveDatabasePath } from "./database-path";
 import { assertWritable, getDb } from "./db";
 import { CoreError } from "./errors";
+import { migrateDatabase } from "./migrations/migrate";
+import { latestVersion, MIGRATIONS } from "./migrations/registry";
+import { seedBaseline } from "./migrations/testing";
+import { driver } from "./sqlite/bun";
 import { getBackupStorage, getStorage } from "./storage";
 import { withEnvironment, withStore, withTestStore } from "./testing";
-import { driver } from "./sqlite/bun";
-import { openDatabase } from "#sqlite";
-import { migrateDatabase } from "./migrations/migrate";
-import { seedBaseline } from "./migrations/testing";
-import { latestVersion, MIGRATIONS } from "./migrations/registry";
 
 const actor = { name: "Path test", email: null, kind: "human" as const };
 const build = { client: "test", version: "1.0.0" };

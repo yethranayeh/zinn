@@ -1,4 +1,3 @@
-import { TEST_ENVIRONMENT } from "./test-isolation.ts";
 import { expect, test } from "bun:test";
 import {
   existsSync,
@@ -13,7 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
 import cliPackageJson from "../packages/cli/package.json";
+import { TEST_ENVIRONMENT } from "./test-isolation.ts";
 
 const SCRIPT = fileURLToPath(new URL("prepare-release.ts", import.meta.url));
 const SOURCE_IDENTITY = 'export const RELEASE_MODE = "source";\n';

@@ -3,6 +3,8 @@ import type { Migration } from "./registry.js";
 import type { FreeSpace } from "./space.js";
 import type { LockOptions } from "./upgrade.js";
 
+import { CoreError } from "../errors.js";
+import { BASELINE_VERSION } from "./baseline.js";
 import { latestVersion, MIGRATIONS } from "./registry.js";
 import { readSchemaVersion } from "./runner.js";
 import { regenerateSearch } from "./search.js";
@@ -15,8 +17,6 @@ import {
   spacePathsFor,
 } from "./space.js";
 import { withMigrationLock } from "./upgrade.js";
-import { CoreError } from "../errors.js";
-import { BASELINE_VERSION } from "./baseline.js";
 
 export type ReindexOptions = LockOptions & {
   migrations?: ReadonlyArray<Migration>;

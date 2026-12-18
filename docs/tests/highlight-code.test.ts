@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { contrastRatio } from "../foundry/contrast";
 import { codeSamples } from "../foundry/samples";
 import { highlightCode } from "../src/components/ui/code/highlight";

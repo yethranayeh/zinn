@@ -1,18 +1,18 @@
 import type { BackupCreateInput } from "../db/backup.js";
-import type { BackupStorage } from "../storage.js";
 import type { LockWait } from "../migrations/upgrade.js";
+import type { BackupStorage } from "../storage.js";
 
 import { resolve } from "node:path";
-import { openDatabase } from "#sqlite";
 
+import { openDatabase } from "#sqlite";
 import * as dbBackup from "../db/backup.js";
 import { CoreError } from "../errors.js";
-import { getBackupStorage } from "../storage.js";
 import { checkIntegrity, classifyDatabase } from "../migrations/classify.js";
-import { checkBackup, restoreDatabase } from "../migrations/restore.js";
 import { MIGRATIONS } from "../migrations/registry.js";
+import { checkBackup, restoreDatabase } from "../migrations/restore.js";
 import { findForeignKeyViolations } from "../migrations/runner.js";
 import { attachSuppressed } from "../sqlite/database.js";
+import { getBackupStorage } from "../storage.js";
 
 export type BackupRestoreInput = BackupCreateInput & {
   /** The backup file to restore. */

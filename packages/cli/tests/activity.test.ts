@@ -1,7 +1,9 @@
+import type { Activity } from "@zinn-dev/core";
+
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Activity } from "@zinn-dev/core";
+
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { routes } from "../src/routes/routes";

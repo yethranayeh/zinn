@@ -1,5 +1,8 @@
+import type { Activity } from "./types";
+
 import { spyOn, test } from "bun:test";
 import { strict as assert } from "node:assert";
+
 import {
   activity,
   column,
@@ -15,7 +18,6 @@ import { getDb, resetDatabaseForTests } from "./db";
 import * as dbActivity from "./db/activity";
 import { CoreError } from "./errors";
 import { withTestStore } from "./testing";
-import type { Activity } from "./types";
 
 type StoredActivity = Omit<Activity, "changes"> & { changes: string | null };
 

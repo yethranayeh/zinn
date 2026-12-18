@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
-import { runCliInTerminal } from "../testing";
 import {
   backupFiles,
   runZinn,
@@ -12,6 +12,7 @@ import {
   withIsolatedZinnDir,
   withTestDb,
 } from "../test-helpers";
+import { runCliInTerminal } from "../testing";
 
 // ? A database with something for each confirming command to change. Returns a backup taken before "Later" was added.
 async function seedConfirmationDatabase(dir: string) {

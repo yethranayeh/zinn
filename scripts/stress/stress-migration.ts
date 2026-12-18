@@ -9,8 +9,9 @@
  *   STRESS_MIGRATION_SPILL_BYTES  shrinks the page cache for the migration and writes and drops a scratch
  *                                 table this big, so uncommitted pages reach the -wal file
  */
-import type { Database } from "../../packages/core/src/sqlite/database.ts";
+
 import type { Migration } from "../../packages/core/src/migrations/registry.ts";
+import type { Database } from "../../packages/core/src/sqlite/database.ts";
 
 import { appendFileSync } from "node:fs";
 

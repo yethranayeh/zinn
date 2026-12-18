@@ -1,7 +1,8 @@
+import type { TaskWithKey } from "../index.js";
+
 import { expect, spyOn, test } from "bun:test";
 
 import { column, label, project, task } from "../index.js";
-import type { TaskWithKey } from "../index.js";
 import { getDb } from "./db.js";
 import { Statement } from "./sqlite/database.js";
 import { withTestStore } from "./testing.js";

@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 
 import { recordFolderPath } from "../record.ts";
 import { localBuildChecksum, localBuildName } from "./local-build.ts";

@@ -14,11 +14,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { comment, label, project, task } from "../../index.js";
-import { doctor } from "./doctor.js";
-import { openDatabase } from "../sqlite/bun.ts";
 import { latestVersion, MIGRATIONS } from "../migrations/registry.js";
 import { snapshot } from "../migrations/testing.js";
+import { openDatabase } from "../sqlite/bun.ts";
 import { withStore } from "../testing.js";
+import { doctor } from "./doctor.js";
 
 // ZINN-134: zinn doctor's core checks.
 

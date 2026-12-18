@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { openDatabase } from "#sqlite";
-
 import { createSchema, readSchemaVersion } from "./runner";
 
 type SchemaObject = { type: string; name: string; tbl_name: string; sql: string | null };

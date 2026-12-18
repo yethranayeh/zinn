@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { scanSession } from "./scan.ts";
 test("counts zinn commands a Code Mode script runs", () => {
   const messages = [

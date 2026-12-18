@@ -1,4 +1,4 @@
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { MAX_TEXT_BYTES } from "@zinn-dev/core";
 import { expect, spyOn, test } from "bun:test";
 import {
   chmodSync,
@@ -14,8 +14,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { Readable } from "node:stream";
-import { MAX_TEXT_BYTES } from "@zinn-dev/core";
 
+import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { CliError, errorDocumentSchema } from "./errors";
 import { resolveTextInput } from "./text-input";
 

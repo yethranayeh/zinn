@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { excerptAround, EXCERPT_AFTER, EXCERPT_BEFORE } from "./rows.ts";
 
 test("clamps both sides and keeps the key", () => {

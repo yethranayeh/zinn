@@ -1,7 +1,7 @@
-import type { ColumnCategory } from "@zinn-dev/core";
+import type { PresentedColumn, PresentedColumnTaskCount } from "../result-schemas.js";
 import type { StyleFormat } from "./color.js";
 import type { RowCell } from "./row-layout.js";
-import type { PresentedColumn, PresentedColumnTaskCount } from "../result-schemas.js";
+import type { ColumnCategory } from "@zinn-dev/core";
 
 import { column, project } from "@zinn-dev/core";
 

@@ -1,14 +1,12 @@
+import type { CommandInput, InputConstraint } from "../input.js";
+import type { RouteDef } from "../types.js";
 import type {
   Activity,
   ActivityFollower,
   ActivityFollowInput,
   ActivityTextMatch,
 } from "@zinn-dev/core";
-import type { RouteDef } from "../types.js";
-import type { CommandInput, InputConstraint } from "../input.js";
 
-import { listLimitOption, listLimitDescription, parseListLimit } from "../list-limit.js";
-import { jsonResult } from "../results.js";
 import {
   activity,
   activityActionSchema,
@@ -23,15 +21,17 @@ import {
   readSnapshot,
 } from "@zinn-dev/core";
 
-import { generateCommandUsage, getOptionInputs, violatesConstraint } from "../input.js";
-import { CliError } from "../errors.js";
-import { parseTimestampInput } from "../timestamp-input.js";
-import { formatListContinuation } from "../list-continuation.js";
-import { diagnostic, getOutputMode, output, outputStream, quit, parseCommandArgs } from "../lib.js";
-import { FOLLOW_POLL_INTERVAL_MS, followUntilStopped, POLLING_FINISHED } from "../follow.js";
 import { durationPattern, formatDurationInput, parseDurationInput } from "../duration-input.js";
+import { CliError } from "../errors.js";
+import { FOLLOW_POLL_INTERVAL_MS, followUntilStopped, POLLING_FINISHED } from "../follow.js";
+import { generateCommandUsage, getOptionInputs, violatesConstraint } from "../input.js";
+import { diagnostic, getOutputMode, output, outputStream, quit, parseCommandArgs } from "../lib.js";
+import { formatListContinuation } from "../list-continuation.js";
+import { listLimitOption, listLimitDescription, parseListLimit } from "../list-limit.js";
 import { formatActivityList, presentActivities } from "../presentation/activity-presentation.js";
 import { readTerminalProps } from "../presentation/color.js";
+import { jsonResult } from "../results.js";
+import { parseTimestampInput } from "../timestamp-input.js";
 import { joinWithAnd } from "../word-list.js";
 
 const changedFieldList = activityChangedFieldSchema.options.join(", ");

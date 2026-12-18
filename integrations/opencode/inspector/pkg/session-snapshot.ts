@@ -1,8 +1,8 @@
+import type { BoardRead } from "./data.ts";
 import type { Ctx, Mention, Scan, TaskSummary } from "./types.ts";
 
-import { activeTaskMap } from "./rpc.ts";
 import { errorText, loadKeyMap, log } from "./data.ts";
-import type { BoardRead } from "./data.ts";
+import { activeTaskMap } from "./rpc.ts";
 import { mentionCounts, scanSession } from "./scan.ts";
 
 export type SessionSnapshot = {

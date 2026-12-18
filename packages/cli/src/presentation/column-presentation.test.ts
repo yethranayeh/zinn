@@ -1,8 +1,9 @@
-import { expect, test } from "bun:test";
-import { withEnvironment } from "../../../core/src/testing";
 import type { ColumnCategory } from "@zinn-dev/core";
 
 import { columnCategorySchema } from "@zinn-dev/core";
+import { expect, test } from "bun:test";
+
+import { withEnvironment } from "../../../core/src/testing";
 import { columnNameCell, formatColumnList } from "./column-presentation";
 
 test("column rows align names and task counts without an archived total by default", () => {

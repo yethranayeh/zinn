@@ -1,3 +1,4 @@
+import type { Actor } from "../schemas/actor.js";
 import type {
   ColumnCreateInput,
   ColumnEditInput,
@@ -5,23 +6,20 @@ import type {
   ColumnOrderInput,
   ColumnInspectionInput,
 } from "../schemas/column.js";
-import type { Actor } from "../schemas/actor.js";
 import type { ColumnChange } from "../types.js";
 import type { OrderPlacement } from "./shared.js";
 
-import { v7 as uuidv7 } from "uuid";
 import { generateKeyBetween } from "fractional-indexing";
+import { v7 as uuidv7 } from "uuid";
 
 import { readSnapshot, writeTransaction } from "../db.js";
-import * as dbProject from "../db/project.js";
 import * as dbColumn from "../db/column.js";
+import * as dbProject from "../db/project.js";
 import * as dbTask from "../db/task.js";
-
 import { CoreError } from "../errors.js";
 import { standardizeProjectKey } from "../lib.js";
-import { getStorage } from "../storage.js";
 import { classifyConnection, withDatabaseInspection } from "../migrations/classify.js";
-import { findByName, getInsertionIndex, recordActivity, requireColumnByName } from "./shared.js";
+import { actorSchema } from "../schemas/actor.js";
 import {
   columnCreateSchema,
   columnEditSchema,
@@ -29,8 +27,9 @@ import {
   columnOrderSchema,
   columnInspectionSchema,
 } from "../schemas/column.js";
-import { actorSchema } from "../schemas/actor.js";
 import { parseTaskKey, validateTaskInput } from "../schemas/task.js";
+import { getStorage } from "../storage.js";
+import { findByName, getInsertionIndex, recordActivity, requireColumnByName } from "./shared.js";
 
 function requireProjectColumns(projectKey: string) {
   const project = dbProject.getByKey(projectKey);

@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
+
+import { parseViews } from "../integrations/claude-code/zinn/lib/cli-views.ts";
 import { CATEGORY_LOOK, isClosed } from "../integrations/claude-code/zinn/lib/columns.ts";
+import { VIEWS } from "../integrations/claude-code/zinn/tests/pane-fixtures.ts";
+import { views } from "../packages/cli/src/views.ts";
 import {
   CLOSED_COLUMN_CATEGORIES,
   columnCategorySchema,
 } from "../packages/core/src/schemas/column.ts";
-import { parseViews } from "../integrations/claude-code/zinn/lib/cli-views.ts";
-import { VIEWS } from "../integrations/claude-code/zinn/tests/pane-fixtures.ts";
-import { views } from "../packages/cli/src/views.ts";
 
 // The zinn Claude Code plugin loads without a build step, so it keeps its own copy of core's column categories.
 // Its tests keep a copy of the CLI's views description, which the plugin reads from `zinn capabilities --json`.

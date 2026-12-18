@@ -1,3 +1,5 @@
+import type { SessionKey } from "./rpc.ts";
+
 import {
   existsSync,
   mkdirSync,
@@ -8,8 +10,6 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
-
-import type { SessionKey } from "./rpc.ts";
 
 export type SidecarSource = "pinned" | "claim" | "tool" | "explicit" | "title" | "prompt";
 export type ObservedSource = Exclude<SidecarSource, "pinned">;

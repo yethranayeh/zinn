@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+
+import { latestVersion, MIGRATIONS } from "../../core/src/migrations/registry";
 import packageJson from "../package.json";
 import { errorDocumentSchema } from "../src/errors";
-import { latestVersion, MIGRATIONS } from "../../core/src/migrations/registry";
 import {
   CLI_PATH,
   createDatabase,

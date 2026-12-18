@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+
 import { createCliReader, MINIMUM_CLI_VERSION, type CliResult } from "../shared/cli";
 
 export type InspectorCapabilities = Pick<

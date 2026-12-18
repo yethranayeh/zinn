@@ -13,6 +13,7 @@
 // nested lists and html are NOT redrawn here: a block holding one is left to the engine (the caller
 // falls back to a plain text rewrite for it, so it is still decorated, without colour).
 import type { Mention } from "./keys";
+
 import { pushSpan, type Span, type SpanStyle } from "./style";
 
 export type BlockKind = "fence" | "paragraph" | "list" | "heading" | "complex";

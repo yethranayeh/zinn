@@ -1,5 +1,49 @@
 // The pane's pure parts, run host-free through the same runner.
 import { test, expect } from "claude-code/testing";
+
+import {
+  parseViews,
+  priorityInitial,
+  priorityWord,
+  relationLabel,
+  VIEWS_MAJOR,
+  type Views,
+} from "../lib/cli-views";
+import { closedCount, openCount, parseBoard, parseProjects } from "../lib/pane/board";
+import { parseConfig } from "../lib/pane/config";
+import { layoutRows, rowText, type Row } from "../lib/pane/layouts";
+import {
+  back,
+  EMPTY,
+  entryName,
+  loadingBoard,
+  loadingProjects,
+  loadingTask,
+  onTop,
+  push,
+  settle,
+} from "../lib/pane/model";
+import { candidateKeys, MAX_TRIES, parseArgs, resolveTarget } from "../lib/pane/resolve";
+import { LAYOUTS } from "../lib/pane/resolve";
+import { fmtDate, markOf } from "../lib/pane/style";
+import {
+  COMMENTS_KEPT,
+  COMMENT_MAX,
+  failureOf,
+  failureReason,
+  firstParagraph,
+  parseTask,
+  projectOf,
+} from "../lib/pane/task";
+import {
+  boardIsCut,
+  boardRows,
+  commentRows,
+  descriptionRows,
+  BACKLOG_ROWS,
+  CLOSED_ROWS,
+  projectRows,
+} from "../lib/pane/views";
 import {
   BARE,
   BOARD_TASKS,
@@ -15,49 +59,6 @@ import {
   TASK,
   VIEWS,
 } from "./pane-fixtures";
-import {
-  COMMENTS_KEPT,
-  COMMENT_MAX,
-  failureOf,
-  failureReason,
-  firstParagraph,
-  parseTask,
-  projectOf,
-} from "../lib/pane/task";
-import { candidateKeys, MAX_TRIES, parseArgs, resolveTarget } from "../lib/pane/resolve";
-import { layoutRows, rowText, type Row } from "../lib/pane/layouts";
-import { LAYOUTS } from "../lib/pane/resolve";
-import { parseConfig } from "../lib/pane/config";
-import {
-  back,
-  EMPTY,
-  entryName,
-  loadingBoard,
-  loadingProjects,
-  loadingTask,
-  onTop,
-  push,
-  settle,
-} from "../lib/pane/model";
-import { closedCount, openCount, parseBoard, parseProjects } from "../lib/pane/board";
-import {
-  boardIsCut,
-  boardRows,
-  commentRows,
-  descriptionRows,
-  BACKLOG_ROWS,
-  CLOSED_ROWS,
-  projectRows,
-} from "../lib/pane/views";
-import { fmtDate, markOf } from "../lib/pane/style";
-import {
-  parseViews,
-  priorityInitial,
-  priorityWord,
-  relationLabel,
-  VIEWS_MAJOR,
-  type Views,
-} from "../lib/cli-views";
 
 const views = (caps: unknown = CAPABILITIES): Views => {
   const r = parseViews(JSON.stringify(caps));

@@ -1,8 +1,9 @@
+import type { Runner } from "../quiet-session/runner.ts";
+import type { InstallInfo } from "./setup.ts";
+
 import { expect, test } from "bun:test";
 
-import type { Runner } from "../quiet-session/runner.ts";
 import { buildMeta, type MetaOptions } from "./meta.ts";
-import type { InstallInfo } from "./setup.ts";
 
 const REPLY = "reply";
 

@@ -10,9 +10,9 @@ import { analyze, formatAnalysis } from "../energy/analysis.ts";
 import { parseBlocks } from "../energy/blocks.ts";
 import { findContaminatedBlocks } from "../energy/gate.ts";
 import { parsePowerLog } from "../energy/samples.ts";
+import { createRunner, type Runner } from "../quiet-session/runner.ts";
 import { parseSamplesFile } from "../quiet-session/sampler.ts";
 import { createRecordFolder, writeJson, writeMeta } from "../record.ts";
-import { createRunner, type Runner } from "../quiet-session/runner.ts";
 import { parseArguments, USAGE, type TimeArguments } from "./args.ts";
 import { selectCommands, STARTUP_COMMANDS } from "./commands.ts";
 import { computeDiskSlopes, DISK_FIXTURES } from "./disk.ts";
@@ -31,6 +31,7 @@ import {
 import { LOCAL_BUILD, packLocalBuild, saveLocalBuild } from "./local-build.ts";
 import { buildMeta } from "./meta.ts";
 import { canonicalPath, isInside, removeRunDirectory, resolveScratchDirectory } from "./paths.ts";
+import { formatTimingTable } from "./report.ts";
 import {
   ensureFixture,
   ensureInstall,
@@ -38,7 +39,6 @@ import {
   fixtureSpec,
   type InstallInfo,
 } from "./setup.ts";
-import { formatTimingTable } from "./report.ts";
 import { readLoadAverages, readNodeVersion } from "./system.ts";
 
 type FileEntry = {

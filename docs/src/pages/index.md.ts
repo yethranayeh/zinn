@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import { homepage, installCommand, projectLinks } from "../config/site";
 
 export const GET: APIRoute = () => {

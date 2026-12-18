@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { projectCreateSchema, projectEditSchema, validateProjectInput } from "./project";
 
 test("project creation accepts an omitted name but rejects null", () => {

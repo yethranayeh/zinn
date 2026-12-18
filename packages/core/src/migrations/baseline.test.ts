@@ -1,8 +1,10 @@
+import type { Database } from "../sqlite/database";
+
 import { expect, test } from "bun:test";
 import { strict as assert } from "node:assert";
+
 import { label, project, relation, task } from "../../index";
 import { getDb } from "../db";
-import type { Database } from "../sqlite/database";
 import { withStore } from "../testing";
 import { createSchema } from "./runner";
 import { schemaObjects, withDatabase, withDirectory } from "./testing";

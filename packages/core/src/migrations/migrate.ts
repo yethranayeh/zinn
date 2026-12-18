@@ -1,15 +1,14 @@
+import type { ResolvedPath } from "../database-path.js";
 import type { BackupCreateInput } from "../db/backup.js";
 import type { Actor } from "../schemas/actor.js";
 import type { UpgradeOptions } from "./upgrade.js";
 
 import { openResolvedDatabase } from "#sqlite";
-
-import type { ResolvedPath } from "../database-path.js";
 import { applyConnectionSettings } from "../connection.js";
+import { CoreError, DatabaseChangeAppliedError } from "../errors.js";
 import { attachSuppressed } from "../sqlite/database.js";
 import { classifyDatabase } from "./classify.js";
 import { upgradeDatabase } from "./upgrade.js";
-import { CoreError, DatabaseChangeAppliedError } from "../errors.js";
 
 /** Thrown when the database is in a state that `migrate` leaves alone, so nothing was attempted. */
 export class MigrationRefusedError extends CoreError {

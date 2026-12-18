@@ -1,13 +1,13 @@
+import childProcess from "node:child_process";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import http from "node:http";
 import https from "node:https";
+import { syncBuiltinESMExports } from "node:module";
 import net from "node:net";
+import { resolve, relative, isAbsolute } from "node:path";
 import readline from "node:readline";
 import readlinePromises from "node:readline/promises";
-import childProcess from "node:child_process";
-import { syncBuiltinESMExports } from "node:module";
-import { resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 function forbidden() {

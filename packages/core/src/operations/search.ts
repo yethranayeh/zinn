@@ -1,8 +1,8 @@
 import type { TaskWithKey } from "../types.js";
 
 import { randomUUID } from "node:crypto";
-import { openDatabase } from "#sqlite";
 
+import { openDatabase } from "#sqlite";
 import * as dbComment from "../db/comment.js";
 import * as dbSearch from "../db/search.js";
 import { assembleSearchEntry, SEARCH_COMMENT_SEPARATOR } from "../search-entry.js";

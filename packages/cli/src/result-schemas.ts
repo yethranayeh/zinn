@@ -1,4 +1,3 @@
-import { z } from "zod";
 import {
   activityActionSchema,
   activityEntityTypeSchema,
@@ -18,10 +17,11 @@ import {
   telemetrySourceSchema,
   CLAIM_WORK_LIMIT_MS,
 } from "@zinn-dev/core";
+import { z } from "zod";
 
-import { errorDocumentSchema } from "./errors.js";
-import { formatDurationInput } from "./duration-input.js";
 import { capabilitiesSchema, jsonValueSchema } from "./capabilities-schema.js";
+import { formatDurationInput } from "./duration-input.js";
+import { errorDocumentSchema } from "./errors.js";
 
 const nullableText = z.string().nullable();
 const count = z.number().int().nonnegative();

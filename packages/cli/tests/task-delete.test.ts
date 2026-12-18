@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
+
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
-import { runCliInTerminal } from "../testing";
 import { runZinn, withIsolatedZinnDir } from "../test-helpers";
+import { runCliInTerminal } from "../testing";
 
 test.serial(
   "task delete prints the task row after Deleted, or after Deletion cancelled for when declined",

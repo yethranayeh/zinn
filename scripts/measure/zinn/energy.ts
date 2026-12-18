@@ -1,5 +1,8 @@
 /** The energy mode: workloads built from the command set and the fixture cache. */
 
+import type { Runner } from "../quiet-session/runner.ts";
+import type { EnergyArguments } from "./args.ts";
+
 import { readFileSync } from "node:fs";
 import { appendFile, copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,29 +17,27 @@ import {
 } from "../energy/analysis.ts";
 import { formatBlockHeader, formatBlockRow, type BlockRow } from "../energy/blocks.ts";
 import {
-  checkPowermetrics,
-  runPreflight,
-  startSudoKeepalive,
-  type PowermetricsCheck,
-} from "../energy/preflight.ts";
-import {
-  plannedSampleLimit,
-  startPowermetrics,
-  START_LEAD_SECONDS,
-} from "../energy/powermetrics.ts";
-import { parsePowerLog } from "../energy/samples.ts";
-import {
   findContaminatedBlocks,
   QUIET_LOAD,
   QUIET_WAIT_LIMIT_SECONDS,
   waitForQuiet,
   type QuietWait,
 } from "../energy/gate.ts";
+import {
+  plannedSampleLimit,
+  startPowermetrics,
+  START_LEAD_SECONDS,
+} from "../energy/powermetrics.ts";
+import {
+  checkPowermetrics,
+  runPreflight,
+  startSudoKeepalive,
+  type PowermetricsCheck,
+} from "../energy/preflight.ts";
+import { parsePowerLog } from "../energy/samples.ts";
 import { roundOrders, runBlocks, SCHEDULE_SEED, type Workload } from "../energy/schedule.ts";
 import { parseSamplesFile, SESSION_SAMPLES_ENV } from "../quiet-session/sampler.ts";
 import { createRecordFolder, writeJson, writeMeta } from "../record.ts";
-import type { Runner } from "../quiet-session/runner.ts";
-import type { EnergyArguments } from "./args.ts";
 import { DEFAULT_ENERGY_SIZES } from "./args.ts";
 import { COMMAND_NAMES, selectCommands } from "./commands.ts";
 import { measuredEnvironment } from "./exec.ts";

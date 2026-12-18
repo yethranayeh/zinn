@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { DEFAULT_OPTIONS, readOptions } from "./options.ts";
 
 test("claim renewal is on by default", () => {

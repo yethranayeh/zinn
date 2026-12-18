@@ -1,11 +1,12 @@
+import { CLAIM_WORK_LIMIT_MS } from "@zinn-dev/core";
 import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CLAIM_WORK_LIMIT_MS } from "@zinn-dev/core";
+
+import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { TASK_CLAIM_VERSION } from "../../core/src/migrations/task-claim";
 import { errorDocumentSchema } from "../src/errors";
 import { resultSchemas } from "../src/result-schemas";
-import { TASK_CLAIM_VERSION } from "../../core/src/migrations/task-claim";
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import {
   CLI_PATH,
   runProcessAsync,

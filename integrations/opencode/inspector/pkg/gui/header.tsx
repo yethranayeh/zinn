@@ -1,7 +1,8 @@
 /** @jsxImportSource solid-js */
-import type { Accessor } from "solid-js";
+
 import type { SessionKey, TaskEntry } from "../rpc.ts";
 import type { KeyNode } from "./dom.ts";
+import type { Accessor } from "solid-js";
 
 import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 

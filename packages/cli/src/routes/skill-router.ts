@@ -1,20 +1,19 @@
+import type { CommandInput } from "../input.js";
 import type { PresentedSkillInstall, PresentedSkillUninstall } from "../result-schemas.js";
 import type { RouteDef } from "../types.js";
 import type { StdioOptions } from "node:child_process";
-import type { CommandInput } from "../input.js";
 
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 
 import { CliError } from "../errors.js";
-
 import { generateCommandUsage, noInput } from "../input.js";
 import { diagnostic, getOutputMode, output, parseCommandArgs } from "../lib.js";
-import { jsonResult } from "../results.js";
 import {
   formatSkillStatus,
   presentSkillStatus,
 } from "../presentation/skill-status-presentation.js";
+import { jsonResult } from "../results.js";
 import { bundledSkillDirectory, findSkillCopies, SKILL_NAME } from "../skill-copies.js";
 
 /** On Windows npx is `npx.cmd`, which Node only starts through a shell */

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import packageJson from "../package.json";
 import { readCoreReleaseMode } from "./release";
 

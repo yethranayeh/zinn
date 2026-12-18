@@ -1,19 +1,3 @@
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import Ajv from "ajv";
-import { Database } from "bun:sqlite";
-import { runCli, runCliInTerminal } from "./testing";
-import { createEmptyDatabase, stubNpx } from "./test-helpers";
-import { parseRoutes } from "./src/routes/router";
-import { routes } from "./src/routes/routes";
-import { selectResult as selectDeclaredResult } from "./src/results";
-import { generateResultSchemas, type ResultSchemaName } from "./src/result-schemas";
-import type { ParsedRoute } from "./src/types";
-import { createBaseline } from "../core/src/migrations/baseline";
-import { openDatabase } from "../core/src/sqlite/bun";
 import type {
   Column,
   CommentWithKey,
@@ -22,7 +6,25 @@ import type {
   TaskRelation,
   TaskWithKey,
 } from "../core/src/types";
+import type { ParsedRoute } from "./src/types";
+
 import { relationTypeSchema } from "@zinn-dev/core";
+import Ajv from "ajv";
+import { Database } from "bun:sqlite";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { createBaseline } from "../core/src/migrations/baseline";
+import { openDatabase } from "../core/src/sqlite/bun";
+import { generateResultSchemas, type ResultSchemaName } from "./src/result-schemas";
+import { selectResult as selectDeclaredResult } from "./src/results";
+import { parseRoutes } from "./src/routes/router";
+import { routes } from "./src/routes/routes";
+import { createEmptyDatabase, stubNpx } from "./test-helpers";
+import { runCli, runCliInTerminal } from "./testing";
 
 const root = mkdtempSync(join(tmpdir(), "zinn-result-contract-"));
 const seed = join(root, "seed");

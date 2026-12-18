@@ -1,10 +1,10 @@
 import type { LockWait, MigrateResult, OpenPolicy } from "@zinn-dev/core";
 
 import packageJson from "../package.json" with { type: "json" };
+import { currentActor } from "./actor.js";
 import { diagnostic } from "./lib.js";
 import { RELEASE_MODE } from "./release-identity.js";
 import { noteCommittedUpgrade } from "./telemetry.js";
-import { currentActor } from "./actor.js";
 
 const MS_PER_SECOND = 1000;
 

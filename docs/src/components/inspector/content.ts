@@ -1,4 +1,5 @@
 import type { AnnotatedFigureData } from "./annotated-figure";
+
 import {
   desktopBottomSlot,
   inspectorPluginConfig,

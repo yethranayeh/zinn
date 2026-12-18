@@ -1,4 +1,5 @@
 import type { Range, RegionId } from "./example";
+
 import { notes, paint, rangesOf, regions } from "./example";
 
 const NOTE_SELECTOR = "[data-note]";

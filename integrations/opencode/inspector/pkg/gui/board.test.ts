@@ -1,8 +1,8 @@
-import { describe, expect, test } from "bun:test";
-
 import type { ColumnCount, TaskClaim, TaskEntry } from "../rpc.ts";
 import type { Views } from "../views-parse.ts";
 import type { BoardFilter } from "./board.ts";
+
+import { describe, expect, test } from "bun:test";
 
 import {
   boardColumns,

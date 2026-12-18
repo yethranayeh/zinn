@@ -1,6 +1,6 @@
-import type { CommentWithKey } from "@zinn-dev/core";
 import type { PresentedComment } from "../result-schemas.js";
 import type { RowCell } from "./row-layout.js";
+import type { CommentWithKey } from "@zinn-dev/core";
 
 import { comment } from "@zinn-dev/core";
 

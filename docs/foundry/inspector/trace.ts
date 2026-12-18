@@ -1,5 +1,5 @@
-import type { Rect } from "./measure";
 import type { CaptureSession, DrawableSnapshot } from "../canvas/drawable";
+import type { Rect } from "./measure";
 
 import { fit, stepper } from "../../src/components/ui/texture-slider/canvas";
 import { startSession } from "../canvas/drawable";

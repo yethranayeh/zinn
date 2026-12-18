@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { isPlistDict } from "./plist.ts";
 import {
   describeDifferences,
   inspectSample,
@@ -7,7 +8,6 @@ import {
   loadKnownGood,
   newestKnownGood,
 } from "./preflight.ts";
-import { isPlistDict } from "./plist.ts";
 
 const BUILD = "24G517";
 

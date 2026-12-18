@@ -1,13 +1,12 @@
 import { expect, setSystemTime, test } from "bun:test";
-import { basename, join } from "node:path";
 import { mkdirSync, readdirSync, realpathSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import { openDatabase } from "#sqlite";
-
-import * as dbBackup from "./db/backup";
-import { createOutputFileName, readOutputFileName } from "./output-file-name";
 import { resolveDatabasePath } from "./database-path";
+import * as dbBackup from "./db/backup";
 import { withDirectory } from "./migrations/testing";
+import { createOutputFileName, readOutputFileName } from "./output-file-name";
 
 const NAME_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z-.+-[0-9a-f]{8}\.log$/;
 

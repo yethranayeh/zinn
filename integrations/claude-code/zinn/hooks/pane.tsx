@@ -10,7 +10,9 @@
 // board, `zinn project list --json` for the list of boards. Nothing is written to a Zinn store.
 //
 // One read per question: a key from a selection is judged by the `task view` that would load it anyway.
-import { atom, read, update } from "claude-code";
+
+import type { Claim, ClaimCtx } from "../lib/claims";
+import type { ZinnTaskPaneView } from "../types/index";
 import type {
   EngineInterface,
   On,
@@ -18,10 +20,12 @@ import type {
   SessionStartInput,
   RenderElement,
 } from "claude-code";
-import type { ZinnTaskPaneView } from "../types/index";
+
+import { atom, read, update } from "claude-code";
 
 import { parseBoard, parseProjects } from "../lib/pane/board";
 import { parseConfig, type Config, type EnvReads } from "../lib/pane/config";
+import { commentWord, layoutRows, type Item, type ItemTarget, type Row } from "../lib/pane/layouts";
 import {
   back,
   EMPTY,
@@ -41,12 +45,10 @@ import {
   type Tab,
   type TaskEntry,
 } from "../lib/pane/model";
-import { commentWord, layoutRows, type Item, type ItemTarget, type Row } from "../lib/pane/layouts";
 import { LAYOUTS, parseArgs, resolveTarget, type Layout } from "../lib/pane/resolve";
 import { resumeArgv, resumeNotice, RESUME_TIMEOUT_MS } from "../lib/pane/resume";
-import { failureOf, parseTask, projectOf } from "../lib/pane/task";
 import { sp, type Span } from "../lib/pane/style";
-import type { Claim, ClaimCtx } from "../lib/claims";
+import { failureOf, parseTask, projectOf } from "../lib/pane/task";
 import {
   boardIsCut,
   boardRows,

@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 
+import { labelCreateSchema, labelEditSchema } from "./label";
 import { projectCreateSchema, projectEditSchema } from "./project";
 import { taskCreateSchema, taskEditSchema } from "./task";
-import { labelCreateSchema, labelEditSchema } from "./label";
 
 test("all description inputs share normalization, defaults and partial-edit semantics", () => {
   const entities = [

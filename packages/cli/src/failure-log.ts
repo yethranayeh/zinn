@@ -1,8 +1,5 @@
 import type { ConfiguredStorage } from "@zinn-dev/core";
 
-import { closeSync, openSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { arch, platform, release } from "node:os";
-import { join } from "node:path";
 import {
   createOutputFileName,
   getConfiguredStorage,
@@ -10,6 +7,9 @@ import {
   readOutputFileName,
   readSchemaVersionWithoutWaiting,
 } from "@zinn-dev/core";
+import { closeSync, openSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { arch, platform, release } from "node:os";
+import { join } from "node:path";
 
 import packageJson from "../package.json" with { type: "json" };
 import { currentRuntime, readRunClock } from "./run-facts.js";

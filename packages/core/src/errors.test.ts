@@ -1,8 +1,9 @@
-import { openDatabase } from "#sqlite";
 import { expect, test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { openDatabase } from "#sqlite";
 import {
   activity,
   backup,

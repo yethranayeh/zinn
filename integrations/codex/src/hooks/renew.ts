@@ -4,6 +4,7 @@ import type { HookPayload } from "./types";
 
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { resolveSettings } from "../settings";
 import { createCliReader, readTaskList } from "../shared/cli";
 import { sessionDirectory } from "../shared/feed";

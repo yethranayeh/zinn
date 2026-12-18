@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 
 import { MAX_TEXT_BYTES } from "../../index";
+import { commentCreateSchema, commentEditSchema } from "./comment";
+import { labelCreateSchema, labelEditSchema } from "./label";
 import { projectCreateSchema, projectEditSchema } from "./project";
 import { taskCreateSchema, taskEditSchema } from "./task";
-import { labelCreateSchema, labelEditSchema } from "./label";
-import { commentCreateSchema, commentEditSchema } from "./comment";
 
 const inputs = [
   { schema: projectCreateSchema, input: { key: "APP" }, field: "description" },

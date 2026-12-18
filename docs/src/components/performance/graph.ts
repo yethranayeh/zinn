@@ -1,4 +1,5 @@
 import type { Flow, FlowLink, FlowNode, FlowPort } from "./flow-data";
+
 import { kindColors, kindLabels, kindText, type NodeKind } from "./flow-palette";
 
 export interface GraphTheme {

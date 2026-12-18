@@ -6,12 +6,12 @@
 import type { Database } from "../sqlite/database.js";
 import type { Migration } from "./registry.js";
 
+import { CoreError } from "../errors.js";
 import { attachSuppressed } from "../sqlite/database.js";
 import { BASELINE_VERSION, createBaseline } from "./baseline.js";
+import { prepareForeignKeyVerification, verifyForeignKeyDefinitions } from "./foreign-keys.js";
 import { createLatest, LATEST_SCHEMA_VERSION } from "./latest.js";
 import { assertMigrationOrder, latestVersion, MIGRATIONS } from "./registry.js";
-import { CoreError } from "../errors.js";
-import { prepareForeignKeyVerification, verifyForeignKeyDefinitions } from "./foreign-keys.js";
 
 /** SQLite's default `user_version`, which no Zinn version writes, making it an **unmarked** DB. */
 const UNMARKED_VERSION = 0;

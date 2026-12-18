@@ -1,9 +1,9 @@
-import type { SettingsController } from "./settings.ts";
 import type { SessionSnapshot } from "./session-snapshot.ts";
+import type { SettingsController } from "./settings.ts";
 import type { Ctx, Mention, TaskSummary } from "./types.ts";
 
-import { openPicker } from "./dialogs.tsx";
 import { log } from "./data.ts";
+import { openPicker } from "./dialogs.tsx";
 import { mentionCounts } from "./scan.ts";
 import { loadSessionSnapshot, sessionSnapshotSource } from "./session-snapshot.ts";
 import { runSettingsMenu } from "./settings.ts";

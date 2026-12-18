@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import { firefoxTheme } from "../../../config/firefox-theme";
 import { projectLinks } from "../../../config/site";
 

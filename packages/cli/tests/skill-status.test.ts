@@ -1,4 +1,5 @@
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import type { PresentedDoctor, PresentedSkillStatus } from "../src/result-schemas.ts";
+
 import { expect, test } from "bun:test";
 import {
   chmodSync,
@@ -11,11 +12,11 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
+import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { runCli } from "../testing.ts";
-import type { PresentedDoctor, PresentedSkillStatus } from "../src/result-schemas.ts";
 
 // ZINN-624: zinn skill status.
 

@@ -1,7 +1,8 @@
+import type { Actor, TaskCreateInput } from "../index.js";
+
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 
 import { column, project, relation, task } from "../index.js";
-import type { Actor, TaskCreateInput } from "../index.js";
 import { getDb, resetDatabaseForTests } from "./db.js";
 import { TASK_CLAIM_VERSION } from "./migrations/task-claim.js";
 import { CLAIM_WORK_LIMIT_MS } from "./schemas/task.js";

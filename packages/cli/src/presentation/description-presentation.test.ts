@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { formatDescriptionPreview } from "./description-presentation";
 import { displayWidth } from "./text-width";
 

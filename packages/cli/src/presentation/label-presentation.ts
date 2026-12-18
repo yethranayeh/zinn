@@ -1,6 +1,6 @@
-import type { Label } from "@zinn-dev/core";
 import type { PresentedLabel } from "../result-schemas.js";
 import type { RowCell } from "./row-layout.js";
+import type { Label } from "@zinn-dev/core";
 
 import { labelColorSchema } from "@zinn-dev/core";
 

@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
-import { ClaimNotices } from "../src/inspector/claim-notices";
 import type { ClaimedTask } from "../src/inspector/references";
+
+import { expect, test } from "bun:test";
+
+import { ClaimNotices } from "../src/inspector/claim-notices";
 
 const minute = 60_000;
 const now = 1_800_000_000_000;

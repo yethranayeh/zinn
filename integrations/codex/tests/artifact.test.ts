@@ -1,3 +1,9 @@
+import type { StoredActivity } from "../../../packages/core/src/db/activity-insert.ts";
+import type { RecentRead } from "../src/inspector/references";
+import type { InspectorRead } from "../src/inspector/selection";
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
@@ -12,18 +18,14 @@ import {
 import { isBuiltin } from "node:module";
 import { basename, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+
+import { latestVersion, MIGRATIONS } from "../../../packages/core/src/migrations/registry.ts";
+import { openDatabase } from "../../../packages/core/src/sqlite/bun.ts";
 import { packageIntegration } from "../package";
-import type { RecentRead } from "../src/inspector/references";
-import type { InspectorRead } from "../src/inspector/selection";
-import { INSPECTOR_VERSION } from "../src/runtime";
 import { EVENTS } from "../src/hooks/observe";
+import { INSPECTOR_VERSION } from "../src/runtime";
 import { CODEX_CLIENT, MINIMUM_CLI_VERSION } from "../src/shared/cli";
 import { persist, sessionDirectory, type Observation } from "../src/shared/feed";
-import type { StoredActivity } from "../../../packages/core/src/db/activity-insert.ts";
-import { openDatabase } from "../../../packages/core/src/sqlite/bun.ts";
-import { latestVersion, MIGRATIONS } from "../../../packages/core/src/migrations/registry.ts";
 import {
   actorEnvironmentNames,
   cliPath,

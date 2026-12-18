@@ -1,9 +1,10 @@
-import type { SQLInputValue } from "node:sqlite";
 import type { ResolvedPath } from "../database-path.ts";
 import type { DriverArgs, OpenOptions, SqliteDriver, SqliteValue } from "./database.ts";
+import type { SQLInputValue } from "node:sqlite";
 
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+
 import { isNamedBindings, openResolvedWith, openWith, opensExistingOnly } from "./database.ts";
 
 /**

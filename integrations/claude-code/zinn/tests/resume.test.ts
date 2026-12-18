@@ -1,11 +1,12 @@
 // The claim holder's session in the pane: the row each layout draws and the command a press runs. Pure.
 import { test, expect } from "claude-code/testing";
+
 import { claimOf, claimSessionOf } from "../lib/claims";
+import { parseViews, type Views } from "../lib/cli-views";
 import { layoutRows, rowText, type Row } from "../lib/pane/layouts";
 import { LAYOUTS } from "../lib/pane/resolve";
 import { resumeArgv, resumeNotice } from "../lib/pane/resume";
 import { parseTask } from "../lib/pane/task";
-import { parseViews, type Views } from "../lib/cli-views";
 import { claimJson, HOUR } from "./fixtures";
 import { CAPABILITIES, TASK } from "./pane-fixtures";
 

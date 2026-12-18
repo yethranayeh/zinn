@@ -1,5 +1,5 @@
-import type { Database } from "../sqlite/database.js";
 import type { SearchEntry } from "../search-entry.js";
+import type { Database } from "../sqlite/database.js";
 
 import { assembleSearchEntry } from "../search-entry.js";
 import { TASK_SEARCH_DEFINITION } from "./baseline.js";

@@ -3,8 +3,8 @@
 // steps back along the way the person came: boards > ABC > ABC-8 > ABC-6. Pure. types/index.d.ts
 // declares the same shape for the engine.
 import type { BoardView, ProjectRow } from "./board";
-import type { TaskView } from "./task";
 import type { Layout } from "./resolve";
+import type { TaskView } from "./task";
 
 export type LoadState = "loading" | "ready" | "failed";
 

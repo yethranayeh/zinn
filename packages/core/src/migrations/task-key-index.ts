@@ -1,4 +1,5 @@
 import type { Migration } from "./registry.js";
+
 import { CoreError } from "../errors.js";
 
 /** The schema version that makes a task's project and number unique */

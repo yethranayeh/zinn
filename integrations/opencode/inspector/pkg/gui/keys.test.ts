@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
-
 import type { SessionKey } from "../rpc.ts";
+
+import { describe, expect, test } from "bun:test";
 
 import {
   KEYS_POLL_MS,

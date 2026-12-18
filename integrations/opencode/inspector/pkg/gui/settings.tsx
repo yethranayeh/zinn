@@ -1,6 +1,7 @@
 /** @jsxImportSource solid-js */
-import type { Ui } from "@opencode/plugin/gui";
+
 import type { Settings } from "./prefs.ts";
+import type { Ui } from "@opencode/plugin/gui";
 
 import { REFRESH_CHOICES, refreshLabel } from "./prefs.ts";
 

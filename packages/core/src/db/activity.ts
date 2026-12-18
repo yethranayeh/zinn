@@ -1,11 +1,11 @@
-import type { Activity, ActivityEntityType, Bind } from "../types.js";
 import type { ActivityListInput } from "../schemas/activity.js";
+import type { Activity, ActivityEntityType, Bind } from "../types.js";
 import type { StoredActivity } from "./activity-insert.js";
 
 import { DB_TABLE } from "../constant.js";
 import { getDb } from "../db.js";
-import { insertActivity } from "./activity-insert.js";
 import { readSchemaVersion } from "../migrations/runner.js";
+import { insertActivity } from "./activity-insert.js";
 
 function parseActivity(row: StoredActivity): Activity {
   return {

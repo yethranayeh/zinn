@@ -18,6 +18,7 @@
 //                  session id, mark the call in flight, write what the
 //                  guard allows, run next(e), unmark, write again
 import type { EngineInterface, Register } from "claude-code";
+
 import {
   MAIN,
   Tracker,

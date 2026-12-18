@@ -1,6 +1,6 @@
-import type { Plugin } from "@opencode/plugin/tui";
 import type { TaskClaim as RpcTaskClaim, TaskEntry } from "./rpc.ts";
 import type { Views } from "./views-parse.ts";
+import type { Plugin } from "@opencode/plugin/tui";
 
 export type Ctx = Plugin.Context;
 export type TaskClaim = RpcTaskClaim;

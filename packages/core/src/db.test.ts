@@ -1,17 +1,19 @@
-import * as adapter from "#sqlite";
+import type { Migration } from "./migrations/registry";
+import type { OpenOptions } from "./sqlite/database";
+
 import { expect, spyOn, test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { getStorage } from "./storage";
+
+import * as adapter from "#sqlite";
+import { CoreError, project } from "../index";
 import { assertWritable, configureDatabase, getDb, resetDatabaseForTests } from "./db";
 import { MissingDatabaseError, ReadOnlyDatabaseError } from "./migrations/open-policy";
-import { createSchema, upgradeSchema } from "./migrations/runner";
 import { latestVersion, MIGRATIONS } from "./migrations/registry";
-import type { Migration } from "./migrations/registry";
-import { CoreError, project } from "../index";
-import type { OpenOptions } from "./sqlite/database";
+import { createSchema, upgradeSchema } from "./migrations/runner";
 import { openResolvedWith, SqliteError } from "./sqlite/database";
+import { getStorage } from "./storage";
 import { withTestStore } from "./testing";
 
 type ControlledFailure = { code: string; errno: number } | { apiError: true };

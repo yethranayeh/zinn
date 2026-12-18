@@ -1,9 +1,11 @@
+import type { Capabilities } from "../src/capabilities";
+import type { Activity } from "@zinn-dev/core";
+
+import { activityActionSchema, activityChangedFieldSchema } from "@zinn-dev/core";
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Activity } from "@zinn-dev/core";
-import { activityActionSchema, activityChangedFieldSchema } from "@zinn-dev/core";
-import type { Capabilities } from "../src/capabilities";
+
 import { errorDocumentSchema } from "../src/errors";
 import { resultSchemas } from "../src/result-schemas";
 import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";

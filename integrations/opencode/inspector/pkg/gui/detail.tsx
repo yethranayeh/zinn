@@ -1,9 +1,10 @@
 /** @jsxImportSource solid-js */
-import type { Context } from "@opencode/plugin/gui";
-import type { JSX } from "solid-js";
+
 import type { DetailRow } from "../detail.ts";
 import type { TaskDetail } from "../types.ts";
 import type { Views } from "../views-parse.ts";
+import type { Context } from "@opencode/plugin/gui";
+import type { JSX } from "solid-js";
 
 import { For, createSignal, onCleanup, onMount } from "solid-js";
 

@@ -1,4 +1,3 @@
-import { TEST_ENVIRONMENT } from "./test-isolation.ts";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -17,19 +16,20 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { openDatabase } from "../packages/core/src/sqlite/bun.ts";
-import { count, seedBaseline, snapshot } from "../packages/core/src/migrations/testing.ts";
-import { readSchemaVersion } from "../packages/core/src/migrations/runner.ts";
-import { resolveStorage } from "../packages/core/src/storage.ts";
-import { BASELINE_VERSION } from "../packages/core/src/migrations/baseline.ts";
-import { latestVersion, MIGRATIONS } from "../packages/core/src/migrations/registry.ts";
-import { createPackageTestCopy, PACKAGE_NAMES } from "./package-fixture.ts";
-import { checkSkillExamples } from "./skill-checks.ts";
 import {
   checkCapabilityDiscovery,
   checkCapabilityConsumer,
 } from "../packages/cli/capability-checks.ts";
 import { runCli } from "../packages/cli/testing.ts";
+import { BASELINE_VERSION } from "../packages/core/src/migrations/baseline.ts";
+import { latestVersion, MIGRATIONS } from "../packages/core/src/migrations/registry.ts";
+import { readSchemaVersion } from "../packages/core/src/migrations/runner.ts";
+import { count, seedBaseline, snapshot } from "../packages/core/src/migrations/testing.ts";
+import { openDatabase } from "../packages/core/src/sqlite/bun.ts";
+import { resolveStorage } from "../packages/core/src/storage.ts";
+import { createPackageTestCopy, PACKAGE_NAMES } from "./package-fixture.ts";
+import { checkSkillExamples } from "./skill-checks.ts";
+import { TEST_ENVIRONMENT } from "./test-isolation.ts";
 
 const REPOSITORY_DIRECTORY = fileURLToPath(new URL("..", import.meta.url));
 // The fixture runs both release builds and prepares the packed consumer layout.

@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 
-import { integrationsHub } from "../config/integrations-hub";
 import { integrations } from "../config/integrations";
+import { integrationsHub } from "../config/integrations-hub";
 import { minimumNodeVersion, projectLinks } from "../config/site";
 import { markdownTwinPath } from "../markdown/twin-path";
 

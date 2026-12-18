@@ -1,8 +1,10 @@
 // The pane's spans and marks. Pure. Colours are Claude Code theme keys only, never hex or 256-colour values,
 // and every meaning also carries as a character or bold/dim, so the pane reads with colour off.
+
+import type { ThemeColor } from "../style";
+
 import { lookOf, type Category, type ColumnPos } from "../columns";
 import { ARCHIVED_SHAPE } from "../decorate";
-import type { ThemeColor } from "../style";
 
 export type SpanStyle = {
   color?: ThemeColor;

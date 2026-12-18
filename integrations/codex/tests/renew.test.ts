@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+
 import cliPackage from "../../../packages/cli/package.json";
 import { openDatabase } from "../../../packages/core/src/sqlite/bun.ts";
 import { renewClaims } from "../src/hooks/renew";

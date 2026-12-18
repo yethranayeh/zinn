@@ -1,11 +1,11 @@
 import type { InputConstraint } from "./input.js";
 
-import { homedir } from "node:os";
 import { chooseDefaultProject, project, resolveSettings } from "@zinn-dev/core";
+import { homedir } from "node:os";
 
-import { UsageError } from "./lib.js";
 import { CliError } from "./errors.js";
 import { violatesConstraint } from "./input.js";
+import { UsageError } from "./lib.js";
 
 export const projectScopeConstraint = {
   kind: "exclusive",

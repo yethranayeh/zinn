@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import theme from "../../../../../../integrations/rex/theme/zinn-dark?raw";
 
 export const GET: APIRoute = () =>

@@ -1,5 +1,7 @@
-import { expect, test } from "bun:test";
 import type { ActivityListInput } from "./activity";
+
+import { expect, test } from "bun:test";
+
 import {
   activityActionSchema,
   activityChangedFieldSchema,

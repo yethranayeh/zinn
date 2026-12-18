@@ -1,12 +1,12 @@
 import type { PresentedReindex } from "../result-schemas.js";
 import type { Command } from "../types.js";
 
-import { jsonResult } from "../results.js";
 import { reindex } from "@zinn-dev/core";
 
 import { reportLockWait } from "../database.js";
 import { generateCommandUsage, noInput } from "../input.js";
 import { output, parseCommandArgs } from "../lib.js";
+import { jsonResult } from "../results.js";
 
 export const reindexCommand = {
   summary:

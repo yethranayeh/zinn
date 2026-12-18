@@ -1,6 +1,7 @@
 import type { Capabilities } from "../src/capabilities";
 
 import { expect, test } from "bun:test";
+
 import { errorDocumentSchema } from "../src/errors";
 import {
   bold,

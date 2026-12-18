@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
 import type { Database } from "../sqlite/database";
 import type { ForeignKeyDefinition, Migration } from "./registry";
+
+import { expect, test } from "bun:test";
+
 import { readSchemaVersion, upgradeSchema } from "./runner";
 import { count, foreignKeys, seedBaseline, snapshot, withDatabase } from "./testing";
 

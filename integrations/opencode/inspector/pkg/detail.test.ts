@@ -1,7 +1,7 @@
-import { expect, test } from "bun:test";
-
 import type { Relation, TaskClaim, TaskDetail } from "./types.ts";
 import type { ViewSection } from "./views.ts";
+
+import { expect, test } from "bun:test";
 
 import { views as cliViews } from "../../../../packages/cli/src/views.ts";
 import {

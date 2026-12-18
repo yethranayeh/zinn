@@ -5,9 +5,10 @@
  *  while another process has the file open would lose that process's writes.
  * @link https://www.sqlite.org/howtocorrupt.html
  */
+
+import type { ResolvedPath } from "../database-path.js";
 import type { BackupCreateInput } from "../db/backup.js";
 import type { Database, SqliteError } from "../sqlite/database.js";
-import type { ResolvedPath } from "../database-path.js";
 import type { Migration } from "./registry.js";
 import type { FreeSpace } from "./space.js";
 import type { LockOptions } from "./upgrade.js";
@@ -16,13 +17,14 @@ import { mkdirSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { openDatabase, openResolvedDatabase } from "#sqlite";
-
+import { applyConnectionSettings } from "../connection.js";
 import { resolveDatabasePath } from "../database-path.js";
 import * as dbBackup from "../db/backup.js";
-import { applyConnectionSettings } from "../connection.js";
+import { CoreError, DatabaseChangeAppliedError, isMissingFileError } from "../errors.js";
 import { attachSuppressed, isSqliteErrorFamily } from "../sqlite/database.js";
 import { BASELINE_VERSION } from "./baseline.js";
 import { checkIntegrity, classifyConnection } from "./classify.js";
+import { readOwnPause } from "./pause.js";
 import { latestVersion, MIGRATIONS } from "./registry.js";
 import {
   assertForeignKeys,
@@ -39,8 +41,6 @@ import {
   spacePathsFor,
 } from "./space.js";
 import { clearCommittedPause, withMigrationLock } from "./upgrade.js";
-import { readOwnPause } from "./pause.js";
-import { CoreError, DatabaseChangeAppliedError, isMissingFileError } from "../errors.js";
 
 /** The name the backup is attached under while it is copied. */
 const SOURCE_SCHEMA = "restore_source";

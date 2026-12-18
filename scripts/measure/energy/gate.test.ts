@@ -1,7 +1,8 @@
-import { expect, test } from "bun:test";
-
 import type { SessionSample } from "../quiet-session/sampler.ts";
 import type { BlockRow } from "./blocks.ts";
+
+import { expect, test } from "bun:test";
+
 import {
   findContaminatedBlocks,
   NOISY_PROCESS_CPU_PERCENT,

@@ -1,3 +1,7 @@
+import type { ActivityRecord } from "../db/activity-insert.js";
+import type { FailureFacts } from "../errors.js";
+import type { Actor } from "../schemas/actor.js";
+import type { TextEdit } from "../schemas/text-edit.js";
 import type {
   Activity,
   ActivityAction,
@@ -13,33 +17,27 @@ import type {
   TaskRelation,
   TaskWithKey,
 } from "../types.js";
-import type { Actor } from "../schemas/actor.js";
-import type { TextEdit } from "../schemas/text-edit.js";
-import type { FailureFacts } from "../errors.js";
-import type { ActivityRecord } from "../db/activity-insert.js";
 
 import { readSnapshot } from "../db.js";
 import { activityRow } from "../db/activity-insert.js";
+import * as dbActivity from "../db/activity.js";
+import * as dbClaim from "../db/claim.js";
+import * as dbComment from "../db/comment.js";
+import * as dbLabel from "../db/label.js";
+import * as dbProject from "../db/project.js";
+import * as dbSearch from "../db/search.js";
+import * as dbTask from "../db/task.js";
 import { CoreError } from "../errors.js";
+import { isRecordingChange, recordChange } from "../hooks.js";
+import { standardizeName, standardizeProjectKey } from "../lib.js";
+import { activityTaskIdSchema, activityTaskKeySchema } from "../schemas/activity.js";
 import { columnNameSchema } from "../schemas/column.js";
-import { descriptionSchema } from "../schemas/description.js";
 import { commentTextSchema } from "../schemas/comment.js";
+import { descriptionSchema } from "../schemas/description.js";
 import { CLAIM_WORK_LIMIT_MS, validateTaskInput } from "../schemas/task.js";
 import { parseTaskKey, positiveIntegerPattern } from "../schemas/task.js";
-import { activityTaskIdSchema, activityTaskKeySchema } from "../schemas/activity.js";
 import { assembleSearchEntry } from "../search-entry.js";
 import { isRecord } from "./recorded-changes.js";
-
-import * as dbProject from "../db/project.js";
-import * as dbTask from "../db/task.js";
-import * as dbSearch from "../db/search.js";
-import * as dbLabel from "../db/label.js";
-import * as dbActivity from "../db/activity.js";
-import * as dbComment from "../db/comment.js";
-import * as dbClaim from "../db/claim.js";
-
-import { standardizeName, standardizeProjectKey } from "../lib.js";
-import { isRecordingChange, recordChange } from "../hooks.js";
 
 const commentKeyRegex = new RegExp(`^([^#]+)#(${positiveIntegerPattern})$`);
 

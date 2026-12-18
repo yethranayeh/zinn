@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { withEnvironment } from "../../../core/src/testing";
 import { formatRows } from "./row-layout";
 import { displayWidth } from "./text-width";

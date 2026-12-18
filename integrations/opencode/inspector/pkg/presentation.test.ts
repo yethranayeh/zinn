@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import {
   CATEGORY_GLYPH,
   NAME_GLYPH,

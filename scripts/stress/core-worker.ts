@@ -22,7 +22,6 @@ import { parseArgs } from "node:util";
 import { comment, label, project, relation, task } from "../../packages/core/index.ts";
 import { getDb } from "../../packages/core/src/db.ts";
 import { SqliteError } from "../../packages/core/src/sqlite/database.ts";
-
 import { createRandom, type Random } from "./random.ts";
 import {
   CONTEND_PROJECT_KEY,

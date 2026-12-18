@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { projectCreateSchema, projectEditSchema } from "./project";
+
 import { columnCreateSchema, columnEditSchema, columnOrderSchema } from "./column";
 import { labelCreateSchema, labelEditSchema, labelDeleteSchema } from "./label";
+import { projectCreateSchema, projectEditSchema } from "./project";
 import { taskCreateSchema, taskEditSchema, taskListSchema } from "./task";
 
 const titleInputs = [

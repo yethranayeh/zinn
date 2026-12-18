@@ -2,10 +2,10 @@
 // layout follows the section order and words of the CLI's views description (lib/cli-views.ts) and differs in how
 // it spends the room: `card` drops the higher ranks and uses the short forms, `sectioned` and `table` keep every
 // section the pane draws.
-import type { Comment, Relation, TaskView } from "./task";
-import { firstParagraph } from "./task";
-import { bold, cut, dim, fmtDate, markOf, sp, type Span } from "./style";
+
 import type { Layout } from "./resolve";
+import type { Comment, Relation, TaskView } from "./task";
+
 import { claimLine, claimSessionOf, type ClaimCtx } from "../claims";
 import {
   itemLabel,
@@ -16,6 +16,8 @@ import {
   type ViewSection,
   type Views,
 } from "../cli-views";
+import { bold, cut, dim, fmtDate, markOf, sp, type Span } from "./style";
+import { firstParagraph } from "./task";
 
 /** What a press on an item opens: a task, or a project's board. */
 export type ItemTarget = { kind: "task" | "board"; key: string };

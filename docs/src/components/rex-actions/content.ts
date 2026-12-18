@@ -1,7 +1,7 @@
 import type { ScreenshotAppearance } from "../screenshot-gallery";
 
-import { pastedText } from "./insert-task-rows";
 import { rexActions } from "../../config/rex-actions";
+import { pastedText } from "./insert-task-rows";
 
 export type RexProseElement =
   | { kind: "paragraph"; text: string; markdownHrefOverrides?: Record<string, string> }

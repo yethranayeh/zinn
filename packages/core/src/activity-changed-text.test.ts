@@ -1,8 +1,10 @@
-import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
-import { activity, comment, InputValidationError, project, task } from "../index";
 import type { Activity } from "../index";
+
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+
+import { activity, comment, InputValidationError, project, task } from "../index";
 import { getDb } from "./db";
 import { TASK_SEARCH_DEFINITION } from "./migrations/baseline";
 import { SEARCH_TOKENIZER } from "./operations/search";

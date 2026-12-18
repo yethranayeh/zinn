@@ -4,7 +4,6 @@ import { mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { openResolvedDatabase } from "#sqlite";
-
 import { applyConnectionSettings } from "../connection.js";
 import { CoreError, errorMessage } from "../errors.js";
 import { syncDirectory, syncToDisk } from "../fs-sync.js";

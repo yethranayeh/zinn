@@ -1,9 +1,10 @@
 // @ts-check
+
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "astro/config";
 import { copyFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "astro/config";
-import tailwindcss from "@tailwindcss/vite";
 
 // Astro resolves these from the working directory, so they are made absolute from this file
 const fromDocs = (/** @type {string} */ path) => fileURLToPath(new URL(path, import.meta.url));

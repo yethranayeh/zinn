@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { shouldReadBoard } from "./data.ts";
 import { scanSession } from "./scan.ts";
 type ScanCache = {

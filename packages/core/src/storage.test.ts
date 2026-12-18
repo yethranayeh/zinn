@@ -12,8 +12,9 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getBackupStorage, getConfiguredStorage, getStorage, resolveStorage } from "./storage";
+
 import { CoreError } from "./errors";
+import { getBackupStorage, getConfiguredStorage, getStorage, resolveStorage } from "./storage";
 import { withEnvironment } from "./testing";
 
 // Resolution only reads settings; these cases never open a database.

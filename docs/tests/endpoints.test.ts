@@ -1,3 +1,9 @@
+import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { readdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
+
+import { inspectorSections } from "../src/components/inspector/content";
 import {
   cliIntegrity,
   comparison,
@@ -8,21 +14,17 @@ import {
   questions,
   storageNote,
 } from "../src/components/pricing/figures";
-import { inspectorSections } from "../src/components/inspector/content";
+import { claudeCode, claudeCodeScenes } from "../src/config/claude-code";
 import { films } from "../src/config/films";
 import { firefoxTheme } from "../src/config/firefox-theme";
-import { integrationsHub } from "../src/config/integrations-hub";
 import { integrationGroups, integrations } from "../src/config/integrations";
+import { integrationsHub } from "../src/config/integrations-hub";
 import {
   desktopBottomSlot,
   inspectorPluginConfig,
   opencodeInspector,
 } from "../src/config/opencode-inspector";
-import { claudeCode, claudeCodeScenes } from "../src/config/claude-code";
-import { cloudinaryImage } from "../src/images/cloudinary";
 import { opencodeScenes, opencodeTheme } from "../src/config/opencode-theme";
-import { rexActions } from "../src/config/rex-actions";
-import { rexScenes, rexTheme } from "../src/config/rex-theme";
 import {
   exactBytes,
   largeListCost,
@@ -34,13 +36,12 @@ import {
   sizeLabel,
 } from "../src/config/pricing";
 import { integrationLines, type IntegrationLine } from "../src/config/release-lines";
+import { rexActions } from "../src/config/rex-actions";
+import { rexScenes, rexTheme } from "../src/config/rex-theme";
 import { agentSetupPrompt, installCommand, minimumNodeVersion } from "../src/config/site";
+import { cloudinaryImage } from "../src/images/cloudinary";
 import { splitShellCommands, startsWithShebang } from "../src/markdown/shell-commands";
 import { markdownTwinPath } from "../src/markdown/twin-path";
-import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { siteBuildDirectory } from "./build-directories";
 
 const docsDirectory = resolve(import.meta.dir, "..");

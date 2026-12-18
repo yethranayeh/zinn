@@ -1,9 +1,10 @@
 /** Runs recorded undo commands, one by one, and reports each result separately. */
 
-import type { RestoreEntry, RestoreState } from "./state.ts";
 import type { CommandResult, Runner } from "./runner.ts";
+import type { RestoreEntry, RestoreState } from "./state.ts";
 
 import { existsSync } from "node:fs";
+
 import { readRestoreState, removeRestoreState } from "./state.ts";
 
 export type RestoreResult = {

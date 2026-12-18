@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { formatLocalTime } from "./time";
 
 test("deadline precision adds seconds and nonzero milliseconds without changing default time precision", () => {

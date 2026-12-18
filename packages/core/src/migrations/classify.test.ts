@@ -16,7 +16,6 @@ import {
 import { join } from "node:path";
 
 import { openDatabase } from "#sqlite";
-
 import { resolveDatabasePath } from "../database-path";
 import { readSchemaVersionWithoutWaiting } from "./classify";
 import { withDirectory } from "./testing";

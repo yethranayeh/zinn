@@ -2,8 +2,9 @@ import type { Ctx, Loaded, TaskDetail, TaskSummary } from "./types.ts";
 
 import { appendFileSync } from "node:fs";
 import { createSignal } from "solid-js";
-import packageJson from "../package.json" with { type: "json" };
 
+import packageJson from "../package.json" with { type: "json" };
+import { parseTaskDetail } from "./detail-parse.ts";
 import {
   asString,
   errorJson,
@@ -13,7 +14,6 @@ import {
   zinnErrorMessage,
   zinnErrorReason,
 } from "./parse.ts";
-import { parseTaskDetail } from "./detail-parse.ts";
 
 export {
   asFiniteNumber,

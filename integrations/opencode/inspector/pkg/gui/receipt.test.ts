@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
-
 import type { SessionActivity, SessionActivityEvent, TaskEntry } from "../rpc.ts";
+
+import { describe, expect, test } from "bun:test";
 
 import {
   EMPTY_RECEIPT,

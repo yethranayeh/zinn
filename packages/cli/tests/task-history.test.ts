@@ -1,5 +1,7 @@
-import { expect, test } from "bun:test";
 import type { Activity } from "@zinn-dev/core";
+
+import { expect, test } from "bun:test";
+
 import {
   runZinn,
   seedRecordedActivity,

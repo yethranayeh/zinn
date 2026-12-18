@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { splitShellCommands, startsWithShebang } from "../src/markdown/shell-commands";
 
 test("recognizes a shebang as a script file", () => {

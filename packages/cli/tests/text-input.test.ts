@@ -1,8 +1,9 @@
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { MAX_TEXT_BYTES } from "@zinn-dev/core";
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { MAX_TEXT_BYTES } from "@zinn-dev/core";
+
+import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { generateInputUsage } from "../src/input";
 import { parseRoutes } from "../src/routes/router";

@@ -1,10 +1,11 @@
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+
 import { git } from "../../scripts/package-fixture.ts";
 import { checkSkillExamples, readWorkflowSkill } from "../../scripts/skill-checks.ts";
+import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 
 const repositoryDirectory = join(import.meta.dir, "../..");
 test("the bundled skill follows Agent Skills constraints and matches the CLI review version", () => {

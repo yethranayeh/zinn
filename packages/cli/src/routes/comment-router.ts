@@ -1,9 +1,10 @@
 import type { CommandInput, InputConstraint } from "../input.js";
 import type { RouteDef } from "../types.js";
 
-import { jsonResult } from "../results.js";
 import { comment } from "@zinn-dev/core";
 
+import { currentActor } from "../actor.js";
+import { expectedValueFlags } from "../expected-values.js";
 import {
   generateCommandUsage,
   getOptionInputs,
@@ -20,12 +21,17 @@ import {
   parseCommandArgs,
 } from "../lib.js";
 import {
+  formatCommentList,
+  presentComment,
+  presentComments,
+} from "../presentation/comment-presentation.js";
+import { jsonResult } from "../results.js";
+import {
   resolveTextEdit,
   textEditHelp,
   textEditOptions,
   textEditConstraints,
 } from "../text-edit.js";
-import { expectedValueFlags } from "../expected-values.js";
 import {
   checkSingleStdinReader,
   resolveTextInput,
@@ -33,12 +39,6 @@ import {
   textFileOption,
   textSourceConstraint,
 } from "../text-input.js";
-import { currentActor } from "../actor.js";
-import {
-  formatCommentList,
-  presentComment,
-  presentComments,
-} from "../presentation/comment-presentation.js";
 
 const commentTextConstraint = {
   kind: "atLeastOne",

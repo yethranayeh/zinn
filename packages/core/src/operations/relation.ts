@@ -1,17 +1,14 @@
-import type { TaskRelation, TaskWithKey } from "../types.js";
-import type { RelationCreateInput, RelationDeleteInput } from "../schemas/relation.js";
 import type { Actor } from "../schemas/actor.js";
+import type { RelationCreateInput, RelationDeleteInput } from "../schemas/relation.js";
+import type { TaskRelation, TaskWithKey } from "../types.js";
 
-import { CoreError } from "../errors.js";
 import { writeTransaction } from "../db.js";
-
-import * as dbTask from "../db/task.js";
 import * as dbRelation from "../db/relation.js";
-
-import { validateTaskInput } from "../schemas/task.js";
-import { relationCreateSchema, relationDeleteSchema } from "../schemas/relation.js";
+import * as dbTask from "../db/task.js";
+import { CoreError } from "../errors.js";
 import { actorSchema } from "../schemas/actor.js";
-
+import { relationCreateSchema, relationDeleteSchema } from "../schemas/relation.js";
+import { validateTaskInput } from "../schemas/task.js";
 import {
   getTaskByKey,
   readTaskByKey,

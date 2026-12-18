@@ -2,8 +2,8 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import packageJson from "./package.json";
 import { writePackageOutput } from "../../scripts/package-output.ts";
+import packageJson from "./package.json";
 
 const packageDirectory = fileURLToPath(new URL(".", import.meta.url));
 const outputDirectory = join(packageDirectory, "dist");

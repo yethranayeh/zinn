@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { figuresAt, positionOf, tasksAt } from "../src/components/pricing/calculator-scale";
 import { calculatorStops } from "../src/components/pricing/figures";
 

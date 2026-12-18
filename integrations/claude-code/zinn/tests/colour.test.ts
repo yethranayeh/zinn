@@ -10,14 +10,17 @@
 //   5. 16 and 256 colours: the unknown mark is bold and carries a colour code.
 // Findings (printed, not failed): which meanings collapse into one colour code per theme and depth.
 // What this does NOT prove is in lib/paint.ts's header: no live paint, no terminal palette, no wrapping.
-import { test, expect } from "claude-code/testing";
-import { parseTaskList } from "../lib/keys";
-import { planText, type Plan } from "../lib/plan";
-import { paintPlan, colourCode, stripAnsi, type Depth, type Rgb256 } from "../lib/paint";
-import { THEMES } from "../lib/themes";
-import { CATEGORY_LOOK, NAME_LOOK } from "../lib/columns";
-import { THEME_COLORS, type Span } from "../lib/style";
+
 import type { Look, Marks } from "../lib/config";
+
+import { test, expect } from "claude-code/testing";
+
+import { CATEGORY_LOOK, NAME_LOOK } from "../lib/columns";
+import { parseTaskList } from "../lib/keys";
+import { paintPlan, colourCode, stripAnsi, type Depth, type Rgb256 } from "../lib/paint";
+import { planText, type Plan } from "../lib/plan";
+import { THEME_COLORS, type Span } from "../lib/style";
+import { THEMES } from "../lib/themes";
 import { PROMPT, ROWS, SAMPLE, SAMPLE_KNOWN, SAMPLE_UNKNOWN } from "./fixtures";
 
 declare const console: { log: (...args: unknown[]) => void };

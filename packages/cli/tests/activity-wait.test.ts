@@ -1,7 +1,8 @@
+import { project } from "@zinn-dev/core";
 import { expect, spyOn, test } from "bun:test";
 import { renameSync } from "node:fs";
 import { join } from "node:path";
-import { project } from "@zinn-dev/core";
+
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { withTestStore } from "../../core/src/testing.js";
 import { CliError, errorDocumentSchema } from "../src/errors";

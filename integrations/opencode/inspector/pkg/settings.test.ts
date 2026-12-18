@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
 import type { InspectorOptions } from "./options.ts";
 import type { SettingsController, SettingsMenuHost, StoredSettings } from "./settings.ts";
+
+import { expect, test } from "bun:test";
 
 import {
   RESET_CHOICE,

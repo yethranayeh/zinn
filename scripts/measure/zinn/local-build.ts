@@ -1,5 +1,7 @@
 /** Packs the work tree as a local build and names it by a checksum of its two packed files. */
 
+import type { Runner } from "../quiet-session/runner.ts";
+
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
@@ -7,7 +9,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { packWorkTree, type PackageName, type RunCommand } from "../../pack-work-tree.ts";
-import type { Runner } from "../quiet-session/runner.ts";
 
 /** Stands in for the version on the command line. */
 export const LOCAL_BUILD = "local";

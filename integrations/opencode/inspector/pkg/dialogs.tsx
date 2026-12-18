@@ -1,13 +1,14 @@
 /** @jsxImportSource @opentui/solid */
-import type { Accessor } from "solid-js";
-import type { ScrollBoxRenderable } from "@opentui/core";
-import type { JSX } from "@opentui/solid";
+
 import type { ClaimSessionLine, DetailForm, MetaCell, PlannedSection } from "./detail.ts";
 import type { Ctx, DetailState, Excerpt, Relation, TaskDetail, TaskSummary } from "./types.ts";
 import type { ViewSection, Views } from "./views.ts";
+import type { ScrollBoxRenderable } from "@opentui/core";
+import type { JSX } from "@opentui/solid";
+import type { Accessor } from "solid-js";
 
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 
 import { labelColors, loadDetail, log } from "./data.ts";
 import {

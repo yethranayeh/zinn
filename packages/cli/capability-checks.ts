@@ -1,6 +1,7 @@
 import type { Capabilities } from "./src/capabilities";
 import type { InputOption } from "./src/input";
 
+import Ajv from "ajv";
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
 import {
@@ -13,7 +14,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import Ajv from "ajv";
 
 import { runCli } from "./testing";
 

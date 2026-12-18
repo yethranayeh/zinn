@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { latestVersion } from "../src/config/latest-release";
 
 test("the latest release is the highest version, not the last file", () => {

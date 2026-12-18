@@ -13,10 +13,12 @@
  *   contend  one of several writers; commits --transactions transactions, then exits
  *   read     checks the balance total inside read transactions until --stop-file exists
  */
+
+import type { Database } from "../../packages/core/src/sqlite/database.ts";
+
 import { appendFileSync, existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import type { Database } from "../../packages/core/src/sqlite/database.ts";
 import { SqliteError } from "../../packages/core/src/sqlite/database.ts";
 import { createRandom } from "./random.ts";
 import { ACCOUNT_COUNT, INITIAL_BALANCE } from "./workload.ts";

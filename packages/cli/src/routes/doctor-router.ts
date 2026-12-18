@@ -1,15 +1,15 @@
-import type { DoctorCheck } from "@zinn-dev/core";
-import type { Command } from "../types.js";
 import type { SkillCopy } from "../skill-copies.js";
+import type { Command } from "../types.js";
+import type { DoctorCheck } from "@zinn-dev/core";
 
-import { homedir } from "node:os";
 import { doctor } from "@zinn-dev/core";
+import { homedir } from "node:os";
 
 import { generateCommandUsage, noInput } from "../input.js";
 import { output, parseCommandArgs } from "../lib.js";
-import { jsonResult } from "../results.js";
 import { formatDoctor, presentDoctor } from "../presentation/doctor-presentation.js";
 import { describeSkillCopy } from "../presentation/skill-status-presentation.js";
+import { jsonResult } from "../results.js";
 import { findSkillCopies, skillInstallCommand } from "../skill-copies.js";
 
 /** How to replace the differing copies, by where they are */
