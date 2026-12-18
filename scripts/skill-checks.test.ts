@@ -91,6 +91,8 @@ test.each(["0.0.0", "999.0.0", undefined])(
         "package-fixture.ts",
         "pack-work-tree.ts",
         "archive-cache.ts",
+        "network-cost.ts",
+        "network-cost.swift",
       ]) {
         copyFileSync(join(import.meta.dir, file), join(directory, "scripts", file));
       }

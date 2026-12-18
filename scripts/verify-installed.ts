@@ -444,6 +444,8 @@ async function checkDeclarations(consumer: string) {
   console.log("PASS installed core declarations: strict TypeScript consumer without Bun types");
 }
 
+readWorkflowSkill(join(REPOSITORY_DIRECTORY, "packages/cli"));
+
 // It downloads Node release metadata and archives, so it stops before spending mobile data.
 if (shouldSkipDownloads()) {
   console.error(
@@ -454,7 +456,6 @@ if (shouldSkipDownloads()) {
 
 const root = mkdtempSync(join(tmpdir(), "zinn-installed-"));
 try {
-  readWorkflowSkill(join(REPOSITORY_DIRECTORY, "packages/cli"));
   const minimum = readNodeMinimum(REPOSITORY_DIRECTORY);
   console.log("Checking that installed Zinn works on Node without Bun, and on Bun.");
   console.log(
