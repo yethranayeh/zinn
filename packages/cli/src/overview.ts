@@ -40,6 +40,21 @@ export const overview: Array<{ summary: string; uses: Array<OverviewUse> }> = [
       { command: "activity list", flags: ["--follow", "--starting-after"] },
     ],
   },
+  {
+    summary: "Ask other sessions and wait for an answer",
+    uses: [
+      { command: "task comment create" },
+      { command: "activity wait", flags: ["--task", "--action"] },
+    ],
+  },
+  {
+    summary: "Hold something shared for a limited time",
+    uses: [
+      { command: "task claim", flags: ["--lease"] },
+      { command: "task heartbeat" },
+      { command: "task release" },
+    ],
+  },
 ];
 
 export function formatOverview() {
