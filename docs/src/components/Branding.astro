@@ -5,10 +5,14 @@ import wordmark from "../../public/art/zinn-wordmark.svg?raw";
 const croppedWordmark = wordmark.replace('viewBox="0 0 1190 380"', 'viewBox="32 32 1126 316"');
 ---
 
-<a class='flex h-(--site-brand-height) min-w-11 shrink-0 items-center text-soot' href='/' aria-label='Zinn homepage'>
-	<span
-		class='block h-4.5 [&>svg]:block [&>svg]:h-full [&>svg]:w-auto [&_.i]:fill-cinnabar [&_path]:fill-current'
-		aria-hidden='true'
-		set:html={croppedWordmark}
-	/>
+<a
+  class="flex h-(--site-brand-height) min-w-11 shrink-0 items-center text-soot"
+  href="/"
+  aria-label="Zinn homepage"
+>
+  <span
+    class="block h-4.5 [&>svg]:block [&>svg]:h-full [&>svg]:w-auto [&_.i]:fill-cinnabar [&_path]:fill-current"
+    aria-hidden="true"
+    set:html={croppedWordmark}
+  />
 </a>

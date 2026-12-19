@@ -2,21 +2,23 @@
 import { outputLines, task } from "./example";
 
 interface Props {
-	label?: string;
+  label?: string;
 }
 
 const { label = "Task blame output" } = Astro.props;
 ---
 
 <div
-	class='mb-0 [&_[data-state=focus]]:opacity-100 [&_[data-state=near]]:opacity-60 [&_[data-state=far]]:opacity-25'
-	data-blame-panel>
-	<div class='bg-soot text-soot-foreground scheme-dark'>
-		<pre
-			class='command-block overflow-x-auto whitespace-normal p-5 text-[13px] leading-[1.8] selection:bg-limestone! selection:text-soot! md:p-6 md:text-[14px]'
-			tabindex='0'
-			role='region'
-			aria-label={label}>
+  class="mb-0 [&_[data-state=focus]]:opacity-100 [&_[data-state=near]]:opacity-60 [&_[data-state=far]]:opacity-25"
+  data-blame-panel
+>
+  <div class="bg-soot text-soot-foreground scheme-dark">
+    <pre
+      class="command-block overflow-x-auto whitespace-normal p-5 text-[13px] leading-[1.8] selection:bg-limestone! selection:text-soot! md:p-6 md:text-[14px]"
+      tabindex="0"
+      role="region"
+      aria-label={label}
+    >
       <code class='block'>
         <span class='block whitespace-pre'><span class='text-bronze select-none' aria-hidden='true'>$ </span>zinn task blame {task.key}</span>
         {
@@ -26,5 +28,5 @@ const { label = "Task blame output" } = Astro.props;
         }
       </code>
     </pre>
-	</div>
+  </div>
 </div>

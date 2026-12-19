@@ -1,71 +1,71 @@
 ---
 import type { TooltipPlacement } from "../../src/components/ui/tooltip/variants";
 
-import FoundryLayout from "../layouts/FoundryLayout.astro";
-import Specimen from "../components/Specimen.astro";
-import ComponentHeading from "../components/ComponentHeading.astro";
-import Inspector from "../inspector/Inspector.astro";
 import Button from "../../src/components/ui/button/Button.astro";
 import Icon from "../../src/components/ui/icon/Icon.astro";
 import Tooltip from "../../src/components/ui/tooltip/Tooltip.astro";
 import { tooltipVariants } from "../../src/components/ui/tooltip/variants";
+import ComponentHeading from "../components/ComponentHeading.astro";
+import Specimen from "../components/Specimen.astro";
+import Inspector from "../inspector/Inspector.astro";
+import FoundryLayout from "../layouts/FoundryLayout.astro";
 
 const placements = Object.keys(tooltipVariants.variants.placement) as TooltipPlacement[];
 ---
 
-<FoundryLayout title='Tooltip' description='Tooltip shows a short text hint on hover or focus.'>
-	<ComponentHeading folder='tooltip'>
-		<p>
-			A short text hint shown on hover or focus of its trigger. Escape dismisses it. The pointer can move into the hint
-			without closing it.
-		</p>
-		<p>
-			<code>placement</code> sets the side and its alignment, such as <code>top-start</code> or <code
-				>bottom-center</code
-			>. The default is <code>bottom-end</code>.
-		</p>
-		<p>The trigger keeps its own accessible name.</p>
-		<p>
-			To show a temporary message instead, dispatch a bubbling <code>tooltip-message</code> event with the text as its detail.
-			A <code>null</code> detail restores the hint.
-		</p>
-	</ComponentHeading>
+<FoundryLayout title="Tooltip" description="Tooltip shows a short text hint on hover or focus.">
+  <ComponentHeading folder="tooltip">
+    <p>
+      A short text hint shown on hover or focus of its trigger. Escape dismisses it. The pointer can
+      move into the hint without closing it.
+    </p>
+    <p>
+      <code>placement</code> sets the side and its alignment, such as <code>top-start</code> or{" "}
+      <code>bottom-center</code>. The default is <code>bottom-end</code>.
+    </p>
+    <p>The trigger keeps its own accessible name.</p>
+    <p>
+      To show a temporary message instead, dispatch a bubbling <code>tooltip-message</code> event
+      with the text as its detail. A <code>null</code> detail restores the hint.
+    </p>
+  </ComponentHeading>
 
-	<Specimen label='<Tooltip text="Copy as Markdown">'>
-		<div class='ml-auto'>
-			<Tooltip text='Copy as Markdown'>
-				<Button size='icon' aria-label='Copy as Markdown'>
-					<Icon name='copy' />
-				</Button>
-			</Tooltip>
-		</div>
-	</Specimen>
+  <Specimen label='<Tooltip text="Copy as Markdown">'>
+    <div class="ml-auto">
+      <Tooltip text="Copy as Markdown">
+        <Button size="icon" aria-label="Copy as Markdown">
+          <Icon name="copy" />
+        </Button>
+      </Tooltip>
+    </div>
+  </Specimen>
 
-	<section class='flex flex-col gap-4' aria-labelledby='placements'>
-		<h2 id='placements' class='text-xl font-semibold'>Placements</h2>
-		<Inspector defaultInspecting={false} class='max-sm:px-4'>
-			<div class='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
-				{
-					placements.map((placement) => (
-						<div data-inspect={placement}>
-							<Specimen label={`placement="${placement}"`} block>
-								<div
-									class:list={[
-										"flex min-h-40 items-center justify-center",
-										placement.startsWith("left-") && "max-sm:justify-end",
-										placement.startsWith("right-") && "max-sm:justify-start"
-									]}>
-									<Tooltip text='Copy as Markdown' placement={placement}>
-										<Button size='icon' aria-label='Copy as Markdown'>
-											<Icon name='copy' />
-										</Button>
-									</Tooltip>
-								</div>
-							</Specimen>
-						</div>
-					))
-				}
-			</div>
-		</Inspector>
-	</section>
+  <section class="flex flex-col gap-4" aria-labelledby="placements">
+    <h2 id="placements" class="text-xl font-semibold">
+      Placements
+    </h2>
+    <Inspector defaultInspecting={false} class="max-sm:px-4">
+      <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {placements.map((placement) => (
+          <div data-inspect={placement}>
+            <Specimen label={`placement="${placement}"`} block>
+              <div
+                class:list={[
+                  "flex min-h-40 items-center justify-center",
+                  placement.startsWith("left-") && "max-sm:justify-end",
+                  placement.startsWith("right-") && "max-sm:justify-start",
+                ]}
+              >
+                <Tooltip text="Copy as Markdown" placement={placement}>
+                  <Button size="icon" aria-label="Copy as Markdown">
+                    <Icon name="copy" />
+                  </Button>
+                </Tooltip>
+              </div>
+            </Specimen>
+          </div>
+        ))}
+      </div>
+    </Inspector>
+  </section>
 </FoundryLayout>

@@ -1,16 +1,16 @@
 ---
 import type { ScreenshotAppearance } from "../screenshot-gallery";
 
-import Icon from "../ui/icon/Icon.astro";
 import ThemedImage from "../ThemedImage.astro";
+import Icon from "../ui/icon/Icon.astro";
 
 interface Props {
-	lightbox: string;
-	images: Record<ScreenshotAppearance, string>;
-	alt: string;
-	title: string;
-	width: number;
-	height: number;
+  lightbox: string;
+  images: Record<ScreenshotAppearance, string>;
+  alt: string;
+  title: string;
+  width: number;
+  height: number;
 }
 
 const { lightbox, images, alt, title, width, height } = Astro.props;
@@ -19,26 +19,26 @@ const sizes = "(min-width: 80rem) calc(50vw - 4.5rem), calc(100vw - 5rem)";
 
 {/* Without script the link opens the dark capture, the one the default light theme shows */}
 <a
-	class='relative mb-5 block cursor-zoom-in border border-pewter no-underline focus-visible:outline-offset-4'
-	href={images.dark}
-	target='_blank'
-	rel='noopener'
-	data-lightbox={lightbox}
-	data-lightbox-title={title}
-	aria-label={`Enlarge ${title}`}>
-	<ThemedImage
-		class='block h-auto w-full'
-		images={images}
-		responsive
-		sizes={sizes}
-		alt={alt}
-		width={width}
-		height={height}
-		loading='lazy'
-		decoding='async'
-	/>
-	<span
-		class='absolute right-2 bottom-2 inline-flex items-center gap-2 border border-pewter bg-limestone px-2 py-1.5 font-mono text-[10px] text-soot'>
-		Enlarge <Icon name='external-link' class='size-3.5' />
-	</span>
+  class="relative mb-5 block cursor-zoom-in border border-pewter no-underline focus-visible:outline-offset-4"
+  href={images.dark}
+  target="_blank"
+  rel="noopener"
+  data-lightbox={lightbox}
+  data-lightbox-title={title}
+  aria-label={`Enlarge ${title}`}
+>
+  <ThemedImage
+    class="block h-auto w-full"
+    images={images}
+    responsive
+    sizes={sizes}
+    alt={alt}
+    width={width}
+    height={height}
+    loading="lazy"
+    decoding="async"
+  />
+  <span class="absolute right-2 bottom-2 inline-flex items-center gap-2 border border-pewter bg-limestone px-2 py-1.5 font-mono text-[10px] text-soot">
+    Enlarge <Icon name="external-link" class="size-3.5" />
+  </span>
 </a>

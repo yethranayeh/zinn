@@ -2,6 +2,7 @@
 import type { HTMLAttributes } from "astro/types";
 
 import { twMerge } from "tailwind-merge";
+
 import { tableCellVariants } from "./variants";
 
 type Props = HTMLAttributes<"td">;
@@ -10,5 +11,5 @@ const { class: className, ...attributes } = Astro.props;
 ---
 
 <td class={twMerge(tableCellVariants.ledger, tableCellVariants.soot, className)} {...attributes}>
-	<slot />
+  <slot />
 </td>

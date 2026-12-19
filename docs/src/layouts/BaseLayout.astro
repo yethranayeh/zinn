@@ -1,31 +1,30 @@
 ---
 import "../styles/global.css";
-import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
-
+import SiteHeader from "../components/SiteHeader.astro";
 import { isProductionSite, minimumNodeVersion, projectLinks } from "../config/site";
 import { markdownTwinPath } from "../markdown/twin-path";
 
 interface Props {
-	/** The page name. The document title is `{title} | Zinn` unless `fullTitle` is given. */
-	title: string;
-	/** Replaces the generated document title. */
-	fullTitle?: string;
-	description: string;
-	noindex?: boolean;
-	/** Social image path under the site root. Defaults to the site card. */
-	socialImage?: string;
-	/** Alt text for the social image. */
-	socialImageAlt?: string;
+  /** The page name. The document title is `{title} | Zinn` unless `fullTitle` is given. */
+  title: string;
+  /** Replaces the generated document title. */
+  fullTitle?: string;
+  description: string;
+  noindex?: boolean;
+  /** Social image path under the site root. Defaults to the site card. */
+  socialImage?: string;
+  /** Alt text for the social image. */
+  socialImageAlt?: string;
 }
 
 const {
-	title,
-	fullTitle,
-	description,
-	noindex = false,
-	socialImage = "/social/zinn.png",
-	socialImageAlt = "Zinn | A kanban workflow in the terminal. Install and zinn --help on a dark terminal panel."
+  title,
+  fullTitle,
+  description,
+  noindex = false,
+  socialImage = "/social/zinn.png",
+  socialImageAlt = "Zinn | A kanban workflow in the terminal. Install and zinn --help on a dark terminal panel.",
 } = Astro.props;
 const documentTitle = fullTitle ?? `${title} | Zinn`;
 // Since the page renders inside this layout, breadcrumbs read the page name from here
@@ -34,134 +33,131 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 const markdownPath = markdownTwinPath(Astro.url.pathname);
 const socialImageUrl = new URL(socialImage, Astro.site);
 const website = {
-	"@context": "https://schema.org",
-	"@type": "WebSite",
-	name: "Zinn",
-	url: Astro.site?.href,
-	description,
-	inLanguage: "en"
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Zinn",
+  url: Astro.site?.href,
+  description,
+  inLanguage: "en",
 };
 const softwareApplication = {
-	"@context": "https://schema.org",
-	"@type": "SoftwareApplication",
-	name: "Zinn",
-	url: Astro.site?.href,
-	description,
-	applicationCategory: "DeveloperApplication",
-	softwareRequirements: `Node.js >=${minimumNodeVersion}`,
-	isAccessibleForFree: true,
-	license: projectLinks.license,
-	sameAs: [projectLinks.github, projectLinks.npm]
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Zinn",
+  url: Astro.site?.href,
+  description,
+  applicationCategory: "DeveloperApplication",
+  softwareRequirements: `Node.js >=${minimumNodeVersion}`,
+  isAccessibleForFree: true,
+  license: projectLinks.license,
+  sameAs: [projectLinks.github, projectLinks.npm],
 };
 const homepageStructuredData = [website, softwareApplication];
 ---
 
 <!doctype html>
-<html lang='en' class='bg-limestone font-sans text-soot [font-synthesis:none]'>
-	<head>
-		<meta charset='utf-8' />
-		<meta name='viewport' content='width=device-width, initial-scale=1' />
-		<meta name='theme-color' content='#e8e0cc' />
-		{/* Applies a saved dark mode before the first paint. The footer switch sets it */}
-		<script is:inline>
-			if (localStorage.getItem("zinn-theme") === "dark") {
-				document.documentElement.dataset.theme = "dark";
-			}
-		</script>
-		<meta name='description' content={description} />
-		{(!isProductionSite || noindex) && <meta name='robots' content='noindex' />}
-		<title>{documentTitle}</title>
-		{!noindex && <link rel='canonical' href={canonicalUrl.href} />}
-		<link rel='describedby' href='/llms.txt' />
-		{!noindex && <link rel='alternate' type='text/markdown' href={markdownPath} />}
-		{isProductionSite && <link rel='sitemap' href='/sitemap-index.xml' />}
-		<meta property='og:type' content='website' />
-		<meta property='og:site_name' content='Zinn' />
-		<meta property='og:title' content={documentTitle} />
-		<meta property='og:description' content={description} />
-		{!noindex && <meta property='og:url' content={canonicalUrl.href} />}
-		<meta property='og:image' content={socialImageUrl.href} />
-		<meta property='og:image:type' content='image/png' />
-		<meta property='og:image:width' content='1200' />
-		<meta property='og:image:height' content='630' />
-		<meta property='og:image:alt' content={socialImageAlt} />
-		<meta name='twitter:card' content='summary_large_image' />
-		<meta name='twitter:title' content={documentTitle} />
-		<meta name='twitter:description' content={description} />
-		<meta name='twitter:image' content={socialImageUrl.href} />
-		<meta name='twitter:image:alt' content={socialImageAlt} />
-		{
-			Astro.url.pathname === "/" &&
-				!noindex &&
-				homepageStructuredData.map((data) => (
-					<script type='application/ld+json' is:inline set:html={JSON.stringify(data).replaceAll("<", "\\u003c")} />
-				))
-		}
-		{/* A prerendered page carries no user activation, so it drops a text fragment directive */}
-		<script type='speculationrules' is:inline>
-			{
-				"prerender": [
-					{
-						"source": "document",
-						"where": { "selector_matches": "a:not([href*=':~:text='])" },
-						"eagerness": "moderate"
-					}
-				]
-			}
-		</script>
-		<link rel='icon' href='/favicon.svg' type='image/svg+xml' />
-		<link rel='preload' href='/fonts/AlanSans.ttf' as='font' type='font/ttf' crossorigin />
-		<link rel='preload' href='/fonts/monoMMM_5.ttf' as='font' type='font/ttf' crossorigin />
-		{
-			Astro.url.pathname === "/" && (
-				<link rel='preload' href='/fonts/Doto.woff2' as='font' type='font/woff2' crossorigin />
-			)
-		}
-		{
-			// If a prerendered page is not visited yet, the pageview waits for activation
-			isProductionSite && (
-				<script is:inline>
-					const loadUmami = () => {
-						const script = document.createElement("script");
-						script.src = "https://cloud.umami.is/script.js";
-						script.dataset.websiteId = "2d789988-60f4-4ed7-80e1-c87cc64871d6";
-						script.dataset.domains = "zinn.sh";
-						script.dataset.doNotTrack = "true";
-						document.head.append(script);
-					};
-					if (document.prerendering) {
-						document.addEventListener("prerenderingchange", loadUmami, { once: true });
-					} else {
-						loadUmami();
-					}
-				</script>
-			)
-		}
-	</head>
-	<body class='flex min-h-svh flex-col selection:bg-soot selection:text-limestone'>
-		<SiteHeader />
+<html lang="en" class="bg-limestone font-sans text-soot [font-synthesis:none]">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#e8e0cc" />
+    {/* Applies a saved dark mode before the first paint. The footer switch sets it */}
+    <script is:inline>
+      if (localStorage.getItem("zinn-theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+      }
+    </script>
+    <meta name="description" content={description} />
+    {(!isProductionSite || noindex) && <meta name="robots" content="noindex" />}
+    <title>{documentTitle}</title>
+    {!noindex && <link rel="canonical" href={canonicalUrl.href} />}
+    <link rel="describedby" href="/llms.txt" />
+    {!noindex && <link rel="alternate" type="text/markdown" href={markdownPath} />}
+    {isProductionSite && <link rel="sitemap" href="/sitemap-index.xml" />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Zinn" />
+    <meta property="og:title" content={documentTitle} />
+    <meta property="og:description" content={description} />
+    {!noindex && <meta property="og:url" content={canonicalUrl.href} />}
+    <meta property="og:image" content={socialImageUrl.href} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={socialImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={documentTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={socialImageUrl.href} />
+    <meta name="twitter:image:alt" content={socialImageAlt} />
+    {Astro.url.pathname === "/" &&
+      !noindex &&
+      homepageStructuredData.map((data) => (
+        <script
+          type="application/ld+json"
+          is:inline
+          set:html={JSON.stringify(data).replaceAll("<", "\\u003c")}
+        />
+      ))}
+    {/* A prerendered page carries no user activation, so it drops a text fragment directive */}
+    <script type="speculationrules" is:inline>
+      {
+        "prerender": [
+          {
+            "source": "document",
+            "where": { "selector_matches": "a:not([href*=':~:text='])" },
+            "eagerness": "moderate"
+          }
+        ]
+      }
+    </script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/AlanSans.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="/fonts/monoMMM_5.ttf" as="font" type="font/ttf" crossorigin />
+    {Astro.url.pathname === "/" && (
+      <link rel="preload" href="/fonts/Doto.woff2" as="font" type="font/woff2" crossorigin />
+    )}
+    {
+      // If a prerendered page is not visited yet, the pageview waits for activation
+      isProductionSite && <script is:inline>
+        const loadUmami = () => {
+          const script = document.createElement("script");
+          script.src = "https://cloud.umami.is/script.js";
+          script.dataset.websiteId = "2d789988-60f4-4ed7-80e1-c87cc64871d6";
+          script.dataset.domains = "zinn.sh";
+          script.dataset.doNotTrack = "true";
+          document.head.append(script);
+        };
+        if (document.prerendering) {
+          document.addEventListener("prerenderingchange", loadUmami, { once: true });
+        } else {
+          loadUmami();
+        }
+      </script>
+    }
+  </head>
+  <body class="flex min-h-svh flex-col selection:bg-soot selection:text-limestone">
+    <SiteHeader />
 
-		<main class='flex min-w-0 flex-1 flex-col' data-pagefind-body={noindex ? undefined : ""}>
-			<slot />
-		</main>
+    <main class="flex min-w-0 flex-1 flex-col" data-pagefind-body={noindex ? undefined : ""}>
+      <slot />
+    </main>
 
-		<SiteFooter links={!noindex}>
-			<slot name='footer' />
-		</SiteFooter>
+    <SiteFooter links={!noindex}>
+      <slot name="footer" />
+    </SiteFooter>
 
-		<script is:inline src='/console/consoleimg.min.js'></script>
-		<script is:inline>
-			if (navigator.userAgent.indexOf("Firefox") > 0) {
-				consoleimg.load("/console/spider-ff.gif", { size: 150 });
-			} else {
-				consoleimg.load("/console/spider.gif", { size: 150 });
-			}
-		</script>
-
-		<script>
-			import { trackEvent } from "../scripts/analytics";
-			import { setupSiteEvents } from "../scripts/site-events";
-			setupSiteEvents(trackEvent);
-		</script>
-	</body>
+    <script is:inline src="/console/consoleimg.min.js"></script>
+    <script is:inline>
+      if (navigator.userAgent.indexOf("Firefox") > 0) {
+        consoleimg.load("/console/spider-ff.gif", { size: 150 });
+      } else {
+        consoleimg.load("/console/spider.gif", { size: 150 });
+      }
+    </script>
+    <script>
+      import { trackEvent } from "../scripts/analytics";
+      import { setupSiteEvents } from "../scripts/site-events";
+      setupSiteEvents(trackEvent);
+    </script>
+  </body>
 </html>

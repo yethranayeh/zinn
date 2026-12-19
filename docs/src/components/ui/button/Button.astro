@@ -1,52 +1,51 @@
 ---
-import type { HTMLAttributes } from "astro/types";
 import type { ButtonSize, ButtonVariant } from "./variants";
+import type { HTMLAttributes } from "astro/types";
 
 import { twMerge } from "tailwind-merge";
-import { buttonVariants, buttonWipe } from "./variants";
+
 import ButtonContent from "./ButtonContent.astro";
+import { buttonVariants, buttonWipe } from "./variants";
 
 type ButtonProps = HTMLAttributes<"button"> & { href?: undefined };
 type LinkProps = HTMLAttributes<"a"> & { href: string };
 
 // Renders a link when given href
 type Props = (ButtonProps | LinkProps) & {
-	variant?: ButtonVariant;
-	size?: ButtonSize;
-	/** Swaps to the inverse colors through a stepped wipe on hover or keyboard focus */
-	animated?: boolean;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** Swaps to the inverse colors through a stepped wipe on hover or keyboard focus */
+  animated?: boolean;
 };
 
 const {
-	variant = buttonVariants.defaultVariants.variant,
-	size = buttonVariants.defaultVariants.size,
-	animated = false,
-	class: className,
-	...attributes
+  variant = buttonVariants.defaultVariants.variant,
+  size = buttonVariants.defaultVariants.size,
+  animated = false,
+  class: className,
+  ...attributes
 } = Astro.props;
 
 const classes = twMerge(
-	buttonVariants.base,
-	buttonVariants.variants.variant[variant],
-	buttonVariants.variants.size[size],
-	animated && buttonWipe.base,
-	animated && buttonWipe.variants[variant].trigger,
-	className
+  buttonVariants.base,
+  buttonVariants.variants.variant[variant],
+  buttonVariants.variants.size[size],
+  animated && buttonWipe.base,
+  animated && buttonWipe.variants[variant].trigger,
+  className,
 );
 ---
 
-{
-	attributes.href === undefined ? (
-		<button class={classes} {...{ type: "button", ...attributes }}>
-			<ButtonContent variant={variant} animated={animated}>
-				<slot />
-			</ButtonContent>
-		</button>
-	) : (
-		<a class={classes} {...attributes}>
-			<ButtonContent variant={variant} animated={animated}>
-				<slot />
-			</ButtonContent>
-		</a>
-	)
-}
+{attributes.href === undefined ? (
+  <button class={classes} {...{ type: "button", ...attributes }}>
+    <ButtonContent variant={variant} animated={animated}>
+      <slot />
+    </ButtonContent>
+  </button>
+) : (
+  <a class={classes} {...attributes}>
+    <ButtonContent variant={variant} animated={animated}>
+      <slot />
+    </ButtonContent>
+  </a>
+)}

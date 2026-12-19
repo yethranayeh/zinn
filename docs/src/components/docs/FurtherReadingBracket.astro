@@ -2,11 +2,11 @@
 import { twMerge } from "tailwind-merge";
 
 interface Props {
-	/** The number to show. An interactive bracket renders its label even without one. */
-	number?: number;
-	/** Renders the label as a button with a larger hit area, and makes the full height of the bracket take the pointer. */
-	interactive?: boolean;
-	class?: string;
+  /** The number to show. An interactive bracket renders its label even without one. */
+  number?: number;
+  /** Renders the label as a button with a larger hit area, and makes the full height of the bracket take the pointer. */
+  interactive?: boolean;
+  class?: string;
 }
 
 const { number, interactive = false, class: className } = Astro.props;
@@ -16,24 +16,24 @@ const showsLabel = interactive || number !== undefined;
 ---
 
 <div
-	aria-hidden={interactive ? undefined : "true"}
-	class={twMerge(
-		"group/bracket w-1.5 border-y-[1.5px] border-l-[1.5px] border-clay data-active:border-y-2 data-active:border-l-2 data-active:border-soot",
-		interactive && "before:absolute before:inset-y-0 before:-right-1 before:-left-1.5",
-		interactive && "font-mono text-[0.6875rem]",
-		className
-	)}>
-	{
-		showsLabel && (
-			<Label
-				type={interactive ? "button" : undefined}
-				class={twMerge(
-					"absolute -top-0.5 right-2 font-mono text-[0.6875rem] leading-none text-clay group-data-active/bracket:font-semibold group-data-active/bracket:text-soot",
-					interactive &&
-						"cursor-pointer after:absolute after:-inset-y-1.5 after:-right-0.5 after:-left-0.5 hover:text-soot"
-				)}>
-				{number}
-			</Label>
-		)
-	}
+  aria-hidden={interactive ? undefined : "true"}
+  class={twMerge(
+    "group/bracket w-1.5 border-y-[1.5px] border-l-[1.5px] border-clay data-active:border-y-2 data-active:border-l-2 data-active:border-soot",
+    interactive && "before:absolute before:inset-y-0 before:-right-1 before:-left-1.5",
+    interactive && "font-mono text-[0.6875rem]",
+    className,
+  )}
+>
+  {showsLabel && (
+    <Label
+      type={interactive ? "button" : undefined}
+      class={twMerge(
+        "absolute -top-0.5 right-2 font-mono text-[0.6875rem] leading-none text-clay group-data-active/bracket:font-semibold group-data-active/bracket:text-soot",
+        interactive &&
+          "cursor-pointer after:absolute after:-inset-y-1.5 after:-right-0.5 after:-left-0.5 hover:text-soot",
+      )}
+    >
+      {number}
+    </Label>
+  )}
 </div>

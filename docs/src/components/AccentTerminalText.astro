@@ -2,104 +2,107 @@
 import AccentVideo from "./AccentVideo.astro";
 
 interface Props {
-	text: string;
-	command: "install" | "help";
+  text: string;
+  command: "install" | "help";
 }
 
 const { text, command } = Astro.props;
 ---
 
-<span class='accent-text' data-accent-command={command}>
-	<AccentVideo class='accent-video' />
-	<canvas aria-hidden='true'></canvas>
-	<span class='command-text'>{text}</span>
+<span class="accent-text" data-accent-command={command}>
+  <AccentVideo class="accent-video" />
+  <canvas aria-hidden="true"></canvas>
+  <span class="command-text">{text}</span>
 </span>
 
 <style>
-	.accent-text {
-		position: relative;
-		display: inline-block;
-	}
+  .accent-text {
+    position: relative;
+    display: inline-block;
+  }
 
-	.accent-text :global(.accent-video),
-	canvas {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		pointer-events: none;
-		display: none;
-	}
+  .accent-text :global(.accent-video),
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    display: none;
+  }
 
-	.accent-text :global(.accent-video) {
-		object-fit: fill;
-	}
+  .accent-text :global(.accent-video) {
+    object-fit: fill;
+  }
 
-	canvas {
-		inset: -1px;
-		width: calc(100% + 2px);
-		height: calc(100% + 2px);
-	}
+  canvas {
+    inset: -1px;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+  }
 
-	[data-accent-ready] :global(.accent-video),
-	[data-accent-ready] canvas {
-		display: var(--accent-display, block);
-	}
+  [data-accent-ready] :global(.accent-video),
+  [data-accent-ready] canvas {
+    display: var(--accent-display, block);
+  }
 
-	.command-text {
-		position: relative;
-		display: inline-block;
-	}
+  .command-text {
+    position: relative;
+    display: inline-block;
+  }
 
-	[data-accent-ready] .command-text {
-		color: var(--accent-ink, transparent);
-	}
+  [data-accent-ready] .command-text {
+    color: var(--accent-ink, transparent);
+  }
 </style>
 
 <script>
-	for (const element of document.querySelectorAll<HTMLElement>("[data-accent-command]")) {
-		const text = element.querySelector<HTMLElement>(".command-text")!;
-		const canvas = element.querySelector<HTMLCanvasElement>("canvas")!;
-		const video = element.querySelector<HTMLVideoElement>("video")!;
-		const context = canvas.getContext("2d")!;
-		let fontReady = false;
+  for (const element of document.querySelectorAll<HTMLElement>("[data-accent-command]")) {
+    const text = element.querySelector<HTMLElement>(".command-text")!;
+    const canvas = element.querySelector<HTMLCanvasElement>("canvas")!;
+    const video = element.querySelector<HTMLVideoElement>("video")!;
+    const context = canvas.getContext("2d")!;
+    let fontReady = false;
 
-		function drawCutout() {
-			const { width, height } = text.getBoundingClientRect();
-			const canvasWidth = width + 2;
-			const canvasHeight = height + 2;
-			const style = getComputedStyle(text);
-			const scale = window.devicePixelRatio;
-			canvas.width = Math.ceil(canvasWidth * scale);
-			canvas.height = Math.ceil(canvasHeight * scale);
+    function drawCutout() {
+      const { width, height } = text.getBoundingClientRect();
+      const canvasWidth = width + 2;
+      const canvasHeight = height + 2;
+      const style = getComputedStyle(text);
+      const scale = window.devicePixelRatio;
+      canvas.width = Math.ceil(canvasWidth * scale);
+      canvas.height = Math.ceil(canvasHeight * scale);
 
-			context.fillStyle = style.getPropertyValue("--color-soot").trim();
-			context.fillRect(0, 0, canvas.width, canvas.height);
-			context.setTransform(canvas.width / canvasWidth, 0, 0, canvas.height / canvasHeight, 0, 0);
-			context.translate(1, 1);
-			context.globalCompositeOperation = "destination-out";
-			context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-			const metrics = context.measureText(text.textContent!);
-			const baseline =
-				(height - metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2 + metrics.fontBoundingBoxAscent;
-			context.fillText(text.textContent!, 0, baseline);
-		}
+      context.fillStyle = style.getPropertyValue("--color-soot").trim();
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.setTransform(canvas.width / canvasWidth, 0, 0, canvas.height / canvasHeight, 0, 0);
+      context.translate(1, 1);
+      context.globalCompositeOperation = "destination-out";
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const metrics = context.measureText(text.textContent!);
+      const baseline =
+        (height - metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2 +
+        metrics.fontBoundingBoxAscent;
+      context.fillText(text.textContent!, 0, baseline);
+    }
 
-		function reveal() {
-			if (fontReady && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-				element.setAttribute("data-accent-ready", "");
-			}
-		}
+    function reveal() {
+      if (fontReady && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        element.setAttribute("data-accent-ready", "");
+      }
+    }
 
-		video.addEventListener("loadeddata", reveal);
-		video.addEventListener("canplay", reveal);
-		document.fonts.ready.then(() => {
-			drawCutout();
-			fontReady = true;
-			reveal();
-			new ResizeObserver(drawCutout).observe(text);
-			// The cutout takes the surface color, so a mode change repaints it
-			new MutationObserver(drawCutout).observe(document.documentElement, { attributeFilter: ["data-theme"] });
-		});
-	}
+    video.addEventListener("loadeddata", reveal);
+    video.addEventListener("canplay", reveal);
+    document.fonts.ready.then(() => {
+      drawCutout();
+      fontReady = true;
+      reveal();
+      new ResizeObserver(drawCutout).observe(text);
+      // The cutout takes the surface color, so a mode change repaints it
+      new MutationObserver(drawCutout).observe(document.documentElement, {
+        attributeFilter: ["data-theme"],
+      });
+    });
+  }
 </script>

@@ -1,5 +1,6 @@
 ---
 import type { HTMLAttributes } from "astro/types";
+
 import { twMerge } from "tailwind-merge";
 
 type Props = HTMLAttributes<"div">;
@@ -7,6 +8,9 @@ type Props = HTMLAttributes<"div">;
 const { class: className, ...attributes } = Astro.props;
 ---
 
-<div class={twMerge("relative isolate flex flex-col border border-soot bg-limestone", className)} {...attributes}>
-	<slot />
+<div
+  class={twMerge("relative isolate flex flex-col border border-soot bg-limestone", className)}
+  {...attributes}
+>
+  <slot />
 </div>

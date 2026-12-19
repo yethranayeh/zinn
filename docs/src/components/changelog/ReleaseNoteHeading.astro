@@ -9,4 +9,6 @@ type Props = HTMLAttributes<"h3">;
 const { id: _id, ...attributes } = Astro.props;
 ---
 
-<MarkdownH3 {...attributes}><slot /></MarkdownH3>
+<MarkdownH3 {...attributes}>
+  <slot />
+</MarkdownH3>

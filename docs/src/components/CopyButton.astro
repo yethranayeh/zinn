@@ -1,172 +1,190 @@
 ---
-import type { ComponentProps } from "astro/types";
 import type { WebsiteEvent } from "../scripts/analytics";
+import type { ComponentProps } from "astro/types";
 
 import Button from "./ui/button/Button.astro";
 import Icon from "./ui/icon/Icon.astro";
 
 type Props = ComponentProps<typeof Button> & {
-	value?: string;
-	url?: string;
-	label: string;
-	success: string;
-	stateTarget?: string;
-	event?: WebsiteEvent;
-	eventData?: Record<string, string | number>;
-	feedback?: "label" | "tooltip";
+  value?: string;
+  url?: string;
+  label: string;
+  success: string;
+  stateTarget?: string;
+  event?: WebsiteEvent;
+  eventData?: Record<string, string | number>;
+  feedback?: "label" | "tooltip";
 };
 
 const {
-	value,
-	url,
-	label,
-	success,
-	stateTarget,
-	event,
-	eventData,
-	feedback = "label",
-	size = "default",
-	class: className,
-	...attributes
+  value,
+  url,
+  label,
+  success,
+  stateTarget,
+  event,
+  eventData,
+  feedback = "label",
+  size = "default",
+  class: className,
+  ...attributes
 } = Astro.props;
 const iconSize = size === "responsive-icon" ? "size-4 md:size-6" : "size-4";
 const labelClass = size === "icon" ? "sr-only" : size === "responsive-icon" ? "md:hidden" : "";
 const eventDataAttributes = Object.fromEntries(
-	Object.entries(eventData ?? {}).map(([key, value]) => [`data-copy-event-${key}`, value])
+  Object.entries(eventData ?? {}).map(([key, value]) => [`data-copy-event-${key}`, value]),
 );
 ---
 
 <Button
-	{...attributes}
-	{size}
-	class:list={["group/copy", feedback === "label" && "data-error:w-auto!", className]}
-	hidden
-	data-pagefind-ignore
-	data-copy-value={value}
-	data-copy-url={url}
-	data-copy-success={success}
-	data-copy-state-target={stateTarget}
-	data-copy-feedback={feedback}
-	data-copy-event={event}
-	{...eventDataAttributes}>
-	<Icon
-		name='copy'
-		class:list={[iconSize, "group-data-copied/copy:hidden", feedback === "label" && "group-data-error/copy:hidden"]}
-	/>
-	<Icon name='check' class={`hidden ${iconSize} group-data-copied/copy:block group-data-error/copy:hidden`} />
+  {...attributes}
+  {size}
+  class:list={["group/copy", feedback === "label" && "data-error:w-auto!", className]}
+  hidden
+  data-pagefind-ignore
+  data-copy-value={value}
+  data-copy-url={url}
+  data-copy-success={success}
+  data-copy-state-target={stateTarget}
+  data-copy-feedback={feedback}
+  data-copy-event={event}
+  {...eventDataAttributes}
+>
+  <Icon
+    name="copy"
+    class:list={[
+      iconSize,
+      "group-data-copied/copy:hidden",
+      feedback === "label" && "group-data-error/copy:hidden",
+    ]}
+  />
+  <Icon
+    name="check"
+    class={`hidden ${iconSize} group-data-copied/copy:block group-data-error/copy:hidden`}
+  />
 
-	<span class:list={[labelClass, feedback === "label" && "group-data-error/copy:hidden"]}>{label}</span>
+  <span class:list={[labelClass, feedback === "label" && "group-data-error/copy:hidden"]}>
+    {label}
+  </span>
 
-	{
-		feedback === "label" && (
-			<span class='hidden whitespace-nowrap group-data-error/copy:inline' aria-hidden='true'>
-				Failed to copy
-			</span>
-		)
-	}
-	<span class='sr-only' data-copy-announcement role='status' aria-live='polite' aria-atomic='true'></span>
+  {feedback === "label" && (
+    <span class="hidden whitespace-nowrap group-data-error/copy:inline" aria-hidden="true">
+      Failed to copy
+    </span>
+  )}
+  <span
+    class="sr-only"
+    data-copy-announcement
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+  ></span>
 </Button>
 
 <script>
-	import { trackEvent, type WebsiteEvent } from "../scripts/analytics";
+  import { trackEvent, type WebsiteEvent } from "../scripts/analytics";
 
-	const copyEventPrefix = "data-copy-event-";
-	function readCopyEventData(button: HTMLElement): Record<string, string | number> {
-		const data: Record<string, string | number> = {};
-		for (const name of button.getAttributeNames()) {
-			if (!name.startsWith(copyEventPrefix)) {
-				continue;
-			}
+  const copyEventPrefix = "data-copy-event-";
+  function readCopyEventData(button: HTMLElement): Record<string, string | number> {
+    const data: Record<string, string | number> = {};
+    for (const name of button.getAttributeNames()) {
+      if (!name.startsWith(copyEventPrefix)) {
+        continue;
+      }
 
-			const key = name.slice(copyEventPrefix.length);
-			const value = button.getAttribute(name);
+      const key = name.slice(copyEventPrefix.length);
+      const value = button.getAttribute(name);
 
-			if (key !== "" && value !== null) {
-				data[key] = value;
-			}
-		}
+      if (key !== "" && value !== null) {
+        data[key] = value;
+      }
+    }
 
-		return data;
-	}
+    return data;
+  }
 
-	const copyStatusDurationMs = 2500;
-	for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy-value], [data-copy-url]")) {
-		const announcement = button.querySelector<HTMLElement>("[data-copy-announcement]")!;
-		const stateTarget = button.dataset.copyStateTarget
-			? button.closest<HTMLElement>(button.dataset.copyStateTarget)
-			: null;
-		const originalTitle = button.title;
-		const originalLabel = button.getAttribute("aria-label");
-		let resetTimer: ReturnType<typeof setTimeout>;
+  const copyStatusDurationMs = 2500;
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "[data-copy-value], [data-copy-url]",
+  )) {
+    const announcement = button.querySelector<HTMLElement>("[data-copy-announcement]")!;
+    const stateTarget = button.dataset.copyStateTarget
+      ? button.closest<HTMLElement>(button.dataset.copyStateTarget)
+      : null;
+    const originalTitle = button.title;
+    const originalLabel = button.getAttribute("aria-label");
+    let resetTimer: ReturnType<typeof setTimeout>;
 
-		function reset() {
-			stateTarget?.removeAttribute("data-copied");
-			button.removeAttribute("data-copied");
-			button.removeAttribute("data-error");
-			announcement.textContent = "";
+    function reset() {
+      stateTarget?.removeAttribute("data-copied");
+      button.removeAttribute("data-copied");
+      button.removeAttribute("data-error");
+      announcement.textContent = "";
 
-			if (button.dataset.copyFeedback === "tooltip") {
-				button.dispatchEvent(new CustomEvent("tooltip-message", { bubbles: true, detail: null }));
-			}
+      if (button.dataset.copyFeedback === "tooltip") {
+        button.dispatchEvent(new CustomEvent("tooltip-message", { bubbles: true, detail: null }));
+      }
 
-			button.title = originalTitle;
+      button.title = originalTitle;
 
-			if (originalLabel !== null) {
-				button.setAttribute("aria-label", originalLabel);
-			} else {
-				button.removeAttribute("aria-label");
-			}
-		}
+      if (originalLabel !== null) {
+        button.setAttribute("aria-label", originalLabel);
+      } else {
+        button.removeAttribute("aria-label");
+      }
+    }
 
-		function announce(message: string) {
-			announcement.textContent = message;
-			if (button.dataset.copyFeedback === "tooltip") {
-				button.dispatchEvent(new CustomEvent("tooltip-message", { bubbles: true, detail: message }));
-			} else {
-				button.title = message;
-				button.setAttribute("aria-label", message);
-			}
+    function announce(message: string) {
+      announcement.textContent = message;
+      if (button.dataset.copyFeedback === "tooltip") {
+        button.dispatchEvent(
+          new CustomEvent("tooltip-message", { bubbles: true, detail: message }),
+        );
+      } else {
+        button.title = message;
+        button.setAttribute("aria-label", message);
+      }
 
-			resetTimer = setTimeout(reset, copyStatusDurationMs);
-		}
+      resetTimer = setTimeout(reset, copyStatusDurationMs);
+    }
 
-		button.hidden = false;
-		button.addEventListener("click", async () => {
-			clearTimeout(resetTimer);
-			reset();
-			button.disabled = true;
-			try {
-				if (button.dataset.copyUrl) {
-					const fetchedMarkdown = fetch(button.dataset.copyUrl).then(async (response) => {
-						if (!response.ok) {
-							throw new Error("Markdown request failed");
-						}
-						return new Blob([await response.text()], { type: "text/plain" });
-					});
-					void fetchedMarkdown.catch(() => {});
-					await navigator.clipboard.write([new ClipboardItem({ "text/plain": fetchedMarkdown })]);
-				} else {
-					await navigator.clipboard.writeText(button.dataset.copyValue!);
-				}
-			} catch {
-				button.setAttribute("data-error", "");
-				announce("Failed to copy");
-				return;
-			} finally {
-				button.disabled = false;
-			}
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      clearTimeout(resetTimer);
+      reset();
+      button.disabled = true;
+      try {
+        if (button.dataset.copyUrl) {
+          const fetchedMarkdown = fetch(button.dataset.copyUrl).then(async (response) => {
+            if (!response.ok) {
+              throw new Error("Markdown request failed");
+            }
+            return new Blob([await response.text()], { type: "text/plain" });
+          });
+          void fetchedMarkdown.catch(() => {});
+          await navigator.clipboard.write([new ClipboardItem({ "text/plain": fetchedMarkdown })]);
+        } else {
+          await navigator.clipboard.writeText(button.dataset.copyValue!);
+        }
+      } catch {
+        button.setAttribute("data-error", "");
+        announce("Failed to copy");
+        return;
+      } finally {
+        button.disabled = false;
+      }
 
-			stateTarget?.setAttribute("data-copied", "");
-			button.setAttribute("data-copied", "");
-			announce(button.dataset.copySuccess!);
-			if (button.dataset.copyEvent) {
-				const data = readCopyEventData(button);
-				if (Object.keys(data).length > 0) {
-					trackEvent(button.dataset.copyEvent as WebsiteEvent, data);
-				} else {
-					trackEvent(button.dataset.copyEvent as WebsiteEvent);
-				}
-			}
-		});
-	}
+      stateTarget?.setAttribute("data-copied", "");
+      button.setAttribute("data-copied", "");
+      announce(button.dataset.copySuccess!);
+      if (button.dataset.copyEvent) {
+        const data = readCopyEventData(button);
+        if (Object.keys(data).length > 0) {
+          trackEvent(button.dataset.copyEvent as WebsiteEvent, data);
+        } else {
+          trackEvent(button.dataset.copyEvent as WebsiteEvent);
+        }
+      }
+    });
+  }
 </script>

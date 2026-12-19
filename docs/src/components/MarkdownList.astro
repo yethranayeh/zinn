@@ -6,4 +6,6 @@ type Props = HTMLAttributes<"ul">;
 const { class: className, ...attributes } = Astro.props;
 ---
 
-<ul role='list' class={className} {...attributes}><slot /></ul>
+<ul role="list" class={className} {...attributes}>
+  <slot />
+</ul>

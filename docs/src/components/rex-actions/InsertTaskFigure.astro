@@ -1,121 +1,129 @@
 ---
 import Switch from "../ui/switch/Switch.astro";
+import { pastedText, pickedKey, pickerRows } from "./insert-task-rows";
 import RexSurface from "./RexSurface.astro";
 
-import { pastedText, pickedKey, pickerRows } from "./insert-task-rows";
-
 const pane =
-	"flex min-w-0 flex-1 flex-col rounded-xl border border-(--rex-line) bg-(--rex-pane) p-3 text-(--rex-ink) sm:p-5";
+  "flex min-w-0 flex-1 flex-col rounded-xl border border-(--rex-line) bg-(--rex-pane) p-3 text-(--rex-ink) sm:p-5";
 const stepLabel = "mb-3 flex items-baseline gap-3 font-mono text-xs";
 ---
 
-<RexSurface class='m-0' data-insert-task-figure>
-	<p class='sr-only'>
-		An illustration of Zinn: Insert task. The palette lists open Zinn tasks with their key, title, first description
-		line and column. After a pick, the task's key, title and description wait in the program's input, not yet sent.
-	</p>
-	<div class='grid gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-8' aria-hidden='true'>
-		<div class='flex min-w-0 flex-col'>
-			<p class={stepLabel}><span class='text-pewter'>1</span>Pick a task</p>
-			<div class={pane}>
-				<div
-					class='rounded-[18px] border border-(--rex-line) bg-(--rex-palette) p-2 font-sans shadow-[0_14px_36px_-12px_rgb(28_24_21/0.55)]'>
-					<div class='flex items-center gap-2 rounded-xl bg-(--rex-field) p-1.5'>
-						<span class='shrink-0 rounded-lg bg-(--rex-chip) px-2.5 py-1 text-[15px] leading-tight'>Insert task</span>
-						<span class='flex min-w-0 flex-1 items-center gap-px text-[15px] text-(--rex-muted)'>
-							<span class='h-[1.15em] w-0.5 shrink-0 bg-(--rex-cursor)'></span>
-							<span class='truncate'>Filter by key or title</span>
-						</span>
-					</div>
-					<ul class='m-0 list-none p-0 pt-2'>
-						{
-							pickerRows.map((row) => {
-								const isPicked = row.key === pickedKey;
-								return (
-									<li
-										class:list={[
-											"flex items-center gap-3 rounded-xl px-2.5 py-2 sm:px-3",
-											isPicked && "bg-(--rex-accent) text-(--rex-accent-ink)"
-										]}>
-										<svg
-											class:list={["size-4.5 shrink-0", !isPicked && "text-(--rex-muted)"]}
-											viewBox='0 0 20 20'
-											fill='none'
-											stroke='currentColor'
-											stroke-width='1.5'
-											stroke-linejoin='round'>
-											<path d='M3 10.6V4.2C3 3.5 3.5 3 4.2 3h6.4c.3 0 .6.1.8.4l5.6 5.6c.5.5.5 1.2 0 1.7l-6.4 6.4c-.5.5-1.2.5-1.7 0L3.4 11.4c-.3-.2-.4-.5-.4-.8z' />
-											<circle cx='6.8' cy='6.8' r='1.2' />
-										</svg>
-										<span class='min-w-0 flex-1'>
-											<span class='block truncate text-[15px] leading-snug'>
-												{row.key}
-												<span class='ml-1.5'>{row.title}</span>
-											</span>
-											<span
-												class:list={[
-													"block truncate text-[13px] leading-snug",
-													isPicked ? "opacity-80" : "text-(--rex-muted)"
-												]}>
-												{row.subtitle}
-											</span>
-										</span>
-										<span
-											class:list={[
-												"shrink-0 text-[13px] max-[380px]:hidden",
-												isPicked ? "opacity-80" : "text-(--rex-muted)"
-											]}>
-											{row.column}
-										</span>
-									</li>
-								);
-							})
-						}
-					</ul>
-				</div>
-			</div>
-		</div>
+<RexSurface class="m-0" data-insert-task-figure>
+  <p class="sr-only">
+    An illustration of Zinn: Insert task. The palette lists open Zinn tasks with their key, title,
+    first description line and column. After a pick, the task's key, title and description wait in
+    the program's input, not yet sent.
+  </p>
+  <div class="grid gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-8" aria-hidden="true">
+    <div class="flex min-w-0 flex-col">
+      <p class={stepLabel}>
+        <span class="text-pewter">1</span>Pick a task
+      </p>
+      <div class={pane}>
+        <div class="rounded-[18px] border border-(--rex-line) bg-(--rex-palette) p-2 font-sans shadow-[0_14px_36px_-12px_rgb(28_24_21/0.55)]">
+          <div class="flex items-center gap-2 rounded-xl bg-(--rex-field) p-1.5">
+            <span class="shrink-0 rounded-lg bg-(--rex-chip) px-2.5 py-1 text-[15px] leading-tight">
+              Insert task
+            </span>
+            <span class="flex min-w-0 flex-1 items-center gap-px text-[15px] text-(--rex-muted)">
+              <span class="h-[1.15em] w-0.5 shrink-0 bg-(--rex-cursor)"></span>
+              <span class="truncate">Filter by key or title</span>
+            </span>
+          </div>
+          <ul class="m-0 list-none p-0 pt-2">
+            {pickerRows.map((row) => {
+              const isPicked = row.key === pickedKey;
+              return (
+                <li
+                  class:list={[
+                    "flex items-center gap-3 rounded-xl px-2.5 py-2 sm:px-3",
+                    isPicked && "bg-(--rex-accent) text-(--rex-accent-ink)",
+                  ]}
+                >
+                  <svg
+                    class:list={["size-4.5 shrink-0", !isPicked && "text-(--rex-muted)"]}
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M3 10.6V4.2C3 3.5 3.5 3 4.2 3h6.4c.3 0 .6.1.8.4l5.6 5.6c.5.5.5 1.2 0 1.7l-6.4 6.4c-.5.5-1.2.5-1.7 0L3.4 11.4c-.3-.2-.4-.5-.4-.8z" />
+                    <circle cx="6.8" cy="6.8" r="1.2" />
+                  </svg>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-[15px] leading-snug">
+                      {row.key}
+                      <span class="ml-1.5">{row.title}</span>
+                    </span>
+                    <span
+                      class:list={[
+                        "block truncate text-[13px] leading-snug",
+                        isPicked ? "opacity-80" : "text-(--rex-muted)",
+                      ]}
+                    >
+                      {row.subtitle}
+                    </span>
+                  </span>
+                  <span
+                    class:list={[
+                      "shrink-0 text-[13px] max-[380px]:hidden",
+                      isPicked ? "opacity-80" : "text-(--rex-muted)",
+                    ]}
+                  >
+                    {row.column}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+    </div>
 
-		<div class='flex min-w-0 flex-col'>
-			<p class={stepLabel}><span class='text-pewter'>2</span>Pasted, not sent</p>
-			<div class:list={[pane, "justify-end gap-5 font-mono text-[13px] leading-relaxed"]}>
-				<div class='flex flex-col gap-2.5 opacity-70'>
-					<span class='h-2 w-3/5 rounded-full bg-(--rex-line)'></span>
-					<span class='h-2 w-2/5 rounded-full bg-(--rex-line)'></span>
-					<span class='h-2 w-1/2 rounded-full bg-(--rex-line)'></span>
-				</div>
-				<div class='flex gap-2.5 rounded-lg border border-(--rex-line) p-3 sm:p-4'>
-					<span class='text-(--rex-cursor)'>›</span>
-					<p class='m-0 min-w-0 whitespace-pre-wrap wrap-break-word'>
-						{pastedText}<span class='ml-px inline-block h-[1.15em] w-[0.55em] translate-y-[0.2em] bg-(--rex-cursor)'
-						></span>
-					</p>
-				</div>
-			</div>
-		</div>
-	</div>
+    <div class="flex min-w-0 flex-col">
+      <p class={stepLabel}>
+        <span class="text-pewter">2</span>Pasted, not sent
+      </p>
+      <div class:list={[pane, "justify-end gap-5 font-mono text-[13px] leading-relaxed"]}>
+        <div class="flex flex-col gap-2.5 opacity-70">
+          <span class="h-2 w-3/5 rounded-full bg-(--rex-line)"></span>
+          <span class="h-2 w-2/5 rounded-full bg-(--rex-line)"></span>
+          <span class="h-2 w-1/2 rounded-full bg-(--rex-line)"></span>
+        </div>
+        <div class="flex gap-2.5 rounded-lg border border-(--rex-line) p-3 sm:p-4">
+          <span class="text-(--rex-cursor)">›</span>
+          <p class="m-0 min-w-0 whitespace-pre-wrap wrap-break-word">
+            {pastedText}
+            <span class="ml-px inline-block h-[1.15em] w-[0.55em] translate-y-[0.2em] bg-(--rex-cursor)"></span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
 
-	<div class='mt-3 flex justify-end [@media(scripting:none)]:hidden'>
-		<Switch before='Light' after='Dark' checked data-appearance-switch />
-	</div>
+  <div class="mt-3 flex justify-end [@media(scripting:none)]:hidden">
+    <Switch before="Light" after="Dark" checked data-appearance-switch />
+  </div>
 </RexSurface>
 
 <script>
-	import { contrastingAppearance, onSiteThemeChange } from "../../scripts/site-theme";
+  import { contrastingAppearance, onSiteThemeChange } from "../../scripts/site-theme";
 
-	for (const figure of document.querySelectorAll<HTMLElement>("[data-insert-task-figure]")) {
-		const appearanceSwitch = figure.querySelector<HTMLElement>("[data-appearance-switch]")!;
-		const track = appearanceSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
-		// The figure follows the site theme until the visitor uses its switch.
-		const showSiteTheme = () => track.setAttribute("aria-checked", String(contrastingAppearance() === "dark"));
-		showSiteTheme();
-		onSiteThemeChange(() => {
-			if (figure.dataset.appearance === "auto") {
-				showSiteTheme();
-			}
-		});
-		appearanceSwitch.addEventListener("switch-change", (event) => {
-			figure.dataset.appearance = (event as CustomEvent<boolean>).detail ? "dark" : "light";
-		});
-	}
+  for (const figure of document.querySelectorAll<HTMLElement>("[data-insert-task-figure]")) {
+    const appearanceSwitch = figure.querySelector<HTMLElement>("[data-appearance-switch]")!;
+    const track = appearanceSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
+    // The figure follows the site theme until the visitor uses its switch.
+    const showSiteTheme = () =>
+      track.setAttribute("aria-checked", String(contrastingAppearance() === "dark"));
+    showSiteTheme();
+    onSiteThemeChange(() => {
+      if (figure.dataset.appearance === "auto") {
+        showSiteTheme();
+      }
+    });
+    appearanceSwitch.addEventListener("switch-change", (event) => {
+      figure.dataset.appearance = (event as CustomEvent<boolean>).detail ? "dark" : "light";
+    });
+  }
 </script>

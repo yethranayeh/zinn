@@ -1,38 +1,39 @@
 ---
-import Icon from "./ui/icon/Icon.astro";
-import CopyButton from "./CopyButton.astro";
-import Tooltip from "./ui/tooltip/Tooltip.astro";
-
 import { markdownTwinPath } from "../markdown/twin-path";
+import CopyButton from "./CopyButton.astro";
+import Icon from "./ui/icon/Icon.astro";
+import Tooltip from "./ui/tooltip/Tooltip.astro";
 
 const markdownUrl = markdownTwinPath(Astro.url.pathname);
 ---
 
 <div
-	class='inline-flex max-w-full items-stretch border border-soot/20 font-mono text-xs/normal'
-	role='group'
-	aria-label='Markdown actions'
-	data-pagefind-ignore>
-	<span class='inline-flex shrink-0 items-center px-3.5'>Markdown</span>
-	<Tooltip text='Copy as Markdown' class='border-l border-soot/20'>
-		<CopyButton
-			url={markdownUrl}
-			label='Copy as Markdown'
-			success='Markdown copied'
-			event='markdown-copy'
-			size='icon'
-			feedback='tooltip'
-			class='h-full min-h-11 shrink-0 focus-visible:-outline-offset-3'
-		/>
-	</Tooltip>
+  class="inline-flex max-w-full items-stretch border border-soot/20 font-mono text-xs/normal"
+  role="group"
+  aria-label="Markdown actions"
+  data-pagefind-ignore
+>
+  <span class="inline-flex shrink-0 items-center px-3.5">Markdown</span>
+  <Tooltip text="Copy as Markdown" class="border-l border-soot/20">
+    <CopyButton
+      url={markdownUrl}
+      label="Copy as Markdown"
+      success="Markdown copied"
+      event="markdown-copy"
+      size="icon"
+      feedback="tooltip"
+      class="h-full min-h-11 shrink-0 focus-visible:-outline-offset-3"
+    />
+  </Tooltip>
 
-	<Tooltip text='Open Markdown' class='border-l border-soot/20'>
-		<a
-			class='inline-flex min-h-11 min-w-11 items-center justify-center no-underline hover:bg-soot/8 hover:no-underline focus-visible:-outline-offset-3'
-			href={markdownUrl}
-			aria-label='Open Markdown'
-			data-site-event='markdown-open'>
-			<Icon name='external-link' class='size-4' />
-		</a>
-	</Tooltip>
+  <Tooltip text="Open Markdown" class="border-l border-soot/20">
+    <a
+      class="inline-flex min-h-11 min-w-11 items-center justify-center no-underline hover:bg-soot/8 hover:no-underline focus-visible:-outline-offset-3"
+      href={markdownUrl}
+      aria-label="Open Markdown"
+      data-site-event="markdown-open"
+    >
+      <Icon name="external-link" class="size-4" />
+    </a>
+  </Tooltip>
 </div>

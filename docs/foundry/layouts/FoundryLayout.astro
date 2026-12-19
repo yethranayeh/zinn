@@ -3,9 +3,9 @@ import "../styles/foundry.css";
 import Switch from "../../src/components/ui/switch/Switch.astro";
 
 interface Props {
-	/** The page name. The document title is `{title} | Zinn Foundry`, or `Zinn Foundry` without one. */
-	title?: string;
-	description: string;
+  /** The page name. The document title is `{title} | Zinn Foundry`, or `Zinn Foundry` without one. */
+  title?: string;
+  description: string;
 }
 
 const { title, description } = Astro.props;
@@ -13,60 +13,70 @@ const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
 ---
 
 <!doctype html>
-<html lang='en' class='bg-limestone font-sans text-soot [font-synthesis:none]'>
-	<head>
-		<meta charset='utf-8' />
-		<meta name='viewport' content='width=device-width, initial-scale=1' />
-		<meta name='theme-color' content='#e8e0cc' data-foundry-theme-color />
-		<meta name='description' content={description} />
-		<meta name='robots' content='noindex' />
-		<title>{documentTitle}</title>
-		<link rel='icon' href='/favicon.svg' type='image/svg+xml' />
-		<link rel='preload' href='/fonts/AlanSans.ttf' as='font' type='font/ttf' crossorigin />
-		<link rel='preload' href='/fonts/monoMMM_5.ttf' as='font' type='font/ttf' crossorigin />
-		<script is:inline>
-			if (localStorage.getItem("zinn-foundry-theme") === "dark") {
-				document.documentElement.dataset.theme = "dark";
-			}
-		</script>
-	</head>
-	<body class='flex min-h-svh flex-col selection:bg-soot selection:text-limestone'>
-		<header class='border-b border-soot'>
-			<nav class='site-container flex h-(--site-brand-height) items-center gap-2 sm:gap-5' aria-label='Foundry'>
-				<a href='/' class='font-mono text-xs whitespace-nowrap no-underline hover:underline'>Zinn Foundry</a>
-				<a href='/inspector/' class='font-mono text-xs whitespace-nowrap no-underline hover:underline'>Inspector</a>
-				<Switch class='ml-auto' before='Light' after='Dark' data-theme-switch />
-			</nav>
-		</header>
+<html lang="en" class="bg-limestone font-sans text-soot [font-synthesis:none]">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#e8e0cc" data-foundry-theme-color />
+    <meta name="description" content={description} />
+    <meta name="robots" content="noindex" />
+    <title>{documentTitle}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/AlanSans.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="/fonts/monoMMM_5.ttf" as="font" type="font/ttf" crossorigin />
+    <script is:inline>
+      if (localStorage.getItem("zinn-foundry-theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+      }
+    </script>
+  </head>
+  <body class="flex min-h-svh flex-col selection:bg-soot selection:text-limestone">
+    <header class="border-b border-soot">
+      <nav
+        class="site-container flex h-(--site-brand-height) items-center gap-2 sm:gap-5"
+        aria-label="Foundry"
+      >
+        <a href="/" class="font-mono text-xs whitespace-nowrap no-underline hover:underline">
+          Zinn Foundry
+        </a>
+        <a
+          href="/inspector/"
+          class="font-mono text-xs whitespace-nowrap no-underline hover:underline"
+        >
+          Inspector
+        </a>
+        <Switch class="ml-auto" before="Light" after="Dark" data-theme-switch />
+      </nav>
+    </header>
 
-		<main class='site-container flex min-w-0 flex-1 flex-col gap-12 py-12'>
-			<slot />
-		</main>
-	</body>
+    <main class="site-container flex min-w-0 flex-1 flex-col gap-12 py-12">
+      <slot />
+    </main>
+  </body>
 </html>
 
 <script>
-	const root = document.documentElement;
-	const themeSwitch = document.querySelector<HTMLElement>("[data-theme-switch]")!;
-	const themeTrack = themeSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
-	const themeColor = document.querySelector<HTMLMetaElement>("[data-foundry-theme-color]")!;
+  const root = document.documentElement;
+  const themeSwitch = document.querySelector<HTMLElement>("[data-theme-switch]")!;
+  const themeTrack = themeSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
+  const themeColor = document.querySelector<HTMLMetaElement>("[data-foundry-theme-color]")!;
 
-	const applyTheme = (isDark: boolean) => {
-		if (isDark) {
-			root.dataset.theme = "dark";
-		} else {
-			delete root.dataset.theme;
-		}
+  const applyTheme = (isDark: boolean) => {
+    if (isDark) {
+      root.dataset.theme = "dark";
+    } else {
+      delete root.dataset.theme;
+    }
 
-		themeTrack.setAttribute("aria-checked", String(isDark));
-		themeColor.content = getComputedStyle(root).getPropertyValue("--color-limestone").trim();
-	};
+    themeTrack.setAttribute("aria-checked", String(isDark));
+    themeColor.content = getComputedStyle(root).getPropertyValue("--color-limestone").trim();
+  };
 
-	applyTheme(root.dataset.theme === "dark");
+  applyTheme(root.dataset.theme === "dark");
 
-	themeSwitch.addEventListener("switch-change", (event) => {
-		const isDark = (event as CustomEvent<boolean>).detail;
-		applyTheme(isDark);
-		localStorage.setItem("zinn-foundry-theme", isDark ? "dark" : "light");
-	});
+  themeSwitch.addEventListener("switch-change", (event) => {
+    const isDark = (event as CustomEvent<boolean>).detail;
+    applyTheme(isDark);
+    localStorage.setItem("zinn-foundry-theme", isDark ? "dark" : "light");
+  });
 </script>

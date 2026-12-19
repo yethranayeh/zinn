@@ -3,36 +3,34 @@ import Table from "../ui/table/Table.astro";
 import TableCell from "../ui/table/TableCell.astro";
 import TableHead from "../ui/table/TableHead.astro";
 import TableRow from "../ui/table/TableRow.astro";
-import Section from "./Section.astro";
-
 import { comparison } from "./figures";
+import Section from "./Section.astro";
 ---
 
-<Section id='zp-compare' label='Compare plans' title='All one of them.'>
-	<div class='relative max-w-152'>
-		<Table variant='soot'>
-			<thead>
-				<TableRow>
-					<TableHead><span class='sr-only'>Feature</span></TableHead>
-					<TableHead>
-						<span class='text-lg mr-4'>Zinn</span>
-						<span
-							class='w-fit px-1.5 py-0.5 bg-bronze text-soot dark:text-limestone font-mono text-xs font-normal tracking-widest uppercase'
-							>Most popular</span
-						>
-					</TableHead>
-				</TableRow>
-			</thead>
-			<tbody>
-				{
-					comparison.map(([feature, value]) => (
-						<TableRow>
-							<TableCell>{feature}</TableCell>
-							<TableCell>{value}</TableCell>
-						</TableRow>
-					))
-				}
-			</tbody>
-		</Table>
-	</div>
+<Section id="zp-compare" label="Compare plans" title="All one of them.">
+  <div class="relative max-w-152">
+    <Table variant="soot">
+      <thead>
+        <TableRow>
+          <TableHead>
+            <span class="sr-only">Feature</span>
+          </TableHead>
+          <TableHead>
+            <span class="text-lg mr-4">Zinn</span>
+            <span class="w-fit px-1.5 py-0.5 bg-bronze text-soot dark:text-limestone font-mono text-xs font-normal tracking-widest uppercase">
+              Most popular
+            </span>
+          </TableHead>
+        </TableRow>
+      </thead>
+      <tbody>
+        {comparison.map(([feature, value]) => (
+          <TableRow>
+            <TableCell>{feature}</TableCell>
+            <TableCell>{value}</TableCell>
+          </TableRow>
+        ))}
+      </tbody>
+    </Table>
+  </div>
 </Section>

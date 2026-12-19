@@ -1,89 +1,97 @@
 ---
-import type { HTMLAttributes } from "astro/types";
 import type { TableVariant } from "./variants";
+import type { HTMLAttributes } from "astro/types";
 
 import { twMerge } from "tailwind-merge";
+
 import { tableVariants } from "./variants";
 
 type Props = HTMLAttributes<"table"> & { variant?: TableVariant };
 
-const { variant = tableVariants.defaultVariants.variant, class: className, ...attributes } = Astro.props;
+const {
+  variant = tableVariants.defaultVariants.variant,
+  class: className,
+  ...attributes
+} = Astro.props;
 ---
 
 <div class='table-frame relative my-8 after:pointer-events-none after:absolute after:inset-0 after:content-[""]'>
-	<div class='table-scroll overflow-x-auto overscroll-x-contain focus-visible:outline-offset-4'>
-		<table
-			data-variant={variant}
-			class={twMerge(tableVariants.base, tableVariants.variants.variant[variant], className)}
-			{...attributes}>
-			<slot />
-		</table>
-	</div>
+  <div class="table-scroll overflow-x-auto overscroll-x-contain focus-visible:outline-offset-4">
+    <table
+      data-variant={variant}
+      class={twMerge(tableVariants.base, tableVariants.variants.variant[variant], className)}
+      {...attributes}
+    >
+      <slot />
+    </table>
+  </div>
 </div>
 
 <style>
-	/* Foreground shadows remain visible over opaque table cells. */
-	.table-frame::after {
-		background:
-			radial-gradient(farthest-side at 0 50%, var(--table-start-shadow, transparent), transparent) left / 0.75rem 100%
-				no-repeat,
-			radial-gradient(farthest-side at 100% 50%, var(--table-end-shadow, transparent), transparent) right / 0.75rem 100%
-				no-repeat;
-	}
+  /* Foreground shadows remain visible over opaque table cells. */
+  .table-frame::after {
+    background:
+      radial-gradient(farthest-side at 0 50%, var(--table-start-shadow, transparent), transparent)
+        left / 0.75rem 100% no-repeat,
+      radial-gradient(farthest-side at 100% 50%, var(--table-end-shadow, transparent), transparent)
+        right / 0.75rem 100% no-repeat;
+  }
 
-	.table-frame:has([data-clipped-start]) {
-		--table-start-shadow: rgb(28 24 21 / 0.16);
-	}
+  .table-frame:has([data-clipped-start]) {
+    --table-start-shadow: rgb(28 24 21 / 0.16);
+  }
 
-	.table-frame:has([data-clipped-end]) {
-		--table-end-shadow: rgb(28 24 21 / 0.16);
-	}
+  .table-frame:has([data-clipped-end]) {
+    --table-end-shadow: rgb(28 24 21 / 0.16);
+  }
 
-	.table-scroll :global(table:has(td:nth-child(3)) td:last-child) {
-		min-width: 16rem;
-	}
+  .table-scroll :global(table:has(td:nth-child(3)) td:last-child) {
+    min-width: 16rem;
+  }
 </style>
 
 <script>
-	const headings = Array.from(document.querySelectorAll<HTMLElement>("main :is(h1, h2, h3, h4, h5, h6)[id]"));
+  const headings = Array.from(
+    document.querySelectorAll<HTMLElement>("main :is(h1, h2, h3, h4, h5, h6)[id]"),
+  );
 
-	for (const container of document.querySelectorAll<HTMLElement>(".table-scroll")) {
-		const heading = headings.findLast((candidate) =>
-			Boolean(candidate.compareDocumentPosition(container) & Node.DOCUMENT_POSITION_FOLLOWING)
-		);
-		const table = container.querySelector("table")!;
+  for (const container of document.querySelectorAll<HTMLElement>(".table-scroll")) {
+    const heading = headings.findLast((candidate) =>
+      Boolean(candidate.compareDocumentPosition(container) & Node.DOCUMENT_POSITION_FOLLOWING),
+    );
+    const table = container.querySelector("table")!;
 
-		function updateClippedEdges() {
-			container.toggleAttribute("data-clipped-start", container.scrollLeft > 0);
-			container.toggleAttribute(
-				"data-clipped-end",
-				Math.ceil(container.scrollLeft + container.clientWidth) < container.scrollWidth
-			);
-		}
+    function updateClippedEdges() {
+      container.toggleAttribute("data-clipped-start", container.scrollLeft > 0);
+      container.toggleAttribute(
+        "data-clipped-end",
+        Math.ceil(container.scrollLeft + container.clientWidth) < container.scrollWidth,
+      );
+    }
 
-		function updateScrollRegion() {
-			const overflows = container.scrollWidth > container.clientWidth;
-			if (overflows) {
-				container.setAttribute("tabindex", "0");
-				container.setAttribute("role", "region");
-				if (heading) {
-					container.setAttribute("aria-labelledby", heading.id);
-				} else {
-					container.setAttribute("aria-label", "Table");
-				}
-			} else {
-				container.removeAttribute("tabindex");
-				container.removeAttribute("role");
-				container.removeAttribute("aria-labelledby");
-				container.removeAttribute("aria-label");
-			}
-			updateClippedEdges();
-		}
+    function updateScrollRegion() {
+      const overflows = container.scrollWidth > container.clientWidth;
+      if (overflows) {
+        container.setAttribute("tabindex", "0");
+        container.setAttribute("role", "region");
+        if (heading) {
+          container.setAttribute("aria-labelledby", heading.id);
+        } else {
+          container.setAttribute("aria-label", "Table");
+        }
+      } else {
+        container.removeAttribute("tabindex");
+        container.removeAttribute("role");
+        container.removeAttribute("aria-labelledby");
+        container.removeAttribute("aria-label");
+      }
+      updateClippedEdges();
+    }
 
-		container.addEventListener("scroll", updateClippedEdges, { passive: true });
-		const observer = new ResizeObserver(updateScrollRegion);
-		observer.observe(container);
-		observer.observe(table);
-		updateScrollRegion();
-	}
+    container.addEventListener("scroll", updateClippedEdges, { passive: true });
+    const observer = new ResizeObserver(updateScrollRegion);
+    observer.observe(container);
+    observer.observe(table);
+    updateScrollRegion();
+  }
 </script>

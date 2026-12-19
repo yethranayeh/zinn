@@ -1,18 +1,19 @@
 ---
 import type { CollectionEntry } from "astro:content";
+
 import { getCollection, render } from "astro:content";
 
 import ProseLayout from "../layouts/ProseLayout.astro";
 import { components } from "../markdown/components";
 
 export async function getStaticPaths() {
-	const entries = await getCollection("prose");
+  const entries = await getCollection("prose");
 
-	return entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+  return entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
 }
 
 interface Props {
-	entry: CollectionEntry<"prose">;
+  entry: CollectionEntry<"prose">;
 }
 
 const { entry } = Astro.props;
@@ -20,5 +21,5 @@ const { Content, headings } = await render(entry);
 ---
 
 <ProseLayout {...entry.data} headings={headings}>
-	<Content components={components} />
+  <Content components={components} />
 </ProseLayout>

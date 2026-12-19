@@ -1,30 +1,31 @@
 ---
 import { twMerge } from "tailwind-merge";
+
 import Icon from "../icon/Icon.astro";
 import TextureSlider from "../texture-slider/TextureSlider.astro";
 
 interface Captions {
-	/** URL of a WebVTT file. Served from the page's own origin, since the video loads without CORS. */
-	src: string;
-	/** Language tag of the captions. */
-	language?: string;
+  /** URL of a WebVTT file. Served from the page's own origin, since the video loads without CORS. */
+  src: string;
+  /** Language tag of the captions. */
+  language?: string;
 }
 
 interface Props {
-	id: string;
-	src: string;
-	poster: string;
-	title: string;
-	description: string;
-	captions?: Captions;
-	class?: string;
+  id: string;
+  src: string;
+  poster: string;
+  title: string;
+  description: string;
+  captions?: Captions;
+  class?: string;
 }
 
 const { id, src, poster, title, description, captions, class: className } = Astro.props;
 const captionsLanguage = captions?.language ?? "en";
 // The track's name in the browser's own caption menu, such as "English"
 const captionsLabel = new Intl.DisplayNames([captionsLanguage], { type: "language" }).of(
-	captionsLanguage
+  captionsLanguage,
 );
 const seekId = id + "-seek";
 const volumeId = id + "-volume";
@@ -32,149 +33,199 @@ const descriptionId = id + "-description";
 ---
 
 <figure
-	data-video-player
-	class={twMerge(
-		"m-0 border border-soot/30 bg-limestone text-soot [&:fullscreen]:flex [&:fullscreen]:flex-col",
-		className
-	)}>
-	<div class='scheme-dark @container relative bg-soot in-[:fullscreen]:min-h-0 in-[:fullscreen]:flex-1'>
-		<video
-			data-video-media
-			class='block aspect-video w-full cursor-pointer bg-soot object-contain in-[:fullscreen]:aspect-auto in-[:fullscreen]:h-full'
-			controls
-			preload='metadata'
-			playsinline
-			width='1920'
-			height='1080'
-			poster={poster}
-			aria-label={title}
-			aria-describedby={descriptionId}>
-			<source src={src} type='video/mp4' />
-			{captions && <track default kind='captions' src={captions.src} srclang={captionsLanguage} label={captionsLabel} />}
-		</video>
+  data-video-player
+  class={twMerge(
+    "m-0 border border-soot/30 bg-limestone text-soot [&:fullscreen]:flex [&:fullscreen]:flex-col",
+    className,
+  )}
+>
+  <div class="scheme-dark @container relative bg-soot in-[:fullscreen]:min-h-0 in-[:fullscreen]:flex-1">
+    <video
+      data-video-media
+      class="block aspect-video w-full cursor-pointer bg-soot object-contain in-[:fullscreen]:aspect-auto in-[:fullscreen]:h-full"
+      controls
+      preload="metadata"
+      playsinline
+      width="1920"
+      height="1080"
+      poster={poster}
+      aria-label={title}
+      aria-describedby={descriptionId}
+    >
+      <source src={src} type="video/mp4" />
+      {captions && (
+        <track
+          default
+          kind="captions"
+          src={captions.src}
+          srclang={captionsLanguage}
+          label={captionsLabel}
+        />
+      )}
+    </video>
 
-		{
-			captions && (
-				<div
-					hidden
-					data-video-captions
-					aria-hidden='true'
-					class='pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-[4cqw] pb-[4cqw]'>
-					<p
-						data-video-captions-text
-						class='m-0 max-w-full bg-soot/85 px-[0.5em] py-[0.15em] text-center font-sans text-[clamp(0.875rem,3cqw,2.5rem)] leading-snug whitespace-pre-line text-limestone'
-					/>
-				</div>
-			)
-		}
+    {captions && (
+      <div
+        hidden
+        data-video-captions
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-[4cqw] pb-[4cqw]"
+      >
+        <p
+          data-video-captions-text
+          class="m-0 max-w-full bg-soot/85 px-[0.5em] py-[0.15em] text-center font-sans text-[clamp(0.875rem,3cqw,2.5rem)] leading-snug whitespace-pre-line text-limestone"
+        />
+      </div>
+    )}
 
-		<button
-			hidden
-			type='button'
-			data-video-overlay-play
-			aria-label='Play video'
-			class='absolute top-1/2 left-1/2 z-10 inline-flex size-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center bg-limestone text-soot shadow-sm hover:bg-bronze focus-visible:outline-2 focus-visible:outline-limestone focus-visible:outline-offset-4'>
-			<Icon name='play' class='size-7' />
-			<span class='sr-only'>Play video</span>
-		</button>
-	</div>
+    <button
+      hidden
+      type="button"
+      data-video-overlay-play
+      aria-label="Play video"
+      class="absolute top-1/2 left-1/2 z-10 inline-flex size-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center bg-limestone text-soot shadow-sm hover:bg-bronze focus-visible:outline-2 focus-visible:outline-limestone focus-visible:outline-offset-4"
+    >
+      <Icon name="play" class="size-7" />
+      <span class="sr-only">Play video</span>
+    </button>
+  </div>
 
-	<div hidden data-video-custom-controls class='border-t border-soot/30 bg-limestone p-3 text-soot sm:p-4'>
-		<div class='flex min-w-0 flex-wrap items-center justify-end gap-2'>
-			<button
-				type='button'
-				data-video-toggle
-				aria-label='Play video'
-				class='inline-flex size-11 shrink-0 cursor-pointer items-center justify-center border border-soot/40 hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2'>
-				<span data-video-toggle-play><Icon name='play' class='size-5' /></span>
-				<span hidden data-video-toggle-pause><Icon name='pause' class='size-5' /></span>
-			</button>
+  <div
+    hidden
+    data-video-custom-controls
+    class="border-t border-soot/30 bg-limestone p-3 text-soot sm:p-4"
+  >
+    <div class="flex min-w-0 flex-wrap items-center justify-end gap-2">
+      <button
+        type="button"
+        data-video-toggle
+        aria-label="Play video"
+        class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center border border-soot/40 hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2"
+      >
+        <span data-video-toggle-play>
+          <Icon name="play" class="size-5" />
+        </span>
+        <span hidden data-video-toggle-pause>
+          <Icon name="pause" class="size-5" />
+        </span>
+      </button>
 
-			<label for={seekId} class='sr-only'>Seek through {title}</label>
-			<TextureSlider
-				texture='halftone'
-				id={seekId}
-				min='0'
-				max='1'
-				step='0.001'
-				value='0'
-				aria-valuetext='00:00 of 00:00'
-				class='min-w-16 flex-1 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-soot'
-			/>
-			<output data-video-time class='shrink-0 font-mono text-xs tabular-nums'>00:00 / 00:00</output>
+      <label for={seekId} class="sr-only">
+        Seek through {title}
+      </label>
+      <TextureSlider
+        texture="halftone"
+        id={seekId}
+        min="0"
+        max="1"
+        step="0.001"
+        value="0"
+        aria-valuetext="00:00 of 00:00"
+        class="min-w-16 flex-1 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-soot"
+      />
+      <output data-video-time class="shrink-0 font-mono text-xs tabular-nums">
+        00:00 / 00:00
+      </output>
 
-			{
-				captions && (
-					<button
-						type='button'
-						data-video-captions-toggle
-						aria-label='Captions'
-						aria-pressed='true'
-						class='inline-flex size-11 shrink-0 cursor-pointer items-center justify-center border border-soot/40 font-mono text-xs font-bold not-aria-pressed:hover:bg-soot/8 aria-pressed:bg-soot aria-pressed:text-limestone focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2'>
-						CC
-					</button>
-				)
-			}
+      {captions && (
+        <button
+          type="button"
+          data-video-captions-toggle
+          aria-label="Captions"
+          aria-pressed="true"
+          class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center border border-soot/40 font-mono text-xs font-bold not-aria-pressed:hover:bg-soot/8 aria-pressed:bg-soot aria-pressed:text-limestone focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2"
+        >
+          CC
+        </button>
+      )}
 
-			<details data-video-volume-control class='relative shrink-0'>
-				<summary
-					aria-label='Volume controls'
-					class='flex size-11 cursor-pointer list-none items-center justify-center border border-soot/40 hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden'>
-					<span data-video-volume-high><Icon name='volume' class='size-5' /></span>
-					<span hidden data-video-volume-muted><Icon name='volume-x' class='size-5' /></span>
-					<span class='sr-only'>Volume controls</span>
-				</summary>
-				<div
-					class='absolute right-0 bottom-full z-20 mb-2 w-56 border border-soot/30 bg-limestone p-3 text-soot shadow-sm'>
-					<div class='mb-1 flex items-center justify-between gap-2'>
-						<label data-video-volume-adjust for={volumeId} class='font-mono text-xs'>Volume</label>
-						<output data-video-volume-adjust data-video-volume-level class='font-mono text-xs tabular-nums'>80%</output>
-						<button
-							type='button'
-							data-video-mute
-							aria-label='Mute video'
-							aria-pressed='false'
-							class='inline-flex min-h-9 cursor-pointer items-center gap-1 border border-soot/30 px-2 font-mono text-xs hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2'>
-							<span data-video-mute-high><Icon name='volume' class='size-4' /></span>
-							<span hidden data-video-mute-muted><Icon name='volume-x' class='size-4' /></span>
-							<span data-video-mute-label>Mute</span>
-							<span hidden data-video-unmute-label>Unmute</span>
-						</button>
-					</div>
-					<div data-video-volume-adjust>
-						<TextureSlider
-							texture='rules'
-							id={volumeId}
-							min='0'
-							max='1'
-							step='0.01'
-							value='0.8'
-							aria-valuetext='80 percent'
-							class='w-full [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-soot'
-						/>
-					</div>
-				</div>
-			</details>
+      <details data-video-volume-control class="relative shrink-0">
+        <summary
+          aria-label="Volume controls"
+          class="flex size-11 cursor-pointer list-none items-center justify-center border border-soot/40 hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
+        >
+          <span data-video-volume-high>
+            <Icon name="volume" class="size-5" />
+          </span>
+          <span hidden data-video-volume-muted>
+            <Icon name="volume-x" class="size-5" />
+          </span>
+          <span class="sr-only">Volume controls</span>
+        </summary>
+        <div class="absolute right-0 bottom-full z-20 mb-2 w-56 border border-soot/30 bg-limestone p-3 text-soot shadow-sm">
+          <div class="mb-1 flex items-center justify-between gap-2">
+            <label data-video-volume-adjust for={volumeId} class="font-mono text-xs">
+              Volume
+            </label>
+            <output
+              data-video-volume-adjust
+              data-video-volume-level
+              class="font-mono text-xs tabular-nums"
+            >
+              80%
+            </output>
+            <button
+              type="button"
+              data-video-mute
+              aria-label="Mute video"
+              aria-pressed="false"
+              class="inline-flex min-h-9 cursor-pointer items-center gap-1 border border-soot/30 px-2 font-mono text-xs hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2"
+            >
+              <span data-video-mute-high>
+                <Icon name="volume" class="size-4" />
+              </span>
+              <span hidden data-video-mute-muted>
+                <Icon name="volume-x" class="size-4" />
+              </span>
+              <span data-video-mute-label>Mute</span>
+              <span hidden data-video-unmute-label>
+                Unmute
+              </span>
+            </button>
+          </div>
+          <div data-video-volume-adjust>
+            <TextureSlider
+              texture="rules"
+              id={volumeId}
+              min="0"
+              max="1"
+              step="0.01"
+              value="0.8"
+              aria-valuetext="80 percent"
+              class="w-full [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-soot"
+            />
+          </div>
+        </div>
+      </details>
 
-			<button
-				hidden
-				type='button'
-				data-video-fullscreen
-				aria-label='Enter full screen'
-				class='inline-flex size-11 shrink-0 cursor-pointer items-center justify-center border border-soot/40 hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2'>
-				<span data-video-enter-fullscreen><Icon name='maximize' class='size-5' /></span>
-				<span hidden data-video-exit-fullscreen><Icon name='minimize' class='size-5' /></span>
-			</button>
-		</div>
+      <button
+        hidden
+        type="button"
+        data-video-fullscreen
+        aria-label="Enter full screen"
+        class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center border border-soot/40 hover:bg-soot/8 focus-visible:outline-2 focus-visible:outline-soot focus-visible:outline-offset-2"
+      >
+        <span data-video-enter-fullscreen>
+          <Icon name="maximize" class="size-5" />
+        </span>
+        <span hidden data-video-exit-fullscreen>
+          <Icon name="minimize" class="size-5" />
+        </span>
+      </button>
+    </div>
 
-		<p data-video-status class='sr-only' role='status' aria-live='polite'>Paused</p>
-	</div>
+    <p data-video-status class="sr-only" role="status" aria-live="polite">
+      Paused
+    </p>
+  </div>
 
-	<figcaption id={descriptionId} class='sr-only'>{description}</figcaption>
+  <figcaption id={descriptionId} class="sr-only">
+    {description}
+  </figcaption>
 </figure>
 
 <script>
-	import { setupVideoPlayers } from "./video-player";
+  import { setupVideoPlayers } from "./video-player";
 
-	setupVideoPlayers(document);
+  setupVideoPlayers(document);
 </script>
