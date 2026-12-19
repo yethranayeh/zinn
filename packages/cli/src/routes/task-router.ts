@@ -127,8 +127,18 @@ const columnFilterHelp =
   "--column matches an exact name in the selected projects, ignoring case. An unknown name reports the available columns.";
 
 const claimedOption = { type: "boolean", description: "Select tasks with a live claim" } as const;
-const claimedFilterHelp =
-  "Use --claimed to select tasks with a live claim and show the remaining lease time.";
+const claimedByOption = {
+  type: "string",
+  value: {
+    kind: "text",
+    name: "id|@me",
+    description:
+      "Full case-sensitive holder ID (session, or thread if no session is recorded), or @me for the current actor.",
+  },
+} as const;
+const claimedFilterHelp = `Use --claimed to select tasks with a live claim and show the remaining lease time.
+Use --claimed-by <id|@me> to select live claims by full holder ID, or @me for the current actor.
+Match IDs exactly, including case. Use the session ID from 'task view', or the thread ID if no session is recorded.`;
 
 /** Moves tasks, and points a move to a missing Archived column at task archive. */
 function moveOrPointToArchive(taskKeys: Array<string>, targetColumn: string, fromColumn?: string) {
@@ -290,6 +300,7 @@ const taskInputs = {
       archived: { type: "boolean" },
       all: { type: "boolean" },
       claimed: claimedOption,
+      "claimed-by": claimedByOption,
       "all-projects": { type: "boolean" },
       label: { type: "string", multiple: true, value: { kind: "label-name", name: "name" } },
       column: { type: "string", value: { kind: "column-name", name: "name" } },
@@ -321,6 +332,7 @@ const taskInputs = {
       archived: { type: "boolean" },
       all: { type: "boolean" },
       claimed: claimedOption,
+      "claimed-by": claimedByOption,
       "all-projects": { type: "boolean" },
       limit: listLimitOption,
       label: { type: "string", multiple: true, value: { kind: "label-name", name: "name" } },
@@ -623,6 +635,7 @@ Examples:
       }
 
       const deadlineFilters = parseDeadlineFilters(values);
+      const claimedBy = parseClaimedBy(values["claimed-by"]);
       const { presentedTasks, nextCursor, claimReadAt, labelColorsByName } = readSnapshot(() => {
         if (projectChoice !== undefined) {
           checkDefaultProject(projectChoice);
@@ -635,6 +648,7 @@ Examples:
           projectKey,
           archive,
           claimed: values.claimed,
+          claimedBy,
           state: state.data,
           labelNames: values.label,
           columnName: values.column,
@@ -653,7 +667,7 @@ Examples:
         formatTaskList(entries, {
           showsStatus: values.all,
           labelColorsByName,
-          claimReadAt,
+          claimReadAt: values.claimed ? claimReadAt : undefined,
           ...claimMarkProps(),
         }),
       );
@@ -734,6 +748,7 @@ Example: zinn task list MDR --label cli`,
       });
       const limit = parseListLimit(values.limit);
       const deadlineFilters = parseDeadlineFilters(values);
+      const claimedBy = parseClaimedBy(values["claimed-by"]);
       const { presentedTasks, hiddenArchivedCount, claimReadAt, labelColorsByName } = readSnapshot(
         () => {
           if (projectChoice !== undefined) {
@@ -746,6 +761,7 @@ Example: zinn task list MDR --label cli`,
             projectKey: projectChoice?.key,
             archive,
             claimed: values.claimed,
+            claimedBy,
             limit,
             labelNames: values.label,
             columnName: values.column,
@@ -765,7 +781,7 @@ Example: zinn task list MDR --label cli`,
         formatTaskList(entries, {
           showsStatus: values.all,
           labelColorsByName,
-          claimReadAt,
+          claimReadAt: values.claimed ? claimReadAt : undefined,
           ...claimMarkProps(),
         }),
       );
@@ -1432,6 +1448,24 @@ function parseNewTaskRelations(flags: NewTaskRelationFlags) {
 
 function parseDue(value: string | undefined, flag = "--due") {
   return value?.toLowerCase() === "none" ? null : parseTimestampInput(value, flag);
+}
+
+function parseClaimedBy(value: string | undefined) {
+  if (value !== "@me") {
+    return value;
+  }
+
+  const actor = currentActor();
+  const hasIdentity = actor.sessionId != null || actor.threadId != null;
+  if (actor.kind === "agent" && !hasIdentity) {
+    quit(
+      "An agent needs a session or thread to use --claimed-by @me. Set ZINN_SESSION_ID to the agent's session.",
+      undefined,
+      { argument: "--claimed-by", field: ["sessionId"] },
+    );
+  }
+
+  return actor;
 }
 
 function parseDeadlineFilters(values: { "due-since"?: string; "due-until"?: string }) {

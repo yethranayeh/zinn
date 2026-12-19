@@ -52,6 +52,8 @@ If the installed CLI lacks a command or option this skill uses, tell the user th
 
 To see who is working on tasks, use `zinn task list --all-projects --claimed` or add `--claimed` to a task search. These select live claims and show remaining lease time in text output. Holder IDs may be abbreviated in task rows. Use `zinn task view <task-key> --json` to read the full stored identity and exact expiry.
 
+To find your own live claims, use `zinn task list --all-projects --claimed-by @me` or add `--claimed-by @me` to a task search. To find another holder's live claims, pass the full stored session ID, or the full thread ID if the claim has no session. Add `--claimed` to include remaining lease time in text output.
+
 For example, substitute the actual project, task, and observed column names:
 
 ```sh
@@ -64,6 +66,7 @@ zinn project column list APP --json
 zinn task move APP-1 Doing --json
 zinn task claim APP-1 --lease 30m --json
 zinn task list --all-projects --claimed --json --fields key,title,column,claim
+zinn task list --all-projects --claimed-by @me --json --fields key,title,column,claim
 zinn task comment create APP-1 --text 'Implementation verified; ready for review.' --json
 zinn task move APP-1 Review --json
 ```

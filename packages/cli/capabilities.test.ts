@@ -164,7 +164,13 @@ test("the emitted contract covers every route and finite result, including itsel
     value: { kind: "task-cursor", name: "cursor" },
   });
   for (const command of ["task list", "task search"]) {
-    expect(commands.get(command)!.input.options.claimed).toMatchObject({ type: "boolean" });
+    const options = commands.get(command)!.input.options;
+    expect(options.claimed).toMatchObject({ type: "boolean" });
+    expect(options["claimed-by"]).toMatchObject({
+      type: "string",
+      value: { kind: "text", name: "id|@me" },
+    });
+    expect(options["claimed-by"]?.multiple).not.toBe(true);
   }
   expect(commands.get("skill install")!.effects.external).toEqual(["files", "network"]);
   expect(commands.get("skill uninstall")!.effects.external).toEqual(["files", "network"]);

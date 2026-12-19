@@ -25,6 +25,7 @@ import { v7 as uuidv7 } from "uuid";
 
 import { readSnapshot, writeTransaction } from "../db.js";
 import * as dbActivity from "../db/activity.js";
+import * as dbClaim from "../db/claim.js";
 import * as dbColumn from "../db/column.js";
 import * as dbProject from "../db/project.js";
 import * as dbRelation from "../db/relation.js";
@@ -55,6 +56,7 @@ import {
   attachClaim,
   attachClaims,
   getTaskByKey,
+  matchClaimHolder,
   readTaskByKey,
   findTaskByExactKey,
   attachTaskKey,
@@ -165,6 +167,22 @@ function resolveTaskListSelection(props: TaskListInput) {
   };
 
   return query;
+}
+
+function resolveClaimSelection(props: Pick<TaskListInput, "claimed" | "claimedBy">) {
+  const { claimedBy } = props;
+  if (claimedBy === undefined) {
+    return { claimReadAt: props.claimed ? Date.now() : undefined };
+  }
+
+  const claimReadAt = Date.now();
+  const candidates = dbClaim.getLiveClaimHolderCandidates(claimReadAt, claimedBy);
+  const matches =
+    typeof claimedBy === "string"
+      ? candidates
+      : candidates.filter((claim) => matchClaimHolder(claim, claimedBy) === "holder");
+
+  return { claimReadAt, holderTaskIds: matches.map((claim) => claim.task_id) };
 }
 
 function filterTasksByDeadline<T extends Pick<Task, "due_at">>(
@@ -573,12 +591,12 @@ export const task = {
     const props = validateTaskInput(taskListSchema, input);
     return readSnapshot(() => {
       const query = resolveTaskListSelection(props);
-      const claimReadAt = props.claimed ? Date.now() : undefined;
-      const taskMatches = dbTask.getList({ ...query, limit: props.limit, claimReadAt });
+      const claimSelection = resolveClaimSelection(props);
+      const taskMatches = dbTask.getList({ ...query, limit: props.limit, ...claimSelection });
 
       return attachClaims(
         taskMatches.map(({ project_key, ...row }) => attachTaskKey(row, project_key)),
-        claimReadAt,
+        claimSelection.claimReadAt,
       );
     });
   },
@@ -593,9 +611,10 @@ export const task = {
 
     return readSnapshot(() => {
       const query = resolveTaskListSelection(props);
-      const claimReadAt = props.claimed ? Date.now() : undefined;
+      const claimSelection = resolveClaimSelection(props);
+      const { claimReadAt } = claimSelection;
       const fetchLimit = props.limit === undefined ? undefined : props.limit + 1;
-      const rows = dbTask.getPage({ ...query, limit: fetchLimit, after, claimReadAt });
+      const rows = dbTask.getPage({ ...query, limit: fetchLimit, after, ...claimSelection });
       const hasMore = props.limit !== undefined && rows.length > props.limit;
       const selectedRows = hasMore ? rows.slice(0, props.limit) : rows;
       const tasks = attachClaims(
@@ -657,12 +676,14 @@ export const task = {
       const taskProject =
         props.projectKey === undefined ? undefined : requireProject(props.projectKey);
       const projectId = taskProject?.id;
-      const claimReadAt = props.claimed ? Date.now() : undefined;
+      const claimSelection = resolveClaimSelection(props);
+      const { claimReadAt, holderTaskIds } = claimSelection;
 
       const keyMatch = findTaskByExactKey(props.query);
       const isKeyMatchInScope =
         keyMatch != null &&
         (projectId == null || keyMatch.project_id === projectId) &&
+        (holderTaskIds === undefined || holderTaskIds.includes(keyMatch.id)) &&
         (claimReadAt === undefined || attachClaim(keyMatch, claimReadAt).claim?.state === "live");
       const pinnedTasks = isKeyMatchInScope ? [keyMatch] : [];
       const searchExpression = getSearchMatchExpression(props.query);
@@ -672,7 +693,7 @@ export const task = {
         searchRows = dbSearch.searchTasks({
           match: searchExpression,
           projectId,
-          claimReadAt,
+          ...claimSelection,
         });
       } catch (error) {
         rethrowSearchError(error);

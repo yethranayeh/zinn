@@ -3,6 +3,7 @@ import { z } from "zod";
 import { InputValidationError } from "../errors.js";
 import { standardizeName, standardizeProjectKey } from "../lib.js";
 import { SEARCH_COMMENT_SEPARATOR_CHARACTER } from "../search-entry.js";
+import { actorSchema } from "./actor.js";
 import { columnNameSchema } from "./column.js";
 import { descriptionSchema, descriptionEditSchema } from "./description.js";
 import { positiveIntegerPattern, listLimitSchema } from "./integer.js";
@@ -142,6 +143,11 @@ const deadlineFilters = {
   dueUntil: timestampSchema.optional(),
 };
 
+const claimFilters = {
+  claimed: z.boolean().optional(),
+  claimedBy: z.union([z.string().min(1, "Holder ID cannot be empty"), actorSchema]).optional(),
+};
+
 function validateDeadlineBounds(
   value: { dueSince?: number; dueUntil?: number },
   context: z.RefinementCtx,
@@ -166,7 +172,7 @@ export const taskListSchema = z
     columnName: columnNameSchema.optional(),
     archive: taskArchiveFilterSchema.optional(),
     state: taskStateFilterSchema.optional(),
-    claimed: z.boolean().optional(),
+    ...claimFilters,
     labelNames: z.array(labelNameSchema).optional(),
   })
   .superRefine(validateDeadlineBounds);
@@ -211,7 +217,7 @@ export const taskSearchSchema = z
     projectKey: z.string().optional(),
     columnName: columnNameSchema.optional(),
     archive: taskArchiveFilterSchema.optional(),
-    claimed: z.boolean().optional(),
+    ...claimFilters,
     labelNames: z.array(labelNameSchema).optional(),
     limit: listLimitSchema.optional(),
     includeMatches: z.boolean().optional(),

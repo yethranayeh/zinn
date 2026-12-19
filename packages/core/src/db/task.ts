@@ -118,6 +118,7 @@ export type TaskListQuery = Pick<
   labelIds?: Array<string>;
   columnIds?: Array<string>;
   claimReadAt?: number;
+  holderTaskIds?: ReadonlyArray<string>;
 };
 
 export type TaskPageQuery = TaskListQuery & { after?: TaskSortPosition };
@@ -140,7 +141,7 @@ function buildTaskListFilters(input: TaskListQuery) {
   }
 
   if (input.claimReadAt !== undefined) {
-    const liveClaim = getLiveClaimCondition("task", input.claimReadAt);
+    const liveClaim = getLiveClaimCondition("task", input.claimReadAt, input.holderTaskIds);
     if (liveClaim === null) {
       return null;
     }

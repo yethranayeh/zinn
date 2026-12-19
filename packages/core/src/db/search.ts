@@ -32,7 +32,12 @@ export function removeTask(taskId: string) {
     .run({ $taskId: taskId });
 }
 
-export function searchTasks(props: { match: string; projectId?: string; claimReadAt?: number }) {
+export function searchTasks(props: {
+  match: string;
+  projectId?: string;
+  claimReadAt?: number;
+  holderTaskIds?: ReadonlyArray<string>;
+}) {
   const bindings: Record<string, string | number> = { $match: props.match };
   let projectClause = "";
   let claimClause = "";
@@ -43,7 +48,7 @@ export function searchTasks(props: { match: string; projectId?: string; claimRea
   }
 
   if (props.claimReadAt !== undefined) {
-    const liveClaim = getLiveClaimCondition(DB_TABLE.task, props.claimReadAt);
+    const liveClaim = getLiveClaimCondition(DB_TABLE.task, props.claimReadAt, props.holderTaskIds);
 
     if (liveClaim === null) {
       return [];

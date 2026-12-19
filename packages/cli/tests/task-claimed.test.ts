@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation";
+import { errorDocumentSchema } from "../src/errors";
+import { resultSchemas } from "../src/result-schemas";
 import { views } from "../src/views";
 import {
   CLI_PATH,
@@ -217,5 +219,249 @@ test("ZINN-718: claimed list and search share live selection and display", async
     expect(detail.stdout).toContain(SESSION_A.ZINN_SESSION_ID);
     expect(detail.stdout).toContain(" until ");
     expect(detail.stdout).not.toContain(" left)");
+  });
+}, 60000);
+
+test("ZINN-719: holder selection applies ownership and exact ID matching in list and search", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    const root = { ...SESSION_A, ZINN_THREAD_ID: "thread-one" };
+    const delegated = { ...SESSION_A, ZINN_THREAD_ID: "thread-two" };
+    const otherSession = { ...SESSION_B, ZINN_THREAD_ID: root.ZINN_THREAD_ID };
+    const threadOnly = { AI_AGENT: "worker", ZINN_THREAD_ID: root.ZINN_THREAD_ID };
+    const sharedId = { AI_AGENT: "worker", ZINN_THREAD_ID: SESSION_A.ZINN_SESSION_ID };
+    const run = async (args: Array<string>, env: Record<string, string> = {}) => {
+      const result = await runZinn(args, dir, env);
+      expect(result.code, result.stderr).toBe(0);
+      return result;
+    };
+    const json = async (args: Array<string>, env: Record<string, string> = {}) => {
+      const result = await run([...args, "--json"], env);
+      expect(result.stderr).toBe("");
+      return resultSchemas.TaskList.parse(JSON.parse(result.stdout));
+    };
+    const keys = (rows: Array<{ key: string }>) => rows.map((row) => row.key).sort();
+
+    await run(["project", "create", "APP"]);
+    await run(["project", "create", "OTHER"]);
+    await run(["label", "create", "focus"]);
+    for (const [index, title] of [
+      "Absent",
+      "Expired",
+      "Other session",
+      "Root",
+      "Delegated",
+      "Thread only",
+      "Human",
+      "Shared ID",
+    ].entries()) {
+      await run([
+        "task",
+        "create",
+        "APP",
+        "--title",
+        `Needle ${title}`,
+        "--column",
+        "Doing",
+        `--due=${10 * index}`,
+        ...(title === "Root" ? ["--label", "focus"] : []),
+      ]);
+    }
+    await run(["task", "create", "APP", "--title", "Archive target"]);
+    await run(["task", "create", "OTHER", "--title", "Needle elsewhere"]);
+    for (const [key, env] of [
+      ["APP-2", root],
+      ["APP-3", otherSession],
+      ["APP-4", root],
+      ["APP-5", delegated],
+      ["APP-6", threadOnly],
+      ["APP-7", {}],
+      ["APP-8", sharedId],
+      ["APP-9", root],
+      ["OTHER-1", delegated],
+    ] as const) {
+      await run(["task", "claim", key, "--lease", "2h"], env);
+    }
+    await run(["task", "archive", "APP-9"]);
+    withTestDb(dir, (db) => {
+      db.run(
+        `UPDATE task_claim SET claimed_at = claimed_at - ?1, renewed_at = renewed_at - ?1, worked_at = worked_at - ?1
+         WHERE task_id = (SELECT id FROM task WHERE title = 'Needle Expired')`,
+        [3 * HOUR_MS],
+      );
+    });
+    await Bun.write(join(dir, "settings.json"), JSON.stringify({ defaultProject: "APP" }));
+
+    for (const command of [
+      ["task", "list"],
+      ["task", "search", "Needle"],
+    ]) {
+      const mine = await json([...command, "--claimed-by", "@me"], root);
+      const ordinary = await json(command, root);
+      const myKeys = ["APP-4", "APP-5", "APP-6"];
+      expect(keys(mine)).toEqual(myKeys);
+      expect(mine).toEqual(ordinary.filter((row) => myKeys.includes(row.key)));
+      expect(mine.map((row) => row.claim?.state)).toEqual(["live", "live", "live"]);
+      expect(keys(await json([...command, "--claimed-by", "@me"], SESSION_A))).toEqual([
+        "APP-4",
+        "APP-5",
+      ]);
+      expect(keys(await json([...command, "--claimed-by", "@me"], threadOnly))).toEqual(["APP-6"]);
+      expect(keys(await json([...command, "--claimed-by", "@me"], sharedId))).toEqual(["APP-8"]);
+      expect(keys(await json([...command, "--claimed-by", "@me"], otherSession))).toEqual([
+        "APP-3",
+        "APP-6",
+      ]);
+      expect(keys(await json([...command, "--claimed-by", "@me"], {}))).toEqual(["APP-7"]);
+      expect(mine).toEqual(await json([...command, "--claimed", "--claimed-by", "@me"], root));
+      expect(keys(await json([...command, "--claimed-by", "@me", "--all-projects"], root))).toEqual(
+        [...myKeys, "OTHER-1"],
+      );
+      expect(
+        keys(
+          await json([...command, "--claimed-by", SESSION_A.ZINN_SESSION_ID], {
+            AI_AGENT: "worker",
+          }),
+        ),
+      ).toEqual(["APP-4", "APP-5", "APP-8"]);
+      expect(keys(await json([...command, "--claimed-by", root.ZINN_THREAD_ID]))).toEqual([
+        "APP-6",
+      ]);
+      for (const selector of [SESSION_A.ZINN_SESSION_ID.toLowerCase(), "abcdefghijX", "worker"]) {
+        expect(await json([...command, "--claimed-by", selector])).toEqual([]);
+      }
+      expect(
+        await json([...command, "--claimed-by", "@me"], {
+          AI_AGENT: "worker",
+          ZINN_SESSION_ID: "unused-session",
+        }),
+      ).toEqual([]);
+
+      const filtered = await json(
+        [
+          ...command,
+          "--claimed-by",
+          "@me",
+          "--label",
+          "focus",
+          "--column",
+          "Doing",
+          "--due-since=30",
+          "--due-until=40",
+        ],
+        root,
+      );
+      expect(keys(filtered)).toEqual(["APP-4"]);
+
+      const text = await run([...command, "--claimed-by", "@me", "--plain"], root);
+      const selectedKeys = [...text.stdout.matchAll(/^APP-\d+\b/gm)].map(([key]) => key).sort();
+      expect(selectedKeys).toEqual(myKeys);
+      expect(text.stdout).toContain("worker (agent) abcdefghij…");
+      expect(text.stdout).not.toContain(" left)");
+      const countdown = await run(
+        [...command, "--claimed", "--claimed-by", "@me", "--plain"],
+        root,
+      );
+      expect(countdown.stdout).toMatch(/\((?:\d+h(?: \d+m)?|\d+m) left\)/);
+
+      const missingIdentity = await runZinn([...command, "--claimed-by", "@me", "--json"], dir, {
+        AI_AGENT: "worker",
+      });
+      expect(missingIdentity.code).toBe(1);
+      expect(missingIdentity.stdout).toBe("");
+      const failure = errorDocumentSchema.parse(JSON.parse(missingIdentity.stderr)).error;
+      expect(failure).toMatchObject({
+        code: "invalid_input",
+        details: { argument: "--claimed-by" },
+      });
+      expect(failure.message).toContain("ZINN_SESSION_ID");
+      const repeated = await runZinn(
+        [...command, "--claimed-by", "@me", "--claimed-by", "@me", "--json"],
+        dir,
+        root,
+      );
+      expect(repeated.code).toBe(1);
+      expect(repeated.stdout).toBe("");
+      expect(errorDocumentSchema.parse(JSON.parse(repeated.stderr)).error).toMatchObject({
+        code: "invalid_input",
+        details: { argument: "--claimed-by" },
+      });
+      const empty = await runZinn([...command, "--claimed-by=", "--json"], dir, root);
+      expect(empty.code).toBe(1);
+      expect(empty.stdout).toBe("");
+      expect(errorDocumentSchema.parse(JSON.parse(empty.stderr)).error.code).toBe("invalid_input");
+      const help = await run([...command.slice(0, 2), "--help"]);
+      expect(help.stdout).toContain("--claimed-by <id|@me>");
+    }
+
+    expect(await json(["task", "list", "--claimed-by", "@me", "--archived"], root)).toEqual([]);
+    expect(
+      await json(["task", "search", "Archive target", "--claimed-by", "@me", "--archived"], root),
+    ).toEqual([]);
+    expect(keys(await json(["task", "list", "--all", "--claimed-by", "@me"], root))).toEqual([
+      "APP-4",
+      "APP-5",
+      "APP-6",
+    ]);
+
+    const first = await run(
+      [
+        "task",
+        "list",
+        "--claimed-by",
+        "@me",
+        "--sort",
+        "due",
+        "--state",
+        "open",
+        "--limit",
+        "2",
+        "--json",
+      ],
+      root,
+    );
+    expect(keys(resultSchemas.TaskList.parse(JSON.parse(first.stdout)))).toEqual([
+      "APP-4",
+      "APP-5",
+    ]);
+    expect(first.stderr).toContain("--claimed-by=@me");
+    const commandStart = first.stderr.indexOf("zinn task list");
+    expect(commandStart).toBeGreaterThanOrEqual(0);
+    await Bun.write(join(dir, "settings.json"), JSON.stringify({ defaultProject: "OTHER" }));
+    const continuation = await runProcessAsync(
+      [
+        "/bin/sh",
+        "-c",
+        `zinn() { bun "$ZINN_TEST_CLI" "$@"; }\n${first.stderr.slice(commandStart).trimEnd()}`,
+      ],
+      { cwd: dir, env: { ...TEST_ENVIRONMENT, ...root, ZINN_DIR: dir, ZINN_TEST_CLI: CLI_PATH } },
+    );
+    expect(continuation.code, continuation.stderr).toBe(0);
+    expect(keys(resultSchemas.TaskList.parse(JSON.parse(continuation.stdout)))).toEqual(["APP-6"]);
+    expect(continuation.stderr).toBe("");
+
+    expect(await json(["task", "search", "APP-3", "--claimed-by", "@me"], root)).toEqual([]);
+    const exact = await run(
+      ["task", "search", "APP-4", "--claimed-by", "@me", "--with-matches", "--json"],
+      root,
+    );
+    const exactRows = resultSchemas.TaskSearchResults.parse(JSON.parse(exact.stdout));
+    expect(keys(exactRows)).toEqual(["APP-4"]);
+    expect(exactRows[0]!.matches).toContainEqual(expect.objectContaining({ field: "key" }));
+    const limited = await run([
+      "task",
+      "search",
+      "Needle",
+      "APP",
+      "--claimed-by",
+      SESSION_A.ZINN_SESSION_ID,
+      "--with-matches",
+      "--limit",
+      "1",
+      "--json",
+    ]);
+    const limitedRows = resultSchemas.TaskSearchResults.parse(JSON.parse(limited.stdout));
+    expect(limitedRows).toHaveLength(1);
+    expect(["APP-4", "APP-5", "APP-8"]).toContain(limitedRows[0]!.key);
+    expect(limitedRows[0]!.matches).toContainEqual(expect.objectContaining({ field: "title" }));
   });
 }, 60000);
