@@ -186,6 +186,19 @@ test("the emitted contract covers every route and finite result, including itsel
     expect(aliases).toContain(`--${name}`);
     expect(aliases).toContain(`zinn ${descriptor.aliases[0]!.join(" ")}`);
   }
+  const wait = commands.get("activity wait")!;
+  expect(wait.input.options.timeout?.aliases).toEqual(["for"]);
+  expect(wait.input.options).not.toHaveProperty("for");
+  const waitHelp = await runCli([...wait.path, "--help"], {
+    cwd: packageDirectory,
+    env: { ...env, ZINN_DIR: root },
+  });
+  expect(waitHelp.code).toBe(0);
+  const [waitUsage, waitAliases] = waitHelp.stdout.split("\n\n");
+  expect(waitUsage).toContain("--timeout");
+  expect(waitUsage).not.toContain("--for");
+  expect(waitAliases).toContain("--for");
+  expect(waitAliases).toContain("--timeout");
   const validator = capabilityValidator(actual);
   for (const route of parseRoutes(routes)) {
     const command = commands.get(route.command);

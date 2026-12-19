@@ -12,6 +12,7 @@ import { activitySchema } from "../src/result-schemas";
 import { parsedRoutes } from "../src/routes/routes.js";
 import {
   CLI_PATH,
+  readTelemetryRecords,
   runProcessAsync,
   runZinn,
   withIsolatedZinnDir,
@@ -189,17 +190,84 @@ test(
 );
 
 test(
-  "invalid --for values and follow's own flags are refused",
+  "timeout and its alias accept both value forms and continue with the canonical spelling",
   async () => {
     await withIsolatedZinnDir(async (dir) => {
       await zinn(dir, ["project", "create", "APP"]);
-      for (const value of ["0m", "25h", "1441m", "30s", "1.5h", "m"]) {
-        const result = await startWait(dir, ["--for", value, "--json"]);
+      const cursor = newestEventId(dir);
+      const first = await createTask(dir, "After the cursor");
+      for (const name of ["--timeout", "--for"]) {
+        for (const valueForm of ["next", "joined"]) {
+          for (const duration of ["1m", "24h"]) {
+            const option = valueForm === "next" ? [name, duration] : [`${name}=${duration}`];
+            const result = await startWait(dir, [
+              "--starting-after",
+              cursor,
+              "--action",
+              "create",
+              ...option,
+              "--json",
+            ]);
+            expect(result.code, result.stderr).toBe(0);
+            expect(printedEvents(result.stdout).map((event) => event.entity_id)).toEqual([
+              first.id,
+            ]);
+            expect(continueArguments(result.stderr)).toEqual([
+              "--action=create",
+              `--timeout=${duration}`,
+              "--json",
+              "--starting-after",
+              printedEvents(result.stdout)[0]!.id,
+            ]);
+            const record = readTelemetryRecords(dir).at(-1);
+            expect(record.options).toContainEqual({ name, valueForm });
+          }
+        }
+      }
+
+      const firstWait = await startWait(dir, ["--starting-after", cursor, "--for=2m", "--json"]);
+      const second = await createTask(dir, "Between waits");
+      const continued = await startWait(dir, continueArguments(firstWait.stderr));
+      expect(continued.code, continued.stderr).toBe(0);
+      expect(printedEvents(continued.stdout).map((event) => event.entity_id)).toEqual([second.id]);
+    });
+  },
+  CASE_TIMEOUT_MS,
+);
+
+test(
+  "invalid durations for either timeout spelling and follow's own flags are refused",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      await zinn(dir, ["project", "create", "APP"]);
+      for (const name of ["--timeout", "--for"]) {
+        for (const value of ["0m", "25h", "1441m", "30s", "1.5h", "m", "comment", "claim"]) {
+          const result = await startWait(dir, [name, value, "--json"]);
+          expect(result.code).toBe(1);
+          expect(result.stdout).toBe("");
+          const { error } = errorDocumentSchema.parse(JSON.parse(result.stderr));
+          expect(error.code).toBe("invalid_input");
+          expect(error.details?.argument).toBe("--timeout");
+          if (["30s", "1.5h", "m", "comment", "claim"].includes(value)) {
+            expect(error.message).toContain("--timeout");
+            expect(error.message).toContain("--action");
+            expect(error.message).toContain("comment_create");
+          }
+        }
+      }
+
+      for (const flags of [
+        ["--timeout", "2m", "--for=2m"],
+        ["--for=2m", "--timeout", "2m"],
+      ]) {
+        const result = await startWait(dir, [...flags, "--json"]);
         expect(result.code).toBe(1);
         expect(result.stdout).toBe("");
         const { error } = errorDocumentSchema.parse(JSON.parse(result.stderr));
         expect(error.code).toBe("invalid_input");
-        expect(error.details?.argument).toBe("--for");
+        expect(error.details?.argument).toBe("--timeout");
+        expect(error.message).toContain("--for");
+        expect(error.message).toContain("--timeout");
       }
 
       for (const flag of [["--follow"], ["--limit", "1"]]) {
@@ -258,7 +326,7 @@ test("a timeout fails with timed_out and gives the command to continue from the 
   expect(timedOut.code).toBe("timed_out");
   expect(timedOut.exitCode).toBeUndefined();
   expect(timedOut.help).toContain(
-    `zinn activity wait --action=delete --for=2m --json --starting-after ${UNMATCHED_EVENT_ID}`,
+    `zinn activity wait --action=delete --timeout=2m --json --starting-after ${UNMATCHED_EVENT_ID}`,
   );
 });
 

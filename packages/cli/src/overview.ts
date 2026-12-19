@@ -36,7 +36,7 @@ export const overview: Array<{ summary: string; uses: Array<OverviewUse> }> = [
   {
     summary: "Wait for or follow new activity",
     uses: [
-      { command: "activity wait", flags: ["--for", "--starting-after"] },
+      { command: "activity wait", flags: ["--timeout", "--starting-after"] },
       { command: "activity list", flags: ["--follow", "--starting-after"] },
     ],
   },

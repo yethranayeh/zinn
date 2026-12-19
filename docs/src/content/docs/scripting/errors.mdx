@@ -30,12 +30,14 @@ The error codes are:
 - `not_found` when a required entity or requested file is absent.
 - `conflict` when current state or database compatibility prevents the request.
 - `storage` for filesystem or SQLite operational failures.
-- `timed_out` when `activity wait` reaches its `--for` limit without a match. `error.help` gives the command that continues.
+- `timed_out` when `activity wait` reaches its `--timeout` limit without a match. `error.help` gives the command that continues.
 - `internal` for an unexpected failure.
 
 ## Details and diagnostics
 
 Optional `error.details` carries known facts: `argument`, `field` (an array of string or number path segments), `entity`, `key`, `source` (`explicit` or `defaultProject`), `settingsPath`, `reason`, `matchCount`, `candidateIds`, `taskCount` and `archivedTaskCount` (the active and archived tasks in a column whose category change needs `--yes`), `conflictingRelations` (the existing relations a confirmed `task relation create` would replace, each with `type`, `source` and `target`), `path`, `databasePath`, `backupDirectory`, `backupPath`, `applied`, `schemaVersion`, `supportedSchemaVersion`, `expectedColumn`, `actualColumn`, `changedFields`, `validFields` (the names `--fields` accepts for the command, in result order), `claimExpiresAt` (when a task's claim expires, in epoch milliseconds), `logPath`, `exitCode` (the exit code of a program Zinn ran), and `cause` (`message` and optional native `code` or `errcode`). Unknown facts are omitted.
+
+Invalid duration values for either `activity wait --timeout` or its alias `--for` identify `--timeout` in `error.details.argument`.
 
 If connection cleanup fails after a database upgrade or restore commits, the command exits with a `storage` error and `error.details.applied` is `true`. If the upgrade was automatic, the command stops during initialization and the error message gives the previous and final schema versions. The details identify the database and its committed schema version. `backupPath` names the snapshot of the previous database when one was saved.
 

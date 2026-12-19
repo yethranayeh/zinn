@@ -55,7 +55,7 @@ zinn activity wait --task APP-2 --action comment_create
 
 `activity wait` takes the filters of `activity list` with the same meaning, waits until matching activity is committed, prints every match available at that moment, oldest first, and exits. Without `--starting-after`, the wait starts when the command starts. With `--starting-after <activity-id>`, it waits for activity committed after that event in commit order, and matches already committed print at once. The flag accepts the same IDs as `activity view`, and the cursor event need not match the filters. `--until` filters events by time.
 
-`--for <duration>` sets how long to wait, in whole minutes or hours such as `30m` or `2h`, from `1m` through `24h`. The default is `9m`.
+`--timeout <duration>` sets how long to wait, in whole minutes or hours such as `30m` or `2h`, from `1m` through `24h`. The default is `9m`. `--for` is an alias for `--timeout`.
 
 ```sh title="Wait, then continue after the last event"
 zinn activity wait --task APP-2 --action comment_create
@@ -64,13 +64,13 @@ zinn activity wait --task APP-2 --action comment_create --starting-after 019abcd
 
 After a match, stderr gives the command that waits for the next one, with `--starting-after` set to the last event printed. A wait loop acts on what a wait prints, then runs the command stderr gave. Activity committed between two waits is not missed, because the next wait starts after the last event the previous one printed. The hint appears with `--json` too, and stdout then holds one JSON record per line.
 
-When `--for` runs out without a match, the command exits with code `1` and the error code `timed_out`. The error's help gives the command that continues, with `--starting-after` set to the newest event at that moment, so a loop continues from there as it does after a match.
+When `--timeout` runs out without a match, the command exits with code `1` and the error code `timed_out`. The error's help gives the command that continues, with `--starting-after` set to the newest event at that moment, so a loop continues from there as it does after a match.
 
 <Kbd>Ctrl</Kbd>+<Kbd>C</Kbd> ends a wait. Like a following session, a wait ends with a `conflict` error when the database schema changes or its file is replaced or removed. That error's help also gives the command that continues, with `--starting-after` set to the newest event the wait had read. After a restore that removed that event, the command continues after the newest event created before it, so the next wait prints the activity committed since the restore.
 
 ### Wait from an agent
 
-An agent that waits on another agent or a person runs `activity wait` as a background shell call when its host reports when a background call ends, and keeps working meanwhile. It waits in the foreground only when no next step can proceed without the event. It keeps `--for` below the host's time limit for one tool call. The bundled workflow skill gives agents the same guidance.
+An agent that waits on another agent or a person runs `activity wait` as a background shell call when its host reports when a background call ends, and keeps working meanwhile. It waits in the foreground only when no next step can proceed without the event. It keeps `--timeout` below the host's time limit for one tool call. The bundled workflow skill gives agents the same guidance.
 
 ## Filter by time
 

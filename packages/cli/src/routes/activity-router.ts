@@ -147,7 +147,7 @@ const followLimitConstraint = {
 const filterNote =
   "Repeated --action flags match any listed action. Repeated --changed filters for one field match any of them. Repeated --changed-text queries match an event where any of them changed. Different fields must match the same event. All other filters must also match";
 
-/** The shortest and longest wait that --for accepts */
+/** The shortest and longest wait that --timeout accepts */
 const MIN_WAIT_MS = 60_000;
 const MAX_WAIT_MS = 86_400_000;
 /** Ends a default wait within the 10-minute limit of a Claude Code shell call */
@@ -178,8 +178,9 @@ const activityInputs = {
     options: {
       ...activityFilterOptions,
       "starting-after": { type: "string", value: { kind: "activity-id", name: "id" } },
-      for: {
+      timeout: {
         type: "string",
+        aliases: ["for"],
         value: {
           kind: "duration",
           name: "duration",
@@ -196,7 +197,7 @@ const activityInputs = {
       changedTextQueryConstraint,
     ],
     notes: [
-      "The command waits until matching activity is committed after it starts, or after the --starting-after event in commit order, prints every match available then, oldest first, and exits. After --for without a match, it fails with the error code timed_out.",
+      "The command waits until matching activity is committed after it starts, or after the --starting-after event in commit order, prints every match available then, oldest first, and exits. After --timeout without a match, it fails with the error code timed_out.",
       `${filterNote}.`,
     ],
   },
@@ -399,13 +400,18 @@ Examples:
     run: (args) => {
       const { values, tokens } = parseCommandArgs(args, activityInputs.wait);
       const { selection, filters, isText } = parseActivityFilters(values);
-      const waitMs = parseDurationInput(values.for, "--for") ?? DEFAULT_WAIT_MS;
+      const waitMs =
+        parseDurationInput(
+          values.timeout,
+          "--timeout",
+          "--timeout sets how long to wait. Use whole minutes or hours, such as 30m or 2h. Use --action to match an event, for example --action comment_create.",
+        ) ?? DEFAULT_WAIT_MS;
       const isWaitInRange = waitMs >= MIN_WAIT_MS && waitMs <= MAX_WAIT_MS;
       if (!isWaitInRange) {
         quit(
           `Use a wait from ${formatDurationInput(MIN_WAIT_MS)} through ${formatDurationInput(MAX_WAIT_MS)}`,
           undefined,
-          { argument: "--for" },
+          { argument: "--timeout" },
         );
       }
 
@@ -461,18 +467,18 @@ Wait until activity that matches the filters is committed, print it and exit.
 Prints every match available at that moment, oldest first.
 
 The filters are those of activity list, with the same meaning. See
-zinn activity list --help. --until filters events by time. --for sets how long
+zinn activity list --help. --until filters events by time. --timeout sets how long
 to wait.
 --starting-after <id> Wait for activity committed after this event, in commit
                    order. Matches committed after it print at once. Accepts the
                    same IDs as activity view. The event need not match the
                    filters. Without it, the wait starts when the command starts.
---for <duration>   Give up after this long. Whole minutes or hours, such as 30m or
+--timeout <duration> Give up after this long. Whole minutes or hours, such as 30m or
                    2h, from ${formatDurationInput(MIN_WAIT_MS)} through ${formatDurationInput(MAX_WAIT_MS)}. Default ${formatDurationInput(DEFAULT_WAIT_MS)}.
 
 After a match, stderr gives the command that waits for the next one, with
 --starting-after set to the last event printed.
-When --for runs out, the command fails with the error code timed_out. When the
+When --timeout runs out, the command fails with the error code timed_out. When the
 database schema changes, including a restore, migration or reindex, or when its
 file is replaced or removed, it fails with the error code conflict.
 Either error's help gives the command that continues, with --starting-after set to the
@@ -489,7 +495,7 @@ runs the command stderr gives, like the second example.
 Examples:
   zinn activity wait --task APP-2 --action comment_create
   zinn activity wait --task APP-2 --action comment_create --starting-after 019abcdf-1234-7abc-8def-0123456789ab
-  zinn activity wait --changed column=Review --for 30m --json`,
+  zinn activity wait --changed column=Review --timeout 30m --json`,
   },
   view: {
     summary: "Show one recorded event with full activity/entity IDs, actor and complete changes.",

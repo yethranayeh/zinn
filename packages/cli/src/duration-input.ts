@@ -26,14 +26,14 @@ export function formatDurationInput(milliseconds: number) {
 }
 
 /** Turns a duration such as 30m or 2h into milliseconds. Core checks the range */
-export function parseDurationInput(value: string | undefined, argument: string) {
+export function parseDurationInput(value: string | undefined, argument: string, message?: string) {
   if (value === undefined) {
     return undefined;
   }
 
   const parsed = durationInputSchema.safeParse(value);
   if (!parsed.success) {
-    quit(parsed.error.issues[0]!.message, undefined, { argument });
+    quit(message ?? parsed.error.issues[0]!.message, undefined, { argument });
   }
 
   return parsed.data;
