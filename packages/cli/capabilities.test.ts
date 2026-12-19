@@ -164,13 +164,30 @@ test("the emitted contract covers every route and finite result, including itsel
     value: { kind: "task-cursor", name: "cursor" },
   });
   for (const command of ["task list", "task search"]) {
-    const options = commands.get(command)!.input.options;
+    const { options, constraints } = commands.get(command)!.input;
     expect(options.claimed).toMatchObject({ type: "boolean" });
+    expect(options.unclaimed).toMatchObject({ type: "boolean" });
+    expect(options.unclaimed?.multiple).not.toBe(true);
     expect(options["claimed-by"]).toMatchObject({
       type: "string",
       value: { kind: "text", name: "id|@me" },
     });
     expect(options["claimed-by"]?.multiple).not.toBe(true);
+    const claimExclusions = constraints
+      .filter((constraint) => constraint.kind === "exclusive")
+      .filter((constraint) =>
+        constraint.members.some((member) =>
+          ["option:claimed", "option:claimed-by", "option:unclaimed"].includes(member),
+        ),
+      )
+      .map((constraint) => [...constraint.members].sort());
+    expect(claimExclusions).toEqual(
+      expect.arrayContaining([
+        ["option:claimed", "option:unclaimed"],
+        ["option:claimed-by", "option:unclaimed"],
+      ]),
+    );
+    expect(claimExclusions).toHaveLength(2);
   }
   expect(commands.get("skill install")!.effects.external).toEqual(["files", "network"]);
   expect(commands.get("skill uninstall")!.effects.external).toEqual(["files", "network"]);

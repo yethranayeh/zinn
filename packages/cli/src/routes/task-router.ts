@@ -127,6 +127,10 @@ const columnFilterHelp =
   "--column matches an exact name in the selected projects, ignoring case. An unknown name reports the available columns.";
 
 const claimedOption = { type: "boolean", description: "Select tasks with a live claim" } as const;
+const unclaimedOption = {
+  type: "boolean",
+  description: "Select tasks without a live claim",
+} as const;
 const claimedByOption = {
   type: "string",
   value: {
@@ -136,7 +140,12 @@ const claimedByOption = {
       "Full case-sensitive holder ID (session, or thread if no session is recorded), or @me for the current actor.",
   },
 } as const;
+const claimFilterConstraints = [
+  { kind: "exclusive", members: ["option:unclaimed", "option:claimed"] },
+  { kind: "exclusive", members: ["option:unclaimed", "option:claimed-by"] },
+] as const satisfies readonly InputConstraint[];
 const claimedFilterHelp = `Use --claimed to select tasks with a live claim and show the remaining lease time.
+Use --unclaimed to select tasks with an expired claim or no claim. Expired claims show the holder and time since expiry.
 Use --claimed-by <id|@me> to select live claims by full holder ID, or @me for the current actor.
 Match IDs exactly, including case. Use the session ID from 'task view', or the thread ID if no session is recorded.`;
 
@@ -300,6 +309,7 @@ const taskInputs = {
       archived: { type: "boolean" },
       all: { type: "boolean" },
       claimed: claimedOption,
+      unclaimed: unclaimedOption,
       "claimed-by": claimedByOption,
       "all-projects": { type: "boolean" },
       label: { type: "string", multiple: true, value: { kind: "label-name", name: "name" } },
@@ -320,7 +330,7 @@ const taskInputs = {
         positionals: [{ name: "project-key", min: 0, max: 1, value: { kind: "project-key" } }],
       },
     ],
-    constraints: [archiveConstraint, projectScopeConstraint],
+    constraints: [archiveConstraint, projectScopeConstraint, ...claimFilterConstraints],
     notes: [
       projectScopeDescription,
       "A --starting-after cursor works only with the --sort it was made for. Filters may change between pages.",
@@ -332,6 +342,7 @@ const taskInputs = {
       archived: { type: "boolean" },
       all: { type: "boolean" },
       claimed: claimedOption,
+      unclaimed: unclaimedOption,
       "claimed-by": claimedByOption,
       "all-projects": { type: "boolean" },
       limit: listLimitOption,
@@ -348,7 +359,12 @@ const taskInputs = {
         ],
       },
     ],
-    constraints: [archiveConstraint, projectScopeConstraint, searchMatchesConstraint],
+    constraints: [
+      archiveConstraint,
+      projectScopeConstraint,
+      ...claimFilterConstraints,
+      searchMatchesConstraint,
+    ],
     notes: [
       projectScopeDescription,
       "A query that is a task key ignores defaultProject unless a project was typed. --all-projects still excludes a typed project.",
@@ -610,6 +626,7 @@ Examples:
       if (violatesConstraint(archiveConstraint, getOptionInputs(values))) {
         quit('Use either "--archived" or "--all", not both', undefined, { argument: "--archived" });
       }
+      checkClaimFilterOptions(values);
 
       const projectChoice = chooseProjectKey(positionals[0], {
         allProjects: values["all-projects"],
@@ -648,6 +665,7 @@ Examples:
           projectKey,
           archive,
           claimed: values.claimed,
+          unclaimed: values.unclaimed,
           claimedBy,
           state: state.data,
           labelNames: values.label,
@@ -668,6 +686,7 @@ Examples:
           showsStatus: values.all,
           labelColorsByName,
           claimReadAt: values.claimed ? claimReadAt : undefined,
+          expiredClaimReadAt: values.unclaimed ? claimReadAt : undefined,
           ...claimMarkProps(),
         }),
       );
@@ -729,6 +748,7 @@ Example: zinn task list MDR --label cli`,
       if (violatesConstraint(archiveConstraint, getOptionInputs(values))) {
         quit('Use either "--archived" or "--all", not both', undefined, { argument: "--archived" });
       }
+      checkClaimFilterOptions(values);
       const isText = getOutputMode() === "text";
       if (
         violatesConstraint(searchMatchesConstraint, {
@@ -761,6 +781,7 @@ Example: zinn task list MDR --label cli`,
             projectKey: projectChoice?.key,
             archive,
             claimed: values.claimed,
+            unclaimed: values.unclaimed,
             claimedBy,
             limit,
             labelNames: values.label,
@@ -782,6 +803,7 @@ Example: zinn task list MDR --label cli`,
           showsStatus: values.all,
           labelColorsByName,
           claimReadAt: values.claimed ? claimReadAt : undefined,
+          expiredClaimReadAt: values.unclaimed ? claimReadAt : undefined,
           ...claimMarkProps(),
         }),
       );
@@ -1448,6 +1470,15 @@ function parseNewTaskRelations(flags: NewTaskRelationFlags) {
 
 function parseDue(value: string | undefined, flag = "--due") {
   return value?.toLowerCase() === "none" ? null : parseTimestampInput(value, flag);
+}
+
+function checkClaimFilterOptions(values: Record<string, unknown>) {
+  const inputs = getOptionInputs(values);
+  if (claimFilterConstraints.some((constraint) => violatesConstraint(constraint, inputs))) {
+    quit("--unclaimed cannot be combined with --claimed or --claimed-by", undefined, {
+      argument: "--unclaimed",
+    });
+  }
 }
 
 function parseClaimedBy(value: string | undefined) {

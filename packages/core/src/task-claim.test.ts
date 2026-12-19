@@ -731,7 +731,7 @@ test("ZINN-585: a task list reads its claims in one query", () => {
   });
 });
 
-test("ZINN-718: claimed lists and pages intersect all selection filters before pagination", () => {
+test("ZINN-718 and ZINN-729: claim-selected lists and pages intersect all filters before pagination", () => {
   withTestStore(() => {
     at(START);
     const app = project.create({ key: "APP" }, alice);
@@ -754,13 +754,21 @@ test("ZINN-718: claimed lists and pages intersect all selection filters before p
         },
         alice,
       );
-    create(app.id, "Absent", "Backlog", true, START);
+    const absent = create(app.id, "Absent", "Backlog", true, START);
     const expired = create(app.id, "Expired", "Backlog", true, START);
     const first = create(app.id, "Live first", "Backlog", true, START);
     const second = create(app.id, "Live second", "Doing", false, START + HOUR_MS);
     const closed = create(app.id, "Live closed", "Done", true, START + HOUR_MS);
     const archived = create(app.id, "Live archived", "Doing", true, START);
     const elsewhere = create(other.id, "Live elsewhere", "Backlog", true, START);
+    const absentClosed = create(app.id, "Absent closed", "Done", true, START + HOUR_MS);
+    const absentArchived = create(app.id, "Absent archived", "Doing", true, START);
+    const absentElsewhere = create(other.id, "Absent elsewhere", "Backlog", false, START);
+    task.archive(absentArchived.key, alice);
+    relation.create(
+      { sourceTaskKey: absent.key, targetTaskKey: first.key, relation_type: "dependency" },
+      alice,
+    );
 
     task.claim({ taskKey: expired.key, leaseMs: MIN_CLAIM_LEASE_MS }, agentA);
     for (const match of [first, second, closed, archived, elsewhere]) {
@@ -776,6 +784,13 @@ test("ZINN-718: claimed lists and pages intersect all selection filters before p
       closed.key,
       elsewhere.key,
     ]);
+    expect(task.getAll({ unclaimed: true }).map(({ key }) => key)).toEqual([
+      absent.key,
+      expired.key,
+      absentClosed.key,
+      absentElsewhere.key,
+    ]);
+    expect(task.next({ projectKey: app.key, columnName: "Backlog" })?.key).toBe(expired.key);
 
     const selections: Array<TaskListInput> = [
       {},
@@ -799,25 +814,33 @@ test("ZINN-718: claimed lists and pages intersect all selection filters before p
       for (const sort of [undefined, "due", "activity"] as const) {
         const selection = { ...filters, sort };
         const unrestricted = task.getAll(selection);
-        const expected = unrestricted.filter(({ claim }) => claim?.state === "live");
-        expect(task.getAll({ ...selection, claimed: false })).toEqual(unrestricted);
-        expect(task.getPage({ ...selection, claimed: false })).toEqual({
+        expect(task.getAll({ ...selection, claimed: false, unclaimed: false })).toEqual(
+          unrestricted,
+        );
+        expect(task.getPage({ ...selection, claimed: false, unclaimed: false })).toEqual({
           tasks: unrestricted,
           hasMore: false,
         });
-        expect(task.getAll({ ...selection, claimed: true })).toEqual(expected);
-        expect(task.getAll({ ...selection, claimed: true, limit: 1 })).toEqual(
-          expected.slice(0, 1),
-        );
+        for (const claimFilter of [
+          { claimed: true, unclaimed: false },
+          { claimed: false, unclaimed: true },
+        ]) {
+          const expected = unrestricted.filter(
+            ({ claim }) => (claim?.state === "live") === claimFilter.claimed,
+          );
+          const selected = { ...selection, ...claimFilter };
+          expect(task.getAll(selected)).toEqual(expected);
+          expect(task.getAll({ ...selected, limit: 1 })).toEqual(expected.slice(0, 1));
 
-        let startingAfter: string | undefined;
-        for (let index = 0; index < Math.max(expected.length, 1); index++) {
-          const page = task.getPage({ ...selection, claimed: true, limit: 1, startingAfter });
-          expect(page.tasks).toEqual(expected.slice(index, index + 1));
-          expect(page.hasMore).toBe(index + 1 < expected.length);
-          expect(page.claimReadAt).toBe(now);
-          expect(typeof page.nextCursor).toBe(page.hasMore ? "string" : "undefined");
-          startingAfter = page.nextCursor;
+          let startingAfter: string | undefined;
+          for (let index = 0; index < Math.max(expected.length, 1); index++) {
+            const page = task.getPage({ ...selected, limit: 1, startingAfter });
+            expect(page.tasks).toEqual(expected.slice(index, index + 1));
+            expect(page.hasMore).toBe(index + 1 < expected.length);
+            expect(page.claimReadAt).toBe(now);
+            expect(typeof page.nextCursor).toBe(page.hasMore ? "string" : "undefined");
+            startingAfter = page.nextCursor;
+          }
         }
       }
     }
@@ -825,14 +848,23 @@ test("ZINN-718: claimed lists and pages intersect all selection filters before p
   });
 });
 
-test("ZINN-718: search filters both exact pins and ranked text matches, including archived counts and excerpts", () => {
+test("ZINN-718 and ZINN-729: claim-selected search filters exact pins, ranked text, archived counts and excerpts", () => {
   withTestStore(() => {
     at(START);
     const app = project.create({ key: "APP" }, alice);
     const other = project.create({ key: "OTHER" }, alice);
     label.create({ name: "selected" }, alice);
     const absent = task.create({ project_id: app.id, title: "needle" }, alice);
-    const expired = task.create({ project_id: app.id, title: "needle expired" }, alice);
+    const expired = task.create(
+      {
+        project_id: app.id,
+        title: "needle expired",
+        columnName: "Doing",
+        due_at: START,
+        labelNames: ["selected"],
+      },
+      alice,
+    );
     const first = task.create(
       {
         project_id: app.id,
@@ -854,7 +886,12 @@ test("ZINN-718: search filters both exact pins and ranked text matches, includin
       alice,
     );
     task.archive(archivedWithoutClaim.key, alice);
+    relation.create(
+      { sourceTaskKey: absent.key, targetTaskKey: first.key, relation_type: "dependency" },
+      alice,
+    );
     const firstComment = comment.create({ taskKey: first.key, text: "needle evidence" }, alice);
+    task.edit({ taskKey: absent.key, description: `See ${first.key}` }, alice);
     task.claim({ taskKey: expired.key, leaseMs: MIN_CLAIM_LEASE_MS }, agentA);
     for (const match of [first, second, archived]) {
       task.claim({ taskKey: match.key, leaseMs: LEASE_MS }, agentA);
@@ -928,6 +965,77 @@ test("ZINN-718: search filters both exact pins and ranked text matches, includin
       [],
     );
     expect(task.search({ query: archived.key, claimed: true }).hiddenArchivedCount).toBe(1);
+
+    expect(task.search({ query: "needle", includeMatches: true, unclaimed: false })).toEqual(
+      ordinary,
+    );
+    const unclaimed = task.search({ query: "needle", includeMatches: true, unclaimed: true });
+    expect(unclaimed.tasks).toEqual(ordinary.tasks.filter(({ claim }) => claim?.state !== "live"));
+    expect(unclaimed.tasks.map(({ key }) => key).sort()).toEqual([absent.key, expired.key]);
+    expect(unclaimed.claimReadAt).toBe(now);
+    expect(unclaimed.hiddenArchivedCount).toBe(
+      ordinary.hiddenArchivedCount - filtered.hiddenArchivedCount,
+    );
+    expect(unclaimed.matchesByTaskId).toEqual(
+      new Map(unclaimed.tasks.map(({ id }) => [id, ordinary.matchesByTaskId!.get(id)!])),
+    );
+    expect(task.search({ query: "needle", unclaimed: true, limit: 1 }).tasks).toEqual(
+      unclaimed.tasks.slice(0, 1),
+    );
+    expect(task.search({ query: "needle", unclaimed: true, archive: "archived" })).toMatchObject({
+      tasks: [{ key: archivedWithoutClaim.key, claim: null }],
+      hiddenArchivedCount: 0,
+    });
+    const selections = [
+      { archive: "all" as const },
+      { projectKey: app.key },
+      { projectKey: other.key },
+      { columnName: "Doing", labelNames: ["selected"], dueSince: START, dueUntil: START },
+    ];
+    for (const selection of selections) {
+      const unrestricted = task.search({ query: "needle", ...selection });
+      const expected = unrestricted.tasks.filter(({ claim }) => claim?.state !== "live");
+      expect(task.search({ query: "needle", unclaimed: true, ...selection }).tasks).toEqual(
+        expected,
+      );
+    }
+    expect(
+      task.search({
+        query: "needle",
+        projectKey: app.key,
+        unclaimed: true,
+        columnName: "Doing",
+        labelNames: ["selected"],
+        dueSince: START,
+        dueUntil: START,
+        limit: 1,
+      }).tasks,
+    ).toEqual([task.getByKey(expired.key)]);
+
+    const excludedPin = task.search({
+      query: first.key,
+      unclaimed: true,
+      includeMatches: true,
+      limit: 1,
+    });
+    expect(excludedPin.tasks).toEqual([task.getByKey(absent.key)]);
+    expect(excludedPin.matchesByTaskId!.get(absent.id)?.map(({ field }) => field)).toEqual([
+      "description",
+    ]);
+    for (const match of [absent, expired]) {
+      const pinned = task.search({ query: match.key, unclaimed: true, includeMatches: true });
+      expect(pinned.tasks).toEqual([task.getByKey(match.key)]);
+      expect(pinned.matchesByTaskId!.get(match.id)).toEqual([
+        { field: "key", snippet: match.key, highlights: [[0, match.key.length]] },
+      ]);
+      expect(
+        task.search({ query: match.key, unclaimed: true, projectKey: other.key }).tasks,
+      ).toEqual([]);
+    }
+    expect(task.search({ query: archived.key, unclaimed: true }).hiddenArchivedCount).toBe(0);
+    expect(
+      task.search({ query: archivedWithoutClaim.key, unclaimed: true }).hiddenArchivedCount,
+    ).toBe(1);
   });
 });
 
@@ -1143,7 +1251,31 @@ test("ZINN-719: holder selection composes with list and search filters before li
   });
 });
 
-test("ZINN-718: live filtering, returned state and read time agree across lease and work-limit expiry", () => {
+test("ZINN-729: mutually exclusive claim inputs are rejected by list, page and search", () => {
+  withClaimStore((taskKey) => {
+    task.claim({ taskKey, leaseMs: LEASE_MS }, agentA);
+    for (const filters of [
+      { unclaimed: true, claimed: true },
+      { unclaimed: true, claimedBy: agentA },
+      { unclaimed: true, claimedBy: "absent-holder", claimed: false },
+    ]) {
+      for (const read of [
+        () => task.getAll(filters),
+        () => task.getPage(filters),
+        () => task.search({ query: taskKey, ...filters }),
+      ]) {
+        expect(failureOf(read)).toMatchObject({ kind: "input", facts: { field: ["unclaimed"] } });
+      }
+    }
+
+    const allowed = { claimed: true, claimedBy: agentA, unclaimed: false };
+    expect(task.getAll(allowed)).toEqual([task.getByKey(taskKey)]);
+    expect(task.getPage(allowed).tasks).toEqual(task.getAll(allowed));
+    expect(task.search({ query: taskKey, ...allowed }).tasks).toEqual(task.getAll(allowed));
+  });
+});
+
+test("ZINN-718 and ZINN-729: claim filtering, returned state and read time agree across lease and work-limit expiry", () => {
   withClaimStore((taskKey, projectId) => {
     const working = task.create({ project_id: projectId, title: "Claimed work" }, alice);
     const leaseExpiresAt = START + LEASE_MS;
@@ -1162,6 +1294,7 @@ test("ZINN-718: live filtering, returned state and read time agree across lease 
         { claimed: true },
         { claimedBy: holder },
         { claimedBy: holder.sessionId! },
+        { unclaimed: true },
       ]) {
         const readList = () => ({ tasks: task.getAll(filters) });
         const readPage = () => task.getPage(filters);
@@ -1174,14 +1307,29 @@ test("ZINN-718: live filtering, returned state and read time agree across lease 
             .mockReturnValue(expiresAt);
           try {
             const result = read();
-            expect(result.tasks.find((match) => match.key === key)?.claim).toMatchObject({
-              state: "live",
-              expires_at: expiresAt,
-            });
+            if (filters.unclaimed) {
+              expect(result.tasks.map((match) => match.key)).not.toContain(key);
+            } else {
+              expect(result.tasks.find((match) => match.key === key)?.claim).toMatchObject({
+                state: "live",
+                expires_at: expiresAt,
+              });
+            }
             if ("claimReadAt" in result) {
               expect(result.claimReadAt).toBe(expiresAt - 1);
             }
-            expect(read().tasks.map((match) => match.key)).not.toContain(key);
+            const atExpiry = read();
+            if (filters.unclaimed) {
+              expect(atExpiry.tasks.find((match) => match.key === key)?.claim).toMatchObject({
+                state: "expired",
+                expires_at: expiresAt,
+              });
+              if ("claimReadAt" in atExpiry) {
+                expect(atExpiry.claimReadAt).toBe(expiresAt);
+              }
+            } else {
+              expect(atExpiry.tasks.map((match) => match.key)).not.toContain(key);
+            }
           } finally {
             clock.mockRestore();
           }
@@ -1314,6 +1462,20 @@ test.each([BASELINE_VERSION, taskClaimMigration.version - 1])(
           hiddenArchivedCount: 0,
           matchesByTaskId: new Map(),
         });
+        expect(task.getAll({ unclaimed: true })).toEqual(task.getAll());
+        expect(task.getPage({ unclaimed: true, archive: "all" }).tasks).toEqual(
+          task.getPage({ archive: "all" }).tasks,
+        );
+        expect(task.getPage({ unclaimed: true, limit: 1 })).toMatchObject({
+          ...task.getPage({ limit: 1 }),
+          claimReadAt: expect.any(Number),
+        });
+        for (const query of ["First", "APP-1"]) {
+          expect(task.search({ query, unclaimed: true, includeMatches: true })).toMatchObject({
+            ...task.search({ query, includeMatches: true }),
+            claimReadAt: expect.any(Number),
+          });
+        }
         for (const claimedBy of [agentA, agentA.sessionId!]) {
           expect(task.getAll({ claimedBy })).toEqual([]);
           expect(task.getPage({ claimedBy })).toMatchObject({ tasks: [], hasMore: false });

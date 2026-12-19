@@ -145,8 +145,22 @@ const deadlineFilters = {
 
 const claimFilters = {
   claimed: z.boolean().optional(),
+  unclaimed: z.boolean().optional(),
   claimedBy: z.union([z.string().min(1, "Holder ID cannot be empty"), actorSchema]).optional(),
 };
+
+function validateClaimFilters(
+  value: z.infer<z.ZodObject<typeof claimFilters>>,
+  context: z.RefinementCtx,
+) {
+  if (value.unclaimed && (value.claimed || value.claimedBy !== undefined)) {
+    context.addIssue({
+      code: "custom",
+      path: ["unclaimed"],
+      message: "unclaimed cannot be combined with claimed or claimedBy",
+    });
+  }
+}
 
 function validateDeadlineBounds(
   value: { dueSince?: number; dueUntil?: number },
@@ -175,7 +189,8 @@ export const taskListSchema = z
     ...claimFilters,
     labelNames: z.array(labelNameSchema).optional(),
   })
-  .superRefine(validateDeadlineBounds);
+  .superRefine(validateDeadlineBounds)
+  .superRefine(validateClaimFilters);
 
 export const taskNextSchema = z.strictObject({
   projectKey: z.string().optional(),
@@ -222,7 +237,8 @@ export const taskSearchSchema = z
     limit: listLimitSchema.optional(),
     includeMatches: z.boolean().optional(),
   })
-  .superRefine(validateDeadlineBounds);
+  .superRefine(validateDeadlineBounds)
+  .superRefine(validateClaimFilters);
 
 export type TaskPriority = z.infer<typeof taskPrioritySchema>;
 export type TaskOrderManyInput = z.input<typeof taskOrderManySchema>;

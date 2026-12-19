@@ -411,3 +411,95 @@ test("ZINN-718: task detail shows the full holder ID once and claim confirmation
     expect(confirmation).not.toContain("left)");
   }
 });
+
+test("ZINN-729: compact expired claims show elapsed whole minutes and hours", () => {
+  const minute = 60_000;
+  const expiresAt = 123_456;
+  const expired = { ...sessionClaim, state: "expired" as const, expires_at: expiresAt };
+  const cases = [
+    [0, "<1m"],
+    [1, "<1m"],
+    [minute - 1, "<1m"],
+    [minute, "1m"],
+    [2 * minute - 1, "1m"],
+    [42 * minute, "42m"],
+    [60 * minute - 1, "59m"],
+    [60 * minute, "1h"],
+    [61 * minute - 1, "1h"],
+    [120 * minute, "2h"],
+    [135 * minute + 59_999, "2h 15m"],
+    [(320 * 60 + 8) * minute, "320h 8m"],
+  ] as const;
+
+  for (const [elapsed, display] of cases) {
+    expect(claimCell(expired, { expiredClaimReadAt: expiresAt + elapsed })).toEndWith(
+      `worker (agent) session-a (expired ${display} ago)`,
+    );
+  }
+  expect(claimCell({ ...expired, expires_at: 0 }, { expiredClaimReadAt: 0 })).toEndWith(
+    "(expired <1m ago)",
+  );
+  expect(claimCell(expired)).toBeNull();
+  expect(claimCell(null, { expiredClaimReadAt: expiresAt })).toBeNull();
+  expect(claimCell(sessionClaim, { expiredClaimReadAt: expiresAt })).toEndWith("session-a");
+});
+
+test("ZINN-729: displayed expired holders share the session-first abbreviation rules", () => {
+  const first = {
+    ...sessionClaim,
+    state: "expired" as const,
+    actor_session_id: "AbCDef0123-A/first",
+    actor_thread_id: "ignored",
+  };
+  const second = {
+    ...threadClaim,
+    state: "expired" as const,
+    actor_thread_id: "AbCDef0123-B/second",
+  };
+  const live = { ...sessionClaim, actor_session_id: "AbCDef0123-C/live" };
+  const tasks = [first, second, live, first].map((claim, index) => ({
+    ...plainTask,
+    key: `APP-${index + 1}`,
+    claim,
+  }));
+  const rows = withEnvironment({ FORCE_COLOR: "0" }, () =>
+    formatTaskList(tasks, { labelColorsByName: NO_LABEL_COLORS, expiredClaimReadAt: 120_001 }),
+  ).split("\n");
+
+  expect(rows[0]).toEndWith("Claim by worker (agent) AbCDef0123-A… (expired 1m ago)");
+  expect(rows[1]).toEndWith("Claim by worker (agent) AbCDef0123-B… (expired 1m ago)");
+  expect(rows[2]).toEndWith("Claimed by worker (agent) AbCDef0123-C…");
+  expect(rows[3]).toEndWith("Claim by worker (agent) AbCDef0123-A… (expired 1m ago)");
+
+  const ordinaryRows = withEnvironment({ FORCE_COLOR: "0" }, () =>
+    formatTaskList(tasks, { labelColorsByName: NO_LABEL_COLORS }),
+  ).split("\n");
+  expect(ordinaryRows[0]).not.toContain("Claim");
+  expect(ordinaryRows[1]).not.toContain("Claim");
+  expect(ordinaryRows[2]).toEndWith("Claimed by worker (agent) AbCDef0123…");
+  expect(
+    claimCell({ ...first, actor_session_id: "🧪123456789xyz" }, { expiredClaimReadAt: 60_001 }),
+  ).toContain("🧪123456789…");
+});
+
+test("ZINN-729: expired claims have no ownership mark and detail keeps the full ID and expiry", () => {
+  const expired = {
+    ...sessionClaim,
+    state: "expired" as const,
+    actor_session_id: "LongSession-12345",
+  };
+  const neverCalled = () => {
+    throw new Error("An expired claim needs no caller");
+  };
+  const options = { isTerminal: true, claimCaller: neverCalled, expiredClaimReadAt: 60_001 };
+  const cell = claimCell(expired, options);
+  expect(cell).toBe("Claim by worker (agent) LongSessio… (expired <1m ago)");
+  for (const glyph of [thisSession.glyph, otherHolder.glyph, unknownOwnership.glyph]) {
+    expect(cell).not.toContain(glyph);
+  }
+  const detail = render({ ...plainTask, claim: expired }, options);
+  expect(detail).toContain(`${claimSessionItem.label}: ${expired.actor_session_id}`);
+  expect(detail).toContain(formatLocalTime(expired.expires_at, { includesSeconds: true }));
+  expect(detail).not.toContain("ago)");
+  expect(detail).not.toContain("LongSessio…");
+});

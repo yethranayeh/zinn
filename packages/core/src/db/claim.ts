@@ -52,6 +52,26 @@ export function getLiveClaimCondition(
   return { sql, bindings };
 }
 
+export type ClaimSelection = {
+  claimReadAt?: number;
+  unclaimed?: boolean;
+  holderTaskIds?: ReadonlyArray<string>;
+};
+
+/** Returns `undefined` for unrestricted selection, or `null` when no task can match */
+export function getClaimSelectionCondition(alias: string, selection: ClaimSelection) {
+  if (selection.claimReadAt === undefined) {
+    return undefined;
+  }
+
+  const liveClaim = getLiveClaimCondition(alias, selection.claimReadAt, selection.holderTaskIds);
+  if (selection.unclaimed) {
+    return liveClaim === null ? undefined : { ...liveClaim, sql: `NOT ${liveClaim.sql}` };
+  }
+
+  return liveClaim;
+}
+
 type ClaimHolderCandidate = Pick<
   TaskClaimRecord,
   "task_id" | "actor_kind" | "actor_name" | "actor_session_id" | "actor_thread_id"

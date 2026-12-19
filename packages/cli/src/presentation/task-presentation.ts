@@ -139,12 +139,15 @@ function presentClaim(claim: TaskWithKey["claim"]): PresentedTask["claim"] {
   };
 }
 
-function claimHolderAbbreviations(presentedTasks: ReadonlyArray<PresentedTask>) {
+function claimHolderAbbreviations(
+  presentedTasks: ReadonlyArray<PresentedTask>,
+  showsExpiredClaims: boolean,
+) {
   const idsByHolderLabel = new Map<string, Set<string>>();
   const entries = new Map<string, { characters: Array<string>; length: number }>();
 
   for (const { claim } of presentedTasks) {
-    if (claim?.state !== "live") {
+    if (claim?.state !== "live" && !(showsExpiredClaims && claim?.state === "expired")) {
       continue;
     }
 
@@ -205,8 +208,8 @@ function claimHolderAbbreviations(presentedTasks: ReadonlyArray<PresentedTask>) 
   }
 }
 
-function formatClaimCountdown(remainingMs: number) {
-  const totalMinutes = Math.floor(remainingMs / MS_PER_MINUTE);
+function formatClaimDuration(durationMs: number) {
+  const totalMinutes = Math.floor(durationMs / MS_PER_MINUTE);
   if (totalMinutes === 0) {
     return "<1m";
   }
@@ -234,6 +237,7 @@ function formatClaim(
     showsExpiry: boolean;
     resumedExpiredClaim?: boolean;
     claimReadAt?: number;
+    expiredClaimReadAt?: number;
   },
 ) {
   const holder =
@@ -242,10 +246,15 @@ function formatClaim(
       : `${formatActorLabel(claim)} ${options.holderAbbreviation}`;
 
   if (!options.showsExpiry) {
+    if (claim.state === "expired" && options.expiredClaimReadAt !== undefined) {
+      const elapsed = formatClaimDuration(options.expiredClaimReadAt - claim.expires_at);
+      return `Claim by ${holder} (expired ${elapsed} ago)`;
+    }
+
     const countdownText =
       options.claimReadAt === undefined
         ? ""
-        : ` (${formatClaimCountdown(claim.expires_at - options.claimReadAt)} left)`;
+        : ` (${formatClaimDuration(claim.expires_at - options.claimReadAt)} left)`;
 
     return `Claimed by ${holder}${countdownText}`;
   }
@@ -281,15 +290,18 @@ export function formatTaskList(
     showsClaimSession?: boolean;
     /** Read time for the remaining lease in compact claim-filtered rows */
     claimReadAt?: number;
+    /** Read time for elapsed expiry in compact unclaimed rows */
+    expiredClaimReadAt?: number;
     resumedExpiredClaim?: boolean;
     /** In a terminal, marks a live claim by whether this caller holds it. Called only then. */
     claimCaller?: () => Actor;
   } & TerminalProps = {},
 ) {
   const labelColorsByName = options.labelColorsByName ?? getLabelColorsByName();
+  const showsExpiredClaims = options.expiredClaimReadAt !== undefined && !options.showsClaimDetail;
   const claimAbbreviations = options.showsClaimSession
     ? undefined
-    : claimHolderAbbreviations(presentedTasks);
+    : claimHolderAbbreviations(presentedTasks, showsExpiredClaims);
 
   return formatRows(
     presentedTasks.map((presentedTask) => {
@@ -306,7 +318,8 @@ export function formatTaskList(
           : `${formatCellSeparator()}Due ${formatLocalTime(presentedTask.due_at, { includesSeconds: true })}`;
       const showsClaimDetail = options.showsClaimDetail ?? false;
       const claim = presentedTask.claim;
-      const showsClaim = claim != null && (claim.state === "live" || showsClaimDetail);
+      const showsClaim =
+        claim != null && (claim.state === "live" || showsClaimDetail || showsExpiredClaims);
       const claimCaller = options.isTerminal === true ? options.claimCaller : undefined;
       const liveClaim = claim?.state === "live" ? claim : null;
       const claimMark =
@@ -315,7 +328,7 @@ export function formatTaskList(
           : "";
       const claimSessionId = claim?.actor_session_id ?? claim?.actor_thread_id ?? null;
       const holderAbbreviation =
-        liveClaim !== null && claimSessionId !== null
+        (liveClaim !== null || showsExpiredClaims) && claimSessionId !== null
           ? claimAbbreviations?.get(claimSessionId)
           : undefined;
       const claimText = showsClaim
@@ -324,6 +337,7 @@ export function formatTaskList(
             showsExpiry: showsClaimDetail,
             resumedExpiredClaim: options.resumedExpiredClaim,
             claimReadAt: options.claimReadAt,
+            expiredClaimReadAt: options.expiredClaimReadAt,
           })}`
         : "";
       const claimSessionText =

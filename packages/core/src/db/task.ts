@@ -1,5 +1,6 @@
 import type { TaskArchiveFilter, TaskListInput, TaskStateFilter } from "../schemas/task.js";
 import type { Bind, Task } from "../types.js";
+import type { ClaimSelection } from "./claim.js";
 
 export type { TaskArchiveFilter } from "../schemas/task.js";
 
@@ -9,7 +10,7 @@ import { COLUMN_CATEGORY_VERSION } from "../migrations/column-category.js";
 import { TASK_DEADLINE_VERSION } from "../migrations/task-deadline.js";
 import { CLOSED_COLUMN_CATEGORIES, READY_COLUMN_CATEGORIES } from "../schemas/column.js";
 import { taskPrioritySchema } from "../schemas/task.js";
-import { getLiveClaimCondition } from "./claim.js";
+import { getClaimSelectionCondition, getLiveClaimCondition } from "./claim.js";
 
 function getArchiveCondition(filter: TaskArchiveFilter) {
   switch (filter) {
@@ -113,13 +114,12 @@ export function getAllByProjectId(projectId: string, archive: TaskArchiveFilter 
 export type TaskListQuery = Pick<
   TaskListInput,
   "archive" | "state" | "dueSince" | "dueUntil" | "limit" | "sort"
-> & {
-  projectId?: string;
-  labelIds?: Array<string>;
-  columnIds?: Array<string>;
-  claimReadAt?: number;
-  holderTaskIds?: ReadonlyArray<string>;
-};
+> &
+  ClaimSelection & {
+    projectId?: string;
+    labelIds?: Array<string>;
+    columnIds?: Array<string>;
+  };
 
 export type TaskPageQuery = TaskListQuery & { after?: TaskSortPosition };
 export type TaskListRow = Task & { project_key: string };
@@ -140,14 +140,14 @@ function buildTaskListFilters(input: TaskListQuery) {
     predicates.push(stateCondition);
   }
 
-  if (input.claimReadAt !== undefined) {
-    const liveClaim = getLiveClaimCondition("task", input.claimReadAt, input.holderTaskIds);
-    if (liveClaim === null) {
-      return null;
-    }
+  const claimCondition = getClaimSelectionCondition("task", input);
+  if (claimCondition === null) {
+    return null;
+  }
 
-    predicates.push(liveClaim.sql);
-    Object.assign(bindings, liveClaim.bindings);
+  if (claimCondition !== undefined) {
+    predicates.push(claimCondition.sql);
+    Object.assign(bindings, claimCondition.bindings);
   }
 
   if (input.projectId !== undefined) {

@@ -48,11 +48,13 @@ If the installed CLI lacks a command or option this skill uses, tell the user th
 
 `ZINN_AGENT`, `ZINN_MODEL`, and `ZINN_EFFORT` can declare the agent, model, and effort of the execution making a change when automatic detection or host integration does not provide them. Use only known values; leave unknown values unset.
 
-`task next` skips tasks with a live claim, but agents asking at the same moment can still receive the same task. Only a move with `--from` takes it, and of several agents moving one task from the same column, one succeeds. To find abandoned work, run `zinn task next <project-key> --column '<working column>' --json`: it returns an in-progress task with no live claim. Claim it before continuing it. Coordinate parallel work with the user or host; task coordination does not isolate a shared working tree.
+`task next` skips tasks with a live claim, but agents asking at the same moment can still receive the same task. Only a move with `--from` takes it, and of several agents moving one task from the same column, one succeeds. To find ready work already in progress, run `zinn task next <project-key> --column '<working column>' --json`. Claim it before continuing it. Coordinate parallel work with the user or host; task coordination does not isolate a shared working tree.
 
 To see who is working on tasks, use `zinn task list --all-projects --claimed` or add `--claimed` to a task search. These select live claims and show remaining lease time in text output. Holder IDs may be abbreviated in task rows. Use `zinn task view <task-key> --json` to read the full stored identity and exact expiry.
 
 To find your own live claims, use `zinn task list --all-projects --claimed-by @me` or add `--claimed-by @me` to a task search. To find another holder's live claims, pass the full stored session ID, or the full thread ID if the claim has no session. Add `--claimed` to include remaining lease time in text output.
+
+To inspect all tasks in a working column without a live claim, use `zinn task list --all-projects --unclaimed --column '<working column>'`. This includes tasks with expired or absent claims, even when dependencies block pickup. Text output shows the elapsed time since an expired claim ended. Check task context before taking over work. `--unclaimed` is also available on task search and is exclusive with `--claimed` and `--claimed-by`.
 
 For example, substitute the actual project, task, and observed column names:
 
@@ -64,6 +66,7 @@ zinn task list APP --json
 zinn task view APP-1 --json
 zinn project column list APP --json
 zinn task move APP-1 Doing --json
+zinn task list APP --unclaimed --column Doing --json
 zinn task claim APP-1 --lease 30m --json
 zinn task list --all-projects --claimed --json --fields key,title,column,claim
 zinn task list --all-projects --claimed-by @me --json --fields key,title,column,claim

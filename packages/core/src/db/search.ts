@@ -1,5 +1,6 @@
 import type { Database } from "../sqlite/database.js";
 import type { Task } from "../types.js";
+import type { ClaimSelection } from "./claim.js";
 
 import { randomUUID } from "node:crypto";
 
@@ -7,7 +8,7 @@ import { openDatabase } from "#sqlite";
 import { DB_TABLE } from "../constant.js";
 import { getDb } from "../db.js";
 import { TASK_SEARCH_DEFINITION } from "../migrations/baseline.js";
-import { getLiveClaimCondition } from "./claim.js";
+import { getClaimSelectionCondition } from "./claim.js";
 
 export function addTask(entry: {
   taskId: string;
@@ -32,12 +33,12 @@ export function removeTask(taskId: string) {
     .run({ $taskId: taskId });
 }
 
-export function searchTasks(props: {
-  match: string;
-  projectId?: string;
-  claimReadAt?: number;
-  holderTaskIds?: ReadonlyArray<string>;
-}) {
+export function searchTasks(
+  props: ClaimSelection & {
+    match: string;
+    projectId?: string;
+  },
+) {
   const bindings: Record<string, string | number> = { $match: props.match };
   let projectClause = "";
   let claimClause = "";
@@ -47,15 +48,14 @@ export function searchTasks(props: {
     bindings.$project_id = props.projectId;
   }
 
-  if (props.claimReadAt !== undefined) {
-    const liveClaim = getLiveClaimCondition(DB_TABLE.task, props.claimReadAt, props.holderTaskIds);
+  const claimCondition = getClaimSelectionCondition(DB_TABLE.task, props);
+  if (claimCondition === null) {
+    return [];
+  }
 
-    if (liveClaim === null) {
-      return [];
-    }
-
-    claimClause = `AND ${liveClaim.sql}`;
-    Object.assign(bindings, liveClaim.bindings);
+  if (claimCondition !== undefined) {
+    claimClause = `AND ${claimCondition.sql}`;
+    Object.assign(bindings, claimCondition.bindings);
   }
 
   return getDb()

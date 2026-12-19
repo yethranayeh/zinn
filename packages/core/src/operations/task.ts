@@ -169,10 +169,15 @@ function resolveTaskListSelection(props: TaskListInput) {
   return query;
 }
 
-function resolveClaimSelection(props: Pick<TaskListInput, "claimed" | "claimedBy">) {
+function resolveClaimSelection(
+  props: Pick<TaskListInput, "claimed" | "unclaimed" | "claimedBy">,
+): dbClaim.ClaimSelection {
   const { claimedBy } = props;
   if (claimedBy === undefined) {
-    return { claimReadAt: props.claimed ? Date.now() : undefined };
+    return {
+      claimReadAt: props.claimed || props.unclaimed ? Date.now() : undefined,
+      unclaimed: props.unclaimed,
+    };
   }
 
   const claimReadAt = Date.now();
@@ -677,14 +682,15 @@ export const task = {
         props.projectKey === undefined ? undefined : requireProject(props.projectKey);
       const projectId = taskProject?.id;
       const claimSelection = resolveClaimSelection(props);
-      const { claimReadAt, holderTaskIds } = claimSelection;
+      const { claimReadAt, unclaimed, holderTaskIds } = claimSelection;
 
       const keyMatch = findTaskByExactKey(props.query);
       const isKeyMatchInScope =
         keyMatch != null &&
         (projectId == null || keyMatch.project_id === projectId) &&
         (holderTaskIds === undefined || holderTaskIds.includes(keyMatch.id)) &&
-        (claimReadAt === undefined || attachClaim(keyMatch, claimReadAt).claim?.state === "live");
+        (claimReadAt === undefined ||
+          (attachClaim(keyMatch, claimReadAt).claim?.state === "live") === !unclaimed);
       const pinnedTasks = isKeyMatchInScope ? [keyMatch] : [];
       const searchExpression = getSearchMatchExpression(props.query);
 
