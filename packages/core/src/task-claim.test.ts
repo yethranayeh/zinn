@@ -1,3 +1,4 @@
+import type { TaskListInput } from "./schemas/task";
 import type { Actor, TaskClaimRecord } from "./types";
 
 import { afterEach, expect, setSystemTime, spyOn, test } from "bun:test";
@@ -18,6 +19,7 @@ import {
 } from "../index";
 import { getDb, writeTransaction } from "./db";
 import * as dbClaim from "./db/claim";
+import { BASELINE_VERSION } from "./migrations/baseline";
 import { MIGRATIONS } from "./migrations/registry";
 import { upgradeSchema } from "./migrations/runner";
 import { taskClaimMigration } from "./migrations/task-claim";
@@ -729,6 +731,249 @@ test("ZINN-585: a task list reads its claims in one query", () => {
   });
 });
 
+test("ZINN-718: claimed lists and pages intersect all selection filters before pagination", () => {
+  withTestStore(() => {
+    at(START);
+    const app = project.create({ key: "APP" }, alice);
+    const other = project.create({ key: "OTHER" }, alice);
+    label.create({ name: "selected" }, alice);
+    const create = (
+      projectId: string,
+      title: string,
+      columnName: string,
+      selected: boolean,
+      dueAt: number,
+    ) =>
+      task.create(
+        {
+          project_id: projectId,
+          title,
+          columnName,
+          due_at: dueAt,
+          labelNames: selected ? ["selected"] : [],
+        },
+        alice,
+      );
+    create(app.id, "Absent", "Backlog", true, START);
+    const expired = create(app.id, "Expired", "Backlog", true, START);
+    const first = create(app.id, "Live first", "Backlog", true, START);
+    const second = create(app.id, "Live second", "Doing", false, START + HOUR_MS);
+    const closed = create(app.id, "Live closed", "Done", true, START + HOUR_MS);
+    const archived = create(app.id, "Live archived", "Doing", true, START);
+    const elsewhere = create(other.id, "Live elsewhere", "Backlog", true, START);
+
+    task.claim({ taskKey: expired.key, leaseMs: MIN_CLAIM_LEASE_MS }, agentA);
+    for (const match of [first, second, closed, archived, elsewhere]) {
+      task.claim({ taskKey: match.key, leaseMs: LEASE_MS }, agentA);
+    }
+    // Archive normally releases a claim. Keep the claim in this fixture to exercise the intersection.
+    getDb().query("UPDATE task SET archived_at = ? WHERE id = ?").run(START, archived.id);
+    const now = at(START + MINUTE_MS);
+    const before = claimRows();
+    expect(task.getAll({ claimed: true }).map(({ key }) => key)).toEqual([
+      first.key,
+      second.key,
+      closed.key,
+      elsewhere.key,
+    ]);
+
+    const selections: Array<TaskListInput> = [
+      {},
+      { projectKey: app.key },
+      { columnName: "Backlog" },
+      { labelNames: ["selected"] },
+      { dueSince: START + HOUR_MS, dueUntil: START + HOUR_MS },
+      { state: "open" },
+      { state: "closed" },
+      { archive: "archived" },
+      { archive: "all" },
+      {
+        projectKey: app.key,
+        columnName: "Backlog",
+        labelNames: ["selected"],
+        dueUntil: START,
+        state: "open",
+      },
+    ];
+    for (const filters of selections) {
+      for (const sort of [undefined, "due", "activity"] as const) {
+        const selection = { ...filters, sort };
+        const unrestricted = task.getAll(selection);
+        const expected = unrestricted.filter(({ claim }) => claim?.state === "live");
+        expect(task.getAll({ ...selection, claimed: false })).toEqual(unrestricted);
+        expect(task.getPage({ ...selection, claimed: false })).toEqual({
+          tasks: unrestricted,
+          hasMore: false,
+        });
+        expect(task.getAll({ ...selection, claimed: true })).toEqual(expected);
+        expect(task.getAll({ ...selection, claimed: true, limit: 1 })).toEqual(
+          expected.slice(0, 1),
+        );
+
+        let startingAfter: string | undefined;
+        for (let index = 0; index < Math.max(expected.length, 1); index++) {
+          const page = task.getPage({ ...selection, claimed: true, limit: 1, startingAfter });
+          expect(page.tasks).toEqual(expected.slice(index, index + 1));
+          expect(page.hasMore).toBe(index + 1 < expected.length);
+          expect(page.claimReadAt).toBe(now);
+          expect(typeof page.nextCursor).toBe(page.hasMore ? "string" : "undefined");
+          startingAfter = page.nextCursor;
+        }
+      }
+    }
+    expect(claimRows()).toEqual(before);
+  });
+});
+
+test("ZINN-718: search filters both exact pins and ranked text matches, including archived counts and excerpts", () => {
+  withTestStore(() => {
+    at(START);
+    const app = project.create({ key: "APP" }, alice);
+    const other = project.create({ key: "OTHER" }, alice);
+    label.create({ name: "selected" }, alice);
+    const absent = task.create({ project_id: app.id, title: "needle" }, alice);
+    const expired = task.create({ project_id: app.id, title: "needle expired" }, alice);
+    const first = task.create(
+      {
+        project_id: app.id,
+        title: "First live match",
+        description: `needle ${absent.key} ${expired.key}`,
+        labelNames: ["selected"],
+        columnName: "Doing",
+        due_at: START,
+      },
+      alice,
+    );
+    const second = task.create(
+      { project_id: other.id, title: "Live elsewhere", description: "needle" },
+      alice,
+    );
+    const archived = task.create({ project_id: app.id, title: "needle archive" }, alice);
+    const archivedWithoutClaim = task.create(
+      { project_id: app.id, title: "needle archive without claim" },
+      alice,
+    );
+    task.archive(archivedWithoutClaim.key, alice);
+    const firstComment = comment.create({ taskKey: first.key, text: "needle evidence" }, alice);
+    task.claim({ taskKey: expired.key, leaseMs: MIN_CLAIM_LEASE_MS }, agentA);
+    for (const match of [first, second, archived]) {
+      task.claim({ taskKey: match.key, leaseMs: LEASE_MS }, agentA);
+    }
+    getDb().query("UPDATE task SET archived_at = ? WHERE id = ?").run(START, archived.id);
+    const now = at(START + MINUTE_MS);
+    const ordinary = task.search({ query: "needle", includeMatches: true });
+    const filtered = task.search({ query: "needle", includeMatches: true, claimed: true });
+    expect(task.search({ query: "needle", includeMatches: true, claimed: false })).toEqual(
+      ordinary,
+    );
+    expect(filtered.tasks).toEqual(ordinary.tasks.filter(({ claim }) => claim?.state === "live"));
+    expect(filtered.tasks.map(({ key }) => key).sort()).toEqual([first.key, second.key]);
+    expect(filtered.claimReadAt).toBe(now);
+    expect(filtered.hiddenArchivedCount).toBe(1);
+    expect(ordinary.hiddenArchivedCount).toBe(2);
+    expect([...filtered.matchesByTaskId!.keys()].sort()).toEqual([first.id, second.id].sort());
+    expect(filtered.matchesByTaskId!.get(first.id)).toEqual(
+      ordinary.matchesByTaskId!.get(first.id),
+    );
+    expect(filtered.matchesByTaskId!.get(first.id)).toContainEqual({
+      field: "comment",
+      comment_key: firstComment.key,
+      snippet: "needle evidence",
+      highlights: [[0, 6]],
+    });
+    expect(task.search({ query: "needle", claimed: true, limit: 1 }).tasks).toEqual(
+      filtered.tasks.slice(0, 1),
+    );
+    expect(task.search({ query: "needle", claimed: true, archive: "archived" })).toMatchObject({
+      tasks: [{ key: archived.key }],
+      hiddenArchivedCount: 0,
+    });
+    expect(
+      task
+        .search({ query: "needle", claimed: true, archive: "all" })
+        .tasks.map(({ key }) => key)
+        .sort(),
+    ).toEqual([first.key, archived.key, second.key]);
+    expect(
+      task.search({
+        query: "needle",
+        claimed: true,
+        projectKey: app.key,
+        columnName: "Doing",
+        labelNames: ["selected"],
+        dueSince: START,
+        dueUntil: START,
+        limit: 1,
+      }).tasks,
+    ).toEqual([task.getByKey(first.key)]);
+
+    for (const excludedPin of [absent, expired]) {
+      const result = task.search({
+        query: excludedPin.key,
+        claimed: true,
+        includeMatches: true,
+        limit: 1,
+      });
+      expect(result.tasks.map(({ key }) => key)).toEqual([first.key]);
+      expect(result.matchesByTaskId!.get(first.id)?.map(({ field }) => field)).toEqual([
+        "description",
+      ]);
+    }
+    const pinned = task.search({ query: first.key, claimed: true, includeMatches: true });
+    expect(pinned.tasks).toEqual([task.getByKey(first.key)]);
+    expect(pinned.matchesByTaskId!.get(first.id)).toEqual([
+      { field: "key", snippet: first.key, highlights: [[0, first.key.length]] },
+    ]);
+    expect(task.search({ query: first.key, claimed: true, projectKey: other.key }).tasks).toEqual(
+      [],
+    );
+    expect(task.search({ query: archived.key, claimed: true }).hiddenArchivedCount).toBe(1);
+  });
+});
+
+test("ZINN-718: live filtering, returned state and read time agree across lease and work-limit expiry", () => {
+  withClaimStore((taskKey, projectId) => {
+    const working = task.create({ project_id: projectId, title: "Claimed work" }, alice);
+    const leaseExpiresAt = START + LEASE_MS;
+    task.claim({ taskKey, leaseMs: LEASE_MS }, agentA);
+    task.claim({ taskKey: working.key, leaseMs: CLAIM_WORK_LIMIT_MS }, agentB);
+    at(START + CLAIM_WORK_LIMIT_MS - MINUTE_MS);
+    task.heartbeat(working.key, agentB);
+    const workExpiresAt = START + CLAIM_WORK_LIMIT_MS;
+    const stored = claimRows();
+
+    for (const [key, expiresAt] of [
+      [taskKey, leaseExpiresAt],
+      [working.key, workExpiresAt],
+    ] as const) {
+      const readList = () => ({ tasks: task.getAll({ claimed: true }) });
+      const readPage = () => task.getPage({ claimed: true });
+      const readSearch = () => task.search({ query: key, claimed: true });
+      const readTextSearch = () => task.search({ query: "Claimed", claimed: true });
+      for (const read of [readList, readPage, readSearch, readTextSearch]) {
+        // Simulate time passing between selection and claim attachment.
+        const clock = spyOn(Date, "now")
+          .mockReturnValueOnce(expiresAt - 1)
+          .mockReturnValue(expiresAt);
+        try {
+          const result = read();
+          expect(result.tasks.find((match) => match.key === key)?.claim).toMatchObject({
+            state: "live",
+            expires_at: expiresAt,
+          });
+          if ("claimReadAt" in result) {
+            expect(result.claimReadAt).toBe(expiresAt - 1);
+          }
+          expect(read().tasks.map((match) => match.key)).not.toContain(key);
+        } finally {
+          clock.mockRestore();
+        }
+      }
+    }
+    expect(claimRows()).toEqual(stored);
+  });
+});
+
 test("ZINN-585: hooks receive the claim actions", () => {
   withTestStore((directory) => {
     const log = join(directory, "hook.log");
@@ -802,43 +1047,65 @@ test("ZINN-585: of eight concurrent claims on one task from separate processes, 
   }
 }, 30_000);
 
-test("ZINN-585: reads on a database at the previous schema version, opened read-only, return no claims", () => {
-  const home = mkdtempSync(join(tmpdir(), "zinn-claim-home-"));
+test.each([BASELINE_VERSION, taskClaimMigration.version - 1])(
+  "ZINN-585 and ZINN-718: reads on schema %i without claims, opened read-only, return no claims",
+  (version) => {
+    const home = mkdtempSync(join(tmpdir(), "zinn-claim-home-"));
 
-  try {
-    const { dataDirectory, databasePath } = storagePaths(join(home, ".zinn"));
-    mkdirSync(dataDirectory, { recursive: true });
-    const db = openDatabase(databasePath);
     try {
-      db.exec("PRAGMA journal_mode = WAL");
-      seedBaseline(db);
-      upgradeSchema(
-        db,
-        MIGRATIONS.filter(({ version }) => version < taskClaimMigration.version),
-      );
-    } finally {
-      db.close();
-    }
+      const { dataDirectory, databasePath } = storagePaths(join(home, ".zinn"));
+      mkdirSync(dataDirectory, { recursive: true });
+      const db = openDatabase(databasePath);
+      try {
+        db.exec("PRAGMA journal_mode = WAL");
+        seedBaseline(db);
+        upgradeSchema(
+          db,
+          MIGRATIONS.filter((migration) => migration.version <= version),
+        );
+      } finally {
+        db.close();
+      }
 
-    withEnvironment({ HOME: home, ZINN_DIR: undefined }, () => {
-      expect(task.getAll().map((match) => match.claim)).toEqual([null, null, null]);
-      expect(task.getPage({ archive: "all" }).tasks.map((match) => match.claim)).toEqual([
-        null,
-        null,
-        null,
-      ]);
-      expect(task.getByKey("APP-1").claim).toBeNull();
-      expect(task.next()?.claim).toBeNull();
-      expect(task.search({ query: "First" }).tasks.map((match) => match.claim)).toEqual([null]);
-      expect(relation.getAll("APP-1", { include: { tasks: true } })[0]!.source!.claim).toBeNull();
-      expect(
-        failureOf(() => task.claim({ taskKey: "APP-1", leaseMs: LEASE_MS }, alice)),
-      ).toMatchObject({
-        facts: { reason: "older_database" },
+      withEnvironment({ HOME: home, ZINN_DIR: undefined }, () => {
+        expect(task.getAll().map((match) => match.claim)).toEqual([null, null, null]);
+        expect(task.getPage({ archive: "all" }).tasks.map((match) => match.claim)).toEqual([
+          null,
+          null,
+          null,
+        ]);
+        expect(task.getByKey("APP-1").claim).toBeNull();
+        expect(task.next()?.claim).toBeNull();
+        expect(task.search({ query: "First" }).tasks.map((match) => match.claim)).toEqual([null]);
+        expect(task.getAll({ claimed: true })).toEqual([]);
+        expect(task.getPage({ archive: "all", claimed: true })).toMatchObject({
+          tasks: [],
+          hasMore: false,
+        });
+        expect(task.getAll({ claimed: true, sort: "due", dueSince: START })).toEqual([]);
+        expect(task.getPage({ claimed: true, sort: "due", dueSince: START })).toMatchObject({
+          tasks: [],
+          hasMore: false,
+        });
+        expect(task.search({ query: "First", claimed: true })).toMatchObject({
+          tasks: [],
+          hiddenArchivedCount: 0,
+        });
+        expect(task.search({ query: "APP-1", claimed: true, includeMatches: true })).toMatchObject({
+          tasks: [],
+          hiddenArchivedCount: 0,
+          matchesByTaskId: new Map(),
+        });
+        expect(relation.getAll("APP-1", { include: { tasks: true } })[0]!.source!.claim).toBeNull();
+        expect(
+          failureOf(() => task.claim({ taskKey: "APP-1", leaseMs: LEASE_MS }, alice)),
+        ).toMatchObject({
+          facts: { reason: "older_database" },
+        });
       });
-    });
-    expect(existsSync(join(home, ".zinn", "backups"))).toBe(false);
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
-});
+      expect(existsSync(join(home, ".zinn", "backups"))).toBe(false);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);

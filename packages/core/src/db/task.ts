@@ -117,6 +117,7 @@ export type TaskListQuery = Pick<
   projectId?: string;
   labelIds?: Array<string>;
   columnIds?: Array<string>;
+  claimReadAt?: number;
 };
 
 export type TaskPageQuery = TaskListQuery & { after?: TaskSortPosition };
@@ -136,6 +137,16 @@ function buildTaskListFilters(input: TaskListQuery) {
 
   if (stateCondition != null) {
     predicates.push(stateCondition);
+  }
+
+  if (input.claimReadAt !== undefined) {
+    const liveClaim = getLiveClaimCondition("task", input.claimReadAt);
+    if (liveClaim === null) {
+      return null;
+    }
+
+    predicates.push(liveClaim.sql);
+    Object.assign(bindings, liveClaim.bindings);
   }
 
   if (input.projectId !== undefined) {
@@ -268,7 +279,12 @@ function getOrderedTasksCtes(sort: TaskListQuery["sort"], where: string) {
 
 /** Returns task-list rows after applying core-resolved filters, ordering and limit. */
 export function getList(input: TaskListQuery) {
-  const { where, limit, bindings } = buildTaskListFilters(input);
+  const filters = buildTaskListFilters(input);
+  if (filters === null) {
+    return [];
+  }
+
+  const { where, limit, bindings } = filters;
 
   return getDb()
     .query<
@@ -455,8 +471,13 @@ export function getAllByKeys(taskKeys: Array<string>) {
 
 /** Returns one bounded task page, after a sort position when given, with each row's position */
 export function getPage(input: TaskPageQuery): Array<TaskPageRow> {
+  const filters = buildTaskListFilters(input);
+  if (filters === null) {
+    return [];
+  }
+
   const keys = getTaskSortKeys(input.sort);
-  const { where, limit, bindings } = buildTaskListFilters(input);
+  const { where, limit, bindings } = filters;
   const after = input.after;
   let afterClause = "";
 

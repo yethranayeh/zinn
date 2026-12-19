@@ -21,6 +21,9 @@ import { formatLocalTime } from "./time.js";
 
 const EMPTY_CELL_MARKER = "-";
 const LABEL_NAME_SEPARATOR = ", ";
+const CLAIM_HOLDER_PREFIX_LENGTH = 10;
+const MS_PER_MINUTE = 60_000;
+const MINUTES_PER_HOUR = 60;
 const priorityWords = views.words.priorities;
 const claimHolderGlyphs = views.glyphs.claimHolder;
 const CLAIM_MARKS = {
@@ -136,20 +139,119 @@ function presentClaim(claim: TaskWithKey["claim"]): PresentedTask["claim"] {
   };
 }
 
-/** Who holds the claim, and when its lease ends or ended when `showsExpiry` is set */
+function claimHolderAbbreviations(presentedTasks: ReadonlyArray<PresentedTask>) {
+  const idsByHolderLabel = new Map<string, Set<string>>();
+  const entries = new Map<string, { characters: Array<string>; length: number }>();
+
+  for (const { claim } of presentedTasks) {
+    if (claim?.state !== "live") {
+      continue;
+    }
+
+    const id = claim.actor_session_id ?? claim.actor_thread_id;
+    if (id === null) {
+      continue;
+    }
+
+    const holder = formatActorLabel(claim);
+    const ids = idsByHolderLabel.get(holder) ?? new Set<string>();
+
+    ids.add(id);
+    idsByHolderLabel.set(holder, ids);
+
+    if (!entries.has(id)) {
+      entries.set(id, { characters: [...id], length: CLAIM_HOLDER_PREFIX_LENGTH });
+    }
+  }
+
+  while (true) {
+    const abbreviations = new Map(
+      [...entries].map(([id, { characters, length }]) => [
+        id,
+        length < characters.length ? `${characters.slice(0, length).join("")}…` : id,
+      ]),
+    );
+
+    const collisions = new Set<string>();
+
+    for (const ids of idsByHolderLabel.values()) {
+      const byAbbreviation = new Map<string, string>();
+
+      for (const id of ids) {
+        const abbreviation = abbreviations.get(id)!;
+        const previous = byAbbreviation.get(abbreviation);
+
+        if (previous !== undefined) {
+          collisions.add(previous);
+          collisions.add(id);
+        } else {
+          byAbbreviation.set(abbreviation, id);
+        }
+      }
+    }
+
+    if (collisions.size === 0) {
+      return abbreviations;
+    }
+
+    // Lengthen each colliding truncated ID once even if it has several labels
+    for (const id of collisions) {
+      const entry = entries.get(id)!;
+
+      if (entry.length < entry.characters.length) {
+        entry.length++;
+      }
+    }
+  }
+}
+
+function formatClaimCountdown(remainingMs: number) {
+  const totalMinutes = Math.floor(remainingMs / MS_PER_MINUTE);
+  if (totalMinutes === 0) {
+    return "<1m";
+  }
+
+  const hours = Math.floor(totalMinutes / MINUTES_PER_HOUR);
+  const minutes = totalMinutes % MINUTES_PER_HOUR;
+  const parts: Array<string> = [];
+
+  if (hours > 0) {
+    parts.push(`${hours}h`);
+  }
+
+  if (minutes > 0) {
+    parts.push(`${minutes}m`);
+  }
+
+  return parts.join(" ");
+}
+
+/** Who holds the claim, and optionally when its lease ends or ended */
 function formatClaim(
   claim: NonNullable<PresentedTask["claim"]>,
-  showsExpiry: boolean,
-  resumedExpiredClaim = false,
+  options: {
+    holderAbbreviation?: string;
+    showsExpiry: boolean;
+    resumedExpiredClaim?: boolean;
+    claimReadAt?: number;
+  },
 ) {
-  const holder = formatActorLabel(claim);
+  const holder =
+    options.holderAbbreviation === undefined
+      ? formatActorLabel(claim)
+      : `${formatActorLabel(claim)} ${options.holderAbbreviation}`;
 
-  if (!showsExpiry) {
-    return `Claimed by ${holder}`;
+  if (!options.showsExpiry) {
+    const countdownText =
+      options.claimReadAt === undefined
+        ? ""
+        : ` (${formatClaimCountdown(claim.expires_at - options.claimReadAt)} left)`;
+
+    return `Claimed by ${holder}${countdownText}`;
   }
 
   const expiresAt = formatLocalTime(claim.expires_at, { includesSeconds: true });
-  if (resumedExpiredClaim) {
+  if (options.resumedExpiredClaim) {
     return `Resumed expired claim by ${holder} until ${expiresAt}`;
   }
 
@@ -177,12 +279,17 @@ export function formatTaskList(
     showsClaimDetail?: boolean;
     /** Displays the claim holder's recorded session or thread following the claim */
     showsClaimSession?: boolean;
+    /** Read time for the remaining lease in compact claim-filtered rows */
+    claimReadAt?: number;
     resumedExpiredClaim?: boolean;
     /** In a terminal, marks a live claim by whether this caller holds it. Called only then. */
     claimCaller?: () => Actor;
   } & TerminalProps = {},
 ) {
   const labelColorsByName = options.labelColorsByName ?? getLabelColorsByName();
+  const claimAbbreviations = options.showsClaimSession
+    ? undefined
+    : claimHolderAbbreviations(presentedTasks);
 
   return formatRows(
     presentedTasks.map((presentedTask) => {
@@ -206,10 +313,19 @@ export function formatTaskList(
         liveClaim !== null && claimCaller !== undefined
           ? `${CLAIM_MARKS[matchClaimHolder(liveClaim, claimCaller())]} `
           : "";
-      const claimText = showsClaim
-        ? `${formatCellSeparator()}${claimMark}${formatClaim(claim, showsClaimDetail, options.resumedExpiredClaim)}`
-        : "";
       const claimSessionId = claim?.actor_session_id ?? claim?.actor_thread_id ?? null;
+      const holderAbbreviation =
+        liveClaim !== null && claimSessionId !== null
+          ? claimAbbreviations?.get(claimSessionId)
+          : undefined;
+      const claimText = showsClaim
+        ? `${formatCellSeparator()}${claimMark}${formatClaim(claim, {
+            holderAbbreviation,
+            showsExpiry: showsClaimDetail,
+            resumedExpiredClaim: options.resumedExpiredClaim,
+            claimReadAt: options.claimReadAt,
+          })}`
+        : "";
       const claimSessionText =
         showsClaim && options.showsClaimSession === true && claimSessionId !== null
           ? `${formatCellSeparator()}${claimSessionItem.label}: ${claimSessionId}`

@@ -192,9 +192,10 @@ function presentClaim(claim: TaskClaimRecord, now: number): TaskClaim {
 /** Adds each task's current claim, read in one query. */
 export function attachClaims<T extends KeyedTask>(
   tasks: Array<T>,
+  claimReadAt?: number,
 ): Array<T & Pick<TaskWithKey, "claim">> {
   const claims = dbClaim.getByTaskIds(tasks.map((taskMatch) => taskMatch.id));
-  const now = Date.now();
+  const now = claimReadAt ?? Date.now();
 
   return tasks.map((taskMatch) => {
     const claim = claims.get(taskMatch.id);
@@ -202,8 +203,8 @@ export function attachClaims<T extends KeyedTask>(
   });
 }
 
-export function attachClaim<T extends KeyedTask>(task: T) {
-  return attachClaims([task])[0]!;
+export function attachClaim<T extends KeyedTask>(task: T, claimReadAt?: number) {
+  return attachClaims([task], claimReadAt)[0]!;
 }
 
 /** Adds the current claim to each changed task, read in one query */

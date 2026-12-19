@@ -4,9 +4,10 @@ import type { PresentedActivity } from "./activity-presentation";
 import { expect, test } from "bun:test";
 
 import { withEnvironment } from "../../../core/src/testing";
-import { views } from "../views";
+import { claimSessionItem, views } from "../views";
 import { formatRelationList } from "./relation-presentation";
 import { formatTaskDetail, formatTaskList, taskPriorityCell } from "./task-presentation";
+import { formatLocalTime } from "./time";
 
 const NO_LABEL_COLORS = new Map<string, string>();
 
@@ -291,4 +292,122 @@ test("ZINN-648: piped rows, expired claims and unclaimed tasks carry no claim ma
   expect(expiredDetail).toBe(claimCell(expired, {}, true));
   expect(marks.some((glyph) => expiredDetail!.startsWith(glyph))).toBe(false);
   expect(claimCell(null, { isTerminal: true, claimCaller: neverCalled })).toBeNull();
+});
+
+test("ZINN-718: task rows display session IDs first, thread IDs as a fallback and short IDs in full", () => {
+  expect(
+    claimCell({
+      ...sessionClaim,
+      actor_session_id: "AbCDef0123/session",
+      actor_thread_id: "ignored",
+    }),
+  ).toEndWith("worker (agent) AbCDef0123…");
+  expect(claimCell({ ...threadClaim, actor_thread_id: "thread/123456" })).toEndWith(
+    "worker (agent) thread/123…",
+  );
+  expect(claimCell({ ...sessionClaim, actor_session_id: "AbCDef0123" })).toEndWith(
+    "worker (agent) AbCDef0123",
+  );
+  expect(claimCell(sessionClaim)).toEndWith("worker (agent) session-a");
+  expect(claimCell(humanClaim)).toEndWith("Ada (human)");
+  expect(claimCell({ ...sessionClaim, actor_session_id: "🧪123456789xyz" })).toEndWith(
+    "worker (agent) 🧪123456789…",
+  );
+});
+
+test("ZINN-718: colliding visible holder IDs lengthen within the rendered collection", () => {
+  const first = { ...sessionClaim, actor_session_id: "AbCDef0123-A/first" };
+  const second = { ...threadClaim, actor_thread_id: "AbCDef0123-B/second" };
+  const claims = [
+    first,
+    second,
+    first,
+    { ...second, actor_name: "another" },
+    { ...second, actor_kind: "human" },
+    { ...first, actor_name: "another" },
+    { ...sessionClaim, actor_session_id: "Different-first" },
+    { ...sessionClaim, actor_session_id: "Different-second", actor_name: "another" },
+    { ...sessionClaim, actor_session_id: "abcdef0123-A/first" },
+    { ...sessionClaim, actor_session_id: "9876543210…" },
+    { ...sessionClaim, actor_session_id: "9876543210-more" },
+    { ...sessionClaim, actor_session_id: "0123456789" },
+    { ...sessionClaim, actor_session_id: "0123456789-more" },
+    { ...sessionClaim, actor_session_id: "1234567890a" },
+    { ...sessionClaim, actor_session_id: "1234567890ab" },
+    { ...sessionClaim, actor_session_id: "abcdefghij-only" },
+    { ...sessionClaim, actor_session_id: "abcdefghij-expired", state: "expired" as const },
+  ];
+  const tasks = claims.map((claim, index) => ({ ...plainTask, key: `APP-${index + 1}`, claim }));
+  const rows = withEnvironment({ FORCE_COLOR: "0" }, () =>
+    formatTaskList(tasks, { labelColorsByName: NO_LABEL_COLORS }),
+  ).split("\n");
+  const expectedHolders = [
+    "worker (agent) AbCDef0123-A…",
+    "worker (agent) AbCDef0123-B…",
+    "worker (agent) AbCDef0123-A…",
+    "another (agent) AbCDef0123-B…",
+    "worker (human) AbCDef0123-B…",
+    "another (agent) AbCDef0123-A…",
+    "worker (agent) Different-…",
+    "another (agent) Different-…",
+    "worker (agent) abcdef0123…",
+    "worker (agent) 9876543210…",
+    "worker (agent) 9876543210-…",
+    "worker (agent) 0123456789",
+    "worker (agent) 0123456789…",
+    "worker (agent) 1234567890a",
+    "worker (agent) 1234567890a…",
+    "worker (agent) abcdefghij…",
+  ];
+  expect(rows).toHaveLength(claims.length);
+  for (const [index, holder] of expectedHolders.entries()) {
+    expect(rows[index]).toEndWith(holder);
+  }
+  expect(rows.at(-1)).not.toContain("Claim");
+  expect(claimCell(first)).toEndWith("worker (agent) AbCDef0123…");
+});
+
+test("ZINN-718: compact countdowns floor the remaining effective lease to whole minutes", () => {
+  const minute = 60_000;
+  const readAt = 123_456;
+  const cases = [
+    [1, "<1m"],
+    [minute - 1, "<1m"],
+    [minute, "1m"],
+    [2 * minute - 1, "1m"],
+    [42 * minute, "42m"],
+    [60 * minute - 1, "59m"],
+    [60 * minute, "1h"],
+    [61 * minute - 1, "1h"],
+    [120 * minute, "2h"],
+    [135 * minute + 59_999, "2h 15m"],
+  ] as const;
+  for (const [remaining, display] of cases) {
+    const claim = { ...sessionClaim, expires_at: readAt + remaining };
+    expect(claimCell(claim, { claimReadAt: readAt })).toEndWith(`session-a (${display} left)`);
+    expect(claimCell(claim)).toEndWith("session-a");
+  }
+  expect(claimCell({ ...sessionClaim, expires_at: minute }, { claimReadAt: 0 })).toEndWith(
+    "session-a (1m left)",
+  );
+  const expired = { ...sessionClaim, state: "expired" as const, expires_at: readAt };
+  expect(claimCell(expired, { claimReadAt: readAt })).toBeNull();
+});
+
+test("ZINN-718: task detail shows the full holder ID once and claim confirmations keep absolute expiry", () => {
+  const claim = { ...sessionClaim, actor_session_id: "LongSession-12345" };
+  const expiresAt = formatLocalTime(claim.expires_at, { includesSeconds: true });
+  const detail = render({ ...plainTask, claim });
+  expect(detail).toContain(`${claimSessionItem.label}: ${claim.actor_session_id}`);
+  expect(detail).toContain(expiresAt);
+  expect(detail).not.toContain("LongSessio…");
+  expect(detail.split(claim.actor_session_id)).toHaveLength(2);
+  expect(detail).not.toContain("left)");
+
+  const claimOptions = { showsClaimDetail: true, claimReadAt: 1 };
+  for (const resumedExpiredClaim of [false, true]) {
+    const confirmation = claimCell(claim, { ...claimOptions, resumedExpiredClaim });
+    expect(confirmation).toEndWith(`worker (agent) LongSessio… until ${expiresAt}`);
+    expect(confirmation).not.toContain("left)");
+  }
 });

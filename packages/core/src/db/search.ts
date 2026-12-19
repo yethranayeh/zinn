@@ -7,6 +7,7 @@ import { openDatabase } from "#sqlite";
 import { DB_TABLE } from "../constant.js";
 import { getDb } from "../db.js";
 import { TASK_SEARCH_DEFINITION } from "../migrations/baseline.js";
+import { getLiveClaimCondition } from "./claim.js";
 
 export function addTask(entry: {
   taskId: string;
@@ -31,17 +32,32 @@ export function removeTask(taskId: string) {
     .run({ $taskId: taskId });
 }
 
-export function searchTasks(props: { match: string; projectId?: string }) {
-  const bindings: Record<string, string> = { $match: props.match };
+export function searchTasks(props: { match: string; projectId?: string; claimReadAt?: number }) {
+  const bindings: Record<string, string | number> = { $match: props.match };
   let projectClause = "";
+  let claimClause = "";
 
   if (props.projectId != null) {
     projectClause = `AND ${DB_TABLE.task}.project_id = $project_id`;
     bindings.$project_id = props.projectId;
   }
 
+  if (props.claimReadAt !== undefined) {
+    const liveClaim = getLiveClaimCondition(DB_TABLE.task, props.claimReadAt);
+
+    if (liveClaim === null) {
+      return [];
+    }
+
+    claimClause = `AND ${liveClaim.sql}`;
+    Object.assign(bindings, liveClaim.bindings);
+  }
+
   return getDb()
-    .query<Task & { project_key: string; search_rowid: number }, Record<string, string>>(`SELECT
+    .query<
+      Task & { project_key: string; search_rowid: number },
+      Record<string, string | number>
+    >(`SELECT
       ${DB_TABLE.task}.*,
       ${DB_TABLE.project}.key AS project_key,
       ${DB_TABLE.taskSearch}.rowid AS search_rowid
@@ -50,6 +66,7 @@ export function searchTasks(props: { match: string; projectId?: string }) {
     INNER JOIN ${DB_TABLE.project} ON ${DB_TABLE.project}.id = ${DB_TABLE.task}.project_id
     WHERE ${DB_TABLE.taskSearch} MATCH $match
       ${projectClause}
+      ${claimClause}
     ORDER BY bm25(${DB_TABLE.taskSearch}, 0.0, 3.0, 1.0, 1.0) ASC,
       ${DB_TABLE.project}.key ASC,
       ${DB_TABLE.task}.number ASC`)

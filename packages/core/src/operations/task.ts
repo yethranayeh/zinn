@@ -17,6 +17,7 @@ import type {
   TaskChange,
   TaskWithKey,
 } from "../types.js";
+import type { TaskSearchMatch } from "./search.js";
 import type { OrderPlacement } from "./shared.js";
 
 import { generateKeyBetween } from "fractional-indexing";
@@ -572,16 +573,18 @@ export const task = {
     const props = validateTaskInput(taskListSchema, input);
     return readSnapshot(() => {
       const query = resolveTaskListSelection(props);
-      const taskMatches = dbTask.getList({ ...query, limit: props.limit });
+      const claimReadAt = props.claimed ? Date.now() : undefined;
+      const taskMatches = dbTask.getList({ ...query, limit: props.limit, claimReadAt });
 
       return attachClaims(
         taskMatches.map(({ project_key, ...row }) => attachTaskKey(row, project_key)),
+        claimReadAt,
       );
     });
   },
   getPage: (
     input: TaskPageInput = {},
-  ): { tasks: Array<TaskWithKey>; hasMore: boolean; nextCursor?: string } => {
+  ): { tasks: Array<TaskWithKey>; hasMore: boolean; nextCursor?: string; claimReadAt?: number } => {
     const props = validateTaskInput(taskPageSchema, input);
     const after =
       props.startingAfter === undefined
@@ -590,21 +593,23 @@ export const task = {
 
     return readSnapshot(() => {
       const query = resolveTaskListSelection(props);
+      const claimReadAt = props.claimed ? Date.now() : undefined;
       const fetchLimit = props.limit === undefined ? undefined : props.limit + 1;
-      const rows = dbTask.getPage({ ...query, limit: fetchLimit, after });
+      const rows = dbTask.getPage({ ...query, limit: fetchLimit, after, claimReadAt });
       const hasMore = props.limit !== undefined && rows.length > props.limit;
       const selectedRows = hasMore ? rows.slice(0, props.limit) : rows;
       const tasks = attachClaims(
         selectedRows.map(({ task: { project_key, ...row } }) => attachTaskKey(row, project_key)),
+        claimReadAt,
       );
+      const result = { tasks, hasMore, ...(claimReadAt === undefined ? {} : { claimReadAt }) };
 
       if (!hasMore) {
-        return { tasks, hasMore };
+        return result;
       }
 
       return {
-        tasks,
-        hasMore,
+        ...result,
         nextCursor: encodeTaskCursor(props.sort, selectedRows.at(-1)!.position),
       };
     });
@@ -638,17 +643,27 @@ export const task = {
   },
   getByKey: (taskKey: string): TaskWithKey => readTaskByKey(taskKey, attachClaim),
   blame: blameTask,
-  search: (input: TaskSearchInput) => {
+  search: (
+    input: TaskSearchInput,
+  ): {
+    tasks: Array<TaskWithKey>;
+    hiddenArchivedCount: number;
+    claimReadAt?: number;
+    matchesByTaskId?: Map<string, Array<TaskSearchMatch>>;
+  } => {
     const props = validateTaskInput(taskSearchSchema, input);
     return readSnapshot(() => {
       const archive = props.archive ?? "active";
       const taskProject =
         props.projectKey === undefined ? undefined : requireProject(props.projectKey);
       const projectId = taskProject?.id;
+      const claimReadAt = props.claimed ? Date.now() : undefined;
 
       const keyMatch = findTaskByExactKey(props.query);
       const isKeyMatchInScope =
-        keyMatch != null && (projectId == null || keyMatch.project_id === projectId);
+        keyMatch != null &&
+        (projectId == null || keyMatch.project_id === projectId) &&
+        (claimReadAt === undefined || attachClaim(keyMatch, claimReadAt).claim?.state === "live");
       const pinnedTasks = isKeyMatchInScope ? [keyMatch] : [];
       const searchExpression = getSearchMatchExpression(props.query);
 
@@ -657,6 +672,7 @@ export const task = {
         searchRows = dbSearch.searchTasks({
           match: searchExpression,
           projectId,
+          claimReadAt,
         });
       } catch (error) {
         rethrowSearchError(error);
@@ -684,9 +700,15 @@ export const task = {
         matches
           .filter((taskMatch) => dbTask.matchesArchiveFilter(taskMatch, archive))
           .slice(0, props.limit),
+        claimReadAt,
       );
+      const result = {
+        tasks,
+        hiddenArchivedCount,
+        ...(claimReadAt === undefined ? {} : { claimReadAt }),
+      };
       if (!props.includeMatches) {
-        return { tasks, hiddenArchivedCount };
+        return result;
       }
 
       const rowIdsByTaskId = new Map(searchRows.map((row) => [row.id, row.search_rowid]));
@@ -696,7 +718,7 @@ export const task = {
         rowIdsByTaskId,
         pinnedTasks[0]?.id,
       );
-      return { tasks, hiddenArchivedCount, matchesByTaskId };
+      return { ...result, matchesByTaskId };
     });
   },
   label: {

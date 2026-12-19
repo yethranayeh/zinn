@@ -166,6 +166,7 @@ export const taskListSchema = z
     columnName: columnNameSchema.optional(),
     archive: taskArchiveFilterSchema.optional(),
     state: taskStateFilterSchema.optional(),
+    claimed: z.boolean().optional(),
     labelNames: z.array(labelNameSchema).optional(),
   })
   .superRefine(validateDeadlineBounds);
@@ -210,6 +211,7 @@ export const taskSearchSchema = z
     projectKey: z.string().optional(),
     columnName: columnNameSchema.optional(),
     archive: taskArchiveFilterSchema.optional(),
+    claimed: z.boolean().optional(),
     labelNames: z.array(labelNameSchema).optional(),
     limit: listLimitSchema.optional(),
     includeMatches: z.boolean().optional(),

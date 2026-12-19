@@ -50,6 +50,8 @@ If the installed CLI lacks a command or option this skill uses, tell the user th
 
 `task next` skips tasks with a live claim, but agents asking at the same moment can still receive the same task. Only a move with `--from` takes it, and of several agents moving one task from the same column, one succeeds. To find abandoned work, run `zinn task next <project-key> --column '<working column>' --json`: it returns an in-progress task with no live claim. Claim it before continuing it. Coordinate parallel work with the user or host; task coordination does not isolate a shared working tree.
 
+To see who is working on tasks, use `zinn task list --all-projects --claimed` or add `--claimed` to a task search. These select live claims and show remaining lease time in text output. Holder IDs may be abbreviated in task rows. Use `zinn task view <task-key> --json` to read the full stored identity and exact expiry.
+
 For example, substitute the actual project, task, and observed column names:
 
 ```sh
@@ -60,6 +62,8 @@ zinn task list APP --json
 zinn task view APP-1 --json
 zinn project column list APP --json
 zinn task move APP-1 Doing --json
+zinn task claim APP-1 --lease 30m --json
+zinn task list --all-projects --claimed --json --fields key,title,column,claim
 zinn task comment create APP-1 --text 'Implementation verified; ready for review.' --json
 zinn task move APP-1 Review --json
 ```

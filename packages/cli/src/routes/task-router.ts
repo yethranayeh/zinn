@@ -126,6 +126,10 @@ const searchMatchesConstraint = {
 const columnFilterHelp =
   "--column matches an exact name in the selected projects, ignoring case. An unknown name reports the available columns.";
 
+const claimedOption = { type: "boolean", description: "Select tasks with a live claim" } as const;
+const claimedFilterHelp =
+  "Use --claimed to select tasks with a live claim and show the remaining lease time.";
+
 /** Moves tasks, and points a move to a missing Archived column at task archive. */
 function moveOrPointToArchive(taskKeys: Array<string>, targetColumn: string, fromColumn?: string) {
   try {
@@ -285,6 +289,7 @@ const taskInputs = {
       },
       archived: { type: "boolean" },
       all: { type: "boolean" },
+      claimed: claimedOption,
       "all-projects": { type: "boolean" },
       label: { type: "string", multiple: true, value: { kind: "label-name", name: "name" } },
       column: { type: "string", value: { kind: "column-name", name: "name" } },
@@ -315,6 +320,7 @@ const taskInputs = {
       ...deadlineFilterOptions,
       archived: { type: "boolean" },
       all: { type: "boolean" },
+      claimed: claimedOption,
       "all-projects": { type: "boolean" },
       limit: listLimitOption,
       label: { type: "string", multiple: true, value: { kind: "label-name", name: "name" } },
@@ -617,7 +623,7 @@ Examples:
       }
 
       const deadlineFilters = parseDeadlineFilters(values);
-      const { presentedTasks, nextCursor, labelColorsByName } = readSnapshot(() => {
+      const { presentedTasks, nextCursor, claimReadAt, labelColorsByName } = readSnapshot(() => {
         if (projectChoice !== undefined) {
           checkDefaultProject(projectChoice);
         }
@@ -628,6 +634,7 @@ Examples:
           sort: sort.data,
           projectKey,
           archive,
+          claimed: values.claimed,
           state: state.data,
           labelNames: values.label,
           columnName: values.column,
@@ -637,6 +644,7 @@ Examples:
         return {
           presentedTasks: presentTasks(page.tasks),
           nextCursor: page.nextCursor,
+          claimReadAt: page.claimReadAt,
           labelColorsByName: getOutputMode() === "text" ? getLabelColorsByName() : undefined,
         };
       });
@@ -645,6 +653,7 @@ Examples:
         formatTaskList(entries, {
           showsStatus: values.all,
           labelColorsByName,
+          claimReadAt,
           ...claimMarkProps(),
         }),
       );
@@ -672,6 +681,7 @@ List active tasks by default.
 ${projectScopeDescription}
 --state open lists tasks outside done and cancelled columns, and --state closed lists tasks in them.
 Use --archived to list archived tasks or --all to list both.
+${claimedFilterHelp}
 Repeat --label to require every specified label, ignoring case.
 ${columnFilterHelp}
 All supplied filters must match.
@@ -724,33 +734,38 @@ Example: zinn task list MDR --label cli`,
       });
       const limit = parseListLimit(values.limit);
       const deadlineFilters = parseDeadlineFilters(values);
-      const { presentedTasks, hiddenArchivedCount, labelColorsByName } = readSnapshot(() => {
-        if (projectChoice !== undefined) {
-          checkDefaultProject(projectChoice);
-        }
+      const { presentedTasks, hiddenArchivedCount, claimReadAt, labelColorsByName } = readSnapshot(
+        () => {
+          if (projectChoice !== undefined) {
+            checkDefaultProject(projectChoice);
+          }
 
-        const result = task.search({
-          ...deadlineFilters,
-          query,
-          projectKey: projectChoice?.key,
-          archive,
-          limit,
-          labelNames: values.label,
-          columnName: values.column,
-          includeMatches: isText || values["with-matches"] === true,
-        });
+          const result = task.search({
+            ...deadlineFilters,
+            query,
+            projectKey: projectChoice?.key,
+            archive,
+            claimed: values.claimed,
+            limit,
+            labelNames: values.label,
+            columnName: values.column,
+            includeMatches: isText || values["with-matches"] === true,
+          });
 
-        return {
-          presentedTasks: presentTaskSearchResults(result.tasks, result.matchesByTaskId),
-          hiddenArchivedCount: result.hiddenArchivedCount,
-          labelColorsByName: isText ? getLabelColorsByName() : undefined,
-        };
-      });
+          return {
+            presentedTasks: presentTaskSearchResults(result.tasks, result.matchesByTaskId),
+            hiddenArchivedCount: result.hiddenArchivedCount,
+            claimReadAt: result.claimReadAt,
+            labelColorsByName: isText ? getLabelColorsByName() : undefined,
+          };
+        },
+      );
 
       output(presentedTasks, (entries) =>
         formatTaskList(entries, {
           showsStatus: values.all,
           labelColorsByName,
+          claimReadAt,
           ...claimMarkProps(),
         }),
       );
@@ -773,6 +788,7 @@ U+E000 is reserved for separating comments in the search index.
 A task-key query overrides the configured default project; a typed project key still filters it.
 
 By default, only active tasks are searched. Use --archived to search archived tasks or --all to search both.
+${claimedFilterHelp}
 --limit <n>: ${listLimitDescription}
 Repeat --label to require every specified label, ignoring case.
 ${columnFilterHelp}
