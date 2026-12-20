@@ -35,7 +35,7 @@ export type SelectionSave = { saved: boolean; warning?: string };
 // A selection record contains only a format version and one task key.
 const MAX_SELECTION_BYTES = 1024;
 
-function selectionContext(
+export function selectionContext(
   settings: SelectionSettings,
   metadata?: Record<string, unknown>,
 ): SelectionContext {

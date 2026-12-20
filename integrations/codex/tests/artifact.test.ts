@@ -71,6 +71,7 @@ for (const [session, key] of [
   } as Observation);
 }
 const resource = `ui://zinn/inspector-${INSPECTOR_VERSION}.html`;
+const revealResource = `ui://zinn/reveal-${INSPECTOR_VERSION}.html`;
 function fingerprint(directory = join(context.settings.store, "data")) {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -665,7 +666,10 @@ test("relocated Node artifact reads selected tasks and isolates each chat", asyn
     const tools = await client.listTools();
     expect(client.getServerVersion()).toEqual({ name: "zinn", version: INSPECTOR_VERSION });
     const resources = await client.listResources();
-    expect(resources.resources.map((entry) => entry.uri)).toEqual([resource]);
+    expect(resources.resources.map((entry) => entry.uri).sort()).toEqual([
+      resource,
+      revealResource,
+    ]);
     expect(tools.tools.find((tool) => tool.name === "inspect_task")?._meta?.ui).toMatchObject({
       resourceUri: resource,
     });
@@ -676,12 +680,20 @@ test("relocated Node artifact reads selected tasks and isolates each chat", asyn
       "open_claim_session",
       "recent_tasks",
       "remember_selection",
+      "reveal_task",
       "task_columns",
       "task_edit_options",
     ]);
     for (const tool of tools.tools) {
-      expect((tool._meta?.ui as any).visibility).toEqual(["app"]);
+      expect((tool._meta?.ui as any).visibility).toEqual([
+        tool.name === "reveal_task" ? "model" : "app",
+      ]);
     }
+    const reveal = tools.tools.find((tool) => tool.name === "reveal_task")!;
+    expect(reveal._meta?.ui).toMatchObject({ resourceUri: revealResource });
+    expect(reveal._meta?.["openai/ui"]).toBeUndefined();
+    expect(reveal.inputSchema.required).toContain("key");
+    expect(reveal.annotations?.readOnlyHint).toBe(true);
     expect(
       tools.tools.find((tool) => tool.name === "inspect_task")?.annotations?.readOnlyHint,
     ).toBe(true);
@@ -760,6 +772,21 @@ test("relocated Node artifact reads selected tasks and isolates each chat", asyn
     expect((page.contents[0] as any).text).toBe(
       readFileSync(join(artifact.plugin, "widget.html"), "utf8"),
     );
+    const revealPage = (await client.readResource({ uri: revealResource })).contents[0]!;
+    expect(revealPage.uri).toBe(revealResource);
+    expect(revealPage.mimeType).toBe("text/html;profile=mcp-app");
+    expect(revealPage._meta).toEqual({
+      ui: { csp: { connectDomains: [], resourceDomains: [] } },
+      "openai/ui": {
+        availableDisplayModes: ["inline", "fullscreen"],
+        preferredDisplayMode: "fullscreen",
+      },
+    });
+    const widgetPage = (page.contents[0] as any).text as string;
+    expect(widgetPage).toContain('data-view="inspector"');
+    expect((revealPage as any).text).toBe(
+      widgetPage.replace('data-view="inspector"', 'data-view="reveal"'),
+    );
     expect(fingerprint()).toEqual(before);
     context.cli(["task", "edit", "APP-1", "--title", "Fresh title"]);
     expect((await read("APP-1")).task.title).toBe("Fresh title");
@@ -774,6 +801,180 @@ test("relocated Node artifact reads selected tasks and isolates each chat", asyn
     ).toMatchObject({ kind: "ready", task: { title: "Fresh title" } });
   } finally {
     await restarted.close();
+  }
+}, 30000);
+
+test("packaged reveal keeps model results small and scopes detail reads without changing manual selection", async () => {
+  const log = join(context.directory, "reveal-calls.jsonl");
+  const script = join(context.directory, "reveal-cli.mjs");
+  writeFileSync(log, "");
+  writeFileSync(
+    script,
+    `import {appendFileSync} from 'node:fs';
+const args = process.argv.slice(2); appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
+await import(${JSON.stringify(pathToFileURL(cliPath).href)});`,
+  );
+  const settings = {
+    ...context.settings,
+    cli: ["node", script],
+    dataDirectory: join(context.directory, "reveal-inspector"),
+  };
+  const config = join(context.directory, "reveal-config.json");
+  writeFileSync(config, JSON.stringify(settings));
+  const chat = { thread_id: "reveal-chat", threadId: "reveal-chat" };
+  const otherChat = { threadId: "another-reveal-chat" };
+  const conflicting = { thread_id: "reveal-chat", threadId: "another-reveal-chat" };
+  const calls = (): string[][] =>
+    readFileSync(log, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  const client = await connect(config);
+  try {
+    const reveal = (key: string, metadata?: Record<string, unknown>, target = client) =>
+      target.callTool({ name: "reveal_task", arguments: { key }, _meta: metadata });
+    const read = (
+      key: string | undefined,
+      expectedScope: string | undefined,
+      metadata?: Record<string, unknown>,
+      target = client,
+    ) =>
+      target.callTool({
+        name: "inspect_task",
+        arguments: { key, expectedScope },
+        _meta: metadata,
+      });
+    const requested = await reveal("app-1", chat);
+    expect(requested.isError).not.toBe(true);
+    expect(requested.structuredContent).toEqual({ key: "APP-1", status: "requested" });
+    expect(requested._meta).toEqual({ revealScope: expect.any(String) });
+    const scope = requested._meta!.revealScope as string;
+    expect(scope.length).toBeGreaterThan(0);
+    expect(requested.content).toEqual([
+      expect.objectContaining({ type: "text", text: expect.any(String) }),
+    ]);
+    const publicResult = JSON.stringify({
+      content: requested.content,
+      structuredContent: requested.structuredContent,
+    });
+    for (const privateValue of [
+      "Literal <script>fixture</script>",
+      "Fresh title",
+      "First line",
+      "Literal <img src=x> comment",
+      context.settings.store,
+      "reveal-chat",
+      scope,
+    ]) {
+      expect(publicResult).not.toContain(privateValue);
+    }
+    const secondChat = await reveal("APP-1", otherChat);
+    expect(secondChat.structuredContent).toEqual(requested.structuredContent);
+    const otherScope = secondChat._meta!.revealScope as string;
+    expect(otherScope).not.toBe(scope);
+    expect(typeof otherScope).toBe("string");
+    expect((await reveal("APP-999", chat)).structuredContent).toEqual({
+      key: "APP-999",
+      status: "requested",
+    });
+    expect((await reveal("APP-2", chat)).structuredContent).toEqual({
+      key: "APP-2",
+      status: "requested",
+    });
+    for (const result of [
+      await reveal("invalid", chat),
+      await reveal("APP-1"),
+      await reveal("APP-1", conflicting),
+    ]) {
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toBeUndefined();
+      expect(result._meta?.revealScope).toBeUndefined();
+      expect(JSON.stringify(result.content)).not.toContain(context.settings.store);
+    }
+    expect(calls()).toEqual([]);
+
+    for (const result of [
+      await read("APP-1", scope),
+      await read("APP-1", scope, otherChat),
+      await read("APP-1", scope, conflicting),
+      await read(undefined, scope, chat),
+    ]) {
+      expect(result.structuredContent).toMatchObject({ kind: "error", selection: { scope: null } });
+      expect((result.structuredContent as InspectorRead).task).toBeUndefined();
+    }
+    expect(calls()).toEqual([]);
+
+    const manual = (await read("APP-3", undefined, chat)).structuredContent as InspectorRead;
+    expect(manual).toMatchObject({ kind: "ready", selection: { scope }, task: { key: "APP-3" } });
+    const remembered = await client.callTool({
+      name: "remember_selection",
+      arguments: { key: "APP-3", expectedScope: scope },
+      _meta: chat,
+    });
+    expect(remembered.structuredContent).toMatchObject({ saved: true });
+    const rememberedFile = join(settings.dataDirectory, "selections", `v1-${scope}.json`);
+    const rememberedSelection = readFileSync(rememberedFile, "utf8");
+    expect(JSON.parse(rememberedSelection)).toEqual({ version: 1, key: "APP-3" });
+
+    const before = inspectStore(settings.store);
+    const view = await read("APP-1", scope, chat);
+    expect(view.structuredContent).toMatchObject({
+      kind: "ready",
+      selection: { scope },
+      task: { key: "APP-1", description: "First line\n<script>literal text</script>" },
+    });
+    expect((await read("APP-2", scope, chat)).structuredContent).toMatchObject({
+      kind: "ready",
+      task: { key: "APP-2", status: "Archived" },
+    });
+    expect((await read("APP-999", scope, chat)).structuredContent).toMatchObject({
+      kind: "missing",
+      key: "APP-999",
+    });
+    expect(inspectStore(settings.store)).toEqual(before);
+    expect(readFileSync(rememberedFile, "utf8")).toBe(rememberedSelection);
+    expect((await read(undefined, undefined, chat)).structuredContent).toMatchObject({
+      kind: "ready",
+      task: { key: "APP-3" },
+    });
+
+    const otherStore = join(context.directory, "reveal-other-store");
+    mkdirSync(otherStore);
+    context.cli(["project", "create", "APP"], otherStore);
+    context.cli(["task", "create", "APP", "--title", "Same key in another database"], otherStore);
+    const otherConfig = join(context.directory, "reveal-other-config.json");
+    writeFileSync(otherConfig, JSON.stringify({ ...settings, store: otherStore }));
+    const other = await connect(otherConfig);
+    try {
+      const beforeOther = calls();
+      const otherReveal = await reveal("APP-1", chat, other);
+      expect(otherReveal.structuredContent).toEqual(requested.structuredContent);
+      const otherStoreScope = otherReveal._meta!.revealScope as string;
+      expect(otherStoreScope).not.toBe(scope);
+      expect(typeof otherStoreScope).toBe("string");
+      expect((await read("APP-1", scope, chat, other)).structuredContent).toMatchObject({
+        kind: "error",
+        selection: { scope: null },
+      });
+      expect((await read("APP-1", otherStoreScope, chat)).structuredContent).toMatchObject({
+        kind: "error",
+        selection: { scope: null },
+      });
+      expect(calls()).toEqual(beforeOther);
+      expect((await read("APP-1", otherStoreScope, chat, other)).structuredContent).toMatchObject({
+        kind: "ready",
+        selection: { scope: otherStoreScope },
+        task: { key: "APP-1", title: "Same key in another database" },
+      });
+      expect((await read(undefined, undefined, chat, other)).structuredContent).toMatchObject({
+        kind: "idle",
+      });
+      expect(readFileSync(rememberedFile, "utf8")).toBe(rememberedSelection);
+    } finally {
+      await other.close();
+    }
+  } finally {
+    await client.close();
   }
 }, 30000);
 
@@ -1334,6 +1535,23 @@ test("relocated Node artifact reports an absent store without creating it", asyn
   writeFileSync(config, JSON.stringify({ ...context.settings, store: absent }));
   const client = await connect(config);
   try {
+    const metadata = { thread_id: "absent-reveal-chat" };
+    const reveal = await client.callTool({
+      name: "reveal_task",
+      arguments: { key: "APP-1" },
+      _meta: metadata,
+    });
+    expect(reveal.structuredContent).toEqual({ key: "APP-1", status: "requested" });
+    expect(existsSync(absent)).toBe(false);
+    expect(
+      (
+        await client.callTool({
+          name: "inspect_task",
+          arguments: { key: "APP-1", expectedScope: reveal._meta!.revealScope },
+          _meta: metadata,
+        })
+      ).structuredContent,
+    ).toMatchObject({ kind: "error" });
     expect(
       (await client.callTool({ name: "inspect_task", arguments: { key: "APP-1" } }))
         .structuredContent,

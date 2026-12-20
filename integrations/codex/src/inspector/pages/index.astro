@@ -18,10 +18,12 @@ const fieldClass =
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Zinn task inspector</title>
   </head>
-  <body class="m-0 min-w-0 p-4 text-sm leading-relaxed">
+  <body data-view="inspector" class="m-0 min-w-0 p-4 text-sm leading-relaxed">
     <header class="mb-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
       <strong class="text-base font-semibold">Zinn</strong>
-      <span class={mutedClass}>Task inspector</span>
+      <span id="view-title" class={mutedClass}>
+        Task inspector
+      </span>
     </header>
 
     <form id="lookup" class="mb-3 flex min-w-0 flex-wrap items-end gap-2">

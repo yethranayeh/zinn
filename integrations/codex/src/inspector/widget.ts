@@ -14,6 +14,7 @@ import type { TaskRead } from "./task-reader";
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 
 import { INSPECTOR_VERSION, RECENT_POLL_MS } from "../runtime";
+import { argvKeys } from "../shared/keys";
 import { ClaimNotices } from "./claim-notices";
 import { claimSessionId, isLiveClaim, type InspectorClaim } from "./claims";
 import {
@@ -27,7 +28,11 @@ import {
 } from "./edit-draft";
 import { firstParagraph, priorityWord, relationWord, taskDetailLayout } from "./task-detail";
 
-const app = new App({ name: "Zinn task inspector", version: INSPECTOR_VERSION });
+const revealView = document.body.dataset.view === "reveal";
+const app = new App({
+  name: revealView ? "Zinn task view" : "Zinn task inspector",
+  version: INSPECTOR_VERSION,
+});
 const detail = document.querySelector<HTMLElement>("#detail")!;
 const keyInput = document.querySelector<HTMLInputElement>("#key")!;
 const refresh = document.querySelector<HTMLButtonElement>("#refresh")!;
@@ -47,6 +52,15 @@ const keepEditing = document.querySelector<HTMLButtonElement>("#keep-editing")!;
 // Keep the selected task near the lookup even when a chat has many references.
 const COLLAPSED_REFERENCE_COUNT = 3;
 
+if (revealView) {
+  document.title = "Zinn task view";
+  document.querySelector<HTMLElement>("#view-title")!.textContent = "Task view";
+  lookup.querySelector<HTMLLabelElement>("label")!.hidden = true;
+  lookup.querySelector<HTMLButtonElement>("#open-task")!.hidden = true;
+  document.querySelector<HTMLElement>("#recent")!.hidden = true;
+}
+
+let revealRequest: { key: string; scope: string } | { error: string } | undefined;
 let selected: string | undefined;
 let selectionVersion = 0;
 let userNavigated = false;
@@ -349,7 +363,7 @@ function updateClaimDisplays() {
 }
 
 async function refreshRecent() {
-  if (!connected || disposed || document.hidden) {
+  if (revealView || !connected || disposed || document.hidden) {
     return;
   }
 
@@ -409,7 +423,7 @@ function stopPolling() {
 }
 
 function startPolling() {
-  if (!connected || disposed || document.hidden) {
+  if (revealView || !connected || disposed || document.hidden) {
     return;
   }
   stopPolling();
@@ -630,7 +644,7 @@ function renderTaskClaim(
   }
   sessionRow.dataset.omitted = String(!session || !sessionRow.querySelector("dt")!.textContent);
   sessionRow.querySelector<HTMLFormElement>("[data-rex-open]")!.hidden =
-    !session || claim?.ownership !== "other" || rexSessions.length === 0;
+    revealView || !session || claim?.ownership !== "other" || rexSessions.length === 0;
   if (claim) {
     article.querySelector<HTMLElement>("[data-claim-holder]")!.textContent = claim.holder;
     const claimTimes = [
@@ -1296,9 +1310,14 @@ function renderTask(
     updateTaskLayout(article);
   });
   renderTaskContents(article, task, fetchedAt, claim, views);
-  bindRexAction(article, task.key);
-  renderMove(task, article.querySelector<HTMLElement>("[data-move]")!);
-  renderEdit(task, article);
+  if (revealView) {
+    article.querySelector("[data-move]")!.remove();
+    article.querySelector("[data-edit]")!.remove();
+  } else {
+    bindRexAction(article, task.key);
+    renderMove(task, article.querySelector<HTMLElement>("[data-move]")!);
+    renderEdit(task, article);
+  }
 }
 
 function renderState(heading: string, message: string, action?: "lookup" | "retry") {
@@ -1306,7 +1325,7 @@ function renderState(heading: string, message: string, action?: "lookup" | "retr
   block.querySelector<HTMLElement>("h1")!.textContent = heading;
   block.querySelector<HTMLElement>("[data-message]")!.textContent = message;
   const retry = block.querySelector<HTMLButtonElement>("[data-retry]")!;
-  retry.hidden = action === undefined;
+  retry.hidden = action === undefined || (revealView && action === "lookup");
   retry.textContent = action === "lookup" ? "Enter a task key" : "Try again";
   retry.addEventListener("click", () => {
     if (action === "lookup") {
@@ -1394,7 +1413,8 @@ async function openTask(
     history?: boolean;
   } = {},
 ) {
-  if (!connected) {
+  const expectedScope = revealRequest && "scope" in revealRequest ? revealRequest.scope : undefined;
+  if (!connected || (revealView && (!rawKey || expectedScope === undefined))) {
     return;
   }
   if (saving || disposed) {
@@ -1426,8 +1446,11 @@ async function openTask(
   try {
     const result = await app.callServerTool({
       name: "inspect_task",
-      arguments:
-        key === undefined ? {} : { key, history: historyRequested, checkRex: !options.automatic },
+      arguments: revealView
+        ? { key, history: historyRequested, expectedScope }
+        : key === undefined
+          ? {}
+          : { key, history: historyRequested, checkRex: !options.automatic },
     });
 
     if (disposed || version !== selectionVersion) {
@@ -1446,7 +1469,7 @@ async function openTask(
 
     render(value);
 
-    if (options.remember) {
+    if (!revealView && options.remember) {
       rememberTask(value);
     }
   } catch (error) {
@@ -1468,8 +1491,45 @@ async function openTask(
   }
 }
 
+async function showRevealRequest() {
+  if (!connected || disposed || !revealRequest) {
+    return;
+  }
+  if ("error" in revealRequest) {
+    status.textContent = "";
+    detail.setAttribute("aria-busy", "false");
+    renderState("Could not open task", revealRequest.error);
+    return;
+  }
+  await openTask(revealRequest.key, { automatic: true });
+}
+
 // The thread opener's initial tool result must not overwrite an explicit lookup.
 app.ontoolresult = (result) => {
+  if (revealView) {
+    if (disposed || revealRequest) {
+      return;
+    }
+    const key = result.structuredContent?.key;
+    const scope = result._meta?.revealScope;
+    if (
+      !result.isError &&
+      result.structuredContent?.status === "requested" &&
+      typeof key === "string" &&
+      argvKeys([key])[0] === key &&
+      typeof scope === "string" &&
+      scope.length > 0
+    ) {
+      revealRequest = { key, scope };
+    } else {
+      const error = result.isError
+        ? result.content?.find((item) => item.type === "text")?.text
+        : undefined;
+      revealRequest = { error: error ?? "The host did not provide a task request for this view." };
+    }
+    void showRevealRequest();
+    return;
+  }
   if (!disposed && !userNavigated && result.structuredContent) {
     selectionVersion++;
     const value = result.structuredContent as InspectorRead;
@@ -1500,7 +1560,9 @@ referencesToggle.addEventListener("click", () => {
 
 lookup.addEventListener("submit", (event) => {
   event.preventDefault();
-  void openTask(keyInput.value, { remember: true });
+  if (!revealView) {
+    void openTask(keyInput.value, { remember: true });
+  }
 });
 
 refresh.addEventListener("click", () => {
@@ -1511,6 +1573,8 @@ refresh.addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     stopPolling();
+  } else if (revealView) {
+    updateClaimDisplays();
   } else {
     startPolling();
   }
@@ -1538,9 +1602,18 @@ try {
   await app.connect();
   applyContext(app.getHostContext());
   connected = true;
-  lookup.querySelector<HTMLButtonElement>("button")!.disabled = false;
-  await openTask(selected, { automatic: true });
-  startPolling();
+  if (revealView) {
+    if (revealRequest) {
+      await showRevealRequest();
+    } else {
+      status.textContent = "";
+      detail.textContent = "Waiting for the task request…";
+    }
+  } else {
+    lookup.querySelector<HTMLButtonElement>("button")!.disabled = false;
+    await openTask(selected, { automatic: true });
+    startPolling();
+  }
 } catch (error) {
   status.textContent = `Native bridge did not connect: ${String(error)}`;
   detail.setAttribute("aria-busy", "false");

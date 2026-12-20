@@ -11,11 +11,12 @@ import { z } from "zod";
 import { INSPECTOR_VERSION } from "../runtime";
 import { loadSettings, resolveSettings } from "../settings";
 import { createCliReader } from "../shared/cli";
+import { argvKeys } from "../shared/keys";
 import { createCapabilitiesReader, readTaskViews } from "./capabilities";
 import { claimSessionId } from "./claims";
 import { readRecent } from "./references";
 import { readRexSessions, resumeInRex, type RexResumeResult } from "./rex";
-import { readInspectorTask, rememberSelection } from "./selection";
+import { readInspectorTask, rememberSelection, selectionContext } from "./selection";
 import {
   createHumanActionReader,
   editTask,
@@ -41,6 +42,7 @@ const taskReader = createCliReader(settings, { reuseVersionCheck: true });
 const readCapabilities = createCapabilitiesReader(settings, taskReader);
 const humanActionReader = createHumanActionReader(settings);
 const resourceUri = `ui://zinn/inspector-${INSPECTOR_VERSION}.html`;
+const revealResourceUri = `ui://zinn/reveal-${INSPECTOR_VERSION}.html`;
 const server = new McpServer({ name: "zinn", version: INSPECTOR_VERSION });
 const taskEditFields = {
   title: z.string().optional(),
@@ -58,6 +60,7 @@ registerAppTool(
       key: z.string().optional(),
       history: z.boolean().optional(),
       checkRex: z.boolean().optional(),
+      expectedScope: z.string().optional(),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: {
@@ -66,7 +69,24 @@ registerAppTool(
     },
   },
 
-  async ({ key, history, checkRex }, extra) => {
+  async ({ key, history, checkRex, expectedScope }, extra) => {
+    if (expectedScope !== undefined) {
+      const { scope } = selectionContext(settings, extra._meta);
+      if (key === undefined || scope === null || scope !== expectedScope) {
+        const error = "The task view's chat or store context is no longer available.";
+        return {
+          content: [{ type: "text", text: error }],
+          structuredContent: {
+            kind: "error",
+            store: settings.store,
+            key,
+            selection: { scope: null },
+            claim: null,
+            error,
+          },
+        };
+      }
+    }
     const views = readTaskViews(await readCapabilities());
     if (!views.ok) {
       return {
@@ -110,6 +130,40 @@ registerAppTool(
         },
       ],
       structuredContent: { ...result, views: views.value, rexSessions },
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  "reveal_task",
+  {
+    title: "Show Zinn task",
+    description:
+      "Request a separate read-only view of a specific task in the configured Zinn inspector store when the user asks to see it. The view reads the task details after the request.",
+    inputSchema: { key: z.string() },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    _meta: { ui: { resourceUri: revealResourceUri, visibility: ["model"] } },
+  },
+  async ({ key: rawKey }, extra) => {
+    const key = rawKey.trim().toUpperCase();
+    if (argvKeys([key])[0] !== key) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "Enter a task key such as APP-1." }],
+      };
+    }
+    const { scope } = selectionContext(settings, extra._meta);
+    if (scope === null) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "The task view needs an unambiguous chat identity." }],
+      };
+    }
+    return {
+      content: [{ type: "text", text: `Requested task view for ${key}.` }],
+      structuredContent: { key, status: "requested" },
+      _meta: { revealScope: scope },
     };
   },
 );
@@ -297,6 +351,30 @@ registerAppResource(server, "Zinn task inspector", resourceUri, {}, async () => 
     },
   ],
 }));
+
+registerAppResource(server, "Zinn task view", revealResourceUri, {}, async () => {
+  const html = await readFile(new URL("./widget.html", import.meta.url), "utf8");
+  const body = html.match(/<body\b[^>]*>/)?.[0];
+  if (!body?.includes('data-view="inspector"')) {
+    throw new Error("The task view could not be initialized.");
+  }
+  return {
+    contents: [
+      {
+        uri: revealResourceUri,
+        mimeType: RESOURCE_MIME_TYPE,
+        text: html.replace(body, () => body.replace('data-view="inspector"', 'data-view="reveal"')),
+        _meta: {
+          ui: { csp: { connectDomains: [], resourceDomains: [] } },
+          "openai/ui": {
+            availableDisplayModes: ["inline", "fullscreen"],
+            preferredDisplayMode: "fullscreen",
+          },
+        },
+      },
+    ],
+  };
+});
 
 let shuttingDown = false;
 async function shutdown() {
