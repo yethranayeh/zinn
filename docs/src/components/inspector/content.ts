@@ -95,7 +95,7 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         kind: "paragraph",
-        text: "A board read that fails says its reason once as a toast, and further failing reads stay quiet until a read succeeds.",
+        text: "A board read made while the plugin's RPC is still starting retries for about two seconds before it counts as failed. A board read that fails says its reason once as a toast, and further failing reads stay quiet until a read succeeds.",
       },
     ],
   },
@@ -104,7 +104,7 @@ export const inspectorSections: InspectorSection[] = [
     blocks: [
       {
         kind: "paragraph",
-        text: "OpenCode Desktop shows an experimental board summary in the bottom slot. It reads the default project's board in the current session's directory. A successful read stamps `synced HH:MM`. A failed read keeps the last counts and stamps `no read`, with the error on hover. A failed read also says its reason once as a toast, and further failing reads stay quiet until a read succeeds. With no routed session it says `no session`, and Home and drafts make no reads.",
+        text: "OpenCode Desktop shows an experimental board summary in the bottom slot. It reads the default project's board in the current session's directory. A successful read stamps `synced HH:MM`. A read that arrives while the plugin's RPC is still starting retries for about two seconds before it counts as failed. A failed read keeps the last counts and stamps `no read`, with the error on hover. A failed read also says its reason once as a toast, and further failing reads stay quiet until a read succeeds. With no routed session it says `no session`, and Home and drafts make no reads.",
       },
       {
         kind: "paragraph",
@@ -151,7 +151,7 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         kind: "paragraph",
-        text: "Until the read lands the header says `reading…`. A failed read shows what the CLI said, above the last board it read, and says the reason once as a toast. A read that finds no tasks says `The board has no tasks.`",
+        text: "Until the read lands the header says `reading…`. A read that arrives while the plugin's RPC is still starting retries for about two seconds before it counts as failed. A failed read shows what the CLI said, above the last board it read, and says the reason once as a toast. A read that finds no tasks says `The board has no tasks.`",
       },
     ],
   },
