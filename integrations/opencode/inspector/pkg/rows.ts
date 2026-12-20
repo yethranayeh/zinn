@@ -10,17 +10,6 @@ export function truncate(text: string, max: number): string {
   }
   return `${flat.slice(0, Math.max(0, max - 1))}…`;
 }
-/** The first block of nonblank lines, after any leading blank lines. */
-export function firstParagraph(text: string): string {
-  const lines = text.split("\n");
-  const start = lines.findIndex((line) => line.trim() !== "");
-  if (start === -1) {
-    return "";
-  }
-  const end = lines.findIndex((line, index) => index > start && line.trim() === "");
-  const block = lines.slice(start, end === -1 ? undefined : end).join("\n");
-  return truncate(block, 500);
-}
 // Sized for the 86-column large dialog: "last: " + before + key + after.
 export const EXCERPT_BEFORE = 24;
 export const EXCERPT_AFTER = 40;

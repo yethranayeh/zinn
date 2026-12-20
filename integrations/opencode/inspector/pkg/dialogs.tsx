@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 
-import type { ClaimSessionLine, DetailForm, MetaCell, PlannedSection } from "./detail.ts";
+import type { ClaimSessionLine, MetaCell } from "./detail.ts";
 import type { Ctx, DetailState, Excerpt, Relation, TaskDetail, TaskSummary } from "./types.ts";
 import type { ViewSection, Views } from "./views.ts";
 import type { ScrollBoxRenderable } from "@opentui/core";
@@ -16,13 +16,11 @@ import {
   claimSessionTarget,
   claimText,
   commentLine,
-  commentSummary,
   detailSectionRows,
   LABEL_SEPARATOR,
   META_SEPARATOR,
   metaCells,
   planItems,
-  planSections,
   relationRows,
   sectionHasContent,
   textWidth,
@@ -31,13 +29,12 @@ import {
 } from "./detail.ts";
 import { pickerOptions } from "./picker.ts";
 import { taskPriorityCell } from "./presentation.ts";
-import { firstParagraph, truncate } from "./rows.ts";
+import { truncate } from "./rows.ts";
 import { lastMentionExcerpt, newestIdleID, turnEnded } from "./scan.ts";
 import { probeSessions } from "./session.ts";
 import { inspectorTheme } from "./theme.ts";
 import { loadViews } from "./views.ts";
 
-const RELATION_ROWS = 3;
 const LARGE_DIALOG_COLUMNS = 86;
 // The dialog's own padding and border plus this content's padding.
 const DIALOG_SIDE_COLUMNS = 8;
@@ -96,12 +93,7 @@ export function RelationLine(props: {
 }
 
 /** Rows each section takes, including the gap before it. */
-function measureSection(
-  detail: TaskDetail,
-  section: ViewSection,
-  form: DetailForm,
-  columns: number,
-): number {
+function sectionRows(detail: TaskDetail, section: ViewSection, columns: number): number {
   if (!sectionHasContent(detail, section)) {
     return 0;
   }
@@ -110,31 +102,18 @@ function measureSection(
     case "task":
       return wrappedRows(detail.title, columns) + META_ROWS;
     case "description":
+      return block(wrappedRows(detail.description, columns));
+    case "relations":
+      return block(detail.relations.length);
+    case "comments":
       return block(
-        wrappedRows(
-          form === "short" ? firstParagraph(detail.description) : detail.description,
-          columns,
+        detail.comments.reduce(
+          (rows, comment) => rows + wrappedRows(commentLine(comment), columns),
+          0,
         ),
       );
-    case "relations":
-      return form === "short"
-        ? block(
-            wrappedRows(detail.relations.map((relation) => relation.task.key).join(" "), columns),
-          )
-        : block(Math.min(detail.relations.length, RELATION_ROWS));
-    case "comments":
-      return form === "short"
-        ? block(1)
-        : block(
-            detail.comments.reduce(
-              (rows, comment) => rows + wrappedRows(commentLine(comment), columns),
-              0,
-            ),
-          );
-    case "times": {
-      const text = timesText(detail, section);
-      return 1 + wrappedRows(text, columns);
-    }
+    case "times":
+      return 1 + wrappedRows(timesText(detail, section), columns);
     default:
       return 0;
   }
@@ -263,6 +242,44 @@ export function Detail(props: {
   );
   const columns = () =>
     Math.max(1, Math.min(LARGE_DIALOG_COLUMNS, dimensions().width) - DIALOG_SIDE_COLUMNS);
+  const bodyRows = () => detailSectionRows(dimensions().height, DIALOG_CHROME_ROWS);
+  const scrollPage = () => Math.max(1, bodyRows() - 1);
+  let bodyScroll: ScrollBoxRenderable | undefined;
+  props.ctx.keymap.layer(() => ({
+    mode: "modal",
+    commands: [
+      { bind: "up", title: "Scroll up", group: "Dialog", run: () => bodyScroll?.scrollBy(-1) },
+      { bind: "down", title: "Scroll down", group: "Dialog", run: () => bodyScroll?.scrollBy(1) },
+      {
+        bind: "pageup",
+        title: "Previous page",
+        group: "Dialog",
+        run: () => bodyScroll?.scrollBy(-scrollPage()),
+      },
+      {
+        bind: "pagedown",
+        title: "Next page",
+        group: "Dialog",
+        run: () => bodyScroll?.scrollBy(scrollPage()),
+      },
+      {
+        bind: "home",
+        title: "Scroll to top",
+        group: "Dialog",
+        run: () => bodyScroll?.scrollTo(0),
+      },
+      {
+        bind: "end",
+        title: "Scroll to bottom",
+        group: "Dialog",
+        run: () => bodyScroll?.scrollTo(Number.POSITIVE_INFINITY),
+      },
+    ],
+  }));
+  createEffect(() => {
+    key();
+    bodyScroll?.scrollTo(0);
+  });
 
   const routedSessionID = () => {
     const route = props.ctx.ui.router.current();
@@ -356,65 +373,36 @@ export function Detail(props: {
     );
   };
 
-  const heading = (text: string | undefined, hint?: string) => (
+  const heading = (text: string | undefined) => (
     <text fg={theme().textMuted}>
       <b>{text ?? ""}</b>
-      {hint === undefined ? "" : `  ${hint}`}
     </text>
   );
 
-  const relations = (detail: TaskDetail, views: Views, entry: PlannedSection) => {
-    if (entry.form === "short") {
-      return (
-        <box flexDirection="column">
-          {heading(entry.section.heading)}
-          <text fg={theme().textMuted}>
-            {detail.relations.map((relation) => relation.task.key).join(" ")}
-          </text>
-        </box>
-      );
-    }
-    const rows = relationRows(detail, views);
-    const wordWidth = Math.max(...rows.map((row) => row.word.length));
-    const lines = () => (
-      <For each={rows}>
-        {(row) => (
-          <RelationLine
-            ctx={props.ctx}
-            relation={row.relation}
-            word={row.word.padEnd(wordWidth)}
-            onOpen={open}
-          />
-        )}
-      </For>
-    );
-    const scrolls = detail.relations.length > RELATION_ROWS;
+  const relations = (detail: TaskDetail, views: Views, viewSection: ViewSection) => {
+    const lines = relationRows(detail, views);
+    const wordWidth = Math.max(...lines.map((row) => row.word.length));
     return (
       <box flexDirection="column">
-        {heading(
-          entry.section.heading,
-          scrolls ? `${detail.relations.length}  ↑↓ scroll` : undefined,
-        )}
-        <Show when={scrolls} fallback={lines()}>
-          <scrollbox
-            height={RELATION_ROWS}
-            width="100%"
-            focused
-            ref={(element: ScrollBoxRenderable | undefined) =>
-              setTimeout(() => element?.focus?.(), 0)
-            }
-          >
-            {lines()}
-          </scrollbox>
-        </Show>
+        {heading(viewSection.heading)}
+        <For each={lines}>
+          {(row) => (
+            <RelationLine
+              ctx={props.ctx}
+              relation={row.relation}
+              word={row.word.padEnd(wordWidth)}
+              onOpen={open}
+            />
+          )}
+        </For>
       </box>
     );
   };
 
-  const section = (detail: TaskDetail, views: Views, entry: PlannedSection): JSX.Element => {
-    switch (entry.section.id) {
+  const section = (detail: TaskDetail, views: Views, viewSection: ViewSection): JSX.Element => {
+    switch (viewSection.id) {
       case "task": {
-        const row = holderRow(detail, entry.section);
+        const row = holderRow(detail, viewSection);
         return (
           <box flexDirection="column">
             <text fg={theme().text}>
@@ -428,34 +416,58 @@ export function Detail(props: {
       case "description":
         return (
           <box flexDirection="column">
-            {heading(entry.section.heading)}
-            <text fg={theme().text}>
-              {entry.form === "short" ? firstParagraph(detail.description) : detail.description}
-            </text>
+            {heading(viewSection.heading)}
+            <text fg={theme().text}>{detail.description}</text>
           </box>
         );
       case "relations":
-        return relations(detail, views, entry);
+        return relations(detail, views, viewSection);
       case "comments":
         return (
           <box flexDirection="column">
-            {heading(entry.section.heading)}
-            <Show
-              when={entry.form === "full"}
-              fallback={<text fg={theme().textMuted}>{commentSummary(detail, columns())}</text>}
-            >
-              <For each={detail.comments}>
-                {(comment) => <text fg={theme().text}>{commentLine(comment)}</text>}
-              </For>
-            </Show>
+            {heading(viewSection.heading)}
+            <For each={detail.comments}>
+              {(comment) => <text fg={theme().text}>{commentLine(comment)}</text>}
+            </For>
           </box>
         );
       case "times":
-        return <text fg={theme().textMuted}>{timesText(detail, entry.section)}</text>;
+        return <text fg={theme().textMuted}>{timesText(detail, viewSection)}</text>;
       default:
         return undefined;
     }
   };
+
+  const shownSections = createMemo<readonly ViewSection[]>(() => {
+    const current = state();
+    if (current.kind !== "ready") {
+      return [];
+    }
+    return current.views.sections.filter(
+      (viewSection) => !viewSection.onRequest && sectionHasContent(current.detail, viewSection),
+    );
+  });
+
+  const scrolls = createMemo(() => {
+    const current = state();
+    if (current.kind !== "ready") {
+      return false;
+    }
+    const { detail, views } = current;
+    const taskSection = views.sections.find((section) => section.id === "task");
+    const holderRows =
+      taskSection !== undefined && claimSessionLine(taskSection.items, detail.claim) !== undefined
+        ? 1
+        : 0;
+    const extraRows =
+      (mentionLine() === undefined ? 0 : 2) + (excerpt() === undefined ? 0 : 2) + holderRows;
+    const contentRows =
+      shownSections().reduce(
+        (rows, viewSection) => rows + sectionRows(detail, viewSection, columns()),
+        0,
+      ) + extraRows;
+    return contentRows > bodyRows();
+  });
 
   const body = createMemo<JSX.Element>(() => {
     const current = state();
@@ -477,21 +489,9 @@ export function Detail(props: {
     }
 
     const { detail, views } = current;
-    const taskSection = views.sections.find((section) => section.id === "task");
-    const holderRows =
-      taskSection !== undefined && claimSessionLine(taskSection.items, detail.claim) !== undefined
-        ? 1
-        : 0;
-    const extraRows =
-      (mentionLine() === undefined ? 0 : 2) + (excerpt() === undefined ? 0 : 2) + holderRows;
-    const plan = planSections(
-      views.sections,
-      (viewSection, form) => measureSection(detail, viewSection, form, columns()),
-      detailSectionRows(dimensions().height, DIALOG_CHROME_ROWS, extraRows),
-    );
     return (
       <box flexDirection="column" gap={1}>
-        <For each={plan}>{(entry) => section(detail, views, entry)}</For>
+        <For each={shownSections()}>{(viewSection) => section(detail, views, viewSection)}</For>
         <Show when={mentionLine()}>
           <text fg={theme().textMuted}>{mentionLine()}</text>
         </Show>
@@ -534,8 +534,18 @@ export function Detail(props: {
           <text fg={theme().textMuted}>[X]</text>
         </box>
       </box>
-      {body()}
-      <text fg={theme().textMuted}>[esc] to close</text>
+      <scrollbox
+        width="100%"
+        maxHeight={bodyRows()}
+        contentOptions={{ minHeight: 0 }}
+        scrollbarOptions={{ visible: false }}
+        ref={(element: ScrollBoxRenderable | undefined) => {
+          bodyScroll = element;
+        }}
+      >
+        {body()}
+      </scrollbox>
+      <text fg={theme().textMuted}>{scrolls() ? "↑↓ scroll  " : ""}[esc] to close</text>
     </box>
   );
 }

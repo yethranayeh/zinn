@@ -1,13 +1,8 @@
 import type { Relation, TaskClaim, TaskComment, TaskDetail } from "./types.ts";
 import type { ClaimMark, ViewItem, ViewSection, Views } from "./views-parse.ts";
 
-import { claimHolder, truncate } from "./rows.ts";
+import { claimHolder } from "./rows.ts";
 import { priorityWord, relationWord } from "./views-parse.ts";
-
-export type DetailForm = "full" | "short";
-export type PlannedSection = { section: ViewSection; form: DetailForm };
-/** Rows a section takes in a form, 0 when it has nothing to show. A section without a short form is measured full. */
-export type MeasureSection = (section: ViewSection, form: DetailForm) => number;
 
 /** Terminal columns a line takes, counting wide characters twice. */
 export function textWidth(text: string): number {
@@ -24,76 +19,10 @@ export function wrappedRows(text: string, columns: number): number {
 // OpenCode's non-centered dialog starts a quarter of the terminal height down.
 const DIALOG_TOP_DIVISOR = 4;
 
-/** The rows left for a task detail's sections below the host dialog's top offset and chrome. */
-export function detailSectionRows(
-  terminalRows: number,
-  chromeRows: number,
-  extraRows: number,
-): number {
+/** The rows left for a task detail's scrollable body below the host dialog's top offset and chrome. */
+export function detailSectionRows(terminalRows: number, chromeRows: number): number {
   const topOffset = Math.ceil(terminalRows / DIALOG_TOP_DIVISOR);
-  return Math.max(0, terminalRows - topOffset - chromeRows - extraRows);
-}
-
-/**
- * The sections to draw, in the description's order. While they take more than `rows`, the
- * highest rank gives way first: a section with a short form switches to it, then the section drops.
- * Rank 0 always stays. Rows left over go back lowest rank first, to shortened or dropped sections.
- * Sections shown only on request stay out unless their id is requested.
- */
-export function planSections(
-  sections: readonly ViewSection[],
-  measure: MeasureSection,
-  rows: number,
-  requested: ReadonlySet<string> = new Set(),
-): PlannedSection[] {
-  let plan: PlannedSection[] = sections
-    .filter((section) => !section.onRequest || requested.has(section.id))
-    .filter((section) => measure(section, "full") > 0)
-    .map((section) => ({ section, form: "full" }));
-  const total = () => plan.reduce((sum, entry) => sum + measure(entry.section, entry.form), 0);
-  const ranks = [...new Set(plan.map((entry) => entry.section.rank))]
-    .filter((rank) => rank > 0)
-    .sort((a, b) => b - a);
-
-  const shown = plan.slice();
-  const dropped: PlannedSection[] = [];
-  for (const rank of ranks) {
-    const atRank = plan.filter((entry) => entry.section.rank === rank).reverse();
-    for (const entry of atRank) {
-      if (total() <= rows) {
-        break;
-      }
-      if (entry.section.short !== undefined && entry.form === "full") {
-        entry.form = "short";
-      }
-    }
-    for (const entry of atRank) {
-      if (total() <= rows) {
-        break;
-      }
-      plan = plan.filter((kept) => kept !== entry);
-      dropped.push(entry);
-    }
-  }
-
-  // Spare rows go back to the lowest rank first: a shortened section grows, a dropped one returns.
-  const byRank = (a: PlannedSection, b: PlannedSection) =>
-    a.section.rank - b.section.rank || shown.indexOf(a) - shown.indexOf(b);
-  const candidates = shown
-    .filter((entry) => dropped.includes(entry) || entry.form === "short")
-    .sort(byRank);
-  for (const entry of candidates) {
-    const isDropped = !plan.includes(entry);
-    const used = isDropped ? 0 : measure(entry.section, entry.form);
-    const forms: DetailForm[] =
-      isDropped && entry.section.short !== undefined ? ["full", "short"] : ["full"];
-    const fitting = forms.find((form) => total() - used + measure(entry.section, form) <= rows);
-    if (fitting !== undefined) {
-      entry.form = fitting;
-      plan = shown.filter((candidate) => candidate === entry || plan.includes(candidate));
-    }
-  }
-  return plan;
+  return Math.max(0, terminalRows - topOffset - chromeRows);
 }
 
 /** The items that fit on one line of `columns`, dropping the highest rank first and the later item among equals. */
@@ -192,18 +121,6 @@ export function commentLine(comment: TaskComment): string {
   const at =
     comment.createdAt === null ? "" : `${formatLocalTime(comment.createdAt)}${META_SEPARATOR}`;
   return `${comment.key}${META_SEPARATOR}${at}${comment.text}`;
-}
-
-/** The comment count and latest comment's start, shortened to `max` characters. */
-export function commentSummary(detail: TaskDetail, max: number): string {
-  const count = detail.comments.length;
-  const latest = detail.comments.at(-1);
-  const total = `${count} ${count === 1 ? "comment" : "comments"}`;
-  if (latest === undefined) {
-    return total;
-  }
-  const prefix = `${total}${META_SEPARATOR}${latest.key}: `;
-  return `${prefix}${truncate(latest.text, Math.max(1, max - prefix.length))}`;
 }
 
 /** Whether a section has anything to show. */
