@@ -11,6 +11,7 @@ export type InspectorTheme = {
   info: RGBA;
   borderSubtle: RGBA;
   backgroundElement: RGBA;
+  backgroundStripe: RGBA;
   accent: RGBA;
 };
 // Alpha suffixes for tinted backgrounds: about 10% at rest and 20% when active.
@@ -29,6 +30,7 @@ export function inspectorTheme(ctx: Ctx): InspectorTheme {
     info: t.text.feedback.info.base,
     borderSubtle: t.border.base,
     backgroundElement: t.background.raised.high,
+    backgroundStripe: t.background.raised.base,
     accent: t.text.action.primary.base,
   };
 }

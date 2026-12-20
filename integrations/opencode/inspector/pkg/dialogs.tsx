@@ -15,7 +15,8 @@ import {
   claimSessionLine,
   claimSessionTarget,
   claimText,
-  commentLine,
+  commentHeader,
+  commentTime,
   detailSectionRows,
   LABEL_SEPARATOR,
   META_SEPARATOR,
@@ -105,15 +106,17 @@ function sectionRows(detail: TaskDetail, section: ViewSection, columns: number):
       return block(wrappedRows(detail.description, columns));
     case "relations":
       return block(detail.relations.length);
-    case "comments":
-      return block(
-        detail.comments.reduce(
-          (rows, comment) => rows + wrappedRows(commentLine(comment), columns),
-          0,
-        ),
+    case "comments": {
+      const width = Math.max(1, columns - 2);
+      const rows = detail.comments.reduce(
+        (sum, comment) =>
+          sum + wrappedRows(commentHeader(comment), width) + wrappedRows(comment.text, width),
+        0,
       );
+      return block(rows + Math.max(0, detail.comments.length - 1));
+    }
     case "times":
-      return 1 + wrappedRows(timesText(detail, section), columns);
+      return block(wrappedRows(timesText(detail, section), columns));
     default:
       return 0;
   }
@@ -374,9 +377,16 @@ export function Detail(props: {
   };
 
   const heading = (text: string | undefined) => (
-    <text fg={theme().textMuted}>
-      <b>{text ?? ""}</b>
-    </text>
+    <box flexDirection="row" gap={1} width="100%">
+      <text fg={theme().textMuted}>{(text ?? "").toUpperCase()}</text>
+      <box
+        flexGrow={1}
+        height={1}
+        borderStyle="single"
+        border={["top"]}
+        borderColor={theme().borderSubtle}
+      />
+    </box>
   );
 
   const relations = (detail: TaskDetail, views: Views, viewSection: ViewSection) => {
@@ -426,13 +436,43 @@ export function Detail(props: {
         return (
           <box flexDirection="column">
             {heading(viewSection.heading)}
-            <For each={detail.comments}>
-              {(comment) => <text fg={theme().text}>{commentLine(comment)}</text>}
-            </For>
+            <box flexDirection="column" gap={1}>
+              <For each={detail.comments}>
+                {(comment, index) => {
+                  const time = commentTime(comment);
+                  return (
+                    <box
+                      width="100%"
+                      flexDirection="column"
+                      paddingLeft={1}
+                      paddingRight={1}
+                      backgroundColor={index() % 2 === 0 ? theme().backgroundStripe : undefined}
+                    >
+                      <text fg={theme().text}>
+                        <b>{comment.key}</b>
+                        {time === undefined ? (
+                          ""
+                        ) : (
+                          <span style={{ fg: theme().textMuted }}>
+                            {`${META_SEPARATOR}${time}`}
+                          </span>
+                        )}
+                      </text>
+                      <text fg={theme().text}>{comment.text}</text>
+                    </box>
+                  );
+                }}
+              </For>
+            </box>
           </box>
         );
       case "times":
-        return <text fg={theme().textMuted}>{timesText(detail, viewSection)}</text>;
+        return (
+          <box flexDirection="column">
+            {heading(viewSection.heading ?? "Times")}
+            <text fg={theme().textMuted}>{timesText(detail, viewSection)}</text>
+          </box>
+        );
       default:
         return undefined;
     }
@@ -459,8 +499,12 @@ export function Detail(props: {
       taskSection !== undefined && claimSessionLine(taskSection.items, detail.claim) !== undefined
         ? 1
         : 0;
+    const hasContext = mentionLine() !== undefined || excerpt() !== undefined;
     const extraRows =
-      (mentionLine() === undefined ? 0 : 2) + (excerpt() === undefined ? 0 : 2) + holderRows;
+      (hasContext ? 1 : 0) +
+      (mentionLine() === undefined ? 0 : 2) +
+      (excerpt() === undefined ? 0 : 2) +
+      holderRows;
     const contentRows =
       shownSections().reduce(
         (rows, viewSection) => rows + sectionRows(detail, viewSection, columns()),
@@ -492,18 +536,23 @@ export function Detail(props: {
     return (
       <box flexDirection="column" gap={1}>
         <For each={shownSections()}>{(viewSection) => section(detail, views, viewSection)}</For>
-        <Show when={mentionLine()}>
-          <text fg={theme().textMuted}>{mentionLine()}</text>
-        </Show>
-        <Show when={excerpt()}>
-          {(value: Accessor<Excerpt>) => (
-            <text wrapMode="none" fg={theme().textMuted}>
-              <span>last: </span>
-              <span>{value().before}</span>
-              <span style={{ fg: theme().accent }}>{value().match}</span>
-              <span>{value().after}</span>
-            </text>
-          )}
+        <Show when={mentionLine() !== undefined || excerpt() !== undefined}>
+          <box flexDirection="column" gap={1} width="100%">
+            {heading("In this chat")}
+            <Show when={mentionLine()}>
+              <text fg={theme().textMuted}>{mentionLine()}</text>
+            </Show>
+            <Show when={excerpt()}>
+              {(value: Accessor<Excerpt>) => (
+                <text wrapMode="none" fg={theme().textMuted}>
+                  <span>last: </span>
+                  <span>{value().before}</span>
+                  <span style={{ fg: theme().accent }}>{value().match}</span>
+                  <span>{value().after}</span>
+                </text>
+              )}
+            </Show>
+          </box>
         </Show>
       </box>
     );

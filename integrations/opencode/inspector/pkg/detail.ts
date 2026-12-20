@@ -116,6 +116,17 @@ export function timesText(detail: TaskDetail, section: ViewSection): string {
     .join(META_SEPARATOR);
 }
 
+/** A comment's local time, or none when it has no recorded time. */
+export function commentTime(comment: TaskComment): string | undefined {
+  return comment.createdAt === null ? undefined : formatLocalTime(comment.createdAt);
+}
+
+/** A comment's key and local time, without its text. */
+export function commentHeader(comment: TaskComment): string {
+  const time = commentTime(comment);
+  return time === undefined ? comment.key : `${comment.key}${META_SEPARATOR}${time}`;
+}
+
 /** One comment as task view draws it: key, local time, text, joined with " · ". */
 export function commentLine(comment: TaskComment): string {
   const at =
