@@ -14,6 +14,7 @@ import {
   zinnErrorMessage,
   zinnErrorReason,
 } from "./parse.ts";
+import { retryRpcUnavailable } from "./rpc-retry.ts";
 
 export {
   asFiniteNumber,
@@ -194,7 +195,8 @@ export async function loadKeyMap(ctx: Ctx, sessionID: string, force = false): Pr
   try {
     // Loaded here so modules that only use local CLI reads need no RPC peer at import time.
     const { ZinnSnapshot, taskMap } = await import("./rpc.js");
-    const snapshot = await ctx.client.rpc(ZinnSnapshot).snapshot({ directory, force });
+    const board = ctx.client.rpc(ZinnSnapshot);
+    const snapshot = await retryRpcUnavailable(() => board.snapshot({ directory, force }));
     if (snapshot.readAt > 0) {
       return {
         map: taskMap(snapshot.tasks),

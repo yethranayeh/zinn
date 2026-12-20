@@ -1,3 +1,5 @@
+import type { Ctx } from "./types.ts";
+
 import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -5,7 +7,7 @@ import { join, resolve } from "node:path";
 
 import cliPackageJson from "../../../../packages/cli/package.json" with { type: "json" };
 import inspectorPackageJson from "../package.json" with { type: "json" };
-import { parseTaskDetail, runZinn, zinnErrorReason } from "./data.ts";
+import { loadKeyMap, parseTaskDetail, runZinn, zinnErrorReason } from "./data.ts";
 
 const CLI_CLIENT = `zinn-cli/${cliPackageJson.version}`;
 const INSPECTOR_CLIENT = `zinn-opencode:inspector/${inspectorPackageJson.version}`;
@@ -142,6 +144,37 @@ test("a refused heartbeat carries its reason on the result", async () => {
     expect(result.code).toBe("conflict");
     expect(result.reason).toBe("not_claimed");
   }
+});
+
+test("a board read retries while the plugin RPC is still starting", async () => {
+  const unavailable = { type: "rpc.unavailable", message: "RPC is unavailable: zinn.snapshot" };
+  const snapshot = { tasks: [], active: [], total: 0, columns: [], readAt: 1, error: "" };
+  let calls = 0;
+  const ctx = {
+    location: { directory: "/app" },
+    data: {
+      session: { get: () => undefined },
+      location: { default: () => ({ directory: "/app" }) },
+    },
+    client: {
+      rpc: () => ({
+        snapshot: async () => {
+          calls += 1;
+          if (calls === 1) {
+            throw unavailable;
+          }
+          return snapshot;
+        },
+      }),
+    },
+  } as unknown as Ctx;
+
+  const result = await loadKeyMap(ctx, "ses_a");
+
+  expect(calls).toBe(2);
+  expect(result.map?.size).toBe(0);
+  expect(result.readAt).toBe(1);
+  expect(result.error).toBe("");
 });
 
 test("task detail reads an empty stored priority as none and keeps each relation's column", () => {

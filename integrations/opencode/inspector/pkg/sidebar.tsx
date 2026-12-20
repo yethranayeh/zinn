@@ -104,6 +104,8 @@ export function Sidebar(props: {
       if (!reading.map) {
         setMap({ ok: false, error: boardError });
         setBoardError("");
+        // A failed read must not wait out the previous successful read's TTL.
+        lastBoardReadAt = 0;
         return;
       }
 
