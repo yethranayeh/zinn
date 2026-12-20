@@ -9,6 +9,7 @@ import {
   claimSessionTarget,
   claimText,
   detailRows,
+  detailSectionRows,
   listedSections,
   planItems,
   planSections,
@@ -117,6 +118,13 @@ test("drops task items by rank, later items first among equals, and keeps rank 0
   expect(roles(70)).toEqual(["key", "status", "column", "priority", "claim"]);
   expect(roles(57)).toEqual(["key", "status", "column", "priority"]);
   expect(roles(5)).toEqual(["key", "status", "column"]);
+});
+
+test("budgets detail sections below the host dialog's quarter-height top offset and chrome", () => {
+  expect(detailSectionRows(40, 10, 0)).toBe(20);
+  expect(detailSectionRows(45, 10, 0)).toBe(23);
+  expect(detailSectionRows(45, 10, 3)).toBe(20);
+  expect(detailSectionRows(8, 10, 0)).toBe(0);
 });
 
 test("counts wrapped rows per line by terminal width", () => {

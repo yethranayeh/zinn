@@ -21,6 +21,19 @@ export function wrappedRows(text: string, columns: number): number {
     .reduce((rows, line) => rows + Math.max(1, Math.ceil(textWidth(line) / width)), 0);
 }
 
+// OpenCode's non-centered dialog starts a quarter of the terminal height down.
+const DIALOG_TOP_DIVISOR = 4;
+
+/** The rows left for a task detail's sections below the host dialog's top offset and chrome. */
+export function detailSectionRows(
+  terminalRows: number,
+  chromeRows: number,
+  extraRows: number,
+): number {
+  const topOffset = Math.ceil(terminalRows / DIALOG_TOP_DIVISOR);
+  return Math.max(0, terminalRows - topOffset - chromeRows - extraRows);
+}
+
 /**
  * The sections to draw, in the description's order. While they take more than `rows`, the
  * highest rank gives way first: a section with a short form switches to it, then the section drops.

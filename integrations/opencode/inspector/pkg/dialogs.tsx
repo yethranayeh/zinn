@@ -17,6 +17,7 @@ import {
   claimText,
   commentLine,
   commentSummary,
+  detailSectionRows,
   LABEL_SEPARATOR,
   META_SEPARATOR,
   metaCells,
@@ -40,7 +41,7 @@ const RELATION_ROWS = 3;
 const LARGE_DIALOG_COLUMNS = 86;
 // The dialog's own padding and border plus this content's padding.
 const DIALOG_SIDE_COLUMNS = 8;
-// The rows around the content: the dialog's offset and border, the back and close row, and the closing hint.
+// The rows around the content: the dialog's padding, the back and close row, the closing hint, and room above the input frame.
 const DIALOG_CHROME_ROWS = 10;
 // The task line may wrap onto this many rows before its items give way.
 const META_ROWS = 2;
@@ -486,7 +487,7 @@ export function Detail(props: {
     const plan = planSections(
       views.sections,
       (viewSection, form) => measureSection(detail, viewSection, form, columns()),
-      dimensions().height - DIALOG_CHROME_ROWS - extraRows,
+      detailSectionRows(dimensions().height, DIALOG_CHROME_ROWS, extraRows),
     );
     return (
       <box flexDirection="column" gap={1}>
