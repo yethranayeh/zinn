@@ -17,6 +17,7 @@ import { createSignal } from "solid-js";
 
 import { errorText } from "../parse.ts";
 import { READ_ALERT_DURATION_MS, createReadAlert } from "../read-alert.ts";
+import { retryRpcUnavailable } from "../rpc-retry.ts";
 import { ZinnSnapshot, taskMap } from "../rpc.ts";
 import { applyBoardWrite } from "./board-write.ts";
 import { BoardPanel } from "./board.tsx";
@@ -92,7 +93,10 @@ export default Plugin.define({
       const target = directory();
 
       try {
-        const snapshot = await ctx.client.rpc(ZinnSnapshot).snapshot({ directory: target, force });
+        const board = ctx.client.rpc(ZinnSnapshot);
+        const snapshot = await retryRpcUnavailable(() =>
+          board.snapshot({ directory: target, force }),
+        );
         if (request !== generation) {
           return;
         }
