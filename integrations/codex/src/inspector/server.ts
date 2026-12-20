@@ -23,6 +23,8 @@ import {
   moveTask,
   readTaskColumns,
   readTaskEditOptions,
+  type TaskActionRead,
+  type TaskColumnsRead,
 } from "./task-actions";
 
 const startup = new AbortController();
@@ -49,6 +51,17 @@ const taskEditFields = {
   description: z.string().optional(),
   priority: z.string().nullable().optional(),
 };
+
+function scopeError(expectedScope: string | undefined, metadata?: Record<string, unknown>) {
+  if (expectedScope === undefined) {
+    return null;
+  }
+  const { scope } = selectionContext(settings, metadata);
+  return scope === null || scope !== expectedScope
+    ? "The task view's chat or store context is no longer available."
+    : null;
+}
+
 registerAppTool(
   server,
   "inspect_task",
@@ -71,18 +84,18 @@ registerAppTool(
 
   async ({ key, history, checkRex, expectedScope }, extra) => {
     if (expectedScope !== undefined) {
-      const { scope } = selectionContext(settings, extra._meta);
-      if (key === undefined || scope === null || scope !== expectedScope) {
-        const error = "The task view's chat or store context is no longer available.";
+      const error = scopeError(expectedScope, extra._meta);
+      if (key === undefined || error !== null) {
+        const message = error ?? "The task view's chat or store context is no longer available.";
         return {
-          content: [{ type: "text", text: error }],
+          content: [{ type: "text", text: message }],
           structuredContent: {
             kind: "error",
             store: settings.store,
             key,
             selection: { scope: null },
             claim: null,
-            error,
+            error: message,
           },
         };
       }
@@ -140,7 +153,7 @@ registerAppTool(
   {
     title: "Show Zinn task",
     description:
-      "Request a separate read-only view of a specific task in the configured Zinn inspector store when the user asks to see it. The view reads the task details after the request.",
+      "Request a separate view of a specific task in the configured Zinn inspector store when the user asks to see it. The view reads the task details after the request.",
     inputSchema: { key: z.string() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: { ui: { resourceUri: revealResourceUri, visibility: ["model"] } },
@@ -224,12 +237,15 @@ registerAppTool(
   {
     title: "List task columns",
     description: "Read the columns in the selected task's project.",
-    inputSchema: { key: z.string() },
+    inputSchema: { key: z.string(), expectedScope: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: { ui: { visibility: ["app"] } },
   },
-  async ({ key }, extra) => {
-    const result = await readTaskColumns(settings, key, reader, extra.signal);
+  async ({ key, expectedScope }, extra) => {
+    const error = scopeError(expectedScope, extra._meta);
+    const result: TaskColumnsRead = error
+      ? { kind: "error" as const, store: settings.store, key, error }
+      : await readTaskColumns(settings, key, reader, extra.signal);
     return {
       content: [
         {
@@ -248,7 +264,12 @@ registerAppTool(
   {
     title: "Move task",
     description: "Move the selected task to a column in its project.",
-    inputSchema: { key: z.string(), column: z.string() },
+    inputSchema: {
+      key: z.string(),
+      column: z.string(),
+      expectedScope: z.string().optional(),
+      expectedColumn: z.string().optional(),
+    },
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -257,8 +278,15 @@ registerAppTool(
     },
     _meta: { ui: { visibility: ["app"] } },
   },
-  async ({ key, column }, extra) => {
-    const result = await moveTask(settings, key, column, humanActionReader, extra.signal);
+  async ({ key, column, expectedScope, expectedColumn }, extra) => {
+    const error =
+      scopeError(expectedScope, extra._meta) ??
+      (expectedScope !== undefined && expectedColumn === undefined
+        ? "Refresh the task before moving it."
+        : null);
+    const result: TaskActionRead = error
+      ? { kind: "error" as const, store: settings.store, key, error }
+      : await moveTask(settings, key, column, humanActionReader, extra.signal, expectedColumn);
     return {
       content: [
         {
@@ -282,14 +310,19 @@ registerAppTool(
   {
     title: "Read task edit options",
     description: "Read task priority choices from the configured Zinn CLI's capabilities.",
-    inputSchema: {},
+    inputSchema: { expectedScope: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: { ui: { visibility: ["app"] } },
   },
-  async (_args, extra) => ({
-    content: [],
-    structuredContent: { ...readTaskEditOptions(await readCapabilities()) },
-  }),
+  async ({ expectedScope }, extra) => {
+    const error = scopeError(expectedScope, extra._meta);
+    return {
+      content: [],
+      structuredContent: error
+        ? { kind: "error", error }
+        : { ...readTaskEditOptions(await readCapabilities()) },
+    };
+  },
 );
 
 registerAppTool(
@@ -302,6 +335,7 @@ registerAppTool(
       key: z.string(),
       ...taskEditFields,
       expected: z.strictObject(taskEditFields).optional(),
+      expectedScope: z.string().optional(),
     },
     annotations: {
       readOnlyHint: false,
@@ -311,8 +345,18 @@ registerAppTool(
     },
     _meta: { ui: { visibility: ["app"] } },
   },
-  async ({ key, ...edits }, extra) => {
-    const result = await editTask(settings, key, edits, humanActionReader, extra.signal);
+  async ({ key, expectedScope, ...edits }, extra) => {
+    const missingExpected = (["title", "description", "priority"] as const).some(
+      (field) => edits[field] !== undefined && edits.expected?.[field] === undefined,
+    );
+    const error =
+      scopeError(expectedScope, extra._meta) ??
+      (expectedScope !== undefined && missingExpected
+        ? "Refresh the task before editing it."
+        : null);
+    const result: TaskActionRead = error
+      ? { kind: "error" as const, store: settings.store, key, error }
+      : await editTask(settings, key, edits, humanActionReader, extra.signal);
     return {
       content: [
         { type: "text", text: result.kind === "error" ? result.error! : `Saved ${result.key}.` },

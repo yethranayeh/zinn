@@ -456,12 +456,18 @@ function section(title: string | undefined, nodes: HTMLElement[]) {
   return block;
 }
 
-async function moveTask(key: string, column: string) {
+function scopeArguments() {
+  return revealView && revealRequest && "scope" in revealRequest
+    ? { expectedScope: revealRequest.scope }
+    : {};
+}
+
+async function moveTask(key: string, column: string, expectedColumn: string) {
   if (moving || saving || disposed) {
     return;
   }
   if (draft) {
-    leaveDraft(() => void moveTask(key, column));
+    leaveDraft(() => void moveTask(key, column, expectedColumn));
     return;
   }
 
@@ -474,7 +480,10 @@ async function moveTask(key: string, column: string) {
   status.textContent = `Moving ${key} to ${column}…`;
   let message: string;
   try {
-    const response = await app.callServerTool({ name: "move_task", arguments: { key, column } });
+    const response = await app.callServerTool({
+      name: "move_task",
+      arguments: { key, column, ...scopeArguments(), ...(revealView ? { expectedColumn } : {}) },
+    });
     if (response.isError || !response.structuredContent) {
       throw new Error(
         "The host did not confirm the move. Check the current task before trying again.",
@@ -533,7 +542,7 @@ function renderMove(task: PresentedTaskDetail, container: HTMLElement) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!button.disabled) {
-      void moveTask(task.key, destination.value);
+      void moveTask(task.key, destination.value, task.column);
     }
   });
 
@@ -541,7 +550,7 @@ function renderMove(task: PresentedTaskDetail, container: HTMLElement) {
     try {
       const response = await app.callServerTool({
         name: "task_columns",
-        arguments: { key: task.key },
+        arguments: { key: task.key, ...scopeArguments() },
       });
       if (disposed || version !== selectionVersion || !form.isConnected) {
         return;
@@ -809,7 +818,7 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
         try {
           const response = await app.callServerTool({
             name: "inspect_task",
-            arguments: { key: task.key, history: historyRequested },
+            arguments: { key: task.key, history: historyRequested, ...scopeArguments() },
           });
           const fresh = response.structuredContent as InspectorRead | undefined;
 
@@ -916,7 +925,10 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
       updateSave();
 
       try {
-        const response = await app.callServerTool({ name: "task_edit_options", arguments: {} });
+        const response = await app.callServerTool({
+          name: "task_edit_options",
+          arguments: scopeArguments(),
+        });
         if (disposed || draft?.form !== form) {
           return;
         }
@@ -977,7 +989,10 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
     });
 
     container.replaceChildren(form);
-    article.querySelector<HTMLElement>("[data-move]")!.hidden = true;
+    const moveContainer = article.querySelector<HTMLElement>("[data-move]");
+    if (moveContainer) {
+      moveContainer.hidden = true;
+    }
     updateSave();
     title.focus();
 
@@ -1026,7 +1041,7 @@ async function saveEdits(
     };
     const response = await app.callServerTool({
       name: "edit_task",
-      arguments: { key, ...edits, expected },
+      arguments: { key, ...edits, expected, ...scopeArguments() },
     });
     if (response.isError || !response.structuredContent) {
       throw new Error("The host did not confirm the save.");
@@ -1052,7 +1067,7 @@ async function saveEdits(
     if (confirmed || uncertain || conflicted) {
       const response = await app.callServerTool({
         name: "inspect_task",
-        arguments: { key, history: historyRequested },
+        arguments: { key, history: historyRequested, ...scopeArguments() },
       });
       const fresh = response.structuredContent as InspectorRead | undefined;
       if (
@@ -1310,14 +1325,11 @@ function renderTask(
     updateTaskLayout(article);
   });
   renderTaskContents(article, task, fetchedAt, claim, views);
-  if (revealView) {
-    article.querySelector("[data-move]")!.remove();
-    article.querySelector("[data-edit]")!.remove();
-  } else {
+  if (!revealView) {
     bindRexAction(article, task.key);
-    renderMove(task, article.querySelector<HTMLElement>("[data-move]")!);
-    renderEdit(task, article);
   }
+  renderMove(task, article.querySelector<HTMLElement>("[data-move]")!);
+  renderEdit(task, article);
 }
 
 function renderState(heading: string, message: string, action?: "lookup" | "retry") {

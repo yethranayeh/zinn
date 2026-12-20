@@ -978,6 +978,201 @@ await import(${JSON.stringify(pathToFileURL(cliPath).href)});`,
   }
 }, 30000);
 
+test("packaged reveal actions guard chat, store and displayed task values", async () => {
+  const stores = ["scoped-action-one", "scoped-action-two"].map((name) =>
+    join(context.directory, name),
+  );
+  for (const store of stores) {
+    mkdirSync(store);
+    context.cli(["project", "create", "APP"], store);
+    context.cli(["task", "create", "APP", "--title", "Original", "--priority", "high"], store);
+    context.cli(["task", "create", "APP", "--title", "Manual selection"], store);
+  }
+  const log = join(context.directory, "scoped-action-calls.jsonl");
+  const script = join(context.directory, "scoped-action-cli.mjs");
+  writeFileSync(log, "");
+  writeFileSync(
+    script,
+    `import {appendFileSync} from 'node:fs';
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+await import(${JSON.stringify(pathToFileURL(cliPath).href)});`,
+  );
+  const configs = stores.map((store, index) => {
+    const config = join(context.directory, `scoped-action-${index}.json`);
+    writeFileSync(
+      config,
+      JSON.stringify({
+        ...context.settings,
+        store,
+        cli: ["node", script],
+        dataDirectory: join(context.directory, "scoped-action-state"),
+      }),
+    );
+    return config;
+  });
+  const clients = await Promise.all(configs.map((config) => connect(config)));
+  const chat = { thread_id: "scoped-chat", threadId: "scoped-chat" };
+  const calls = () => readFileSync(log, "utf8").split("\n").filter(Boolean);
+  const call = (
+    index: number,
+    name: string,
+    args: Record<string, unknown>,
+    meta?: Record<string, unknown>,
+  ) => clients[index]!.callTool({ name, arguments: args, _meta: meta });
+  try {
+    const scopes: string[] = [];
+    for (const index of [0, 1]) {
+      const reveal = await call(index, "reveal_task", { key: "APP-1" }, chat);
+      scopes.push(reveal._meta!.revealScope as string);
+    }
+    expect(scopes[0]).not.toBe(scopes[1]);
+    const scope = scopes[0]!;
+    expect(
+      (await call(0, "remember_selection", { key: "APP-2", expectedScope: scope }, chat))
+        .structuredContent,
+    ).toMatchObject({ saved: true });
+    const selectionFile = join(
+      context.directory,
+      "scoped-action-state",
+      "selections",
+      `v1-${scope}.json`,
+    );
+    const selection = readFileSync(selectionFile, "utf8");
+    const snapshots = stores.map(inspectStore);
+    const beforeCalls = calls();
+    for (const [index, metadata] of [
+      [0, undefined],
+      [0, { thread_id: "different-chat" }],
+      [0, { thread_id: "scoped-chat", threadId: "different-chat" }],
+      [1, chat],
+    ] as const) {
+      for (const [name, args] of [
+        ["task_columns", { key: "APP-1" }],
+        ["task_edit_options", {}],
+        ["move_task", { key: "APP-1", column: "Done", expectedColumn: "Backlog" }],
+        ["edit_task", { key: "APP-1", title: "Wrong", expected: { title: "Original" } }],
+      ] as const) {
+        expect(
+          (await call(index, name, { ...args, expectedScope: scope }, metadata)).structuredContent,
+        ).toMatchObject({ kind: "error" });
+      }
+    }
+    expect(calls()).toEqual(beforeCalls);
+    expect(stores.map(inspectStore)).toEqual(snapshots);
+    const scoped = { key: "APP-1", expectedScope: scope };
+    const read = async () => (await call(0, "inspect_task", scoped, chat)).structuredContent as any;
+    const initial = await read();
+    const column = initial.task.column;
+    expect((await call(0, "task_columns", scoped, chat)).structuredContent).toMatchObject({
+      kind: "ready",
+    });
+    expect(
+      (await call(0, "task_edit_options", { expectedScope: scope }, chat)).structuredContent,
+    ).toMatchObject({ kind: "ready" });
+    const columns = (await call(0, "task_columns", scoped, chat)).structuredContent as any;
+    const destination = columns.columns.find((entry: any) => entry.name !== column).name;
+    const beforeMissing = calls();
+    expect(
+      (await call(0, "move_task", { ...scoped, column: destination }, chat)).structuredContent,
+    ).toMatchObject({ kind: "error" });
+    expect(
+      (
+        await call(
+          0,
+          "edit_task",
+          { ...scoped, title: "New", priority: null, expected: { title: "Original" } },
+          chat,
+        )
+      ).structuredContent,
+    ).toMatchObject({ kind: "error" });
+    expect(calls()).toEqual(beforeMissing);
+    expect(
+      (await call(0, "move_task", { ...scoped, column: destination, expectedColumn: column }, chat))
+        .structuredContent,
+    ).toMatchObject({ kind: "ready", changed: true });
+    expect(
+      (
+        await call(
+          0,
+          "edit_task",
+          {
+            ...scoped,
+            title: "New",
+            priority: null,
+            expected: { title: "Original", priority: "high" },
+          },
+          chat,
+        )
+      ).structuredContent,
+    ).toMatchObject({ kind: "ready", changed: true });
+    expect((await read()).task).toMatchObject({
+      title: "New",
+      priority: null,
+      column: destination,
+    });
+    const afterSuccess = stores.map(inspectStore);
+    expect(afterSuccess[1]).toEqual(snapshots[1]);
+    expect(
+      (await call(0, "move_task", { ...scoped, column, expectedColumn: column }, chat))
+        .structuredContent,
+    ).toMatchObject({ kind: "error" });
+    expect(
+      (
+        await call(
+          0,
+          "edit_task",
+          {
+            ...scoped,
+            title: "Stale",
+            description: "Draft",
+            expected: { title: "Original", description: "" },
+          },
+          chat,
+        )
+      ).structuredContent,
+    ).toMatchObject({ kind: "error", changedFields: ["title"] });
+    expect(stores.map(inspectStore)).toEqual(afterSuccess);
+    expect((await read()).task).toMatchObject({
+      title: "New",
+      priority: null,
+      column: destination,
+    });
+    const events = context.cli(["activity", "list", "--task", "APP-1"], stores[0]!);
+    for (const action of ["move", "edit"]) {
+      const event = events.find((entry: any) => entry.action === action);
+      expect(event).toMatchObject({
+        actor_kind: "human",
+        actor_session_id: null,
+        actor_thread_id: null,
+      });
+      expect(event.actor_client).toEndWith(` ${CODEX_CLIENT}`);
+    }
+    context.cli(["task", "archive", "APP-1"], stores[0]!);
+    expect(
+      (await call(0, "move_task", { ...scoped, column, expectedColumn: destination }, chat))
+        .structuredContent,
+    ).toMatchObject({ kind: "error" });
+    expect(
+      (
+        await call(
+          0,
+          "edit_task",
+          { ...scoped, title: "Archived edit", expected: { title: "New" } },
+          chat,
+        )
+      ).structuredContent,
+    ).toMatchObject({ kind: "ready", changed: true });
+    expect((await read()).task).toMatchObject({ title: "Archived edit", status: "Archived" });
+    expect(readFileSync(selectionFile, "utf8")).toBe(selection);
+    expect((await call(0, "inspect_task", {}, chat)).structuredContent).toMatchObject({
+      kind: "ready",
+      task: { key: "APP-2" },
+    });
+  } finally {
+    await Promise.all(clients.map((client) => client.close()));
+  }
+}, 60000);
+
 test("relocated Node selection state survives restart and isolates chats and stores", async () => {
   context.cli(["project", "create", "SEL"]);
   context.cli(["task", "create", "SEL", "--title", "Selected task"]);

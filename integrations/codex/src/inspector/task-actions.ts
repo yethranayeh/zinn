@@ -132,6 +132,7 @@ export async function moveTask(
   column: string,
   reader: CliReader,
   signal?: AbortSignal,
+  expectedColumn?: string,
 ): Promise<TaskActionRead> {
   const validKey = normalizedTaskKey(rawKey);
   const key = validKey ?? rawKey.trim().toUpperCase();
@@ -139,7 +140,11 @@ export async function moveTask(
     return { kind: "error", store: settings.store, key, error: "Enter a task key such as APP-1." };
   }
 
-  const result = await reader.run<PresentedTaskChange>(["task", "move", "--", key, column], signal);
+  const args =
+    expectedColumn === undefined
+      ? ["task", "move", "--", key, column]
+      : ["task", "move", "--from", expectedColumn, "--", key, column];
+  const result = await reader.run<PresentedTaskChange>(args, signal);
   if (!result.ok) {
     return { kind: "error", store: settings.store, key, error: result.error };
   }
