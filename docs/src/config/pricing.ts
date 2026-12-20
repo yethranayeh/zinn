@@ -117,10 +117,6 @@ export const largeListCost: CommandCost = {
   output: 680_000,
 };
 
-/** One figure for the set, since the commands differ by a few megabytes at most. */
-export const typicalCommandMemoryBytes =
-  pricingCommands.reduce((total, entry) => total + entry.memoryBytes, 0) / pricingCommands.length;
-
 export const databaseSizes = {
   /** The database file once the schema and one project exist */
   empty: 122_880,

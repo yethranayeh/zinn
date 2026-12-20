@@ -725,6 +725,3 @@ export const flowById: Record<FlowId, Flow> = {
   write: writeFlow,
   install: installFlow,
 };
-
-/** The read flow is the page's main figure */
-export const readNodes = readFlow.nodes;
