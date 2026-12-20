@@ -29,6 +29,34 @@ Every CLI write records `actor_directory`, the absolute path of the folder, in w
 
 `ZINN_AGENT`, `ZINN_MODEL` and `ZINN_EFFORT` declare the host agent name, running model and effort for the execution making the change. Zinn trims surrounding whitespace, treats blank declarations as _unset_ and preserves other text. These values are declarations rather than authenticated identities. Activity JSON keeps these values with the event.
 
+## Agents started by other agents
+
+An agent started from another agent's shell inherits that shell's environment, including the caller's identity variables. Zinn reads actor identity from environment variables. Zinn cannot tell which agent set them. It uses the first matching value by design and does not detect nesting. Several markers set at once do not prove nesting: Amp sets `AGENT=amp` and `CLAUDECODE=1` on its own for a single agent.
+
+Zinn reads the name, the session and thread pair, and each of `ZINN_AGENT`, `ZINN_MODEL` and `ZINN_EFFORT` separately, so one record can mix the caller and the inner agent. `ZINN_SESSION_ID` and `ZINN_THREAD_ID` are checked before every agent's own session variables, so an inherited value hides the inner agent's own session.
+
+This affects claims. [Claim holders](/docs/cli/next#claim-holders) are matched by session first, so two agents that share one session count as one holder, and the inner agent renews the caller's claim instead of conflicting on the task the caller holds.
+
+The program that starts the agent handles this. Before starting the agent, it clears the caller's identity variables, or declares the new agent's own values for them. These are the variables to clear:
+
+- `ZINN_*` identity variables: `ZINN_SESSION_ID`, `ZINN_THREAD_ID`, `ZINN_AGENT`, `ZINN_MODEL`, `ZINN_EFFORT`
+- agent markers: `AI_AGENT`, `AGENT`, `CLAUDECODE`, `CODEX_THREAD_ID`, `CODEX_SANDBOX`, `OPENCODE`, `GEMINI_CLI`, `CLINE_ACTIVE`, `CURSOR_AGENT`, `COPILOT_AGENT_SESSION_ID`, `CRUSH`
+- native session variables: `CLAUDE_CODE_SESSION_ID`, `CODEX_SESSION_ID`, `OPENCODE_SESSION_ID`
+
+Other Zinn variables, such as `ZINN_DIR`, stay.
+
+```sh title="Start an agent without the caller's identity"
+env -u ZINN_SESSION_ID -u ZINN_THREAD_ID -u ZINN_AGENT -u ZINN_MODEL -u ZINN_EFFORT \
+  -u AI_AGENT -u AGENT -u CLAUDECODE -u CODEX_THREAD_ID -u CODEX_SANDBOX -u OPENCODE \
+  -u GEMINI_CLI -u CLINE_ACTIVE -u CURSOR_AGENT -u COPILOT_AGENT_SESSION_ID -u CRUSH \
+  -u CLAUDE_CODE_SESSION_ID -u CODEX_SESSION_ID -u OPENCODE_SESSION_ID \
+  your-agent
+```
+
+Run `zinn whoami --json` in the inner agent's shell to check the result. None of the caller's values appear.
+
+A missing model or effort is recorded as `null`, which is better than the caller's value.
+
 ## Client chains
 
 Every CLI write records `actor_client` as `zinn-cli/<package version>`. Set `ZINN_CLIENT` to declare the programs calling the CLI. Zinn trims its surrounding whitespace and appends the remaining text after its own token, separated by one space. An empty or whitespace-only declaration leaves only the CLI token. The declared text is preserved without validating its format.

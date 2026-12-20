@@ -106,6 +106,8 @@ The last four are left unset while commands of two conversations or subagents ru
 
 `ZINN_SESSION_ID` is always set. Zinn records these values with every change a `zinn` command makes. See [actor identity](/docs/cli/identity) for how they appear in the activity log.
 
+An agent started from a shell Claude Code starts inherits these `ZINN_*` variables, so its changes can carry Claude Code's session, model and effort. See [agents started by other agents](/docs/cli/identity#agents-started-by-other-agents).
+
 | Option    | Default                        | Variable            | Sets                                                                                            |
 | --------- | ------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------- |
 | `enabled` | `true`                         |                     | Off sets no variable.                                                                           |
