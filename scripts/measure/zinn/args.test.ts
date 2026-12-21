@@ -161,24 +161,6 @@ test("local is not a version of its own and needs no look-alike", () => {
   expect(errorArguments(["disk", "local", "--runs", "3"])).toContain("disk");
 });
 
-test("energy-analyze takes two paths and no version", () => {
-  expect(parseArguments(["energy-analyze", "power.plist", "blocks.tsv"])).toEqual({
-    kind: "energy-analyze",
-    powerPath: "power.plist",
-    blocksPath: "blocks.tsv",
-  });
-});
-
-test("energy-analyze takes session samples as an optional third path", () => {
-  expect(parseArguments(["energy-analyze", "power.plist", "blocks.tsv", "samples.tsv"])).toEqual({
-    kind: "energy-analyze",
-    powerPath: "power.plist",
-    blocksPath: "blocks.tsv",
-    samplesPath: "samples.tsv",
-  });
-  expect(parseArguments(["energy-analyze", "a", "b", "c", "d"]).kind).toBe("error");
-});
-
 test("bad energy arguments are refused", () => {
   expect(errorArguments(["energy"])).toContain("version");
   expect(errorArguments(["energy", "latest"])).toContain("latest");
@@ -187,8 +169,6 @@ test("bad energy arguments are refused", () => {
   expect(errorArguments(["energy", "0.44.0", "--sizes", "100,abc"])).toContain("--sizes");
   expect(errorArguments(["energy", "0.44.0", "--commands", "explode"])).toContain("--commands");
   expect(errorArguments(["energy", "0.44.0", "--unknown"])).toContain("--unknown");
-  expect(errorArguments(["energy-analyze"])).toContain("power plist");
-  expect(errorArguments(["energy-analyze", "power.plist"])).toContain("power plist");
 });
 
 test("time runs without Node's compile cache unless --compile-cache names a mode", () => {

@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runRestoreCommand } from "./restore.ts";
-import { parseSamplesFile, SESSION_SAMPLES_ENV } from "./sampler.ts";
+import { SESSION_SAMPLES_ENV } from "./sampler.ts";
 import {
   runSession,
   sessionFolderId,
@@ -844,11 +844,6 @@ test("a session samples load and the busiest processes into the session folder",
     const samplesPath = join(outcome.sessionDir, "samples.tsv");
     const jobProcess = runner.processes.find((process) => process.argv[0] === "sh");
     expect(jobProcess?.options?.extraEnv?.[SESSION_SAMPLES_ENV]).toBe(samplesPath);
-    const parsed = parseSamplesFile(readFileSync(samplesPath, "utf8"));
-    expect(parsed[0]?.load1).toBe(2.5);
-    expect(parsed[0]?.processes[0]?.command).toBe(
-      "/Applications/Busy App.app/Contents/MacOS/Busy App",
-    );
     const [header, ...rows] = readFileSync(samplesPath, "utf8").trim().split("\n");
     const columns = header!.split("\t");
     expect(rows.length).toBeGreaterThanOrEqual(2);

@@ -2,16 +2,11 @@
 /** Measures a published @zinn-dev/cli release, or a local build of the work tree, against cached fixtures. */
 
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { copyFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { analyze, formatAnalysis } from "../energy/analysis.ts";
-import { parseBlocks } from "../energy/blocks.ts";
-import { findContaminatedBlocks } from "../energy/gate.ts";
-import { parsePowerLog } from "../energy/samples.ts";
 import { createRunner, type Runner } from "../quiet-session/runner.ts";
-import { parseSamplesFile } from "../quiet-session/sampler.ts";
 import { createRecordFolder, writeJson, writeMeta } from "../record.ts";
 import { parseArguments, USAGE, type TimeArguments } from "./args.ts";
 import { selectCommands, STARTUP_COMMANDS } from "./commands.ts";
@@ -72,10 +67,6 @@ async function main(): Promise<number> {
     process.stderr.write(`${parsed.message}\n\n${USAGE}\n`);
     return USAGE_ERROR_EXIT;
   }
-  if (parsed.kind === "energy-analyze") {
-    await runEnergyAnalyze(parsed.powerPath, parsed.blocksPath, parsed.samplesPath);
-    return 0;
-  }
 
   const runner = createRunner();
   const nodePath = Bun.which("node");
@@ -127,23 +118,6 @@ async function main(): Promise<number> {
     await runEnergy({ ...common, parsed });
   }
   return 0;
-}
-
-async function runEnergyAnalyze(
-  powerPath: string,
-  blocksPath: string,
-  samplesPath: string | undefined,
-): Promise<void> {
-  const [powerText, blocksText, samplesText] = await Promise.all([
-    readFile(powerPath, "utf8"),
-    readFile(blocksPath, "utf8"),
-    samplesPath === undefined ? undefined : readFile(samplesPath, "utf8"),
-  ]);
-  const samples = parsePowerLog(powerText);
-  const blocks = parseBlocks(blocksText);
-  const contaminated =
-    samplesText === undefined ? [] : findContaminatedBlocks(parseSamplesFile(samplesText), blocks);
-  console.log(formatAnalysis(analyze(samples, blocks, contaminated)).join("\n"));
 }
 
 async function runTime(options: {

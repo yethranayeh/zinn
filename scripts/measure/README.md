@@ -2,7 +2,11 @@
 
 Measures a published `@zinn-dev/cli` release, or a local build of the work tree: time, peak memory and output per command, database size on disk, and processor energy. Every run writes a dated record folder. Records are kept, never overwritten.
 
-Development only. Requires macOS, Node and [hyperfine](https://github.com/sharkdp/hyperfine) 2.x on `PATH`. Energy mode also needs `sudo` for `powermetrics`.
+Development only. Requires macOS, Node and [hyperfine](https://github.com/sharkdp/hyperfine) 2.x on `PATH`. Energy mode also needs `sudo` for `powermetrics` and [benchdown](https://github.com/yethranayeh/benchdown), at the version pinned in `zinn/energy.ts`:
+
+```sh
+cargo install benchdown --version 0.1.1 --locked
+```
 
 ## Check existing records first
 
@@ -20,7 +24,6 @@ If a record for the same mode, version, sizes and commands exists and its load w
 bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...] [--compile-cache off|warm|cold|disabled]
 bun run measure disk <version|local>
 bun run measure energy <version|local> [--rounds 5] [--check] [--sizes 100,10000] [--commands list,view,...]
-bun run measure energy-analyze <power.plist> <blocks.tsv>
 ```
 
 `local` takes the place of the version and measures the work tree as it is now (see Local builds).
@@ -30,8 +33,9 @@ Commands: `list`, `list-json`, `list-all-json`, `view`, `create`, `move`, `searc
 - **time** runs every selected command at every size through hyperfine. Each run starts from a fresh copy of the fixture. It also times commands that read no store: `node -e 0`, `zinn --version`, `zinn --help`, `zinn task list --help` and `zinn capabilities --json`. Records: `t<size>.json` (hyperfine exports with peak memory), `startup.json`, `outputs.json` (stdout bytes, exit code, database size and files left per command).
 - **time --compile-cache** runs every measured command with Node's compile cache (`NODE_COMPILE_CACHE`) in `runs/compile-cache/` of the build's cache folder. Without it, or with `off`, the harness sets no cache and the build decides: a build that keeps its own cache in the Zinn folder keeps it in the run's scratch folder. `disabled` sets `NODE_DISABLE_COMPILE_CACHE=1`, which turns every compile cache off, the build's own included. Compare `off` with `disabled` to time a build's own cache. `warm` empties the folder once before timing and lets the single output runs and the warmup runs fill it, so it needs `--warmup` of 1 or more. `cold` also removes the folder in hyperfine's prepare step before every run, so each run compiles every module and writes the cache, as the first call after an install or a Node update does. The folder is checked to lie inside the build's `runs/` folder before anything is removed. `meta.json` records the mode and the folder, and `outputs.json` the files the cache held at the end.
 - **disk** builds fixtures with and without comments and writes the bytes an empty database, a task and a comment take (`disk.json`).
-- **energy** alternates idle and work blocks in a seeded shuffled order while `powermetrics` samples processor power every 500 ms. Energy per command is work minus the neighbouring idle, as a median over rounds. Without `--commands` or `--sizes` it measures the fixed set: `node -e 0`, `list`, `list-json`, `view` and `create` at 100 tasks, and `list` at 10,000. `--check` is a short smoke run (one round of 5-second blocks). Records: `power.plist` (raw samples, about 65 MB for a full run), `blocks.tsv`, `analysis.json`.
-- **energy-analyze** reruns the analysis on a saved plist and block log, for checking a change to the method against an old run. Pass the session's `samples.tsv` as a third path to apply the contamination check too.
+- **energy** runs the selected commands through `benchdown run`, which alternates idle and work blocks while `powermetrics` samples processor power, and reports energy per command above idle. Each block starts from a fresh copy of the fixture. Without `--commands` or `--sizes` it measures the fixed set: `node -e 0`, `list`, `list-json`, `view` and `create` at 100 tasks, and `list` at 10,000. `--check` is a short smoke run (one round of 5-second blocks). Records: `benchdown/`, with benchdown's `power.plist` (raw samples, about 65 MB for a full run), `blocks.tsv`, `analysis.json` and `meta.json`.
+
+To analyze a saved run again, use `benchdown analyze <power.plist> <blocks.tsv> [samples.tsv]`. Energy records made before benchdown keep those files in the record folder itself. Their `analysis.json` is 2 to 6% low, so analyze them again before comparing.
 
 A full energy run takes about 25 minutes and a full time run about 6.
 
@@ -49,19 +53,15 @@ A build is named by its checksum, not its version: SHA-256 of the CLI archive fo
 
 ## The record
 
-Every folder has `meta.json`: mode, arguments, git commit and whether the tree was dirty, CLI, core, Node and hyperfine versions, macOS build and machine, load averages at start and end, and start and end times. Energy records add the machine preflight (power source and free disk), the `powermetrics` build check and `quietGate`: its limits, the waits before blocks and the number of extra rounds.
+Every folder has `meta.json`: mode, arguments, git commit and whether the tree was dirty, CLI, core, Node and hyperfine versions, macOS build and machine, load averages at start and end, and start and end times. Energy records add the benchdown version. The machine preflight, the `powermetrics` build check, the waits before blocks and the number of extra rounds are in `benchdown/meta.json`.
 
 Compare a record's start load with other records from the same machine. Timings taken under much higher load are provisional.
 
-## Energy method rules
+## Energy method
 
-- `powermetrics` ships with macOS and changes with it. Before each run a two-sample preflight checks that the fields the analysis reads exist and give plausible values. A build with no sample in `energy/known-good/` is reported as untested. After a verified run on a new build, add its sample there.
-- A round is dropped when an idle block exceeds 1,000 mW or a work block exceeds 1.5 times its workload's median. A workload with fewer than four clean rounds is marked for a rerun. A spread above 50% means the figure is not stated (`energy/analysis.ts`).
-- Before each block the run waits while the one-minute load is above 3.5, for at most 60 seconds, and records each wait. A block that still starts busy is judged by the next rule.
-- Inside a quiet session, a block is contaminated when a session sample taken during it shows a load above 3.5, or a known background service (Spotlight, Time Machine, photo and Siri analysis, software update) at 20% CPU or more. A contaminated block drops its round like a power spike (`energy/gate.ts`). Run alone, the job has no session samples and skips this check.
-- When the planned rounds leave a workload with fewer than four clean rounds, the run adds up to three extra rounds for the workloads still short. A run planned with fewer than four rounds, such as `--check`, gets none. The session can run past its estimate.
-- The thresholds sit above everything two clean quiet sessions recorded (load at most 3.1) and below a normal desktop with apps open (about 4.4).
-- The figure is whole-machine processor energy above idle, not energy of one process.
+benchdown owns the method: the block schedule, the wait for a quiet machine, which rounds are dropped and when a round is repeated. Its [documentation](https://www.aktasalper.com/benchdown/) describes it. The figure is whole-machine processor energy above idle, not energy of one process. A session can run past its estimate when rounds are repeated.
+
+A new benchdown version can change the figures. Change the pinned version on purpose, and compare records only between versions known to agree.
 
 ## Quiet sessions
 
@@ -85,12 +85,11 @@ A jobs file is a JSON array of `{ "name", "command", "estimateMinutes" }`. Examp
 
 The session asks for the password once, keeps the Mac awake, changes only the settings its flags name (`--spotlight-off`, `--time-machine-off`, `--wifi-off`) and restores them on exit, including a closed terminal or a killed wrapper. Before changing anything it writes a restore state file, so `restore` can undo a session lost to a crash or power cut. `--dry-run` prints the plan and changes nothing. With `--wifi-off`, every job must work offline: an install that is not cached yet fails. `--spotlight-off` leaves a volume whose index `mdutil` reports as read-only unchanged, such as the sealed system volume.
 
-Each session writes `.measure/sessions/<id>/`: `session.log`, `status.txt` (one-line progress), `guard.log` (restores) and `samples.tsv` (load and the busiest processes every 5 seconds). Read `samples.tsv` beside a record to see what else ran during it. Jobs get its path in `ZINN_MEASURE_SESSION_SAMPLES`, which the energy job reads for its contamination check.
+Each session writes `.measure/sessions/<id>/`: `session.log`, `status.txt` (one-line progress), `guard.log` (restores) and `samples.tsv` (load and the busiest processes every 5 seconds). Read `samples.tsv` beside a record to see what else ran during it. Jobs get its path in `BENCHDOWN_SESSION_SAMPLES`, which benchdown reads to drop rounds disturbed by background work.
 
 ## Layout
 
 - `quiet-session/`: the session wrapper and its root restore guard. Knows nothing about Zinn.
-- `energy/`: the energy method (plist parsing, schedule, analysis, preflight). Knows nothing about Zinn.
 - `record.ts`: record folders and `meta.json` writing.
 - `zinn/`: everything Zinn-specific. Installs, local builds, fixtures, command sets, modes and the entry point.
 
