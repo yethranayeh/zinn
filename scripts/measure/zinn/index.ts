@@ -103,6 +103,7 @@ async function main(): Promise<number> {
     version: buildName,
     workDirectory,
     runner,
+    nodePath,
     localBuild:
       localBuild === undefined ? undefined : await saveLocalBuild(localBuild, workDirectory),
   });

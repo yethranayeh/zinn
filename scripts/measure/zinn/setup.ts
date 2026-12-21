@@ -9,7 +9,7 @@ import path from "node:path";
 import { installPackedPackages } from "../../pack-work-tree.ts";
 import { measuredEnvironment, runWithEnvironment } from "./exec.ts";
 import { packingCommandRunner, type LocalBuildMeta, type SavedLocalBuild } from "./local-build.ts";
-import { assertInside, canonicalPath } from "./paths.ts";
+import { assertInside, canonicalPath, resolveScratchDirectory } from "./paths.ts";
 
 const CLI_PACKAGE = "@zinn-dev/cli";
 const CORE_PACKAGE = "@zinn-dev/core";
@@ -56,6 +56,7 @@ export async function ensureInstall(options: {
   version: string;
   workDirectory: string;
   runner: Runner;
+  nodePath: string;
   localBuild?: SavedLocalBuild;
 }): Promise<InstallInfo> {
   const installDirectory = path.join(options.workDirectory, "install");
@@ -74,29 +75,29 @@ export async function ensureInstall(options: {
   } else {
     await mkdir(installDirectory, { recursive: true });
     console.log(`Installing ${CLI_PACKAGE}@${options.version} in ${installDirectory}`);
-    await writeFile(
-      path.join(installDirectory, "package.json"),
-      `${JSON.stringify(
-        {
-          name: "zinn-measure",
-          private: true,
-          dependencies: {
-            [CLI_PACKAGE]: options.version,
-          },
-        },
-        null,
-        2,
-      )}\n`,
+    await installPublishedPackages(
+      installDirectory,
+      { [CLI_PACKAGE]: options.version },
+      options.runner,
     );
-    const result = await options.runner.capture(["pnpm", "install", "--ignore-workspace"], {
-      cwd: installDirectory,
-    });
-    if (result.exitCode !== 0) {
-      throw new Error(`pnpm install failed:\n${result.stderr.trim()}`);
-    }
   }
 
-  const resolvedPackages = await listResolvedPackages(installDirectory, options.runner);
+  let resolvedPackages = await listResolvedPackages(installDirectory, options.runner);
+  const hasCore = resolvedPackages.some((entry) => entry.name === CORE_PACKAGE);
+  if (options.localBuild === undefined && !hasCore) {
+    const coreVersion = await readBundledCoreVersion({
+      cliIndex,
+      workDirectory: options.workDirectory,
+      nodePath: options.nodePath,
+    });
+    console.log(`Installing ${CORE_PACKAGE}@${coreVersion} to build the fixtures`);
+    await installPublishedPackages(
+      installDirectory,
+      { [CLI_PACKAGE]: options.version, [CORE_PACKAGE]: coreVersion },
+      options.runner,
+    );
+    resolvedPackages = await listResolvedPackages(installDirectory, options.runner);
+  }
   const cliPackage = resolvedPackages.find((entry) => entry.name === CLI_PACKAGE);
   if (cliPackage === undefined) {
     throw new Error(`The install did not resolve ${CLI_PACKAGE}`);
@@ -105,10 +106,12 @@ export async function ensureInstall(options: {
   if (corePackage === undefined) {
     throw new Error(`The install did not resolve ${CORE_PACKAGE}`);
   }
-  const coreIndex =
-    options.localBuild === undefined
-      ? findCoreIndex(cliIndex)
-      : findInstalledCoreIndex(installDirectory);
+  const isCoreInstalledDirectly =
+    options.localBuild !== undefined ||
+    existsSync(path.join(installDirectory, "node_modules", CORE_PACKAGE, "index.js"));
+  const coreIndex = isCoreInstalledDirectly
+    ? findInstalledCoreIndex(installDirectory)
+    : findCoreIndex(cliIndex);
   return {
     installDirectory,
     cliIndex,
@@ -127,6 +130,49 @@ export async function ensureInstall(options: {
   };
 }
 
+/** Writes the install's package.json with exact versions and installs them from npm. */
+async function installPublishedPackages(
+  installDirectory: string,
+  dependencies: Record<string, string>,
+  runner: Runner,
+): Promise<void> {
+  await writeFile(
+    path.join(installDirectory, "package.json"),
+    `${JSON.stringify({ name: "zinn-measure", private: true, dependencies }, null, 2)}\n`,
+  );
+  const result = await runner.capture(["pnpm", "install", "--ignore-workspace"], {
+    cwd: installDirectory,
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(`pnpm install failed:\n${result.stderr.trim()}`);
+  }
+}
+
+/** Asks a CLI that bundles core which core version it carries. */
+async function readBundledCoreVersion(options: {
+  cliIndex: string;
+  workDirectory: string;
+  nodePath: string;
+}): Promise<string> {
+  const scratch = resolveScratchDirectory(path.join(options.workDirectory, "runs"), "core-version");
+  await mkdir(scratch, { recursive: true });
+  const result = await runWithEnvironment([options.nodePath, options.cliIndex, "info", "--json"], {
+    cwd: options.workDirectory,
+    environment: measuredEnvironment(scratch),
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(`The CLI could not report its core version:\n${result.stderr.trim()}`);
+  }
+  const report = JSON.parse(new TextDecoder().decode(result.stdout)) as {
+    versions?: { core?: string };
+  };
+  const coreVersion = report.versions?.core;
+  if (coreVersion === undefined) {
+    throw new Error("The CLI reported no core version");
+  }
+  return coreVersion;
+}
+
 /** The core a published CLI loads: the one next to its real folder. */
 export function findCoreIndex(cliIndex: string): string {
   const cliDirectory = path.dirname(realpathSync(cliIndex));
@@ -137,7 +183,7 @@ export function findCoreIndex(cliIndex: string): string {
   return realpathSync(coreIndex);
 }
 
-/** Core as the install lists it, for a local build whose CLI may not depend on core. */
+/** Core as the install lists it, for a CLI that may not depend on core. */
 export function findInstalledCoreIndex(installDirectory: string): string {
   const coreIndex = path.join(installDirectory, "node_modules", CORE_PACKAGE, "index.js");
   if (!existsSync(coreIndex)) {

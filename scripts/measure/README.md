@@ -37,7 +37,7 @@ A full energy run takes about 25 minutes and a full time run about 6.
 
 ## Installs and fixtures
 
-Each version is installed once from npm into `~/Library/Caches/zinn-measure/<version>/` (`ZINN_MEASURE_HOME` moves it). Fixtures are built there once with that version's own core and reused. Each task has a 40-character title, a 200-character description and, in `-c1` fixtures, one 200-character comment (`zinn/setup.ts`). Measured commands run with `ZINN_DIR` set to a scratch folder in the cache, so they never touch `~/.zinn`.
+Each version is installed once from npm into `~/Library/Caches/zinn-measure/<version>/` (`ZINN_MEASURE_HOME` moves it). A CLI that bundles core gets the core version it reports installed beside it. Fixtures are built there once with that version's own core and reused. Each task has a 40-character title, a 200-character description and, in `-c1` fixtures, one 200-character comment (`zinn/setup.ts`). Measured commands run with `ZINN_DIR` set to a scratch folder in the cache, so they never touch `~/.zinn`.
 
 ## Local builds
 
