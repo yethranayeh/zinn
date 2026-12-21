@@ -1,0 +1,114 @@
+---
+title: Task management for OpenCode
+description: Task management for OpenCode across sessions. The todo list holds the steps of one session, and Zinn keeps the task with its phases, comments and history.
+---
+
+# Task management for OpenCode
+
+OpenCode can keep a todo list for the steps of one session. Zinn keeps the task those steps belong to, with its phases, comments and history. Zinn is Experimental. It stores tasks in a local SQLite database, and OpenCode reads and changes them with `zinn` commands. The two work _together_.
+
+## Turn on OpenCode's todo list
+
+In OpenCode V2, [the todo list](https://opencode.ai/docs/config#todos) is an experimental setting and off by default. Turn it on in `opencode.json`:
+
+```json title="opencode.json"
+{
+	"$schema": "https://opencode.ai/config.json",
+	"experimental": {
+		"todo": true
+	}
+}
+```
+
+Agents then have a `todowrite` tool for work with several steps. The list belongs to the current session, so a new session starts without it.
+
+Zinn does not need this setting. Without it, the task and its comments work in the same way.
+
+## Set up Zinn
+
+Install the CLI and the Zinn skill. The skill tells OpenCode how to pick up a task, claim it and hand it over:
+
+```sh title="Install the CLI and the agent skill"
+npm i -g @zinn-dev/cli
+zinn skill install
+```
+
+If you are new to Zinn, the [quick start](/docs/quick-start) explains projects, columns and tasks.
+
+## Work on one task in two sessions
+
+In this example, the Zinn task keeps three phases, and the todo list holds the steps of the first one. The output comes from two OpenCode 2.6.6 sessions with Zinn CLI 0.48.0.
+
+Write the phases in a file, here `phases.md`:
+
+```text title="phases.md"
+Phase 1: Sort the numbers in dranesville.csv into five equal bins
+from 0 to 99. Save the count of each bin in dranesville-bins.csv.
+Phase 2: Check the counts against dranesville.csv.
+Phase 3: Write the result in dranesville-report.md.
+```
+
+The file becomes the description of the task:
+
+```sh title="Create a task with three phases"
+zinn project create MDR --name 'Macrodata Refinement'
+zinn task create MDR --title 'Refine the Dranesville file' \
+  --description-file phases.md
+```
+
+### The first session does phase 1
+
+```text title="Prompt for the first session"
+Work on MDR-1. Make a todo list for phase 1.
+When the phase is done, comment on the task and release it.
+```
+
+OpenCode reads `MDR-1` and writes its todo list. It then moves the task to Doing, [claims it](/docs/cli/next#claim-tasks) and checks off the steps as it works:
+
+```text title="OpenCode's todo list for phase 1"
+Resolve Zinn project and read MDR-1, columns, repo context
+Phase 1: Inspect dranesville.csv format and value range
+Phase 1: Define five equal bins covering 0 to 99
+Phase 1: Count numbers in each bin
+Phase 1: Write counts to dranesville-bins.csv
+Phase 1: Verify output file (bins cover 0-99, counts sum to row count)
+Comment on MDR-1 with Phase 1 outcome and release claim
+```
+
+The todo list ends with the session. What the next session needs is in the comment on `MDR-1`:
+
+```text title="Comment on MDR-1 after phase 1"
+Phase 1 done: created dranesville-bins.csv
+with five equal bins covering 0-99:
+0-19=6, 20-39=8, 40-59=7, 60-79=10, 80-99=9
+(total 40, matching dranesville.csv).
+Verified by recomputation against dranesville.csv.
+Phase 2 (check counts) and Phase 3 (write dranesville-report.md) remain.
+Releasing claim.
+```
+
+### The second session does the rest
+
+```text title="Prompt for the second session"
+Continue MDR-1.
+```
+
+The new session reads the task with its comment and claims it. It checks the counts, writes the report, adds a second comment and moves the task to Review.
+
+### Why the prompt asks for the release
+
+A claim stays when a session ends, until its lease runs out. In a run without "release it" in the prompt, the first session kept its claim of 30 minutes. The claim of the second session failed, and it took the task over with `--force`. When the first session releases the task, the next one can claim it at once.
+
+## Subagents and several sessions
+
+An OpenCode subagent has its own session ID, so Zinn counts it as [a separate claim holder](/docs/cli/next#claim-holders). When the main session has claimed `MDR-1`, a subagent cannot claim it too, but it can still comment on the task. To divide work between subagents, give each one its own task.
+
+The same applies to several OpenCode sessions and to other agents, such as Claude Code or Codex. See [Share tasks between coding agents](/docs/guides/multiple-agents).
+
+## See your tasks in OpenCode
+
+Everything above needs only the CLI and the skill. The optional [Zinn task inspector](/integrations/opencode/inspector) also shows your tasks in OpenCode:
+
+- The sidebar in the terminal lists the tasks that the conversation mentions. Task keys in the current todo list count too.
+- Select a task to read its description, relations and comments. `/zinn` picks one from the board.
+- OpenCode Desktop shows the number of tasks in each column at the bottom of the window, and the current task above the composer.
