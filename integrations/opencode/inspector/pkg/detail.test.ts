@@ -7,6 +7,8 @@ import {
   claimSessionLine,
   claimSessionTarget,
   claimText,
+  commentRail,
+  commentRows,
   detailRows,
   detailSectionRows,
   listedSections,
@@ -226,6 +228,18 @@ const relatedRelation: Relation = {
   task: { key: "APP-2", title: "Other", status: "Active", column: "Doing" },
 };
 const taskComment = { key: "APP-1#1", text: "First comment", createdAt: now };
+
+test("draws a comment rail with corners on the first and last rows", () => {
+  expect(commentRail(2)).toBe("┏\n┗");
+  expect(commentRail(3)).toBe("┏\n│\n┗");
+  expect(commentRail(4)).toBe("┏\n│\n│\n┗");
+});
+
+test("counts a comment's header and wrapped text as its rows", () => {
+  const comment = { key: "APP-1#1", text: "abcdefghij", createdAt: now };
+  expect(commentRows(comment, 40)).toBe(2);
+  expect(commentRows(comment, 4)).toBe(10);
+});
 const fullDetail = (overrides: Partial<TaskDetail> = {}): TaskDetail => ({
   key: "APP-1",
   title: "A full task",

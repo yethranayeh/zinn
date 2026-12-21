@@ -15,7 +15,8 @@ import {
   claimSessionLine,
   claimSessionTarget,
   claimText,
-  commentHeader,
+  commentRail,
+  commentRows,
   commentTime,
   detailSectionRows,
   LABEL_SEPARATOR,
@@ -39,6 +40,8 @@ import { loadViews } from "./views.ts";
 const LARGE_DIALOG_COLUMNS = 86;
 // The dialog's own padding and border plus this content's padding.
 const DIALOG_SIDE_COLUMNS = 8;
+// A comment's rail column, the gap beside it, and its right padding.
+const COMMENT_SIDE_COLUMNS = 3;
 // The rows around the content: the dialog's padding, the back and close row, the closing hint, and room above the input frame.
 const DIALOG_CHROME_ROWS = 10;
 // The task line may wrap onto this many rows before its items give way.
@@ -107,12 +110,8 @@ function sectionRows(detail: TaskDetail, section: ViewSection, columns: number):
     case "relations":
       return block(detail.relations.length);
     case "comments": {
-      const width = Math.max(1, columns - 2);
-      const rows = detail.comments.reduce(
-        (sum, comment) =>
-          sum + wrappedRows(commentHeader(comment), width) + wrappedRows(comment.text, width),
-        0,
-      );
+      const width = Math.max(1, columns - COMMENT_SIDE_COLUMNS);
+      const rows = detail.comments.reduce((sum, comment) => sum + commentRows(comment, width), 0);
       return block(rows + Math.max(0, detail.comments.length - 1));
     }
     case "times":
@@ -245,6 +244,7 @@ export function Detail(props: {
   );
   const columns = () =>
     Math.max(1, Math.min(LARGE_DIALOG_COLUMNS, dimensions().width) - DIALOG_SIDE_COLUMNS);
+  const commentColumns = () => Math.max(1, columns() - COMMENT_SIDE_COLUMNS);
   const bodyRows = () => detailSectionRows(dimensions().height, DIALOG_CHROME_ROWS);
   const scrollPage = () => Math.max(1, bodyRows() - 1);
   let bodyScroll: ScrollBoxRenderable | undefined;
@@ -438,27 +438,26 @@ export function Detail(props: {
             {heading(viewSection.heading)}
             <box flexDirection="column" gap={1}>
               <For each={detail.comments}>
-                {(comment, index) => {
+                {(comment) => {
                   const time = commentTime(comment);
                   return (
-                    <box
-                      width="100%"
-                      flexDirection="column"
-                      paddingLeft={1}
-                      paddingRight={1}
-                      backgroundColor={index() % 2 === 0 ? theme().backgroundStripe : undefined}
-                    >
-                      <text fg={theme().text}>
-                        <b>{comment.key}</b>
-                        {time === undefined ? (
-                          ""
-                        ) : (
-                          <span style={{ fg: theme().textMuted }}>
-                            {`${META_SEPARATOR}${time}`}
-                          </span>
-                        )}
+                    <box width="100%" flexDirection="row" gap={1}>
+                      <text fg={theme().borderSubtle}>
+                        {commentRail(commentRows(comment, commentColumns()))}
                       </text>
-                      <text fg={theme().text}>{comment.text}</text>
+                      <box flexDirection="column" flexGrow={1} paddingRight={1}>
+                        <text fg={theme().text}>
+                          <b>{comment.key}</b>
+                          {time === undefined ? (
+                            ""
+                          ) : (
+                            <span style={{ fg: theme().textMuted }}>
+                              {`${META_SEPARATOR}${time}`}
+                            </span>
+                          )}
+                        </text>
+                        <text fg={theme().text}>{comment.text}</text>
+                      </box>
                     </box>
                   );
                 }}

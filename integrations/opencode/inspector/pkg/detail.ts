@@ -134,6 +134,24 @@ export function commentLine(comment: TaskComment): string {
   return `${comment.key}${META_SEPARATOR}${at}${comment.text}`;
 }
 
+/** The rows a comment takes at `columns`: its header and its text. */
+export function commentRows(comment: TaskComment, columns: number): number {
+  return wrappedRows(commentHeader(comment), columns) + wrappedRows(comment.text, columns);
+}
+
+/** A comment's left rail across its rows: top corner, middle joins, bottom corner. */
+export function commentRail(rows: number): string {
+  return Array.from({ length: Math.max(1, rows) }, (_, index) => {
+    if (index === 0) {
+      return "┏";
+    }
+    if (index === rows - 1) {
+      return "┗";
+    }
+    return "│";
+  }).join("\n");
+}
+
 /** Whether a section has anything to show. */
 export function sectionHasContent(detail: TaskDetail, section: ViewSection): boolean {
   switch (section.id) {
