@@ -25,18 +25,18 @@ const radiusFactor = 0.22;
 /** A smaller drop merges once its center is this fraction of its own radius inside the larger drop */
 const mergeFactor = 0.5;
 
-/** Drop homes as canvas fractions, largest package first */
+/** Drop homes as canvas fractions, largest part first */
 const dropHomes: Record<"net" | "gross", Array<[number, number]>> = {
   gross: [
-    [0.3, 0.5],
-    [0.68, 0.72],
-    [0.68, 0.28],
-    [0.88, 0.32],
-    [0.88, 0.68],
+    [0.2, 0.35],
+    [0.55, 0.7],
+    [0.78, 0.25],
+    [0.93, 0.6],
+    [0.9, 0.85],
   ],
   net: [
-    [0.36, 0.5],
-    [0.64, 0.5],
+    [0.25, 0.4],
+    [0.72, 0.62],
   ],
 };
 
@@ -61,7 +61,7 @@ export function setupDrops(initialMode: "net" | "gross") {
   const scale = () => (Math.min(width, height * 1.6) * radiusFactor) / Math.sqrt(figures.gross);
   const radius = (bytes: number) => Math.sqrt(bytes) * scale();
   const wanted = () => figures.packages.filter((entry) => mode === "gross" || entry.zinn);
-  /** The wanted packages, largest download first, which is the order the homes are listed in */
+  /** The wanted parts, largest download first, which is the order the homes are listed in */
   const ordered = () => [...wanted()].sort((first, second) => second.download - first.download);
   const homePoint = (part: { download: number; zinn: boolean }) => {
     const [x, y] = dropHomes[mode][ordered().indexOf(part)] ?? [0.5, 0.5];
@@ -306,7 +306,7 @@ export function setupDrops(initialMode: "net" | "gross") {
     keep
       .filter((part) => !present.has(part))
       .forEach((part, index) => {
-        // Packages joining the download fall in from above, one after another
+        // Parts joining the download fall in from above, one after another
         drops.push({
           x: width * (0.2 + noise(index, 7) * 0.6),
           y: -radius(part.download) - index * 60,

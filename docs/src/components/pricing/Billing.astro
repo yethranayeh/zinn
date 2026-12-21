@@ -109,12 +109,12 @@ import PricingNote from "./PricingNote.astro";
     <div aria-live="polite">
       <div data-weight-state="net" hidden>
         <PricingNote>
-          {exactBytes(pricingTotals.softwareDownload)} | compressed Zinn packages
+          {exactBytes(pricingTotals.softwareDownload)} | compressed, Zinn's own code
         </PricingNote>
       </div>
       <div data-weight-state="gross">
         <PricingNote>
-          {exactBytes(pricingTotals.download)} | compressed packages, with dependencies
+          {exactBytes(pricingTotals.download)} | compressed, with bundled dependencies
         </PricingNote>
       </div>
     </div>
@@ -131,13 +131,13 @@ import PricingNote from "./PricingNote.astro";
       class="block w-full h-60 mt-6 cursor-pointer touch-pan-y"
       data-drops
       aria-pressed="false"
-      aria-label="Separate the packages, click again to run them back together"
+      aria-label="Separate the parts of the package, click again to run them back together"
     >
       <canvas class="block w-full h-full" aria-hidden="true"></canvas>
     </button>
     <PricingNote>
-      Packages, to scale. A drop's area is its bytes. Click to separate them, click again to run
-      them back together.
+      The package's parts, to scale. A drop's area is its bytes. Click to separate them, click again
+      to run them back together.
     </PricingNote>
   </div>
 </section>

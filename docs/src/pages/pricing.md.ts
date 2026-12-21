@@ -3,7 +3,6 @@ import type { APIRoute } from "astro";
 import {
   benchdownCredit,
   calculatorStops,
-  cliIntegrity,
   comparison,
   energyLabel,
   energyMethodNote,
@@ -22,6 +21,7 @@ import {
   outputLabel,
   pricingCommands,
   pricingEnvironment,
+  pricingRelease,
   pricingTotals,
   sizeLabel,
 } from "../config/pricing";
@@ -67,8 +67,8 @@ ${installCommand}
 
 ## Billed by download
 
-- Gross: ${sizeLabel(pricingTotals.download)}, ${exactBytes(pricingTotals.download)}, compressed packages, with dependencies.
-- Net: ${sizeLabel(pricingTotals.softwareDownload)}, ${exactBytes(pricingTotals.softwareDownload)}, compressed Zinn packages, ${(netShare * 100).toFixed(1)}% of the download.
+- Gross: ${sizeLabel(pricingTotals.download)}, ${exactBytes(pricingTotals.download)}, compressed, with bundled dependencies.
+- Net: ${sizeLabel(pricingTotals.softwareDownload)}, ${exactBytes(pricingTotals.softwareDownload)}, compressed, Zinn's own code, ${(netShare * 100).toFixed(1)}% of the download.
 
 ## What you pay, in order
 
@@ -114,7 +114,7 @@ Same plan. Same bytes. [Contact sales](https://zinn.sh/contact).
 
 ${measurementNote}
 
-CLI ${pricingEnvironment.cli} checksum \`${cliIntegrity}\`, from \`npm view @zinn-dev/cli@${pricingEnvironment.cli} dist.integrity\`.
+CLI ${pricingRelease.cli} checksum \`${pricingRelease.integrity}\`, from \`npm view @zinn-dev/cli@${pricingRelease.cli} dist.integrity\`.
 `,
     { headers: { "Content-Type": "text/markdown; charset=utf-8" } },
   );

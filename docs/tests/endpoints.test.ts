@@ -5,7 +5,6 @@ import { join, resolve } from "node:path";
 
 import { inspectorSections } from "../src/components/inspector/content";
 import {
-  cliIntegrity,
   comparison,
   energyLabel,
   energyMethodNote,
@@ -32,6 +31,7 @@ import {
   outputLabel,
   pricingCommands,
   pricingPackages,
+  pricingRelease,
   pricingTotals,
   sizeLabel,
 } from "../src/config/pricing";
@@ -359,7 +359,8 @@ test("pricing page and its Markdown twin carry the same measured figures", async
     energyLabel(firstCommand.command),
     energyMethodNote,
     nodeEnergyLabel,
-    cliIntegrity,
+    pricingRelease.integrity,
+    sizeLabel(pricingTotals.compileCache),
     measurementNote,
     ...comparison.flat(),
     ...questions.flatMap(({ q, a, code, after }) =>

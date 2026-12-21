@@ -6,6 +6,7 @@ import {
   memoryLabel,
   pricingCommands,
   pricingEnvironment,
+  pricingRelease,
   pricingTotals,
   sizeLabel,
   telemetryCost,
@@ -103,12 +104,8 @@ export const defaultStop = 2;
 /** The slider draws a mark at these stops */
 export const markedStops = [1, 10, 100, 1_000, 10_000];
 
-/** Zinn's own packages as a share of the whole download */
+/** Zinn's own code as a share of the whole download */
 export const netShare = pricingTotals.softwareDownload / pricingTotals.download;
-
-/** From the registry metadata of the published package */
-export const cliIntegrity =
-  "sha512-dUxF1gS3EVUTdJqNsrNiaCQvLiQlO/9dGvOjuGzy9rleK6vBBeABH0yWIsPeMz7ggKs/OW/BPkKHl2PSZMGRZA==";
 
 /**
  * Estimated processor energy above idle, 100-task fixture, M4 MacBook Pro on AC, on the CLI
@@ -179,7 +176,7 @@ export const questions: Array<{ q: string; a: string; code?: string; after?: str
   },
 ];
 
-export const measurementNote = `Measured with CLI ${pricingEnvironment.cli} and the packages it installs. Memory and time are medians of five runs on Node ${pricingEnvironment.node}, ${pricingEnvironment.platform}. Each task has a ${pricingEnvironment.titleChars}-character title, a ${pricingEnvironment.descriptionChars}-character description and one ${pricingEnvironment.commentChars}-character comment.`;
+export const measurementNote = `Package and compile cache sizes are from CLI ${pricingRelease.cli}. Database sizes, memory, time, output and electricity are from CLI ${pricingEnvironment.cli}. Memory and time are medians of five runs on Node ${pricingEnvironment.node}, ${pricingEnvironment.platform}. Each task has a ${pricingEnvironment.titleChars}-character title, a ${pricingEnvironment.descriptionChars}-character description and one ${pricingEnvironment.commentChars}-character comment.`;
 
 export const storageNote = `An empty database is ${sizeLabel(databaseSizes.empty)}. In large projects, a task adds about ${sizeLabel(databaseSizes.task)} and a comment about ${sizeLabel(databaseSizes.comment)}.`;
 
@@ -201,13 +198,13 @@ export const storySteps = [
   {
     name: "Download",
     figure: sizeLabel(pricingTotals.download),
-    text: `Over your connection, once per update. ${exactBytes(pricingTotals.download)} of compressed packages.`,
+    text: `Over your connection, once per update. ${exactBytes(pricingTotals.download)} in one compressed package.`,
     fill: 1 / 3,
   },
   {
     name: "Unpack",
     figure: sizeLabel(pricingTotals.unpacked),
-    text: `On your disk, in ${groupedNumber(pricingTotals.files)} files.`,
+    text: `On your disk, in ${groupedNumber(pricingTotals.files)} files. Running Zinn adds a compile cache of about ${sizeLabel(pricingTotals.compileCache)}, so later commands start faster.`,
     fill: 2 / 3,
   },
   {

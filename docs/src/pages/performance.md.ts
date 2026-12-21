@@ -95,7 +95,7 @@ ${projectRows}
 
 An empty database is ${size(storage.empty)}. A task adds about ${size(storage.task)} and a comment about ${size(storage.comment)}. At 10,000 tasks the file is ${size(storage.tenK)}.
 
-The published packages download ${size(packages.download)}, unpack to ${size(packages.unpacked)} in ${count(packages.files)} files, and Zinn's own packages are ${size(packages.zinn)} of the download.
+The published package downloads ${size(packages.download)} and unpacks to ${size(packages.unpacked)} in ${count(packages.files)} files. Zinn's own code is ${size(packages.zinn)} of the download.
 
 ## Method
 

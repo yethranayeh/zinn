@@ -6,6 +6,7 @@ import {
   memoryLabel,
   outputLabel,
   pricingEnvironment,
+  pricingRelease,
   pricingTotals,
   sizeLabel,
 } from "../../config/pricing";
@@ -15,7 +16,7 @@ import { kindColors } from "./flow-palette";
 /** Flow figures for the performance page. */
 export const fixture = pricingEnvironment;
 
-export const performanceNote = `Measured with CLI ${pricingEnvironment.cli} and the packages it installs. Command times are medians of 30 runs, p95 is the nearest rank of those 30, and peak memory is the median per-run peak RSS from hyperfine. Each task has a ${pricingEnvironment.titleChars}-character title, a ${pricingEnvironment.descriptionChars}-character description and one ${pricingEnvironment.commentChars}-character comment.`;
+export const performanceNote = `Measured with CLI ${pricingEnvironment.cli}. Package sizes are from CLI ${pricingRelease.cli}. Command times are medians of 30 runs, p95 is the nearest rank of those 30, and peak memory is the median per-run peak RSS from hyperfine. Each task has a ${pricingEnvironment.titleChars}-character title, a ${pricingEnvironment.descriptionChars}-character description and one ${pricingEnvironment.commentChars}-character comment.`;
 
 /** Memory in whole megabytes, or gigabytes above 1_000 MB */
 export function memory(bytes: number) {
@@ -609,7 +610,7 @@ const installFlow: Flow = {
   id: "install",
   name: "Install",
   command: "npm i -g @zinn-dev/cli",
-  summary: "One update. The tarball is small. The unpacked tree is not.",
+  summary: `One update. One package, ${count(packages.files)} files.`,
   keyFigures: [
     { label: "Download", value: size(packages.download) },
     { label: "Unpacked", value: size(packages.unpacked) },
@@ -631,14 +632,14 @@ const installFlow: Flow = {
       x: -280,
       y: 40,
       number: 1,
-      metric: { label: "tarball", value: "1.3 MB" },
+      metric: { label: "tarball", value: size(packages.download) },
       rows: [
-        { label: "tarball", value: "1.3 MB" },
-        { label: "version", value: pricingEnvironment.cli },
+        { label: "tarball", value: size(packages.download) },
+        { label: "version", value: pricingRelease.cli },
         { label: "integrity", value: "sha512" },
       ],
       outputs: [{ name: "tarball", row: 0 }],
-      note: "The tarball is 1.3 MB compressed.",
+      note: `The tarball is ${size(packages.download)} compressed.`,
     },
     {
       id: "npm",
@@ -647,19 +648,19 @@ const installFlow: Flow = {
       x: 20,
       y: 40,
       number: 2,
-      metric: { label: "unpack", value: "7.2 MB" },
+      metric: { label: "unpack", value: size(packages.unpacked) },
       rows: [
-        { label: "tarball", value: "1.3 MB" },
+        { label: "tarball", value: size(packages.download) },
         { label: "cache", value: "kept" },
-        { label: "unpack", value: "7.2 MB" },
-        { label: "tree", value: "1,162 files" },
+        { label: "unpack", value: size(packages.unpacked) },
+        { label: "tree", value: `${count(packages.files)} files` },
       ],
       inputs: [{ name: "tarball", row: 0 }],
       outputs: [
         { name: "cache", row: 1 },
         { name: "tree", row: 3 },
       ],
-      note: "npm unpacks 7.2 MB into 1,162 files.",
+      note: `npm unpacks ${size(packages.unpacked)} into ${count(packages.files)} files.`,
     },
     {
       id: "disk",
@@ -668,11 +669,11 @@ const installFlow: Flow = {
       x: 340,
       y: 40,
       number: 3,
-      metric: { label: "tree", value: "7.2 MB" },
+      metric: { label: "tree", value: size(packages.unpacked) },
       rows: [
-        { label: "tree", value: "7.2 MB" },
-        { label: "files", value: "1,162" },
-        { label: "writes", value: "1,162" },
+        { label: "tree", value: size(packages.unpacked) },
+        { label: "files", value: count(packages.files) },
+        { label: "writes", value: count(packages.files) },
       ],
       inputs: [{ name: "tree", row: 0 }],
       outputs: [{ name: "files", row: 1 }],
@@ -689,7 +690,7 @@ const installFlow: Flow = {
       rows: [
         { label: "link", value: "1" },
         { label: "shim", value: "zinn" },
-        { label: "version", value: pricingEnvironment.cli },
+        { label: "version", value: pricingRelease.cli },
       ],
       inputs: [{ name: "files", row: 0 }],
       note: "One link and a shim put zinn on the PATH.",
@@ -701,9 +702,9 @@ const installFlow: Flow = {
       x: 340,
       y: 280,
       number: 5,
-      metric: { label: "tarball", value: "1.3 MB" },
+      metric: { label: "tarball", value: size(packages.download) },
       rows: [
-        { label: "tarball", value: "1.3 MB" },
+        { label: "tarball", value: size(packages.download) },
         { label: "hit", value: "next time" },
       ],
       inputs: [{ name: "cache", row: 0 }],
@@ -713,8 +714,8 @@ const installFlow: Flow = {
   links: [
     { from: "registry", fromPort: 0, to: "npm", toPort: 0, label: "tarball" },
     { from: "npm", fromPort: 0, to: "cache", toPort: 0, label: "cache", dashed: true },
-    { from: "npm", fromPort: 1, to: "disk", toPort: 0, label: "7.2 MB" },
-    { from: "disk", fromPort: 0, to: "bin", toPort: 0, label: "1,162" },
+    { from: "npm", fromPort: 1, to: "disk", toPort: 0, label: size(packages.unpacked) },
+    { from: "disk", fromPort: 0, to: "bin", toPort: 0, label: count(packages.files) },
   ],
 };
 

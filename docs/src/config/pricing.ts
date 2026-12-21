@@ -1,24 +1,25 @@
 /**
- * Measured from the packages published in the CLI release `pricingEnvironment`
- *  names. Download bytes are the registry tarballs,
- *  unpacked bytes are what npm writes to disk.
+ * Package sizes come from the CLI release `pricingRelease` names, commands and databases from the
+ *  release `pricingEnvironment` names.
+ * The CLI is one package that bundles its core and libraries. Each part's download is its share of
+ *  the compressed tarball, so the parts add up to the bytes a client downloads. Unpacked bytes are
+ *  what npm writes to disk.
  * The fixture is one project whose tasks each have a
  *  40-character title, a 200-character description and one 200-character
  *  comment. Memory is the node process's peak resident set size and, like time,
  *  the median of five runs on the Node and platform `pricingEnvironment` names.
  * File sizes are read after the writing process exits.
  *
- * The per-package figures are the measurement record. The page presents Zinn's
+ * The per-part figures are the measurement record. The page presents Zinn's
  *  package as a whole, so it renders the totals only and names no dependency.
  */
 export interface PricingPackage {
   name: string;
   version: string;
-  /** Registry tarball bytes, which is what a client downloads */
+  /** Compressed bytes of this part in the registry tarball */
   download: number;
   /** Bytes npm writes to disk */
   unpacked: number;
-  files: number;
   /** True for the packages Zinn publishes */
   zinn: boolean;
 }
@@ -26,42 +27,37 @@ export interface PricingPackage {
 export const pricingPackages: Array<PricingPackage> = [
   {
     name: "@zinn-dev/cli",
-    version: "0.44.0",
-    download: 110_803,
-    unpacked: 623_904,
-    files: 116,
+    version: "0.48.0",
+    download: 89_036,
+    unpacked: 367_099,
     zinn: true,
   },
   {
     name: "@zinn-dev/core",
-    version: "0.33.0",
-    download: 115_610,
-    unpacked: 444_913,
-    files: 157,
+    version: "0.37.0",
+    download: 71_864,
+    unpacked: 321_512,
     zinn: true,
   },
   {
     name: "zod",
     version: "4.6.7",
-    download: 1_141_941,
-    unpacked: 6_148_944,
-    files: 840,
+    download: 41_534,
+    unpacked: 214_949,
     zinn: false,
   },
   {
     name: "uuid",
     version: "14.0.3",
-    download: 14_991,
-    unpacked: 65_739,
-    files: 70,
+    download: 1_365,
+    unpacked: 4_142,
     zinn: false,
   },
   {
     name: "fractional-indexing",
     version: "4.0.0",
-    download: 10_742,
-    unpacked: 36_839,
-    files: 5,
+    download: 4_394,
+    unpacked: 14_880,
     zinn: false,
   },
 ];
@@ -72,10 +68,19 @@ const zinnPackages = pricingPackages.filter((entry) => entry.zinn);
 export const pricingTotals = {
   download: sum(pricingPackages.map((entry) => entry.download)),
   unpacked: sum(pricingPackages.map((entry) => entry.unpacked)),
-  files: sum(pricingPackages.map((entry) => entry.files)),
-  packageCount: pricingPackages.length,
-  /** The Zinn packages alone, without what they pull in. */
+  files: 9,
+  /** Node's compile cache for the CLI, which Zinn keeps in the Zinn folder */
+  compileCache: 208_100,
+  /** Zinn's own parts alone, without the libraries bundled with them. */
   softwareDownload: sum(zinnPackages.map((entry) => entry.download)),
+};
+
+/** The release the package and compile cache sizes come from */
+export const pricingRelease = {
+  cli: "0.48.0",
+  /** From the registry metadata of the published package */
+  integrity:
+    "sha512-hDE9CmVpuAW6+W/VKwNkudAQn6OWOBFuXY98P9BkMTSA0WgKemkXXcKbwckYkOdXQjfjZbrkOpKw/I0m054EIg==",
 };
 
 export const pricingEnvironment = {
