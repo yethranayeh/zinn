@@ -1,0 +1,130 @@
+---
+title: Task management for Codex
+description: Task management for Codex across sessions. Plan mode helps break down the current work, and Zinn keeps the task with its phases, comments and history.
+---
+
+# Task management for Codex
+
+Codex can plan a piece of work before it starts implementing it. Zinn keeps the task that the plan belongs to, with its phases, state and comments, so a new session can pick up where the first left off. Zinn is Experimental. It stores tasks in a local SQLite database, and Codex reads and changes them with `zinn` commands.
+
+## Codex's own plan
+
+In [Plan mode](https://learn.chatgpt.com/guides/best-practices#plan-first-for-difficult-tasks), Codex gathers context, asks questions and makes a plan before implementation. Toggle it with `/plan` or `Shift+Tab`.
+
+- **Codex's plan** gives the current session the steps to work through.
+- **A Zinn task** holds the scope, phases, state, comments and history of the work. Every session and every other agent on your machine can read it.
+
+## Set up Zinn
+
+Install the CLI and the Zinn skill. The skill tells Codex how to pick up a task, claim it and hand it over:
+
+```sh title="Install the CLI and the agent skill"
+npm i -g @zinn-dev/cli
+zinn skill install
+```
+
+Give Codex [write access to the Zinn database](/docs/guides/claude-code-and-codex#give-codex-access-to-the-database). If you are new to Zinn, the [quick start](/docs/quick-start) explains projects, columns and tasks.
+
+## Work on one task in two sessions
+
+The Zinn task keeps three phases. Codex plans the first phase, then a different session continues the work. The output comes from two Codex 0.179.0 sessions with Zinn CLI 0.48.0.
+
+Write the phases in a file, here `phases.md`:
+
+```text title="phases.md"
+Phase 1: Sort the numbers in dranesville.csv into five equal bins
+from 0 to 99. Save the count of each bin in dranesville-bins.csv.
+Phase 2: Check the counts against dranesville.csv.
+Phase 3: Write the result in dranesville-report.md.
+```
+
+The file becomes the description of the task:
+
+```sh title="Create a task with three phases"
+zinn project create MDR --name 'Macrodata Refinement'
+zinn task create MDR --title 'Refine the Dranesville file' \
+  --description-file phases.md
+```
+
+### The first session plans and does phase 1
+
+Turn on Plan mode, then give Codex this prompt:
+
+```text title="Prompt for the first session"
+Work on MDR-1. Make a plan for phase 1.
+When the phase is done, comment on the task and release it.
+```
+
+Codex reads `MDR-1` and the input file, then proposes a plan for this phase. Here is an excerpt:
+
+```text title="Codex's plan for phase 1"
+## Implementation
+
+- Move MDR-1 from Backlog to Doing using the observed
+  column as a guard, then claim it before editing.
+  Stop if the move or claim conflicts.
+- Read the input as one integer per row. Count values
+  in the inclusive ranges 0–19, 20–39, 40–59, 60–79,
+  and 80–99.
+- Write a CSV with the header `bin_start,bin_end,count`
+  and one row per range in ascending order. Stop and
+  report an invalid or out-of-range value rather than
+  silently excluding it.
+- Confirm the output has five rows and that their
+  counts total the number of input rows. Leave the
+  independent count check and report to phases 2 and 3.
+```
+
+Switch out of Plan mode and ask Codex to implement the plan. It moves the task to Doing, [claims it](/docs/cli/next#claim-tasks) and creates the file. The result goes into a comment on `MDR-1`:
+
+```text title="Comment on MDR-1 after phase 1"
+Phase 1 complete: created dranesville-bins.csv for
+ranges 0–19, 20–39, 40–59, 60–79, and 80–99 with
+counts 6, 8, 7, 10, and 9. Validated input values and
+confirmed five counts total 40 input rows. Phase 2
+independent count check and phase 3 report remain.
+```
+
+Codex releases its claim and leaves the task in Doing. Another session can claim it at once.
+
+### The second session continues
+
+Open a new Codex session in the same folder and give it this prompt:
+
+```text title="Prompt for the second session"
+Continue MDR-1.
+```
+
+The new session reads the task and its comment, claims it and picks up at phase 2. It independently checks the counts, writes the report for phase 3, adds a second comment and moves the task to Review:
+
+```text title="Comment on MDR-1 after phases 2 and 3"
+Independently checked each bin against all 40 source
+values: counts 6, 8, 7, 10, and 9 match, with complete
+0–99 coverage. Added dranesville-report.md with the
+verified results.
+```
+
+To read the task yourself, run `zinn task view MDR-1`. The [activity log](/docs/cli/activity) records both sessions as `codex`, each with its own session ID. In this example, the IDs recorded for the two comments start with different values:
+
+- `MDR-1#1` came from the session starting with `01a29af9`.
+- `MDR-1#2` came from the session starting with `01a29afa`.
+
+Run `zinn activity list --task MDR-1 --json` to read the recorded identities.
+
+## Keep a plan in Markdown
+
+If you keep a todo list in a `TASKS.md` file or an execution plan in `PLANS.md`, you can keep that document in your repository. Put the file path in the Zinn task's description so Codex can find it. Update the Zinn task's state and leave comments as the work progresses. A later session can read the task and open the same document.
+
+## See your tasks in Codex
+
+Everything above needs only the CLI and the skill. The optional [Zinn plugin for Codex](/integrations/codex) (0.1.0) adds a task inspector beside a Codex desktop conversation on macOS.
+
+- Look up tasks by key, read their descriptions and comments, and follow relations.
+- Move a task between columns and edit its title, description or priority.
+- Optional hooks find task references in the conversation and supply execution identity for supported direct Zinn commands. The [activity log](/docs/cli/activity) records the identity behind each change.
+
+## Several sessions and agents
+
+Several Codex sessions can share one project. Each session can [claim its task](/docs/cli/next#claim-tasks), and `zinn task next` skips tasks that others have claimed. Codex also supports [subagent workflows](https://learn.chatgpt.com/docs/agent-configuration/subagents) for delegating work. Agents with the same session ID count as [one claim holder](/docs/cli/next#claim-holders), even when their thread IDs differ. Use Codex's own delegation to divide work within one session.
+
+You can also work with other agents, such as Claude Code or OpenCode. See [Share tasks between coding agents](/docs/guides/multiple-agents).
