@@ -3,7 +3,7 @@ import type { ScreenshotScene } from "../components/screenshot-gallery";
 export const claudeCode = {
   title: "Zinn for Claude Code",
   description:
-    "Install the Zinn plugins for Claude Code, which show task keys with their status in the transcript, open tasks and boards in a pane, declare session identity to Zinn and give the model a task lookup tool.",
+    "Install the Zinn plugins for Claude Code, which show task keys with their status in the transcript, open tasks and kanban boards in a pane, declare session identity to Zinn and give the model a task lookup tool.",
   path: "/integrations/claude-code",
   introduction: "Three Experimental Claude Code plugins.",
   screenshotVersion: "2.1.334",
