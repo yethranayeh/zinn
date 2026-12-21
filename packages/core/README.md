@@ -3,7 +3,7 @@
 The shared operations and SQLite storage for [Zinn](https://zinn.sh).
 
 > [!IMPORTANT]
-> **Experimental.** The API and database schema may change between releases. Save a backup before upgrading.
+> The API and database schema may change between releases. Save a backup before upgrading.
 
 ## Install
 

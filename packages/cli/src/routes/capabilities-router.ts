@@ -25,6 +25,6 @@ export const capabilitiesCommand = {
 
 Describe the installed CLI commands, inputs, results and errors.
 
-Experimental. Use --json for the full contract, including reusable JSON Schemas.
+Use --json for the full contract, including reusable JSON Schemas.
 Discovery works without reading settings or opening storage.`,
 } satisfies Command;

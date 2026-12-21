@@ -523,7 +523,6 @@ test("llms.txt follows the published structure and all local links work", async 
     "tasks",
     "comments",
     "JSON",
-    "Experimental",
     `Node.js ${minimumNodeVersion}`,
     "/docs/cli.md",
     "/docs/quick-start.md",

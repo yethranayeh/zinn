@@ -55,7 +55,7 @@ export const GET: APIRoute = () =>
 
 One plan. Priced in bytes.
 
-Zinn is an Experimental kanban CLI for you and your agents.
+Zinn is a task manager for you and your coding agents.
 
 Zinn is [MIT licensed](${projectLinks.license}), so there is no monetary charge. You don't have to create an account, or find a seat for you and your team to sit on. You still pay, the way you pay for all free software: in download, disk, memory, time, output, electricity and your internet bill. This page is the bill.
 

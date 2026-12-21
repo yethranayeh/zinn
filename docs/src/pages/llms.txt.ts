@@ -24,7 +24,7 @@ export const GET: APIRoute = () =>
   new Response(
     `# Zinn
 
-> Zinn is an Experimental kanban CLI and task manager for the terminal. It stores projects and tasks in a local SQLite database and requires Node.js ${minimumNodeVersion} or newer.
+> Zinn is a task manager for coding agents. It stores projects, their kanban boards and tasks in a local SQLite database and requires Node.js ${minimumNodeVersion} or newer.
 
 When to use Zinn: track development work locally, carry task scope and progress between sessions, or read and update a project's board from scripts and agents using the CLI's JSON output. Run Zinn on the user's machine with shell access; start with \`zinn --help\` and read the CLI reference before changing tasks.
 
@@ -58,7 +58,7 @@ When to use Zinn: track development work locally, carry task scope and progress 
 ## Project information
 
 ${integrationLinks}
-- [About Zinn](${markdownUrl("/about")}): Scope, Experimental status, source and license.
+- [About Zinn](${markdownUrl("/about")}): Scope, status, source and license.
 - [Contact](${markdownUrl("/contact")}): Public issue reporting and support information.
 - [Privacy](${markdownUrl("/privacy")}): Website hosting and analytics, local CLI data and external links.
 - [Pricing](${markdownUrl("/pricing")}): What Zinn costs in bytes, downloaded and on disk, and what a command costs to run.
