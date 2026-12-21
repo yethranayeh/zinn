@@ -49,4 +49,7 @@
   <symbol id="minimize" viewBox="0 0 24 24">
     <path d="M8 3h2v7H3V8h5zm6 0h2v5h5v2h-7zM3 14h7v7H8v-5H3zm11 0h7v2h-5v5h-2z"/>
   </symbol>
+  <symbol id="plus" viewBox="0 0 24 24">
+    <path d="M13 11h7v2h-7v7h-2v-7H4v-2h7V4h2v7Z"/>
+  </symbol>
 </svg>

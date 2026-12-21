@@ -1,0 +1,28 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+import { twMerge } from "tailwind-merge";
+import Icon from "../../../src/components/ui/icon/Icon.astro";
+
+type Props = HTMLAttributes<"div">;
+
+const { class: className, ...attributes } = Astro.props;
+
+/**
+ * The containing block is the padding box. The 1px border lies outside it, so
+ *  its centre is 0.5px beyond the padding edge: half the 24px mark plus 0.5px.
+ */
+const corners = [
+  "-top-[12.5px] -left-[12.5px]",
+  "-top-[12.5px] -right-[12.5px]",
+  "-bottom-[12.5px] -left-[12.5px]",
+  "-bottom-[12.5px] -right-[12.5px]",
+];
+---
+
+<div class={twMerge("relative border border-soot/30", className)} {...attributes}>
+  {corners.map((corner) => (
+    <Icon name="plus" class={`absolute size-6 text-soot ${corner}`} />
+  ))}
+  <slot />
+</div>

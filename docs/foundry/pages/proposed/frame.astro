@@ -1,0 +1,40 @@
+---
+import ComponentHeading from "../../components/ComponentHeading.astro";
+import Specimen from "../../components/Specimen.astro";
+import FoundryLayout from "../../layouts/FoundryLayout.astro";
+import Frame from "../../proposed/frame/Frame.astro";
+
+const componentNames = ["Aside", "Button", "Card", "Chip", "Code", "Dialog", "Kbd", "Table"];
+---
+
+<FoundryLayout title="Frame" description="Frame marks a bounded region with a plus on each corner.">
+  <ComponentHeading folder="frame">
+    <p>
+      A hairline boundary with a plus on each corner. It marks a region without styling what it
+      holds: a group of specimens, a figure, a section index.
+    </p>
+    <p>
+      Frame draws only the boundary, so put any block inside it. For one linked entry with media, a
+      title and an action, use Card.
+    </p>
+  </ComponentHeading>
+
+  <div class="grid gap-4">
+    <Specimen label="<Frame> around a section index" block>
+      <Frame class="p-6">
+        <h2 class="text-xl font-semibold">Components</h2>
+        <ul class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 font-mono text-sm sm:grid-cols-4">
+          {componentNames.map((name) => (
+            <li>{name}</li>
+          ))}
+        </ul>
+      </Frame>
+    </Specimen>
+    <Specimen label="<Frame> around a figure" block>
+      <Frame class="max-w-md p-6">
+        <p class="text-2xl leading-snug">A frame marks a region, not an entry.</p>
+        <p class="mt-4 font-mono text-xs text-muted-foreground">Caption or source line</p>
+      </Frame>
+    </Specimen>
+  </div>
+</FoundryLayout>
