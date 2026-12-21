@@ -112,6 +112,10 @@ Arguments keep their values, so a log can contain private work such as a task's 
 
 Writing a log keeps the newest 10 logs and removes older ones. Other files in `logs/` stay. Zinn writes logs only inside an existing Zinn directory. When a log cannot be written, the command reports its error without a path.
 
+## Startup
+
+Zinn sets up text measuring, name sorting and search excerpts only when a command uses them. `zinn --version` and `zinn -v` print the version without loading the rest of the CLI. These shortcuts change only startup time, not a command's output or exit code.
+
 ## Compile cache
 
 Under Node, Zinn keeps Node's compile cache so that later commands start faster. It holds about 210 KB in `cache/compile/`, in one folder for the running Zinn and Node version. The first command after an install or a Node update fills it. When the version changes, Zinn removes the folders of earlier versions, so only one remains.

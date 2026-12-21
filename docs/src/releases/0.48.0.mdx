@@ -13,6 +13,7 @@ core: 0.37.0
 - In a terminal, task rows and `task view` mark a live claim with `◆` when you hold it and `◇` when someone else does. `task view` also names the holder's session. See [Claim tasks](/docs/cli/next#claim-tasks).
 - `--plain` prints plain text without color, also in a terminal. See [Color and debug output](/docs/scripting/errors#color-and-debug-output).
 - An automatic database upgrade reports the new schema version and the backup path, and records an activity event that `--action upgrade` selects. See [Upgrade a database](/docs/data#upgrade-a-database).
+- Local telemetry records the previous and final schema versions for CLI runs that commit a database upgrade. See [Local telemetry](/docs/data/telemetry#record-fields).
 - `zinn capabilities` adds the `views.taskRow` view, the `claimSession` item and a `booleanOptions` result selector. See [Capabilities](/docs/scripting/capabilities).
 
 ### Changed
@@ -20,7 +21,8 @@ core: 0.37.0
 - **Breaking CLI types:** `@zinn-dev/cli` ships as one bundled file with no dependencies and no TypeScript declarations. Programs that use Zinn as a library install `@zinn-dev/core`. See [installation](/docs/installation).
 - **Breaking core API:** `configureDatabase` requires an `actor`, and `migrate.run` takes it as its second argument. See [Core](/docs/core).
 - Moving a task into a review column releases its claim, as done and cancelled columns do. See [Claim tasks](/docs/cli/next#claim-tasks).
-- Commands start faster. Under Node, the CLI keeps a compile cache of about 210 KB in the Zinn folder. `NODE_DISABLE_COMPILE_CACHE=1` turns it off. See [Data and backups](/docs/data#compile-cache).
+- Commands start faster. Zinn sets up text measuring, name sorting and search excerpts only when a command uses them, and `zinn --version` answers without loading the rest of the CLI. See [Data and backups](/docs/data#startup).
+- Under Node, the CLI keeps a compile cache of about 210 KB in the Zinn folder. `NODE_DISABLE_COMPILE_CACHE=1` turns it off. See [Data and backups](/docs/data#compile-cache).
 - A refusal that needs `--yes` names what the change affects: the relations `task relation create` would replace, or the tasks in a column whose category changes. See [Confirmations](/docs/scripting/confirmations).
 - Activity output marks changes with `->` and separates its parts with ` | `. Comment summaries show the comment key and text. See [Activity](/docs/cli/activity).
 
