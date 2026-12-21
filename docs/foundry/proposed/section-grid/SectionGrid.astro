@@ -1,0 +1,156 @@
+---
+import Icon from "../../../src/components/ui/icon/Icon.astro";
+
+interface Props {
+  /** Heading id, referenced by the section's aria-labelledby. */
+  id: string;
+  /** Section heading. */
+  title: string;
+  /** One-line description under the heading. */
+  note?: string;
+  /** The links the section lists. */
+  items: { name: string; href: string }[];
+}
+
+const { id, title, note, items } = Astro.props;
+
+// Columns follow the items up to the responsive maximum (1, 2, 3, 4, 5 from
+// base to xl), and the grid shrinks to the occupied columns, so every column
+// keeps the width it has in a full row and unused columns are not rendered.
+// Keyed by item count capped at the maximum.
+const columnsByCount: Record<number, string> = {
+  1: "grid-cols-1 sm:grid-cols-1 md:grid-cols-1 lg:grid-cols-1 xl:grid-cols-1",
+  2: "grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3",
+  4: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4",
+  5: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
+};
+const widthByCount: Record<number, string> = {
+  1: "w-full sm:w-1/2 md:w-1/3 lg:w-1/4 xl:w-1/5",
+  2: "w-full md:w-2/3 lg:w-1/2 xl:w-2/5",
+  3: "w-full lg:w-3/4 xl:w-3/5",
+  4: "w-full xl:w-4/5",
+  5: "w-full",
+};
+const count = Math.min(items.length, 5);
+---
+
+<section aria-labelledby={id} class="flex flex-col gap-6">
+  <div class="flex flex-col gap-1">
+    <h2 id={id} class="text-xl font-semibold">
+      {title}
+    </h2>
+    {note && <p class="text-sm text-muted-foreground">{note}</p>}
+  </div>
+  {/* The band carries the top and bottom rules at full viewport width, like
+      ReadingSection on zinn.sh. Foundry's main is a container, so the band
+      breaks out to the viewport width and centers a matching container
+      inside it. */}
+  <div class="relative left-1/2 w-screen -translate-x-1/2 border-t border-b border-soot/25">
+    <div class="site-container">
+      <div class="relative">
+        <ul
+          class:list={["grid border-l border-soot/25", columnsByCount[count], widthByCount[count]]}
+          data-grid
+        >
+          {items.map((item) => (
+            <li class="border-r border-b border-soot/25" data-cell>
+              <a
+                href={item.href}
+                class="flex h-20 items-center justify-center px-4 text-center font-mono text-sm leading-tight hover:bg-soot/8"
+              >
+                {item.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <span data-marks class="pointer-events-none absolute inset-0" aria-hidden="true" />
+        <span
+          data-end
+          class="pointer-events-none absolute inset-y-0 right-0 w-px bg-soot/25"
+          aria-hidden="true"
+        />
+      </div>
+    </div>
+  </div>
+  <template data-mark-template>
+    <Icon name="plus" class="absolute size-6 text-soot" />
+  </template>
+</section>
+
+<script>
+  const template = document.querySelector<HTMLTemplateElement>("[data-mark-template]");
+
+  // Marks sit where the grid's own lines cross in all four directions,
+  // measured from the cells. The zebra tint and the last row's border also
+  // follow the measured rows and columns, which no stylesheet can express
+  // across breakpoints.
+  function drawMarks(grid: HTMLElement) {
+    const layer = grid.parentElement?.querySelector<HTMLElement>("[data-marks]");
+    if (!template || !layer) return;
+    const bounds = grid.getBoundingClientRect();
+    if (bounds.width === 0) return;
+
+    const cells = [...grid.children] as HTMLElement[];
+    const rects = cells.map((cell) => cell.getBoundingClientRect());
+    const rowTops = [...new Set(rects.map((rect) => Math.round(rect.top)))].sort((a, b) => a - b);
+    const colLefts = [...new Set(rects.map((rect) => Math.round(rect.left)))].sort((a, b) => a - b);
+
+    cells.forEach((cell, index) => {
+      const row = rowTops.indexOf(Math.round(rects[index].top));
+      const column = colLefts.indexOf(Math.round(rects[index].left));
+      cell.classList.toggle("bg-bone/25", (row + column) % 2 === 1);
+      // The band's bottom rule closes the frame, so last-row cells carry no
+      // border-b of their own. Two translucent borders on one line would
+      // composite darker than the trailing segments beside them.
+      cell.classList.toggle("border-b", row < rowTops.length - 1);
+      // The end rule below carries the right edge at full height, so
+      // last-column cells leave their border-r to it.
+      cell.classList.toggle("border-r", column < colLefts.length - 1);
+    });
+
+    const end = layer.parentElement?.querySelector<HTMLElement>("[data-end]");
+    if (end && layer.parentElement) {
+      end.style.right = `${layer.parentElement.getBoundingClientRect().right - bounds.right}px`;
+    }
+
+    // A mark belongs where the lines themselves cross: a vertical segment on
+    // both sides and a horizontal segment on both sides. Three cells can
+    // supply all four segments when the fourth corner is empty, because the
+    // below-left cell's right border continues the vertical line.
+    const rectByCell = new Map<string, DOMRect>();
+    cells.forEach((_, index) => {
+      const row = rowTops.indexOf(Math.round(rects[index].top));
+      const column = colLefts.indexOf(Math.round(rects[index].left));
+      rectByCell.set(`${row},${column}`, rects[index]);
+    });
+    const marks: HTMLElement[] = [];
+    for (let row = 1; row < rowTops.length; row++) {
+      for (let column = 1; column < colLefts.length; column++) {
+        const belowLeft = rectByCell.get(`${row},${column - 1}`);
+        if (
+          !rectByCell.has(`${row - 1},${column - 1}`) ||
+          !rectByCell.has(`${row - 1},${column}`) ||
+          !belowLeft
+        ) {
+          continue;
+        }
+        const mark = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        // Interior borders span -1..0, so their centre is half a pixel in from the cell edge.
+        mark.style.left = `${belowLeft.right - bounds.left - 12.5}px`;
+        mark.style.top = `${belowLeft.top - bounds.top - 12.5}px`;
+        marks.push(mark);
+      }
+    }
+    layer.replaceChildren(...marks);
+  }
+
+  const observer = new ResizeObserver((entries) => {
+    for (const entry of entries) drawMarks(entry.target as HTMLElement);
+  });
+
+  for (const grid of document.querySelectorAll<HTMLElement>("[data-grid]")) {
+    drawMarks(grid);
+    observer.observe(grid);
+  }
+</script>

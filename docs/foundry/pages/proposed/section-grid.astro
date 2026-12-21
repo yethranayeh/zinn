@@ -1,0 +1,36 @@
+---
+import ComponentHeading from "../../components/ComponentHeading.astro";
+import FoundryLayout from "../../layouts/FoundryLayout.astro";
+import SectionGrid from "../../proposed/section-grid/SectionGrid.astro";
+
+import { sectionGridScenarios } from "../../proposed/section-grid/variants";
+---
+
+<FoundryLayout
+  title="SectionGrid"
+  description="SectionGrid lists a section's links as a bordered grid under a heading."
+>
+  <ComponentHeading folder="section-grid">
+    <p>
+      SectionGrid presents one section of a link index: a heading, an optional note, and the links
+      as a bordered grid. Columns follow the item count up to five across the breakpoints, so a
+      short section takes fewer columns at the same column width as a full row.
+    </p>
+    <p>
+      The top and bottom rules run past the grid to the edges of the page. Cells alternate in tint,
+      a plus marks each crossing of the grid lines, and hover washes the cell in faint Soot.
+    </p>
+  </ComponentHeading>
+
+  <section class="flex flex-col gap-12" aria-labelledby="item-counts">
+    <h2 id="item-counts" class="text-xl font-semibold">
+      Item counts
+    </h2>
+    {sectionGridScenarios.map((scenario) => (
+      <div class="flex flex-col gap-3">
+        <p class="font-mono text-xs text-muted-foreground">{scenario.label}</p>
+        <SectionGrid id={scenario.id} title={scenario.title} items={scenario.items} />
+      </div>
+    ))}
+  </section>
+</FoundryLayout>
