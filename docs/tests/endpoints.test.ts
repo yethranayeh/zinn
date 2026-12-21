@@ -621,8 +621,8 @@ test("every generated public endpoint is served with its expected type", async (
       rexActions.path.slice(1),
       firefoxTheme.path.slice(1),
     ]
-      .sort()
-      .map((page) => `https://zinn.sh/${page}/`),
+      .map((page) => `https://zinn.sh/${page}/`)
+      .sort(),
   ]);
   for (const location of locations) {
     expect((await server.fetch(new URL(location).pathname)).status).toBe(200);

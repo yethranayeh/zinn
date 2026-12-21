@@ -1,0 +1,116 @@
+---
+title: Task management for Claude Code
+description: Task management for Claude Code across sessions. Its own task list holds the steps of the current work, and Zinn keeps the task with its comments and history.
+---
+
+# Task management for Claude Code
+
+Claude Code has a task list for the steps of its current work. Zinn keeps the tasks that outlast a session: what to do, what is done and what comes next. Zinn is Experimental. It stores tasks in a local SQLite database, and Claude Code reads and changes them with `zinn` commands. The two work together.
+
+## Claude Code's own task list
+
+The [task list](https://code.claude.com/docs/en/interactive-mode#task-list) is Claude's checklist for work with several steps. Press `Ctrl+T` to show or hide it.
+
+In a normal session, [only Opus 4.7, Sonnet 4.6, Haiku 4.5 and earlier models](https://code.claude.com/docs/en/tools-reference#task-tool-availability) have the list by default. To use it with any model, set a variable when you start Claude Code:
+
+```sh title="Start Claude Code with its task list"
+CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude
+```
+
+Each session has its own list. Claude Code sessions can also share one, when you start them with the same `CLAUDE_CODE_TASK_LIST_ID`.
+
+A Zinn task holds a larger piece of work than one of these steps:
+
+- **Claude Code's task list** holds the steps of the current work. One session reads it, or the sessions that share it.
+- **A Zinn task** holds the scope, the phases, the comments and the history of the work. Every session and every other agent on your machine can read it.
+
+## Set up Zinn
+
+Install the CLI and the Zinn skill. The skill tells Claude Code how to pick up a task, claim it and hand it over:
+
+```sh title="Install the CLI and the agent skill"
+npm i -g @zinn-dev/cli
+zinn skill install
+```
+
+If you are new to Zinn, the [quick start](/docs/quick-start) explains projects, columns and tasks.
+
+## Work on one task in two sessions
+
+In this example, two Claude Code sessions work on one task. The output comes from sessions with Sonnet 5.6, the task list turned on, and Zinn CLI 0.48.0.
+
+The task has three phases. Write them in a file, here `phases.md`:
+
+```text title="phases.md"
+Phase 1: Sort the numbers in dranesville.csv into five equal bins
+from 0 to 99. Save the count of each bin in dranesville-bins.csv.
+Phase 2: Check the counts against dranesville.csv.
+Phase 3: Write the result in dranesville-report.md.
+```
+
+The file becomes the description of the task:
+
+```sh title="Create a task with three phases"
+zinn project create MDR --name 'Macrodata Refinement'
+zinn task create MDR --title 'Refine the Dranesville file' \
+  --description-file phases.md
+```
+
+### The first session does phase 1
+
+```text title="Prompt for the first session"
+Work on MDR-1.
+Make a todo list for phase 1,
+and comment on the task when the phase is done.
+```
+
+Claude Code reads `MDR-1`, moves it to Doing and [claims it](/docs/cli/next#claim-tasks). The steps of phase 1 go into its own task list:
+
+```text title="Claude Code's task list"
+Count dranesville.csv into five bins
+Save counts to dranesville-bins.csv
+Comment on MDR-1 that phase 1 is done
+```
+
+The result goes into a comment on the Zinn task. Claude Code then releases its claim, so another session can continue:
+
+```text title="Comment on MDR-1 after phase 1"
+2026-12-21: Phase 1 done.
+Counts saved in dranesville-bins.csv:
+0-19: 6, 20-39: 8, 40-59: 7, 60-79: 10, 80-99: 9
+(total 40, matching the 40 numbers in dranesville.csv;
+each bin counted with grep).
+Bins are integer ranges of width 20.
+Next: phase 2 (check counts) and phase 3 (report), not started.
+```
+
+### The second session continues
+
+```text title="Prompt for the second session"
+Continue MDR-1.
+```
+
+The new session has an empty task list and knows nothing about the first conversation. It reads `MDR-1` with its comment, sees that phase 1 is done and claims the task. It then checks the counts, writes the report, adds its own comment and moves the task to Review.
+
+To read the task yourself, run `zinn task view MDR-1`. To see every change with its time, run `zinn activity list --task MDR-1`.
+
+### Without the task list
+
+The same two prompts also work without the task list. In a second run with the list off, Claude Code wrote the steps of phase 1 as a checklist in its reply. The comment on `MDR-1` carried the work into the second session in the same way.
+
+## See your tasks in Claude Code
+
+Everything above needs only the CLI and the skill. The optional [Zinn plugins for Claude Code](/integrations/claude-code) also show your tasks in the terminal:
+
+- Each task key in Claude's replies gets its status and title.
+- `/zinn-show MDR` opens the project's board in a pane, and `/zinn-show MDR-1` opens the task.
+- The prompt footer names the task that the session has claimed. The plugin renews the claim while Claude works.
+- The [activity log](/docs/cli/activity) also records the subagent, model and effort behind a change.
+
+## Several sessions, subagents and agent teams
+
+Several Claude Code sessions can share one project. Each session claims its own task, and `zinn task next` skips the tasks that others have claimed. See [Share tasks between coding agents](/docs/guides/multiple-agents).
+
+A subagent has the same session ID as the session that started it, so Zinn counts both as [one claim holder](/docs/cli/next#claim-holders). Claims do not divide work between subagents.
+
+An [agent team](https://code.claude.com/docs/en/agent-teams) can share one Claude Code task list between its members, in a session that has the list. Use that list to divide the team's work, and a Zinn task for work that continues after the team is done or that another agent takes over.
