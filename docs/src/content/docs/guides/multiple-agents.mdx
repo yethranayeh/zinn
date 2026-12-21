@@ -1,0 +1,171 @@
+---
+title: Use Claude Code and Codex together
+description: Use Claude Code and Codex together on one list of tasks. Claims show which agent works on a task, and comments pass the result to the next one.
+---
+
+# Use Claude Code and Codex together
+
+Claude Code and Codex can work from one list of tasks. Zinn is Experimental. It keeps projects and tasks in a local SQLite database, and both agents read and change them with the same `zinn` commands. An agent claims the task it works on, so another agent can see that it is taken and pick a different one.
+
+The output on this page comes from a Claude Code session and a Codex session that shared one database, with Zinn CLI 0.48.0.
+
+## One database for every agent
+
+Zinn keeps its database in `~/.zinn` unless you [choose another folder](/docs/settings). The database does not belong to a repository, so every agent on your machine finds the same projects from any folder. Several Claude Code sessions share it in the same way.
+
+## Set up both agents
+
+Install the CLI and the Zinn skill. The skill tells an agent how to pick up a task, claim it and hand it over:
+
+```sh title="Install the CLI and the agent skill"
+npm i -g @zinn-dev/cli
+zinn skill install
+```
+
+To install the skill for one repository, or to use a line in `AGENTS.md` instead, see [Use with coding agents](/docs/installation#use-with-coding-agents).
+
+Create a project with two tasks:
+
+```sh title="Create a project with two tasks"
+zinn project create MDR --name 'Macrodata Refinement'
+zinn task create MDR --title 'Refine the Dranesville file' \
+  --priority high \
+  --description 'Sort the numbers in dranesville.csv into five equal bins from 0 to 99. Save the count of each bin in dranesville-bins.csv.'
+zinn task create MDR --title 'Check the Siena file' \
+  --description 'Check that every number in siena.csv is between 0 and 99.'
+```
+
+### Give Codex access to the database
+
+By default, commands that Codex runs can [write only inside its workspace](https://learn.chatgpt.com/docs/agent-approvals-security). The Zinn database is outside it, so even `zinn task list` fails in the sandbox with `unable to open database file`. Give Codex the folder with [`--add-dir`](https://learn.chatgpt.com/docs/developer-commands?surface=cli) when you start it:
+
+```sh title="Start Codex with access to the Zinn database"
+codex --add-dir ~/.zinn
+```
+
+To keep the access for every session, add the folder's absolute path to [`writable_roots`](https://learn.chatgpt.com/docs/config-file/config-advanced#approval-policies-and-sandbox-modes) in Codex's configuration.
+
+### Check that Zinn tells them apart
+
+Ask each agent to run `zinn whoami`. Each one reports its own session:
+
+| Name in Zinn                | Session ID starts with |
+| --------------------------- | ---------------------- |
+| `claude-code_2-1-354_agent` | `1b238c1b`             |
+| `codex`                     | `01a29a9f`             |
+
+If you start one agent from the other's shell, it inherits the first agent's session. See [agents started by other agents](/docs/cli/identity#agents-started-by-other-agents).
+
+## Share the tasks
+
+### Claude Code takes a task
+
+Claude Code asks for the next task and gets `MDR-1`, the one with a priority. It moves the task to Doing and claims it for 30 minutes:
+
+```sh title="Claude Code takes MDR-1"
+zinn task next MDR
+zinn task move MDR-1 Doing --from Backlog
+zinn task claim MDR-1 --lease 30m
+```
+
+```text title="MDR-1 after the claim"
+MDR-1 | Doing | H | Refine the Dranesville file | Claimed by claude-code_2-1-354_agent (agent) until 2026-12-21 23:31:42.116 +01:00
+```
+
+With `--from Backlog`, the move fails if another agent has already moved the task.
+
+### Codex gets a different task
+
+Codex gets this prompt while Claude Code works on `MDR-1`:
+
+```text title="Prompt for Codex"
+We track our work in Zinn, in the project MDR.
+Show me your next task there, but don't start it yet.
+Then claim MDR-1 for 30 minutes.
+```
+
+`zinn task next MDR` gives Codex `MDR-2`, because it offers only tasks that nobody has started or claimed. The claim on `MDR-1` fails and names the holder:
+
+```json title="Codex's claim on MDR-1 is refused"
+{
+	"error": {
+		"code": "conflict",
+		"details": {
+			"entity": "task",
+			"key": "MDR-1",
+			"reason": "claimed",
+			"claimExpiresAt": 1797892302116
+		},
+		"message": "MDR-1 is claimed by claude-code_2-1-354_agent (session 1b238c1b-c44f-4d8f-b338-e49d92b1e231), until 2026-12-21 23:31:42.116 +01:00"
+	}
+}
+```
+
+### Claude Code hands the task over
+
+Claude Code leaves its result as a comment and moves the task to Review, which also releases the claim:
+
+```sh title="Claude Code hands MDR-1 over"
+zinn task comment create MDR-1 --text 'Sorted the 40 numbers into five bins of 20. The counts are in dranesville-bins.csv. Bin 4 is the fullest, with 10.'
+zinn task move MDR-1 Review --from Doing
+```
+
+### Codex reviews it
+
+The same Codex session gets a second prompt:
+
+```text title="Second prompt for Codex"
+MDR-1 is ready for review.
+Review it and leave your result as a comment on the task.
+```
+
+Codex reads the task with Claude Code's comment, checks the counts and adds a comment of its own. `zinn task view MDR-1` now shows both:
+
+```text title="MDR-1 after the review"
+MDR-1 | Review | High | Refine the Dranesville file
+
+Description:
+Sort the numbers in dranesville.csv into five equal bins from 0 to 99. Save the count of each bin in dranesville-bins.csv.
+
+Comments:
+MDR-1#1 | 2026-12-21 23:02 +01:00 | Sorted the 40 numbers into five bins of 20. The counts are in dranesville-bins.csv. Bin 4 is the fullest, with 10.
+MDR-1#2 | 2026-12-21 23:02 +01:00 | Review passed: independently checked all 40 values against the five 20-number ranges. The counts in dranesville-bins.csv are correct: 0–19: 6, 20–39: 8, 40–59: 7, 60–79: 10, 80–99: 9. All values are within 0–99.
+
+Task created at: 2026-12-21 23:01 +01:00 | Task updated at: 2026-12-21 23:02 +01:00
+```
+
+## See who did what
+
+The task's activity names the agent behind every change. Here Claude Code created, claimed and handed over `MDR-1`, and Codex added the last comment:
+
+```sh title="List the activity of MDR-1"
+zinn activity list --task MDR-1
+```
+
+```text title="Activity of MDR-1"
+01a29aa0-b    | 2026-12-21 23:02 +01:00 | codex (agent)                     | zinn-cli/0.48.0 | MDR-1 | added comment | MDR-1#2: Review passed: independently checked all 40 values against the five 20…
+01a29aa0-8156 | 2026-12-21 23:02 +01:00 | claude-code_2-1-354_agent (agent) | zinn-cli/0.48.0 | MDR-1 | moved | column: Doing -> Review
+01a29aa0-8155 | 2026-12-21 23:02 +01:00 | claude-code_2-1-354_agent (agent) | zinn-cli/0.48.0 | MDR-1 | released claim | holder: claude-code_2-1-354_agent (agent); cause: review
+01a29aa0-80   | 2026-12-21 23:02 +01:00 | claude-code_2-1-354_agent (agent) | zinn-cli/0.48.0 | MDR-1 | added comment | MDR-1#1: Sorted the 40 numbers into five bins of 20. The counts are in dranesvi…
+01a29a9f-ede  | 2026-12-21 23:01 +01:00 | claude-code_2-1-354_agent (agent) | zinn-cli/0.48.0 | MDR-1 | claimed | lease_ms: 1800000
+01a29a9f-ed1  | 2026-12-21 23:01 +01:00 | claude-code_2-1-354_agent (agent) | zinn-cli/0.48.0 | MDR-1 | moved | column: Backlog -> Doing
+01a29a9f-e72  | 2026-12-21 23:01 +01:00 | claude-code_2-1-354_agent (agent) | zinn-cli/0.48.0 | MDR-1 | created | Refine the Dranesville file; description recorded; priority: high; column: Back…
+```
+
+[Task blame](/docs/blame) goes further and names the edit behind each field and each line of the description.
+
+## What a claim covers
+
+A claim is advisory. It shows who works on a task, and another agent's claim fails unless it uses `--force`, but anyone can still change the task. A claim ends when its lease runs out, unless the holder renews it. See [Claim tasks](/docs/cli/next#claim-tasks).
+
+A claim belongs to a session. A second Claude Code session is a different holder, just as Codex is. Agents that share one session ID count as [the same holder](/docs/cli/next#claim-holders), so claims divide work between sessions and not inside one.
+
+A claim covers the task and not your files. Two agents in one checkout edit the same working tree, so give each its own checkout when their tasks touch the same files.
+
+## Show tasks inside each agent
+
+The steps above need only the CLI. The optional integrations show Zinn tasks inside the agent you use:
+
+- [Zinn for Claude Code](/integrations/claude-code)
+- [Zinn for Codex](/integrations/codex)
+- [Zinn for OpenCode](/integrations/opencode/inspector)

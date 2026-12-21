@@ -47,6 +47,10 @@ When to use Zinn: track development work locally, carry task scope and progress 
 - [Core library](${markdownUrl("/docs/core")}): TypeScript setup, shared guarantees, and database compatibility.
 - [Changelog](${markdownUrl("/changelog")}): Release changes, bundled core versions and breaking changes.
 
+## Guides
+
+- [Use Claude Code and Codex together](${markdownUrl("/docs/guides/multiple-agents")}): Share one list of tasks between agents, with claims, handover comments, activity and access for Codex's sandbox.
+
 ## Project information
 
 ${integrationLinks}
