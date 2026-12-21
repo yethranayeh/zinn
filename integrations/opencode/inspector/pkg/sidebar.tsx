@@ -641,12 +641,6 @@ export function Sidebar(props: {
         <Overflow ctx={props.ctx} count={knownOverflow()} label="more" onOpen={knownPicker} />
       </Show>
 
-      <Show when={createdKeys().size > 0}>
-        <RailLine ctx={props.ctx} glyph="│">
-          <text fg={theme().info}>{`+ created this session (${createdKeys().size})`}</text>
-        </RailLine>
-      </Show>
-
       <Show when={unknownRows().length > 0}>
         <RailLine ctx={props.ctx} glyph="│">
           <text fg={theme().warning}>unknown keys (not in store)</text>
