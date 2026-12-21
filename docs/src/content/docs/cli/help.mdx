@@ -31,6 +31,8 @@ The `search_index` and `agent_skill` findings are warnings. Their remedies are `
 
 If an automatic upgrade is paused, `doctor` reports a `database` problem. The finding gives the attempted schema versions and the original backup path when known. If Zinn cannot read the pause record, the finding names its path. Fix the cause, then run `zinn migrate` to retry the upgrade. Other database findings can suggest [restoring a backup](/docs/data#restore-a-database) or [upgrading Zinn](/docs/data#upgrade-a-database) when the database has a newer schema version.
 
+SQLite can need write access to the data folder even for reads. If database initialization fails and write access to that folder is denied, `doctor` names the folder and asks you to grant access and run the check again. A sandbox can deny access even when filesystem permissions allow writing.
+
 A check that cannot run because an earlier one failed is left out. After a `settings` problem only `settings` and `agent_skill` are listed. `integrity` and `foreign_keys` run when the database has tables, and `search_index` runs only when the database has the current schema version.
 
 The checks print on stdout. The command exits with code `0` when every check is ok and `1` when any is a warning or problem. Invalid arguments are a normal error: nothing on stdout and the error on stderr, or an error document with `--json`.

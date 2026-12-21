@@ -39,6 +39,8 @@ Optional `error.details` carries known facts: `argument`, `field` (an array of s
 
 Invalid duration values for either `activity wait --timeout` or its alias `--for` identify `--timeout` in `error.details.argument`.
 
+When a database fails to open due to denied write access to its data folder, the `storage` error carries reason `permission_denied` (or `read_only` for a read-only filesystem). `path` names the data folder, `databasePath` names the database file, and `cause` retains the SQLite failure.
+
 If connection cleanup fails after a database upgrade or restore commits, the command exits with a `storage` error and `error.details.applied` is `true`. If the upgrade was automatic, the command stops during initialization and the error message gives the previous and final schema versions. The details identify the database and its committed schema version. `backupPath` names the snapshot of the previous database when one was saved.
 
 ### Help and prior notices

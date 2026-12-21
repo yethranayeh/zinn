@@ -12,6 +12,8 @@ Core opens the database on first use. `project.create` and `label.create` create
 
 By default it shares `~/.zinn/data/zinn.sqlite` with the CLI, but `ZINN_DIR` and settings files can select another location. See [Settings](/docs/settings) for directory selection.
 
+When a SQLite open fails and write access to the existing database's data folder is denied, core throws a `CoreError` with kind `storage`. Its `facts` identify the reason `permission_denied` or `read_only`, the data folder in `path`, and the database file in `databasePath`. The `cause` retains the SQLite error.
+
 ## Read together
 
 Use `readSnapshot(() => ...)` to compose several reads from core's configured database into one committed view. The callback runs synchronously and its return value becomes the result. Return the data you need from the callback and use it after the snapshot ends.
