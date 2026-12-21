@@ -1,0 +1,21 @@
+---
+import { projectLinks } from "../../config/site";
+import InlineText from "../inspector/InlineText.astro";
+
+interface Props {
+  paragraphs: string[];
+}
+
+const { paragraphs } = Astro.props;
+
+const linkEvents = {
+  [projectLinks.github]: "github-click",
+  [projectLinks.npm]: "npm-click",
+};
+---
+
+{paragraphs.map((text) => (
+  <p>
+    <InlineText text={text} linkEvents={linkEvents} />
+  </p>
+))}

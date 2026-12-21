@@ -80,6 +80,10 @@ export const inspectorSections: InspectorSection[] = [
         kind: "paragraph",
         text: "OpenCode loads these entries through its native [plugin configuration](https://opencode.ai/v2/docs/cli/plugins/). Start OpenCode, open a conversation and mention a task key from your database. Select the task to inspect it.",
       },
+      {
+        kind: "paragraph",
+        text: "The inspector is optional. For an example that needs only the CLI and the skill, see [Task management for OpenCode](/docs/guides/opencode).",
+      },
     ],
   },
   {

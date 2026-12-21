@@ -77,8 +77,8 @@ test("homepage preserves product metadata, structured data and install commands"
   expect(response.status).toBe(200);
   expect(response.headers.get("Content-Type")).toContain("text/html");
   const html = await response.text();
-  expect(html).toMatch(/<title>[^<]*Zinn[^<]*Kanban CLI/);
-  expect(visibleText(html)).toContain("Zinn: a kanban CLI");
+  expect(html).toMatch(/<title>[^<]*Zinn[^<]*Task management for coding agents/);
+  expect(visibleText(html)).toContain("Zinn: task management for coding agents");
   expect(html).toContain("npm i -g @zinn-dev/cli");
   expect(html).toContain("zinn --help");
   expect(html).toMatch(/rel="canonical" href="https:\/\/zinn.sh\/"/);

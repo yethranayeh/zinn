@@ -12,9 +12,9 @@ export const projectLinks = {
 };
 
 export const homepage = {
-  title: "Zinn | Kanban CLI and task manager for the terminal",
+  title: "Zinn | Task management for coding agents",
   description:
-    "Zinn is an experimental kanban CLI and task manager. Manage projects and tasks locally in your terminal.",
+    "Zinn is an Experimental task manager for coding agents. Claude Code, Codex and OpenCode share one local kanban board, claim tasks and wait for each other.",
 };
 
 export const installCommand = "npm i -g @zinn-dev/cli";

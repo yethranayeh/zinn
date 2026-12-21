@@ -5,21 +5,34 @@ import { parseInline } from "./inline";
 
 interface Props {
   text: string;
+  /** The analytics event for a link, by its href. */
+  linkEvents?: Record<string, string>;
 }
 
-const { text } = Astro.props;
+const { text, linkEvents } = Astro.props;
 const tokens = parseInline(text);
+
+// Browsers can break a line after the hyphens of a flag
+const longFlag = /(--[\w-]+)/;
 ---
 
 {tokens.map((token) =>
   token.kind === "text" ? (
     token.value
   ) : token.kind === "code" ? (
-    <code>{token.value}</code>
+    <code>
+      {token.value
+        .split(longFlag)
+        .map((part) =>
+          part.startsWith("--") ? <span class="whitespace-nowrap">{part}</span> : part,
+        )}
+    </code>
   ) : token.kind === "strong" ? (
     <strong>{token.value}</strong>
   ) : token.kind === "link" ? (
-    <Link href={token.href}>{token.text}</Link>
+    <Link href={token.href} data-site-event={linkEvents?.[token.href]}>
+      {token.text}
+    </Link>
   ) : (
     <Kbd>{token.value}</Kbd>
   ),

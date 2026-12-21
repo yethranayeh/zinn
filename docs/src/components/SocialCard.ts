@@ -42,13 +42,13 @@ export function SocialCard({ command }: { command: string }) {
       }),
       jsx("div", {
         style: { position: "absolute", left: 68, top: 178, fontSize: 70 },
-        children: "A kanban workflow",
+        children: "One board for",
       }),
       jsx("div", {
         style: { display: "flex", position: "absolute", left: 68, top: 257, fontSize: 70 },
         children: [
-          jsx("span", { style: { whiteSpace: "pre" }, children: "in the " }),
-          jsx("span", { style: { color: colors.cinnabar }, children: "terminal." }),
+          jsx("span", { style: { whiteSpace: "pre" }, children: "all your " }),
+          jsx("span", { style: { color: colors.cinnabar }, children: "agents." }),
         ],
       }),
       jsx("div", {

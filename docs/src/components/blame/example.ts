@@ -45,7 +45,7 @@ export const credits = [
     session: "ses_01a1bb09-7c4f2e",
     thread: "null",
     agent: "claude-code",
-    model: "opus-4.5",
+    model: "opus-4.8",
     effort: "null",
     client: "zinn-cli/0.44.0 zinn-claude-code/0.2.0",
   },
