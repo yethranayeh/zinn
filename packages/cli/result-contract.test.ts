@@ -785,6 +785,17 @@ const fixtures: Record<string, Fixture[]> = {
     {
       schema: "Info",
       args: [],
+      env: () => ({ ZINN_NO_TELEMETRY: "1", DO_NOT_TRACK: "1" }),
+      check: (v) =>
+        expect(v.telemetry).toMatchObject({
+          mode: "off",
+          source: "ZINN_NO_TELEMETRY",
+          settingsPath: null,
+        }),
+    },
+    {
+      schema: "Info",
+      args: [],
       prepare: (dir) => writeFileSync(join(dir, "settings.json"), "{"),
       check: (v) => expect(v.settingsFiles.some((file: any) => file.state === "error")).toBe(true),
     },

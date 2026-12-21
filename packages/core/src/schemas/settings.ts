@@ -53,7 +53,7 @@ export const settingsSchema = z
         mode: telemetryModeSchema
           .optional()
           .describe(
-            "off collects nothing. local records command usage in the telemetry folder of the Zinn directory and sends nothing off this machine. Defaults to local, or to off when the DO_NOT_TRACK environment variable is 1. A value here overrides DO_NOT_TRACK.",
+            "off collects nothing. local records command usage in the telemetry folder of the Zinn directory and sends nothing off this machine. Defaults to local, or to off when ZINN_NO_TELEMETRY or DO_NOT_TRACK is exactly 1. A value here overrides both environment variables.",
           ),
         maxMegabytes: z
           .number()

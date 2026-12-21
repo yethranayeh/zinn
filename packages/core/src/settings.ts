@@ -19,6 +19,7 @@ export const DEFAULT_TELEMETRY_MODE: TelemetryMode = "local";
 export const DEFAULT_TELEMETRY_MAX_MEGABYTES = 100;
 export const DEFAULT_TELEMETRY_MAX_AGE_DAYS = 90;
 const DO_NOT_TRACK_VARIABLE = "DO_NOT_TRACK";
+const ZINN_NO_TELEMETRY_VARIABLE = "ZINN_NO_TELEMETRY";
 
 export type SettingsFile = {
   path: string;
@@ -43,13 +44,18 @@ export type ResolvedSettings = {
 };
 
 /** Where the telemetry mode came from */
-export const telemetrySourceSchema = z.enum(["default", "DO_NOT_TRACK", "settings"]);
+export const telemetrySourceSchema = z.enum([
+  "default",
+  "DO_NOT_TRACK",
+  "ZINN_NO_TELEMETRY",
+  "settings",
+]);
 export type TelemetrySource = z.infer<typeof telemetrySourceSchema>;
 
 export type ResolvedTelemetry = {
   mode: TelemetryMode;
   source: TelemetrySource;
-  /** The settings file whose `telemetry.mode` chose the mode, or `null` when the default or `DO_NOT_TRACK` did. */
+  /** The settings file whose `telemetry.mode` chose the mode, or `null` when no file set it. */
   settingsPath: string | null;
   maxMegabytes: number;
   maxAgeDays: number;
@@ -245,8 +251,7 @@ function chooseTelemetryMode({ local, global }: Pick<ResolvedSettings, "global" 
 /**
  * The telemetry mode and its limits.
  * The mode is the nearest `telemetry.mode` in a settings file (the codebase file before the global one),
- *  else off when `DO_NOT_TRACK` is 1, else local.
- * A settings file overrides `DO_NOT_TRACK`.
+ *  else off when `ZINN_NO_TELEMETRY` is 1, else off when `DO_NOT_TRACK` is 1, else local.
  * The limits come from the global file, else their defaults.
  */
 export function resolveTelemetry(
@@ -263,6 +268,16 @@ export function resolveTelemetry(
       mode: modeChoice.mode,
       source: "settings",
       settingsPath: modeChoice.settingsPath,
+      maxMegabytes,
+      maxAgeDays,
+    };
+  }
+
+  if (env[ZINN_NO_TELEMETRY_VARIABLE] === "1") {
+    return {
+      mode: "off",
+      source: "ZINN_NO_TELEMETRY",
+      settingsPath: null,
       maxMegabytes,
       maxAgeDays,
     };

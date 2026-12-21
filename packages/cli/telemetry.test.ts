@@ -509,17 +509,41 @@ describe("runs that write no record", () => {
     });
   });
 
-  test("mode off and DO_NOT_TRACK write nothing, and a failure log is still written", async () => {
+  test("mode off and telemetry opt-outs write nothing, and a failure log is still written", async () => {
     await withIsolatedZinnDir(async (store) => {
       corruptDatabase(store);
       expect((await runZinn(["project", "list"], store, { DO_NOT_TRACK: "1" })).code).toBe(1);
       expect(existsSync(telemetryFolder(store))).toBe(false);
       expect(readdirSync(join(store, "logs"))).toHaveLength(1);
 
+      expect((await runZinn(["project", "list"], store, { ZINN_NO_TELEMETRY: "1" })).code).toBe(1);
+      expect(existsSync(telemetryFolder(store))).toBe(false);
+      expect(readdirSync(join(store, "logs"))).toHaveLength(2);
+
       writeFileSync(join(store, "settings.json"), JSON.stringify({ telemetry: { mode: "off" } }));
       expect((await runZinn(["project", "list"], store)).code).toBe(1);
       expect(existsSync(telemetryFolder(store))).toBe(false);
-      expect(readdirSync(join(store, "logs"))).toHaveLength(2);
+      expect(readdirSync(join(store, "logs"))).toHaveLength(3);
+    });
+  });
+
+  test("ZINN-727: the Zinn opt-out preserves existing records and settings can enable new ones", async () => {
+    await withIsolatedZinnDir(async (store) => {
+      const env = { ZINN_NO_TELEMETRY: "1" };
+      expect((await runZinn(["project", "create", "APP"], store, env)).code).toBe(0);
+      expect(existsSync(telemetryFolder(store))).toBe(false);
+
+      expect((await runZinn(["project", "list"], store)).code).toBe(0);
+      const before = readRecords(store);
+      expect(before).toHaveLength(1);
+      expect((await runZinn(["project", "list"], store, env)).code).toBe(0);
+      expect(readRecords(store)).toEqual(before);
+      expect((await runZinn(["task", "view", "APP-99"], store, env)).code).toBe(1);
+      expect(readRecords(store)).toEqual(before);
+
+      writeFileSync(join(store, "settings.json"), JSON.stringify({ telemetry: { mode: "local" } }));
+      expect((await runZinn(["project", "list"], store, env)).code).toBe(0);
+      expect(readRecords(store)).toHaveLength(2);
     });
   });
 });

@@ -464,7 +464,7 @@ test("a megabyte is 1,048,576 bytes and the cap defaults to 100 of them", () => 
   expect(DEFAULT_TELEMETRY_MAX_MEGABYTES).toBe(100);
 });
 
-test("without settings telemetry is local, and only DO_NOT_TRACK=1 turns it off", () => {
+test("without settings telemetry is local, and either telemetry opt-out must be exactly 1", () => {
   const { cwd } = telemetryProject();
   const local = {
     mode: "local",
@@ -477,6 +477,12 @@ test("without settings telemetry is local, and only DO_NOT_TRACK=1 turns it off"
   expect(telemetryFor(cwd)).toEqual(local);
   for (const value of ["true", "0", "", "yes", " 1", "1 "]) {
     expect(telemetryFor(cwd, { DO_NOT_TRACK: value })).toEqual(local);
+    expect(telemetryFor(cwd, { ZINN_NO_TELEMETRY: value })).toEqual(local);
+    expect(telemetryFor(cwd, { ZINN_NO_TELEMETRY: value, DO_NOT_TRACK: "1" })).toEqual({
+      ...local,
+      mode: "off",
+      source: "DO_NOT_TRACK",
+    });
   }
   expect(telemetryFor(cwd, { DO_NOT_TRACK: "1" })).toEqual({
     mode: "off",
@@ -485,6 +491,13 @@ test("without settings telemetry is local, and only DO_NOT_TRACK=1 turns it off"
     maxMegabytes: 100,
     maxAgeDays: 90,
   });
+  for (const env of [{ ZINN_NO_TELEMETRY: "1" }, { ZINN_NO_TELEMETRY: "1", DO_NOT_TRACK: "1" }]) {
+    expect(telemetryFor(cwd, env)).toEqual({
+      ...local,
+      mode: "off",
+      source: "ZINN_NO_TELEMETRY",
+    });
+  }
 });
 
 test("a telemetry.mode in a settings file wins over DO_NOT_TRACK in both directions", () => {
@@ -506,6 +519,33 @@ test("a telemetry.mode in a settings file wins over DO_NOT_TRACK in both directi
     settingsPath: globalPath,
     maxMegabytes: 100,
     maxAgeDays: 90,
+  });
+});
+
+test("ZINN-727: the nearest explicit telemetry mode overrides the Zinn opt-out", () => {
+  const { cwd, globalPath, localPath } = telemetryProject();
+  const env = { ZINN_NO_TELEMETRY: "1", DO_NOT_TRACK: "1" };
+  globalFile({ telemetry: { mode: "local", maxMegabytes: 5 } });
+  expect(telemetryFor(cwd, env)).toMatchObject({
+    mode: "local",
+    source: "settings",
+    settingsPath: globalPath,
+    maxMegabytes: 5,
+  });
+  writeJson(localPath, { telemetry: { mode: "off" } });
+  expect(telemetryFor(cwd, env)).toMatchObject({
+    mode: "off",
+    source: "settings",
+    settingsPath: localPath,
+    maxMegabytes: 5,
+  });
+  writeJson(localPath, {});
+  globalFile({ telemetry: { maxMegabytes: 5 } });
+  expect(telemetryFor(cwd, env)).toMatchObject({
+    mode: "off",
+    source: "ZINN_NO_TELEMETRY",
+    settingsPath: null,
+    maxMegabytes: 5,
   });
 });
 

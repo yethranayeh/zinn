@@ -102,4 +102,4 @@ A record file takes records up to a tenth of the size limit, and the next run th
 
 Delete a record file or the whole `telemetry/` folder at any time. Zinn creates the folder again when it writes the next record. `zinn backup` copies only the database, and `zinn restore` replaces only the database, so both leave `telemetry/` alone.
 
-Setting `telemetry.mode` to `off`, or `DO_NOT_TRACK` to `1`, stops new records and keeps existing files. See [Settings](/docs/settings#control-local-telemetry).
+Setting `telemetry.mode` to `off` stops new records and keeps existing files. With no explicit mode, `ZINN_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` does the same. Only the exact value `1` counts for either variable. Use `ZINN_NO_TELEMETRY` to turn off records in Zinn alone. See [Settings](/docs/settings#control-local-telemetry) for precedence.

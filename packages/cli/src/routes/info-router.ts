@@ -23,6 +23,6 @@ export const infoCommand = {
 Show the selected store, settings sources, telemetry state, database schema state and CLI, core and runtime versions.
 
 Reports unusable settings and database errors and exits successfully.
-Telemetry is local (collected on this machine, never sent) or off. A telemetry.mode in a settings file overrides DO_NOT_TRACK=1 (https://donottrack.sh/). The telemetry folder is reported but never created.
+Telemetry is local (collected on this machine, never sent) or off. ZINN_NO_TELEMETRY=1 or DO_NOT_TRACK=1 (https://donottrack.sh/) turns it off unless a settings file sets telemetry.mode. The telemetry folder is reported but never created.
 SQLite may perform its normal file housekeeping when this command is triggered.`,
 } satisfies Command;

@@ -61,6 +61,8 @@ test.each(cases)("test preload with $name", ({ published, startedByScript }) => 
         expect(process.env.ZINN_DIR?.startsWith(join(tmpdir(), "zinn-test-run-"))).toBe(true);
         expect(process.env.NO_COLOR).toBeUndefined();
         expect(process.env.FORCE_COLOR).toBeUndefined();
+        expect(process.env.DO_NOT_TRACK).toBeUndefined();
+        expect(process.env.ZINN_NO_TELEMETRY).toBeUndefined();
         const child = Bun.spawnSync([process.execPath, "--eval", "console.log(JSON.stringify(process.env))"], { env: TEST_ENVIRONMENT });
         expect(child.exitCode).toBe(0);
         const env = JSON.parse(child.stdout.toString());
@@ -92,6 +94,8 @@ test.each(cases)("test preload with $name", ({ published, startedByScript }) => 
         XDG_CONFIG_HOME: directory,
         NO_COLOR: "1",
         FORCE_COLOR: "1",
+        DO_NOT_TRACK: "1",
+        ZINN_NO_TELEMETRY: "1",
         AI_AGENT: "inherited-agent",
         ZINN_TEST_RUNNER: startedByScript ? "1" : undefined,
       },

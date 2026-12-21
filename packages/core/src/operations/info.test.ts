@@ -258,6 +258,25 @@ test("ZINN-347: DO_NOT_TRACK=1 turns telemetry off and any other value is ignore
   });
 });
 
+test("ZINN-727: info reports the Zinn opt-out and the source that takes precedence", () => {
+  for (const env of [{ ZINN_NO_TELEMETRY: "1" }, { ZINN_NO_TELEMETRY: "1", DO_NOT_TRACK: "1" }]) {
+    expect(info.get({ home, cwd, env }).telemetry).toMatchObject({
+      mode: "off",
+      source: "ZINN_NO_TELEMETRY",
+      settingsPath: null,
+    });
+  }
+  expect(
+    info.get({ home, cwd, env: { ZINN_NO_TELEMETRY: "0", DO_NOT_TRACK: "1" } }).telemetry,
+  ).toMatchObject({ mode: "off", source: "DO_NOT_TRACK", settingsPath: null });
+
+  const global = join(home, ".zinn", "settings.json");
+  settings(global, { telemetry: { mode: "local" } });
+  expect(
+    info.get({ home, cwd, env: { ZINN_NO_TELEMETRY: "1", DO_NOT_TRACK: "1" } }).telemetry,
+  ).toMatchObject({ mode: "local", source: "settings", settingsPath: global });
+});
+
 test("ZINN-347: settings choose the mode over DO_NOT_TRACK, and a file that sets only the cap keeps the source", () => {
   const global = join(home, ".zinn", "settings.json");
   const local = join(root, "repo", "zinn.local.json");

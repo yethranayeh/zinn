@@ -59,6 +59,7 @@ function run(
       ZINN_DEBUG: undefined,
       DEBUG: undefined,
       DO_NOT_TRACK: undefined,
+      ZINN_NO_TELEMETRY: undefined,
       FORCE_COLOR: "0",
       ...extraEnv,
     },
@@ -352,6 +353,31 @@ test("ZINN-347: telemetry state is reported in JSON and text from settings and D
   for (const fact of ["local", path, "2", join(directory, "telemetry"), "10"]) {
     expect(text.stdout).toContain(fact);
   }
+});
+
+test("ZINN-727: the Zinn telemetry opt-out is reported in JSON and text", async () => {
+  const directory = join(root, "store");
+  const env = { ZINN_NO_TELEMETRY: "1" };
+  const result = await run(["info", "--json"], directory, env);
+  expect(result.code).toBe(0);
+  expect(JSON.parse(result.stdout).telemetry).toMatchObject({
+    mode: "off",
+    source: "ZINN_NO_TELEMETRY",
+    settingsPath: null,
+  });
+  const text = await run(["info"], directory, env);
+  expect(text.code).toBe(0);
+  expect(text.stdout).toContain("off (ZINN_NO_TELEMETRY)");
+
+  const path = join(directory, "settings.json");
+  settings(path, { telemetry: { mode: "local" } });
+  const overridden = await run(["info", "--json"], directory, { ...env, DO_NOT_TRACK: "1" });
+  expect(overridden.code).toBe(0);
+  expect(JSON.parse(overridden.stdout).telemetry).toMatchObject({
+    mode: "local",
+    source: "settings",
+    settingsPath: path,
+  });
 });
 
 test("ZINN-347: a rejected telemetry cap leaves info working and ordinary commands refused with the file named", async () => {

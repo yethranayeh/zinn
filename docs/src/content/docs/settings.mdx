@@ -107,11 +107,24 @@ Zinn records local usage by default and sends nothing off the machine. See [Tele
 }
 ```
 
-- `mode` is `local` or `off`. `off` writes no new records and keeps existing files. Without a setting, `mode` is `local`, or `off` when the `DO_NOT_TRACK` environment variable is `1`, following [donottrack.sh](https://donottrack.sh/). Only the value `1` counts. A `telemetry.mode` in a settings file overrides `DO_NOT_TRACK`, whichever way it is set.
+- `mode` is `local` or `off`. `off` writes no new records and keeps existing files. Without a setting, `mode` is `local`, or `off` when `ZINN_NO_TELEMETRY` or `DO_NOT_TRACK` is exactly `1`, following [donottrack.sh](https://donottrack.sh/) for the latter. `ZINN_NO_TELEMETRY` applies only to Zinn. A `telemetry.mode` in a settings file overrides both variables.
 - `maxMegabytes` is a positive whole number of megabytes, each 1,048,576 bytes. It limits the total size of the record files and defaults to `100`.
 - `maxAgeDays` is a positive whole number of days to keep records. It defaults to `90`.
 
 `zinn.local.json` can set `mode`, and the nearest one overrides the global file. A mode applies only to records written by commands run in that codebase. `maxMegabytes` and `maxAgeDays` are read only from the global file, because the records they delete can come from any codebase. Either limit in `zinn.local.json` is a settings error like any other invalid setting. With `ZINN_DIR`, only that directory's `settings.json` is read, and it can set all three fields.
+
+These examples show how the `telemetry.mode` setting and environment variables determine the mode and source reported by `zinn info`. With no explicit mode, `ZINN_NO_TELEMETRY` takes precedence over `DO_NOT_TRACK` when both are `1`.
+
+| Setting | `ZINN_NO_TELEMETRY` | `DO_NOT_TRACK` | Mode    | Source              |
+| ------- | ------------------- | -------------- | ------- | ------------------- |
+| Unset   | Unset               | Unset          | `local` | `default`           |
+| Unset   | `1`                 | Unset          | `off`   | `ZINN_NO_TELEMETRY` |
+| Unset   | Unset               | `1`            | `off`   | `DO_NOT_TRACK`      |
+| Unset   | `1`                 | `1`            | `off`   | `ZINN_NO_TELEMETRY` |
+| Unset   | `0`                 | `1`            | `off`   | `DO_NOT_TRACK`      |
+| Unset   | `true`              | Unset          | `local` | `default`           |
+| `local` | `1`                 | `1`            | `local` | `settings`          |
+| `off`   | Unset               | Unset          | `off`   | `settings`          |
 
 ## Inspect the selected store
 
@@ -131,7 +144,7 @@ The report includes the selected store directory and source, settings files and 
 - `settingsFiles` lists each inspected settings file with its `path`, `source` (`env`, `global`, or `local`), `state`, and either its parsed `settings` or an `error`. Unread home and codebase files with `ZINN_DIR` have state `not-read` and reason `ZINN_DIR`.
 - `storage` contains the selected `directory`, its `source` (`env`, `local`, `global`, or `default`), the `settingsPath` that chose it (or `null` for `env` and `default`), whether it exists, and an `error`.
 - `defaultProject` contains its `key`, the `settingsPath` that supplied it, and an `error`; the key and path are `null` when there is no configured default.
-- `telemetry` contains the resolved `mode` (`off` or `local`), its `source` (`default`, `DO_NOT_TRACK`, or `settings`), the `settingsPath` of the file that set the mode (`null` unless `source` is `settings`), `maxMegabytes`, `maxAgeDays`, the `directory` of the telemetry folder, whether it `exists`, the `sizeBytes` of the files directly inside it, and an `error`. A file that sets only `maxMegabytes` or `maxAgeDays` does not change `source`. The size is `0` when the folder is missing, because `info` never creates it. A path that is not a folder is reported with `exists` false, `sizeBytes` `null` and an `error`.
+- `telemetry` contains the resolved `mode` (`off` or `local`), its `source` (`default`, `ZINN_NO_TELEMETRY`, `DO_NOT_TRACK`, or `settings`), the `settingsPath` of the file that set the mode (`null` unless `source` is `settings`), `maxMegabytes`, `maxAgeDays`, the `directory` of the telemetry folder, whether it `exists`, the `sizeBytes` of the files directly inside it, and an `error`. A file that sets only `maxMegabytes` or `maxAgeDays` does not change `source`. The size is `0` when the folder is missing, because `info` never creates it. A path that is not a folder is reported with `exists` false, `sizeBytes` `null` and an `error`.
 - `database` contains the database `path`, its `state`, its `version`, the `latestVersion` supported by this CLI, and an `error`. The version is `0` for `absent`, `empty`, and `unmarked` states.
 - `versions` contains `cli`, `core`, and `runtime` (`name` and `version`).
 
