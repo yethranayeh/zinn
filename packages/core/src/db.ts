@@ -14,6 +14,7 @@ import { existsSync } from "node:fs";
 import { openResolvedDatabase } from "#sqlite";
 import { ensureDataDirectory } from "./config.js";
 import { applyConnectionSettings } from "./connection.js";
+import { databaseDirectoryWriteError } from "./database-write-access.js";
 import { CoreError, DatabaseChangeAppliedError } from "./errors.js";
 import { withChangeHooks } from "./hooks.js";
 import { classifyConnection } from "./migrations/classify.js";
@@ -288,6 +289,11 @@ export function getDb(access: DatabaseAccess = {}) {
           `There was a problem initializing Zinn: ${causeDetails}. Automatic upgrades of this database are paused until an explicit upgrade succeeds`,
           { cause: err },
         );
+      }
+
+      const accessError = databaseDirectoryWriteError(err, databasePath);
+      if (accessError !== undefined) {
+        throw accessError;
       }
 
       throw new Error(`There was a problem initializing Zinn: ${causeDetails}`, { cause: err });

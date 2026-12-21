@@ -201,6 +201,7 @@ export function inspectStoreFiles(inputs: SettingsInputs) {
   return { report, storage };
 }
 
+/** Fills the database report and returns the original failure for diagnostics when inspection fails */
 export function inspectStoreDatabase(
   report: StoreInfo,
   cwd: string,
@@ -216,6 +217,7 @@ export function inspectStoreDatabase(
     report.database = { path: databasePath, ...classify(databasePath), error: null };
   } catch (error) {
     report.database.error = errorMessage(error);
+    return error;
   }
 }
 

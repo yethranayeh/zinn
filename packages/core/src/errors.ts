@@ -41,6 +41,8 @@ export type FailureFacts = {
     | "migration_paused"
     | "invalid_backup"
     | "busy"
+    | "permission_denied"
+    | "read_only"
     | "disk_full"
     | "corrupt"
     | "not_database"

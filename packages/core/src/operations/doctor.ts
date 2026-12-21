@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { z } from "zod";
 
+import { databaseDirectoryWriteError } from "../database-write-access.js";
 import { decideDatabaseOpen } from "../db.js";
 import { CoreError, errorMessage } from "../errors.js";
 import { checkIntegrity, inspectClassifiedDatabase } from "../migrations/classify.js";
@@ -335,7 +336,7 @@ export const doctor = {
     }
 
     const databaseChecks: Array<DoctorCheck> = [];
-    inspectStoreDatabase(report, inputs.cwd, (databasePath) =>
+    const error = inspectStoreDatabase(report, inputs.cwd, (databasePath) =>
       inspectClassifiedDatabase(databasePath, (classification, db) => {
         databaseChecks.push(
           runDatabaseCheck("database", () =>
@@ -350,11 +351,18 @@ export const doctor = {
     );
 
     if (report.database.error !== null) {
+      const accessError =
+        report.database.path === null
+          ? undefined
+          : databaseDirectoryWriteError(error, report.database.path);
       checks.push({
         id: "database",
         status: "problem",
-        message: `The database cannot be read: ${report.database.error}`,
-        remedy: RESTORE_REMEDY,
+        message: accessError?.message ?? `The database cannot be read: ${report.database.error}`,
+        remedy:
+          accessError === undefined
+            ? RESTORE_REMEDY
+            : "Grant write access to the data folder, then run `zinn doctor` again",
       });
     } else {
       checks.push(...databaseChecks);

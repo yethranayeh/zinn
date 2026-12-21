@@ -2,6 +2,8 @@ import type { PresentedDoctor } from "./src/result-schemas.ts";
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
+  chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -21,6 +23,7 @@ import { latestVersion, MIGRATIONS } from "../core/src/migrations/registry.ts";
 import { readSchemaVersion } from "../core/src/migrations/runner.ts";
 import { seedBaseline } from "../core/src/migrations/testing.ts";
 import { openDatabase } from "../core/src/sqlite/bun.ts";
+import { errorDocumentSchema } from "./src/errors.ts";
 import { runCli } from "./testing.ts";
 
 // ZINN-134: zinn doctor.
@@ -227,6 +230,60 @@ test("a database file that is not SQLite is a problem, exits 1 and still prints 
   });
   expect(find(found, "integrity")).toBeUndefined();
 });
+
+test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "an unwritable WAL database folder names the permission problem instead of recommending restore",
+  async () => {
+    await seedStore();
+    const sourcePath = join(store, "data", "zinn.sqlite");
+    const db = openDatabase(sourcePath);
+    try {
+      db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    } finally {
+      db.close();
+    }
+
+    // Copy only the main file, so a new connection needs to create WAL sidecars.
+    const blockedStore = join(root, "blocked");
+    const dataFolder = join(blockedStore, "data");
+    const databasePath = join(dataFolder, "zinn.sqlite");
+    mkdirSync(dataFolder, { recursive: true });
+    copyFileSync(sourcePath, databasePath);
+    chmodSync(dataFolder, 0o555);
+    try {
+      const read = await run(["task", "list", "APP"], blockedStore);
+      expect(read.code).toBe(1);
+      expect(read.stdout).toBe("");
+      expect(read.stderr).toContain(dataFolder);
+      expect(read.stderr).toContain("write");
+      expect(read.stderr).toContain("sandbox");
+
+      const json = await run(["task", "list", "APP", "--json"], blockedStore);
+      expect(json.code).toBe(1);
+      expect(json.stdout).toBe("");
+      expect(errorDocumentSchema.parse(JSON.parse(json.stderr)).error).toMatchObject({
+        code: "storage",
+        details: { reason: "permission_denied", path: dataFolder, databasePath },
+      });
+
+      const found = await report(1, blockedStore);
+      const check = find(found, "database");
+      expect(check?.status).toBe("problem");
+      expect(check?.message).toContain(dataFolder);
+      expect(check?.message).toContain("sandbox");
+      expect(check?.remedy).toContain("write access");
+      expect(JSON.stringify(found)).not.toContain("zinn restore");
+      const text = await run(["doctor"], blockedStore);
+      expect(text.code).toBe(1);
+      expect(text.stdout).toContain(dataFolder);
+      expect(text.stdout).not.toContain("zinn restore");
+    } finally {
+      chmodSync(dataFolder, 0o755);
+    }
+
+    expect((await report(0, blockedStore)).ok).toBe(true);
+  },
+);
 
 // ZINN-659: doctor describes how an ordinary open handles an older database.
 test("a protected older store opens read-only in a source build, even with a matching pause", async () => {
