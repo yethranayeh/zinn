@@ -100,6 +100,48 @@ export const inspectorSections: InspectorSection[] = [
     ],
   },
   {
+    heading: "Sidebar marks",
+    id: "sidebar-marks",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: 'The TUI sidebar marks each mentioned task at the left of its row. The one-row layout draws the column state as a glyph. The two-row layout writes the column name out in the second row instead, so it draws no column glyph. Backlog and TODO keep the plain rail in both layouts. A task in a Done column keeps the rail too, coloured green. With `current` set to `"glyph"`, the rail can also carry this conversation\'s activity and claim marks ahead of the column state.',
+      },
+      {
+        kind: "table",
+        columns: ["Mark", "Meaning"],
+        rows: [
+          ["◐", "The column category is `in progress`."],
+          ["◑", "The column category is `review`."],
+          ["✕", "The column category is `cancelled`."],
+          ["⊘", "A Blocked column with no category."],
+          ["▪", "The task is archived."],
+          ["·", "A column or category the inspector does not recognize."],
+          ["+", "The task was created this session."],
+          ["⚠", "The key is not in the store. Unknown keys sit under their own heading."],
+          [
+            "⧗",
+            "Recorded activity from this conversation. See [Conversation marks](/integrations/opencode/inspector#conversation-marks).",
+          ],
+          [
+            "◆",
+            "A live claim held by this conversation. See [Claims](/docs/cli/next#claim-tasks).",
+          ],
+          ["◇", "A live claim held by another holder."],
+          ["■ □ ▪ ▫", "These frames cycle in place of `⧗` while this conversation is busy."],
+          [
+            "+N more",
+            "More mentioned tasks are not shown. Selecting the line opens the picker with every key in this chat.",
+          ],
+        ],
+      },
+      {
+        kind: "paragraph",
+        text: 'With `current` set to `"glyph"`, a conversation activity or claim mark takes the rail slot ahead of the created `+`. The `+` then sits after the key, or at the left of the second row in the two-row layout.',
+      },
+    ],
+  },
+  {
     heading: "Desktop board summary",
     blocks: [
       {
