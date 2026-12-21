@@ -49,7 +49,8 @@ When to use Zinn: track development work locally, carry task scope and progress 
 
 ## Guides
 
-- [Use Claude Code and Codex together](${markdownUrl("/docs/guides/multiple-agents")}): Share one list of tasks between agents, with claims, handover comments, activity and access for Codex's sandbox.
+- [Share tasks between coding agents](${markdownUrl("/docs/guides/multiple-agents")}): Setup for Claude Code, Codex, OpenCode and other agents, the commands to take a task and hand it over, and what a claim covers.
+- [Use Claude Code and Codex together](${markdownUrl("/docs/guides/claude-code-and-codex")}): One task from Claude Code to Codex, with claims, handover comments, activity and access for Codex's sandbox.
 
 ## Project information
 
