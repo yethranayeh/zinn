@@ -149,7 +149,12 @@ export function Sidebar(props: {
 
   // Merge overlapping refresh requests into one read.
   let refreshInflight: Promise<void> | undefined;
-  const refresh = (reason: string, showLoading: boolean, forceLabels = false): Promise<void> => {
+  const refresh = (
+    reason: string,
+    showLoading: boolean,
+    forceLabels = false,
+    forceBoard = false,
+  ): Promise<void> => {
     if (!alive) {
       return Promise.resolve();
     }
@@ -176,7 +181,7 @@ export function Sidebar(props: {
       const zinnTotal = untrack(() => scan().zinnCommands);
       const msSinceRead = Date.now() - lastBoardReadAt;
       // A command since the last read must not be served from a pre-command snapshot.
-      const force = reason === "header click" || zinnTotal !== lastBoardReadZinn;
+      const force = forceBoard || reason === "header click" || zinnTotal !== lastBoardReadZinn;
       if (
         !shouldReadBoard({
           force,
@@ -506,7 +511,9 @@ export function Sidebar(props: {
   });
   const mentionCountsByKey = createMemo(() => mentionCounts(scan().known));
   const open = (key: string, unknown: boolean) =>
-    openDetail(props.ctx, key, unknown, mentionCountsByKey(), props.sessionID);
+    openDetail(props.ctx, key, unknown, mentionCountsByKey(), props.sessionID, undefined, () => {
+      void refresh("detail write", false, false, true);
+    });
   const visibleKnown = createMemo(() => knownRows().slice(0, SECTION_ROWS));
   const knownOverflow = createMemo(() => knownRows().length - visibleKnown().length);
   const visibleUnknown = createMemo(() => unknownRows().slice(0, SECTION_ROWS));

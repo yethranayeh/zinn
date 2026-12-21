@@ -95,6 +95,10 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         kind: "paragraph",
+        text: "An active task's detail can move or archive the task. Choose **Move…** in the detail or press <kbd>m</kbd> and pick the new column. The task moves as soon as a column is picked, and can be moved back from the same detail. Choose **Archive** or press <kbd>a</kbd> and confirm. The archive confirmation names the task and its column before anything is written. A move lists the project's columns in their order, including empty ones. A move carries the column the detail shows, so a task that changed columns since the detail loaded is refused and the dialog shows the CLI's reason. A successful move shows the task in its new column. An archived task's detail offers neither action.",
+      },
+      {
+        kind: "paragraph",
         text: "A board read made while the plugin's RPC is still starting retries for about two seconds before it counts as failed. A board read that fails says its reason once as a toast, and further failing reads stay quiet until a read succeeds.",
       },
     ],
@@ -375,7 +379,7 @@ export const inspectorSections: InspectorSection[] = [
           ],
           [
             "TUI inspector",
-            "A board read on mount, on a header click, and at a turn end after a Zinn command or 60 seconds. Activity probes run on scan events and at most once every 10 minutes. Five mentioned tasks make 10 activity calls at mount, and a turn end inside the window adds none. At one board read per minute, about 60 activity calls per session hour.",
+            "A board read on mount, on a header click, and at a turn end after a Zinn command or 60 seconds. Activity probes run on scan events and at most once every 10 minutes. Five mentioned tasks make 10 activity calls at mount, and a turn end inside the window adds none. At one board read per minute, about 60 activity calls per session hour. Moving or archiving from a detail makes no call until asked. Then a move reads the columns once, the confirmed action writes once, and one board read refreshes the panel.",
             "0. The 30 second mark clock makes no CLI call.",
           ],
           [

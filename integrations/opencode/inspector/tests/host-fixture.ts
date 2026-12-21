@@ -513,6 +513,147 @@ export async function verifyHost(
             () => readFileSync(log, "utf8").includes('"excerpt":true'),
             () => `Task detail did not show the mention excerpt: ${readFileSync(log, "utf8")}`,
           );
+          if (mode === "install") {
+            // The detail actions: cancel a move, refuse a stale move, then move for real.
+            const logText = () => readFileSync(log, "utf8");
+            const callsText = () => readFileSync(calls, "utf8");
+            const logCount = (needle: string) =>
+              logText()
+                .split("\n")
+                .filter((line) => line.includes(needle)).length;
+            const settledLine = () =>
+              logText()
+                .split("\n")
+                .filter((line) => line.includes("detail write settled"))
+                .at(-1);
+            const readyCount = () =>
+              logText()
+                .split("\n")
+                .filter(
+                  (line) =>
+                    line.includes("detail settled") &&
+                    line.includes('"key":"PKG-1"') &&
+                    line.includes('"kind":"ready"'),
+                ).length;
+            assert.ok(
+              logText().includes('"key":"PKG-1"'),
+              "The opened detail was not PKG-1, so the move flow cannot run",
+            );
+            assert.ok(
+              !callsText().includes("project column list"),
+              "The inspector read the columns before a move was asked for",
+            );
+            const pluginMoves = () =>
+              callsText()
+                .split("\n")
+                .filter((line) => line.startsWith("task move PKG-1"));
+            // Cancelling the column picker writes nothing and reopens the detail.
+            // The first opening clicks the Move… row instead of pressing its key.
+            let from = output.length;
+            await until(
+              () => output.includes("Move…"),
+              () => `The detail did not offer the move action: ${output.slice(-2000)}`,
+            );
+            const moveRow = () => {
+              const drawn = output.slice(0, output.lastIndexOf("Move…"));
+              const moves = [...drawn.matchAll(/\x1b\[(\d+);(\d+)H/g)];
+              const [, row, column] = moves.at(-1)!;
+              return { row, column };
+            };
+            const { row: moveRowAt, column: moveColumnAt } = moveRow();
+            tui.terminal!.write(`\x1b[<35;${moveColumnAt};${moveRowAt}M`);
+            await Bun.sleep(300);
+            tui.terminal!.write(`\x1b[<0;${moveColumnAt};${moveRowAt}M`);
+            tui.terminal!.write(`\x1b[<0;${moveColumnAt};${moveRowAt}m`);
+            await until(
+              () => logText().includes("detail move picker opened"),
+              () => `The move picker did not open: ${output.slice(-2000)}`,
+            );
+            await until(
+              () => output.slice(from).includes("Move PKG-1 to"),
+              () => `The move picker did not render: ${output.slice(-2000)}`,
+            );
+            assert.ok(
+              callsText().includes("project column list PKG --json"),
+              "The move picker did not read the project's columns",
+            );
+            const reopenedAfterCancel = logCount("detail reopened");
+            tui.terminal!.write("\x1b");
+            await until(
+              () => logCount("detail reopened") > reopenedAfterCancel,
+              () => `Cancelling the move did not reopen the detail: ${logText()}`,
+            );
+            assert.deepEqual(pluginMoves(), [], "Cancelling the move picker wrote to the store");
+            await until(
+              () => readyCount() >= 2,
+              () => `The detail did not reload after the cancelled move: ${logText()}`,
+            );
+            const taskListsBeforeConflict = taskListCount();
+            // Another client moves the task while its picker is open, so the
+            // write's --from guard refuses and the alert says so before reopening.
+            // Picking the destination writes at once, with no confirmation step.
+            from = output.length;
+            tui.terminal!.write("m");
+            await until(
+              () => output.slice(from).includes("Move PKG-1 to"),
+              () => `The move picker did not render again: ${output.slice(-2000)}`,
+            );
+            run([process.execPath, cli, "task", "move", "PKG-1", "Doing", "--json"], app, env);
+            tui.terminal!.write("Review");
+            await Bun.sleep(400);
+            tui.terminal!.write("\r");
+            await until(
+              () => settledLine()?.includes('"result":"failed"') === true,
+              () => `The stale move did not settle as refused: ${logText()}`,
+            );
+            assert.deepEqual(pluginMoves(), ["task move PKG-1 Review --from Backlog --json"]);
+            await until(
+              () => output.slice(from).includes("Could not move PKG-1"),
+              () => `The refused move did not say so: ${output.slice(-2000)}`,
+            );
+            const reopenedAfterRefusal = logCount("detail reopened");
+            tui.terminal!.write("\r");
+            await until(
+              () => logCount("detail reopened") > reopenedAfterRefusal,
+              () => `The refused move did not reopen the detail: ${logText()}`,
+            );
+            assert.ok(
+              taskListCount() > taskListsBeforeConflict,
+              "The refused move did not refresh the board snapshot",
+            );
+            // The reopened detail shows the column the other client chose, and moving
+            // from there succeeds and puts the fixture store back where it started.
+            await until(
+              () => output.slice(from).includes("Doing"),
+              () => `The reopened detail did not show the new column: ${output.slice(-2000)}`,
+            );
+            await until(
+              () => readyCount() >= 3,
+              () => `The reopened detail did not settle after the refused move: ${logText()}`,
+            );
+            from = output.length;
+            tui.terminal!.write("m");
+            await until(
+              () => output.slice(from).includes("Move PKG-1 to"),
+              () => `The move picker did not render a third time: ${output.slice(-2000)}`,
+            );
+            const reopenedAfterRestore = logCount("detail reopened");
+            tui.terminal!.write("Backlog");
+            await Bun.sleep(400);
+            tui.terminal!.write("\r");
+            await until(
+              () => settledLine()?.includes('"result":"done"') === true,
+              () => `The restoring move did not settle as done: ${logText()}`,
+            );
+            assert.deepEqual(pluginMoves(), [
+              "task move PKG-1 Review --from Backlog --json",
+              "task move PKG-1 Backlog --from Doing --json",
+            ]);
+            await until(
+              () => logCount("detail reopened") > reopenedAfterRestore,
+              () => `The restoring move did not reopen the detail: ${logText()}`,
+            );
+          }
           if (mode === "update") {
             const logLines = () => readFileSync(log, "utf8").split("\n");
             const logCount = (needle: string) =>
@@ -668,6 +809,112 @@ export async function verifyHost(
             await until(
               () => output.slice(afterOther).includes(otherMarker),
               () => `The other directory's conversation did not open: ${output.slice(-2000)}`,
+            );
+            // Archive from the detail: cancel the confirmation once, then confirm it.
+            // This runs last in the update launch, whose later launches read no counts.
+            const archiveCalls = () =>
+              readFileSync(calls, "utf8")
+                .split("\n")
+                .filter((line) => line.startsWith("task archive PKG-2"));
+            const readyPKG2 = () =>
+              logLines().filter(
+                (line) =>
+                  line.includes("detail settled") &&
+                  line.includes('"key":"PKG-2"') &&
+                  line.includes('"kind":"ready"'),
+              ).length;
+            const pickersBeforeArchive = logCount("picker opened");
+            let archiveFrom = output.length;
+            tui.terminal!.write("/zinn");
+            await rendered(
+              archiveFrom,
+              () => `The archive flow's picker did not render: ${output.slice(-1000)}`,
+            );
+            tui.terminal!.write("\r");
+            await until(
+              () => logCount("picker opened") > pickersBeforeArchive,
+              () => `The archive flow's picker did not open: ${output.slice(-1000)}`,
+            );
+            archiveFrom = output.length;
+            tui.terminal!.write("PKG-2");
+            await rendered(
+              archiveFrom,
+              () => `The archive flow's picker did not filter: ${output.slice(-1000)}`,
+            );
+            const readyAtArchiveOpen = readyPKG2();
+            tui.terminal!.write("\r");
+            await until(
+              () => readyPKG2() > readyAtArchiveOpen,
+              () => `The archive flow's detail did not settle: ${readFileSync(log, "utf8")}`,
+            );
+            archiveFrom = output.length;
+            tui.terminal!.write("a");
+            await until(
+              () =>
+                output.slice(archiveFrom).includes("Archive PKG-2 · Backlog") &&
+                output
+                  .slice(archiveFrom)
+                  .includes('Archive PKG-2 "Other conversation" from Backlog?'),
+              () => `The archive confirmation did not render: ${output.slice(-2000)}`,
+            );
+            const reopenedAfterArchiveCancel = logCount("detail reopened");
+            tui.terminal!.write("\x1b");
+            await until(
+              () => logCount("detail reopened") > reopenedAfterArchiveCancel,
+              () =>
+                `Cancelling the archive did not reopen the detail: ${readFileSync(log, "utf8")}`,
+            );
+            assert.deepEqual(archiveCalls(), [], "Cancelling the archive wrote to the store");
+            await until(
+              () => readyPKG2() > readyAtArchiveOpen + 1,
+              () =>
+                `The detail did not settle after the cancelled archive: ${readFileSync(log, "utf8")}`,
+            );
+            archiveFrom = output.length;
+            tui.terminal!.write("a");
+            await until(
+              () => output.slice(archiveFrom).includes("Archive PKG-2 · Backlog"),
+              () => `The archive confirmation did not render again: ${output.slice(-2000)}`,
+            );
+            const reopenedAfterArchive = logCount("detail reopened");
+            tui.terminal!.write("\r");
+            await until(
+              () => archiveCalls().length === 1,
+              () => `The archive did not reach the CLI: ${readFileSync(calls, "utf8")}`,
+            );
+            assert.equal(archiveCalls()[0], "task archive PKG-2 --json");
+            await until(
+              () => logCount("detail reopened") > reopenedAfterArchive,
+              () => `The archive did not reopen the detail: ${readFileSync(log, "utf8")}`,
+            );
+            const settledArchive = lastLogLine("detail write settled");
+            assert.ok(
+              settledArchive?.includes('"kind":"archive"') &&
+                settledArchive.includes('"result":"done"'),
+              "The archive did not settle as done",
+            );
+            await until(
+              () => readyPKG2() > readyAtArchiveOpen + 2,
+              () => `The reopened archived detail did not settle: ${readFileSync(log, "utf8")}`,
+            );
+            assert.ok(
+              output.slice(archiveFrom).includes("Archived"),
+              "The reopened detail did not show the task as archived",
+            );
+            // An archived task offers no archive action, so the key now does nothing.
+            archiveFrom = output.length;
+            tui.terminal!.write("a");
+            await Bun.sleep(600);
+            assert.deepEqual(archiveCalls(), ["task archive PKG-2 --json"]);
+            assert.ok(
+              !output.slice(archiveFrom).includes("Archive PKG-2 ·"),
+              "The archived detail offered the archive action again",
+            );
+            const closedBeforeArchive = logCount("dialog closed");
+            tui.terminal!.write("\x1b");
+            await until(
+              () => logCount("dialog closed") > closedBeforeArchive,
+              () => `The archived detail did not close: ${output.slice(-1000)}`,
             );
           }
         }

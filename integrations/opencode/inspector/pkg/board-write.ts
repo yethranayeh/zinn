@@ -21,6 +21,27 @@ export function boardWriteArgv(write: BoardWrite): string[] {
   return ["task", "archive", write.key, "--json"];
 }
 
+export type BoardWriteConfirmation = { title: string; description: string; confirm: string };
+
+export function boardWriteConfirmation(write: BoardWrite, title: string): BoardWriteConfirmation {
+  if (write.kind === "move") {
+    return { title: `Move ${write.key} to ${write.to}?`, description: title, confirm: "Move" };
+  }
+  return { title: `Archive ${write.key}?`, description: title, confirm: "Archive" };
+}
+
+/** The board's other column names in board order, for a move from `current`. */
+export function moveTargets(columns: readonly { name: string }[], current: string): string[] {
+  const targets: string[] = [];
+  for (const column of columns) {
+    if (column.name === current) {
+      continue;
+    }
+    targets.push(column.name);
+  }
+  return targets;
+}
+
 /** Runs one board write through the CLI and reports whether it took. */
 export function createBoardWriter(options: BoardWriterOptions = {}): BoardWriter {
   const run = options.run ?? runWithCli;

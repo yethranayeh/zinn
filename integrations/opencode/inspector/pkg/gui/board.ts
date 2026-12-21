@@ -5,6 +5,8 @@ import { claimHolder } from "../rows.ts";
 import { priorityWord } from "../views-parse.ts";
 import { ageOf } from "./keys.ts";
 
+export { moveTargets } from "../board-write.ts";
+
 export type BoardColumn = { name: string; category: string; tasks: readonly TaskEntry[] };
 
 export type BoardRow = {
@@ -128,18 +130,6 @@ export function toggleCollapsed(collapsed: ReadonlySet<string>, name: string): S
     next.add(name);
   }
   return next;
-}
-
-/** The board's other column names in board order, for a move from `current`. */
-export function moveTargets(columns: readonly { name: string }[], current: string): string[] {
-  const targets: string[] = [];
-  for (const column of columns) {
-    if (column.name === current) {
-      continue;
-    }
-    targets.push(column.name);
-  }
-  return targets;
 }
 
 /** The row's text fields for one task, with the marks the CLI's description supplies. */

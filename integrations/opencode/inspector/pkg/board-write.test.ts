@@ -3,7 +3,7 @@ import type { DetailRunner } from "./detail-reader.ts";
 
 import { describe, expect, test } from "bun:test";
 
-import { boardWriteArgv, createBoardWriter } from "./board-write.ts";
+import { boardWriteArgv, createBoardWriter, moveTargets } from "./board-write.ts";
 
 const move: BoardWrite = { kind: "move", key: "APP-1", from: "Backlog", to: "Doing" };
 const archive: BoardWrite = { kind: "archive", key: "APP-2" };
@@ -23,6 +23,14 @@ describe("boardWriteArgv", () => {
 
   test("archives one task by key", () => {
     expect(boardWriteArgv(archive)).toEqual(["task", "archive", "APP-2", "--json"]);
+  });
+});
+
+describe("moveTargets", () => {
+  test("lists every other column in order, empty ones included", () => {
+    const columns = [{ name: "Backlog" }, { name: "Review" }, { name: "Done" }];
+    expect(moveTargets(columns, "Backlog")).toEqual(["Review", "Done"]);
+    expect(moveTargets(columns, "Elsewhere")).toEqual(["Backlog", "Review", "Done"]);
   });
 });
 

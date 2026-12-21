@@ -1,3 +1,5 @@
+import type { BoardWrite, BoardWriteResult } from "./board-write.ts";
+import type { ColumnsRead } from "./columns-reader.ts";
 import type { Ctx, Loaded, TaskDetail, TaskSummary } from "./types.ts";
 
 import { appendFileSync } from "node:fs";
@@ -273,6 +275,65 @@ export function flaggedFor(sessionID: string): Set<string> {
   }
   return set;
 }
+/** The session's directory, falling back to this plugin's and then the default location. */
+function directoryFor(ctx: Ctx, sessionID: string | undefined): string {
+  if (sessionID !== undefined) {
+    const directory = ctx.data.session.get(sessionID)?.location.directory;
+    if (directory) {
+      return directory;
+    }
+  }
+  return ctx.location?.directory ?? ctx.data.location.default().directory;
+}
+
+/** One project's columns for a task key, read when a move action opens. */
+export async function loadColumns(
+  ctx: Ctx,
+  sessionID: string | undefined,
+  key: string,
+): Promise<ColumnsRead> {
+  const directory = directoryFor(ctx, sessionID);
+  if (!directory) {
+    return { kind: "error", error: "no Zinn directory for this session", columns: [] };
+  }
+  try {
+    const { ZinnSnapshot } = await import("./rpc.js");
+    const board = ctx.client.rpc(ZinnSnapshot);
+    const read = await retryRpcUnavailable(() => board.columns({ directory, key }));
+    if (read.kind === "ready") {
+      return { kind: "ready", error: read.error, columns: [...read.columns] };
+    }
+    return { kind: "error", error: read.error, columns: [...read.columns] };
+  } catch (error) {
+    log(ctx, "columns read failed", { directory, key, error: errorJson(error) });
+    return { kind: "error", error: errorText(error), columns: [] };
+  }
+}
+
+/** Runs one move or archive through the plugin server, reporting whether it took. */
+export async function writeTask(
+  ctx: Ctx,
+  sessionID: string | undefined,
+  write: BoardWrite,
+): Promise<BoardWriteResult> {
+  const directory = directoryFor(ctx, sessionID);
+  if (!directory) {
+    return { kind: "failed", error: "no Zinn directory for this session" };
+  }
+  try {
+    const { ZinnSnapshot } = await import("./rpc.js");
+    const board = ctx.client.rpc(ZinnSnapshot);
+    const call = () =>
+      write.kind === "move"
+        ? board.move({ directory, key: write.key, from: write.from, to: write.to })
+        : board.archive({ directory, key: write.key });
+    return await retryRpcUnavailable(call);
+  } catch (error) {
+    log(ctx, "board write failed", { directory, key: write.key, error: errorJson(error) });
+    return { kind: "failed", error: errorText(error) };
+  }
+}
+
 export function loadDetail(key: string): Promise<Loaded<TaskDetail>> {
   return runZinn(["task", "view", key, "--json"]).then((result) => {
     if (!result.ok) {

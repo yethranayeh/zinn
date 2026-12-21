@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 
+import type { BoardWrite } from "./board-write.ts";
 import type { ClaimSessionLine, MetaCell } from "./detail.ts";
 import type { Ctx, DetailState, Excerpt, Relation, TaskDetail, TaskSummary } from "./types.ts";
 import type { ViewSection, Views } from "./views.ts";
@@ -10,7 +11,16 @@ import type { Accessor } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 
-import { labelColors, loadDetail, log } from "./data.ts";
+import { moveTargets } from "./board-write.ts";
+import {
+  errorText,
+  labelColors,
+  loadColumns,
+  loadDetail,
+  loadKeyMap,
+  log,
+  writeTask,
+} from "./data.ts";
 import {
   claimSessionLine,
   claimSessionTarget,
@@ -127,16 +137,20 @@ export function Detail(props: {
   unknown: boolean;
   mentions?: ReadonlyMap<string, number>;
   sessionID?: string;
+  backStack?: readonly string[];
+  onAfterWrite?: () => void;
 }): JSX.Element {
   const theme = () => inspectorTheme(props.ctx);
   const dimensions = useTerminalDimensions();
   const [key, setKey] = createSignal(props.taskKey);
-  const [history, setHistory] = createSignal<readonly string[]>([]);
+  const [history, setHistory] = createSignal<readonly string[]>(props.backStack ?? []);
   const [state, setState] = createSignal<DetailState>({ kind: "loading" });
   const [excerpt, setExcerpt] = createSignal<Excerpt | undefined>();
   const [backHovered, setBackHovered] = createSignal(false);
   const [closeHovered, setCloseHovered] = createSignal(false);
   const [holderHovered, setHolderHovered] = createSignal(false);
+  const [moveHovered, setMoveHovered] = createSignal(false);
+  const [archiveHovered, setArchiveHovered] = createSignal(false);
 
   // Load the task on open and navigation, and again at each turn end while the dialog stays open.
   const [reloadDue, setReloadDue] = createSignal(0);
@@ -248,6 +262,168 @@ export function Detail(props: {
   const bodyRows = () => detailSectionRows(dimensions().height, DIALOG_CHROME_ROWS);
   const scrollPage = () => Math.max(1, bodyRows() - 1);
   let bodyScroll: ScrollBoxRenderable | undefined;
+
+  // Move and archive run through the host dialogs, which replace this detail while
+  // they are open. Each handler captures what it needs first and reopens the detail
+  // seeded with the captured back stack when the dialogs settle.
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+  });
+  type WriteCapture = { key: string; title: string; from: string; history: readonly string[] };
+  const readyDetail = () => {
+    const current = state();
+    return current.kind === "ready" ? current.detail : undefined;
+  };
+  const canWrite = () => {
+    const detail = readyDetail();
+    return detail !== undefined && detail.status !== "Archived" && detail.column !== "";
+  };
+  const captureWrite = (): WriteCapture | undefined => {
+    const detail = readyDetail();
+    if (detail === undefined || !canWrite()) {
+      return undefined;
+    }
+    return { key: detail.key, title: detail.title, from: detail.column, history: history() };
+  };
+  const reopenDetail = (capture: WriteCapture) => {
+    log(props.ctx, "detail reopened", { key: capture.key });
+    openDetail(
+      props.ctx,
+      capture.key,
+      false,
+      props.mentions,
+      props.sessionID,
+      capture.history,
+      props.onAfterWrite,
+    );
+  };
+  const refreshAfterWrite = async () => {
+    if (props.onAfterWrite !== undefined) {
+      props.onAfterWrite();
+      return;
+    }
+    if (props.sessionID !== undefined) {
+      await loadKeyMap(props.ctx, props.sessionID, true);
+    }
+  };
+  const attemptWrite = async (write: BoardWrite, capture: WriteCapture) => {
+    const result = await writeTask(props.ctx, props.sessionID, write);
+    log(props.ctx, "detail write settled", {
+      key: write.key,
+      kind: write.kind,
+      result: result.kind,
+      ...(result.error === "" ? {} : { error: result.error }),
+    });
+    await refreshAfterWrite();
+    if (result.kind === "failed") {
+      await props.ctx.ui.dialog.alert({
+        title: `Could not ${write.kind === "move" ? "move" : "archive"} ${capture.key}`,
+        message: result.error,
+      });
+      reopenDetail(capture);
+      return;
+    }
+    props.ctx.ui.toast.show({
+      variant: "success",
+      title: "Zinn",
+      message:
+        write.kind === "move" ? `Moved ${capture.key} to ${write.to}.` : `Archived ${capture.key}.`,
+      sessionID: props.sessionID,
+    });
+    reopenDetail(capture);
+  };
+  let writeBusy = false;
+  const startMove = async () => {
+    if (writeBusy) {
+      return;
+    }
+    const capture = captureWrite();
+    if (capture === undefined) {
+      return;
+    }
+    writeBusy = true;
+    try {
+      const read = await loadColumns(props.ctx, props.sessionID, capture.key);
+      if (disposed) {
+        return;
+      }
+      if (read.kind !== "ready") {
+        props.ctx.ui.toast.show({
+          variant: "error",
+          title: "Zinn",
+          message: read.error,
+          sessionID: props.sessionID,
+        });
+        return;
+      }
+      const targets = moveTargets(
+        read.columns.map((name) => ({ name })),
+        capture.from,
+      );
+      if (targets.length === 0) {
+        props.ctx.ui.toast.show({
+          variant: "warning",
+          title: "Zinn",
+          message: `${capture.key} has no other column to move to.`,
+          sessionID: props.sessionID,
+        });
+        return;
+      }
+      log(props.ctx, "detail move picker opened", {
+        key: capture.key,
+        from: capture.from,
+        targets,
+      });
+      const to = await props.ctx.ui.dialog.select({
+        title: `Move ${capture.key} to…`,
+        placeholder: "search columns",
+        options: targets.map((name) => ({ title: name, value: name })),
+      });
+      if (to === undefined) {
+        reopenDetail(capture);
+        return;
+      }
+      // Picking the destination is the move's confirmation. A move can be undone
+      // from this same detail by moving the task back, so it writes at once.
+      const write: BoardWrite = { kind: "move", key: capture.key, from: capture.from, to };
+      await attemptWrite(write, capture);
+    } catch (error) {
+      log(props.ctx, "detail move failed", { key: capture.key, error: errorText(error) });
+      reopenDetail(capture);
+    } finally {
+      writeBusy = false;
+    }
+  };
+  const startArchive = async () => {
+    if (writeBusy) {
+      return;
+    }
+    const capture = captureWrite();
+    if (capture === undefined) {
+      return;
+    }
+    writeBusy = true;
+    try {
+      const write: BoardWrite = { kind: "archive", key: capture.key };
+      log(props.ctx, "detail archive opened", { key: capture.key });
+      const confirmed = await props.ctx.ui.dialog.confirm({
+        title: `Archive ${capture.key} · ${capture.from}`,
+        message: `Archive ${capture.key} "${capture.title}" from ${capture.from}?`,
+        label: { confirm: "Archive", cancel: "Cancel" },
+      });
+      if (!confirmed) {
+        reopenDetail(capture);
+        return;
+      }
+      await attemptWrite(write, capture);
+    } catch (error) {
+      log(props.ctx, "detail archive failed", { key: capture.key, error: errorText(error) });
+      reopenDetail(capture);
+    } finally {
+      writeBusy = false;
+    }
+  };
   props.ctx.keymap.layer(() => ({
     mode: "modal",
     commands: [
@@ -276,6 +452,24 @@ export function Detail(props: {
         title: "Scroll to bottom",
         group: "Dialog",
         run: () => bodyScroll?.scrollTo(Number.POSITIVE_INFINITY),
+      },
+      {
+        bind: "m",
+        title: "Move task…",
+        group: "Dialog",
+        enabled: () => canWrite(),
+        run: () => {
+          void startMove();
+        },
+      },
+      {
+        bind: "a",
+        title: "Archive task",
+        group: "Dialog",
+        enabled: () => canWrite(),
+        run: () => {
+          void startArchive();
+        },
       },
     ],
   }));
@@ -503,7 +697,9 @@ export function Detail(props: {
       (hasContext ? 1 : 0) +
       (mentionLine() === undefined ? 0 : 2) +
       (excerpt() === undefined ? 0 : 2) +
-      holderRows;
+      holderRows +
+      // The actions heading and its two rows.
+      (canWrite() ? 3 : 0);
     const contentRows =
       shownSections().reduce(
         (rows, viewSection) => rows + sectionRows(detail, viewSection, columns()),
@@ -553,6 +749,33 @@ export function Detail(props: {
             </Show>
           </box>
         </Show>
+        <Show when={canWrite()}>
+          <box flexDirection="column" gap={1} width="100%">
+            {heading("Actions")}
+            <box
+              width="100%"
+              backgroundColor={moveHovered() ? theme().backgroundElement : undefined}
+              onMouseOver={() => setMoveHovered(true)}
+              onMouseOut={() => setMoveHovered(false)}
+              onMouseUp={() => {
+                void startMove();
+              }}
+            >
+              <text fg={theme().accent}>Move…</text>
+            </box>
+            <box
+              width="100%"
+              backgroundColor={archiveHovered() ? theme().backgroundElement : undefined}
+              onMouseOver={() => setArchiveHovered(true)}
+              onMouseOut={() => setArchiveHovered(false)}
+              onMouseUp={() => {
+                void startArchive();
+              }}
+            >
+              <text fg={theme().accent}>Archive</text>
+            </box>
+          </box>
+        </Show>
       </box>
     );
   });
@@ -593,7 +816,10 @@ export function Detail(props: {
       >
         {body()}
       </scrollbox>
-      <text fg={theme().textMuted}>{scrolls() ? "↑↓ scroll  " : ""}[esc] to close</text>
+      <text fg={theme().textMuted}>
+        {scrolls() ? "↑↓ scroll  " : ""}
+        {canWrite() ? "m move · a archive  " : ""}[esc] to close
+      </text>
     </box>
   );
 }
@@ -604,11 +830,21 @@ export function openDetail(
   unknown: boolean,
   mentions?: ReadonlyMap<string, number>,
   sessionID?: string,
+  backStack?: readonly string[],
+  onAfterWrite?: () => void,
 ): void {
   log(ctx, "row clicked, opening dialog", { key, unknown });
   ctx.ui.dialog.show(
     () => (
-      <Detail ctx={ctx} taskKey={key} unknown={unknown} mentions={mentions} sessionID={sessionID} />
+      <Detail
+        ctx={ctx}
+        taskKey={key}
+        unknown={unknown}
+        mentions={mentions}
+        sessionID={sessionID}
+        backStack={backStack}
+        onAfterWrite={onAfterWrite}
+      />
     ),
     () => log(ctx, "dialog closed", { key }),
   );

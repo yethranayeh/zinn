@@ -116,6 +116,14 @@ export const BoardWriteResultSchema = Schema.Struct({
   error: Schema.String,
 });
 
+export const ColumnsInputSchema = Schema.Struct({ directory: Schema.String, key: Schema.String });
+
+export const ColumnsReadSchema = Schema.Struct({
+  kind: Schema.Literals(["ready", "error"]),
+  error: Schema.String,
+  columns: Schema.Array(Schema.String),
+});
+
 export const DetailReadSchema = Schema.Struct({
   kind: Schema.Literals(["ready", "incompatible", "missing", "error"]),
   error: Schema.String,
@@ -163,6 +171,10 @@ export const ZinnSnapshot = Rpc.define({
     archive: {
       input: Schema.toStandardSchemaV1(BoardArchiveInputSchema),
       output: Schema.toStandardSchemaV1(BoardWriteResultSchema),
+    },
+    columns: {
+      input: Schema.toStandardSchemaV1(ColumnsInputSchema),
+      output: Schema.toStandardSchemaV1(ColumnsReadSchema),
     },
   },
   events: {},

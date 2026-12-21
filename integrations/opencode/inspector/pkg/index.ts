@@ -3,6 +3,7 @@ import { Plugin } from "@opencode/plugin";
 import { createActivityReader } from "./activity.ts";
 import { createAttribution } from "./attribution.ts";
 import { createBoardWriter } from "./board-write.ts";
+import { createColumnsReader } from "./columns-reader.ts";
 import { createDetailReader } from "./detail-reader.ts";
 import { ZinnSnapshot } from "./rpc.ts";
 import { readSessionKeys } from "./sidecar.ts";
@@ -15,6 +16,7 @@ export default Plugin.define({
     const details = createDetailReader();
     const activity = createActivityReader();
     const writer = createBoardWriter();
+    const columnReader = createColumnsReader();
     const attribution = createAttribution({
       reader,
       session: ctx.session,
@@ -36,6 +38,7 @@ export default Plugin.define({
           to: input.to,
         }),
       archive: (input) => writer.write(input.directory, { kind: "archive", key: input.key }),
+      columns: (input) => columnReader.columns(input.directory, input.key),
     });
 
     const hooks = await Promise.all([
