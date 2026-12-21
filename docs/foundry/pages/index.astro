@@ -1,11 +1,9 @@
 ---
+import Swatch from "../../src/components/ui/swatch/Swatch.astro";
 import colorsCss from "../../src/styles/colors.css?raw";
 import globalCss from "../../src/styles/global.css?raw";
-
 import FoundryLayout from "../layouts/FoundryLayout.astro";
-import Swatch from "../../src/components/ui/swatch/Swatch.astro";
 import SectionGrid from "../proposed/section-grid/SectionGrid.astro";
-
 import { detailPages, proposedComponents, soundPages, uiComponents } from "../ui";
 
 // The palette and typefaces come from their CSS sources.
@@ -100,7 +98,7 @@ const typefaces = [...theme.matchAll(/--font-([\w-]+): "([^"]+)"/g)].map(([, nam
             font-{typeface.name}: {typeface.family}
           </span>
           <span class="text-2xl wrap-anywhere" style={`font-family: var(--font-${typeface.name})`}>
-            A kanban workflow in the terminal
+            One board for all your agents
           </span>
         </li>
       ))}
