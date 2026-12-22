@@ -620,15 +620,18 @@ test(
   opts({ look: "under", maxEntries: "0", keyPress: "off" }),
   async ($, on) => {
     const at = Date.UTC(2026, 9, 12, 9, 0, 0); // the world's clock
-    const rows = ROWS.map((r) =>
-      r.key === "ZCC-6"
-        ? { ...r, claim: claimJson(SESSION, at + HOUR) }
-        : r.key === "ZCC-8"
-          ? { ...r, claim: claimJson("another-session", at + HOUR) }
-          : r.key === "ZCC-7"
-            ? { ...r, claim: claimJson("gone", at - 1) }
-            : r,
-    );
+    const rows = ROWS.map((r) => {
+      if (r.key === "ZCC-6") {
+        return { ...r, claim: claimJson(SESSION, at + HOUR) };
+      }
+      if (r.key === "ZCC-8") {
+        return { ...r, claim: claimJson("another-session", at + HOUR) };
+      }
+      if (r.key === "ZCC-7") {
+        return { ...r, claim: claimJson("gone", at - 1) };
+      }
+      return r;
+    });
     const w = world(on, { zinn: { exitCode: 0, stdout: JSON.stringify(rows) } });
     await $.session.start(START);
     const ui = await $.ui.mount({
@@ -1396,15 +1399,18 @@ test(
   opts({ look: "under" }),
   async ($, on) => {
     const at = Date.UTC(2026, 9, 12, 9, 0, 0); // the world's clock
-    const rows = ROWS.map((r) =>
-      r.key === "ZCC-6"
-        ? { ...r, claim: claimJson(SESSION, at + HOUR) }
-        : r.key === "ZCC-7"
-          ? { ...r, claim: claimJson(SESSION, at + 2 * HOUR) }
-          : r.key === "ZCC-8"
-            ? { ...r, claim: claimJson("another-session", at + 3 * HOUR) }
-            : r,
-    );
+    const rows = ROWS.map((r) => {
+      if (r.key === "ZCC-6") {
+        return { ...r, claim: claimJson(SESSION, at + HOUR) };
+      }
+      if (r.key === "ZCC-7") {
+        return { ...r, claim: claimJson(SESSION, at + 2 * HOUR) };
+      }
+      if (r.key === "ZCC-8") {
+        return { ...r, claim: claimJson("another-session", at + 3 * HOUR) };
+      }
+      return r;
+    });
     const w = world(on, { zinn: { exitCode: 0, stdout: JSON.stringify(rows) } });
     await $.session.start(START);
     expect(await footer($, w)).toEqual(["focus", "zinn"]); // the engine's labels are unchanged
@@ -1592,15 +1598,18 @@ test(
   "ZCC-24 session end: names the claims this session still holds, never another session's",
   opts({ look: "under" }),
   async ($, on) => {
-    const rows = ROWS.map((r) =>
-      r.key === "ZCC-6"
-        ? { ...r, claim: claimJson(SESSION, WORLD_NOW + HOUR) }
-        : r.key === "ZCC-7"
-          ? { ...r, claim: claimJson(SESSION, WORLD_NOW + 2 * HOUR) }
-          : r.key === "ZCC-8"
-            ? { ...r, claim: claimJson("another-session", WORLD_NOW + HOUR) }
-            : r,
-    );
+    const rows = ROWS.map((r) => {
+      if (r.key === "ZCC-6") {
+        return { ...r, claim: claimJson(SESSION, WORLD_NOW + HOUR) };
+      }
+      if (r.key === "ZCC-7") {
+        return { ...r, claim: claimJson(SESSION, WORLD_NOW + 2 * HOUR) };
+      }
+      if (r.key === "ZCC-8") {
+        return { ...r, claim: claimJson("another-session", WORLD_NOW + HOUR) };
+      }
+      return r;
+    });
     const w = world(on, { zinn: { exitCode: 0, stdout: JSON.stringify(rows) } });
     await $.session.start(START);
     await $.session.end(SESSION_END);
@@ -2000,13 +2009,15 @@ const holding = (mine: Array<string>, theirs: Array<string> = []) => ({
   zinn: {
     exitCode: 0,
     stdout: JSON.stringify(
-      ROWS.map((r) =>
-        mine.includes(r.key)
-          ? { ...r, claim: claimJson(SESSION, WORLD_NOW + HOUR) }
-          : theirs.includes(r.key)
-            ? { ...r, claim: claimJson("another-session", WORLD_NOW + HOUR) }
-            : r,
-      ),
+      ROWS.map((r) => {
+        if (mine.includes(r.key)) {
+          return { ...r, claim: claimJson(SESSION, WORLD_NOW + HOUR) };
+        }
+        if (theirs.includes(r.key)) {
+          return { ...r, claim: claimJson("another-session", WORLD_NOW + HOUR) };
+        }
+        return r;
+      }),
     ),
   },
 });

@@ -37,12 +37,14 @@ test("every runnable route declares its inputs, effects, confirmation and genera
         ...form.positionals.map(({ name }) => `positional:${name}`),
       ]);
       for (const constraint of input.constraints) {
-        const references =
-          constraint.kind === "requires"
-            ? [constraint.input, constraint.requires]
-            : constraint.kind === "requiresAny"
-              ? [constraint.input, ...constraint.members]
-              : constraint.members;
+        let references: ReadonlyArray<string>;
+        if (constraint.kind === "requires") {
+          references = [constraint.input, constraint.requires];
+        } else if (constraint.kind === "requiresAny") {
+          references = [constraint.input, ...constraint.members];
+        } else {
+          references = constraint.members;
+        }
         for (const reference of references) {
           expect(inputs.has(reference), `${command.command}: ${reference}`).toBe(true);
         }
@@ -219,7 +221,10 @@ function declaredArgv(
   argv.push("--json");
   const words = form.positionals.flatMap(({ name }) => {
     const supplied = positionalValues[name];
-    return supplied === undefined ? [] : Array.isArray(supplied) ? supplied : [String(supplied)];
+    if (supplied === undefined) {
+      return [];
+    }
+    return Array.isArray(supplied) ? supplied : [String(supplied)];
   });
   if (words.length > 0) {
     argv.push("--", ...words);

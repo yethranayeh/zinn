@@ -498,12 +498,12 @@ export function newestActivityId(stdout: string): string | null {
 export const DEFAULT_POLL_SECONDS = 30;
 export const MIN_POLL_SECONDS = 5;
 export function parsePollSeconds(v: unknown): number {
-  const n =
-    typeof v === "number"
-      ? v
-      : typeof v === "string" && /^\s*\d+(\.\d+)?\s*$/.test(v)
-        ? Number(v)
-        : Number.NaN;
+  let n = Number.NaN;
+  if (typeof v === "number") {
+    n = v;
+  } else if (typeof v === "string" && /^\s*\d+(\.\d+)?\s*$/.test(v)) {
+    n = Number(v);
+  }
   if (!Number.isFinite(n) || n < 0) {
     return DEFAULT_POLL_SECONDS;
   }

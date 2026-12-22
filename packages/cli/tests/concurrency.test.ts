@@ -130,12 +130,14 @@ test("concurrent task and comment writes preserve results, counters, order, acti
       ];
       const results = await Promise.all(
         operations.map(async ({ kind, token }) => {
-          const args =
-            kind === "task"
-              ? ["task", "create", "BEN", "--title", token, "--json"]
-              : kind === "comment"
-                ? ["task", "comment", "create", "BEN-1", "--text", token, "--json"]
-                : ["task", "list", "BEN", "--json"];
+          let args: Array<string>;
+          if (kind === "task") {
+            args = ["task", "create", "BEN", "--title", token, "--json"];
+          } else if (kind === "comment") {
+            args = ["task", "comment", "create", "BEN-1", "--text", token, "--json"];
+          } else {
+            args = ["task", "list", "BEN", "--json"];
+          }
           return { kind, token, ...(await runZinn(args, dir, { AI_AGENT: "concurrency-test" })) };
         }),
       );

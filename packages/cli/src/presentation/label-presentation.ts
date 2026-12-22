@@ -29,12 +29,12 @@ export function formatLabelList(
 ) {
   return formatRows(
     presentedLabels.map((presented) => {
-      const description =
-        options.showsDescriptionPreview && presented.description != null
+      let description: string | null = null;
+      if (presented.description != null) {
+        description = options.showsDescriptionPreview
           ? formatDescriptionPreview(presented.description, { firstLineOnly: true })
-          : presented.description == null
-            ? null
-            : replaceControlCharacters(presented.description);
+          : replaceControlCharacters(presented.description);
+      }
       const descriptionCells: Array<RowCell> = description == null ? [] : [{ text: description }];
 
       if (isColorEnabled()) {

@@ -16,7 +16,12 @@ const {
 const isShell = ["sh", "bash", "shell"].includes(language);
 const isScript = isShell && startsWithShebang(commands);
 const isCommandList = isShell && !isScript;
-const blockKind = isCommandList ? "commands" : isScript ? "script" : "example";
+let blockKind = "example";
+if (isCommandList) {
+  blockKind = "commands";
+} else if (isScript) {
+  blockKind = "script";
+}
 const label = sourceLabel ?? `${language === "text" ? "Code" : language} ${blockKind}`;
 const commandList = isCommandList
   ? splitShellCommands(commands)

@@ -27,10 +27,13 @@ export function presentInspectorClaim(
   // Core matches the stored session first, falling back to the thread only if it is absent.
   const holderId = claim.actor_session_id ?? claim.actor_thread_id;
   const knownPerson = holderId === null && claim.actor_kind === "human";
+  let ownership: InspectorClaim["ownership"] = "unknown";
+  if (knownPerson || chatId !== undefined) {
+    ownership = holderId === chatId ? "chat" : "other";
+  }
   return {
     state: claim.state,
-    ownership:
-      knownPerson || chatId !== undefined ? (holderId === chatId ? "chat" : "other") : "unknown",
+    ownership,
     holder: claim.actor_name ? `${claim.actor_name} (${claim.actor_kind})` : claim.actor_kind,
     ...(claim.actor_name ? { holderName: claim.actor_name } : {}),
     sessionId: claim.actor_session_id,

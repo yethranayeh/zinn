@@ -30,7 +30,12 @@ const {
   ...attributes
 } = Astro.props;
 const iconSize = size === "responsive-icon" ? "size-4 md:size-6" : "size-4";
-const labelClass = size === "icon" ? "sr-only" : size === "responsive-icon" ? "md:hidden" : "";
+let labelClass = "";
+if (size === "icon") {
+  labelClass = "sr-only";
+} else if (size === "responsive-icon") {
+  labelClass = "md:hidden";
+}
 const eventDataAttributes = Object.fromEntries(
   Object.entries(eventData ?? {}).map(([key, value]) => [`data-copy-event-${key}`, value]),
 );

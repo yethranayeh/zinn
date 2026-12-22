@@ -497,12 +497,12 @@ export function getDeletedTaskSnapshots({
   const keys = new Set(taskKeys);
 
   return dbActivity.getTaskDeletionEvents({ taskIds, taskKeys }).flatMap((event) => {
-    const recorded: Array<Record<string, unknown>> =
-      event.entity_type === "task"
-        ? [{ id: event.entity_id, key: event.changes?.key, title: event.changes?.title }]
-        : Array.isArray(event.changes?.tasks)
-          ? event.changes.tasks.filter(isRecord)
-          : [];
+    let recorded: Array<Record<string, unknown>> = [];
+    if (event.entity_type === "task") {
+      recorded = [{ id: event.entity_id, key: event.changes?.key, title: event.changes?.title }];
+    } else if (Array.isArray(event.changes?.tasks)) {
+      recorded = event.changes.tasks.filter(isRecord);
+    }
 
     return recorded.flatMap(({ id, key, title }) => {
       const isMatchingSnapshot =

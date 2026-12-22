@@ -178,8 +178,12 @@ export function Row(props: {
     const byte = (n: number) => n.toString(16).padStart(2, "0");
     return `#${byte(r)}${byte(g)}${byte(b)}${hover() ? TINT_ALPHA_STRONG : TINT_ALPHA_SUBTLE}`;
   };
-  const background = () =>
-    done() ? wash(theme().success) : hover() ? theme().backgroundElement : "transparent";
+  const background = () => {
+    if (done()) {
+      return wash(theme().success);
+    }
+    return hover() ? theme().backgroundElement : "transparent";
+  };
   const onClick = (event: { stopPropagation: () => void }) => {
     event.stopPropagation();
     if (hover()) {
@@ -248,8 +252,12 @@ export function Row(props: {
     let shown = 0;
     for (let i = 0; i < props.row.labels.length; i++) {
       const label = props.row.labels[i]!;
-      const separator =
-        contexts.length > 0 || shown > 0 ? (shown > 0 ? LABEL_SEPARATOR : CONTEXT_SEPARATOR) : "";
+      let separator = "";
+      if (shown > 0) {
+        separator = LABEL_SEPARATOR;
+      } else if (contexts.length > 0) {
+        separator = CONTEXT_SEPARATOR;
+      }
       const leftovers = props.row.labels.length - i - 1;
       const reserve = leftovers > 0 ? 2 + String(leftovers).length : 0;
       if (used + separator.length + label.length + reserve > budget) {

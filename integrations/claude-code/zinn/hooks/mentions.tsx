@@ -537,20 +537,19 @@ async function handle(comp: Comp, $: Dollar, e: MsgEvent, next: NextFn): Promise
   let result: RenderElement;
   try {
     // Every pass-through is decided before any `$` call (see the top of this file).
-    why =
-      cfg === null
-        ? "not started"
-        : cfg.enabled
-          ? cfg.look === "off"
-            ? "off"
-            : map === null
-              ? "no map"
-              : comp === "UserMessage" && props.isExpanded === true
-                ? "expanded"
-                : comp === "UserMessage" && !cfg.myPrompts
-                  ? "own prompt left"
-                  : ""
-          : "disabled";
+    if (cfg === null) {
+      why = "not started";
+    } else if (!cfg.enabled) {
+      why = "disabled";
+    } else if (cfg.look === "off") {
+      why = "off";
+    } else if (map === null) {
+      why = "no map";
+    } else if (comp === "UserMessage" && props.isExpanded === true) {
+      why = "expanded";
+    } else if (comp === "UserMessage" && !cfg.myPrompts) {
+      why = "own prompt left";
+    }
     if (why === "") {
       const c = cfg!;
       mentions = findMentions(text, map!, { repeat: "first", code: "skip", only: c.only });
@@ -875,13 +874,19 @@ async function runClaimWrite(
   } catch (err) {
     res = { kind: "failed", why: errText(err) };
   }
+  let reason: string | undefined;
+  if (res.kind === "refused") {
+    reason = res.reason;
+  } else if (res.kind === "failed") {
+    reason = res.why;
+  }
   pending.push(
     JSON.stringify({
       ev: verb,
       key,
       ms: Math.round(now() - a),
       result: res.kind,
-      reason: res.kind === "refused" ? res.reason : res.kind === "failed" ? res.why : undefined,
+      reason,
     }),
   );
   return res;

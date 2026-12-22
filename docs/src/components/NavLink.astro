@@ -29,12 +29,12 @@ const drawerRowClass = [
   "focus-visible:outline-2 focus-visible:-outline-offset-2",
 ].join(" ");
 
-const variantClass =
-  variant === "header"
-    ? headerCellClass
-    : variant === "drawer"
-      ? drawerRowClass
-      : "aria-[current=page]:underline";
+let variantClass = "aria-[current=page]:underline";
+if (variant === "header") {
+  variantClass = headerCellClass;
+} else if (variant === "drawer") {
+  variantClass = drawerRowClass;
+}
 ---
 
 <a

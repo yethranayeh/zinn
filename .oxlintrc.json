@@ -15,6 +15,7 @@
     "no-else-return": "error",
     "no-lonely-if": "error",
     "eslint/no-negated-condition": "error",
+    "eslint/no-nested-ternary": "error",
     "no-useless-return": "error",
     "no-var": "error",
     "object-shorthand": "error",

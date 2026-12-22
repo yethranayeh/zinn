@@ -5,7 +5,7 @@ import type {
   PresentedTaskDetailHistory,
 } from "../result-schemas.js";
 import type { FlagCorrection, RouteDef } from "../types.js";
-import type { TaskChange, TaskRelationType } from "@zinn-dev/core";
+import type { TaskChange, TaskListInput, TaskRelationType } from "@zinn-dev/core";
 import type { ParseArgsOptionsConfig } from "node:util";
 
 import {
@@ -117,6 +117,16 @@ function suggestTaskMove(
 
 // Project view lists the archived count beside the columns, so "Archived" reads like a move target.
 const archiveTargetNames = ["archive", "archived"];
+
+function archiveFilter(values: {
+  all?: boolean;
+  archived?: boolean;
+}): NonNullable<TaskListInput["archive"]> {
+  if (values.all) {
+    return "all";
+  }
+  return values.archived ? "archived" : "active";
+}
 
 const searchMatchesConstraint = {
   kind: "requires",
@@ -633,7 +643,7 @@ Examples:
         allProjects: values["all-projects"],
       });
       const projectKey = projectChoice?.key;
-      const archive = values.all ? "all" : values.archived ? "archived" : "active";
+      const archive = archiveFilter(values);
 
       const limit = parseListLimit(values.limit);
       const sort = taskSortSchema.optional().safeParse(values.sort);
@@ -763,7 +773,7 @@ Example: zinn task list MDR --label cli`,
         quit("Add --json to use --with-matches.", undefined, { argument: "--with-matches" });
       }
 
-      const archive = values.all ? "all" : values.archived ? "archived" : "active";
+      const archive = archiveFilter(values);
 
       const isTaskKeyQuery = parseTaskKey(query.trim()) !== null;
       const projectChoice = chooseProjectKey(positionals[1], {

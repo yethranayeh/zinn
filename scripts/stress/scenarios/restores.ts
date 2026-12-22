@@ -562,12 +562,13 @@ export async function runRestoreConcurrentWriter(
           const row = destination.rows[write.kind]!.map((row) => JSON.parse(row)).find(
             (row) => row[field] === write.marker,
           );
-          const key =
-            row == null
-              ? null
-              : write.kind === "task"
+          let key: string | null = null;
+          if (row != null) {
+            key =
+              write.kind === "task"
                 ? `${SEED_PROJECT_KEY}-${row.number}`
                 : `${TARGET_TASK}#${row.number}`;
+          }
 
           if (key !== ack.key || ack[field] !== write.marker) {
             problems.push(

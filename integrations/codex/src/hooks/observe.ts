@@ -86,7 +86,12 @@ export async function observe(
   const dispatchText = [input?.description, input?.message, input?.prompt]
     .filter((value) => typeof value === "string")
     .join("\n");
-  const text = completed ? payload.last_assistant_message : dispatched ? dispatchText : undefined;
+  let text: unknown;
+  if (completed) {
+    text = payload.last_assistant_message;
+  } else if (dispatched) {
+    text = dispatchText;
+  }
   const candidates =
     typeof text === "string"
       ? keyCandidates(text, true).slice(0, dispatched ? MAX_DISPATCH_KEYS : MAX_TEXT_KEYS)

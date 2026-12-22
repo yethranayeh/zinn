@@ -205,12 +205,14 @@ function drawAlignment(
     const labelWidth = 88;
     const roomLeft = edge - 6 - labelWidth >= 0;
     const roomRight = edge + 6 + labelWidth <= stageWidth;
-    const goesRight =
-      placement.align === "start"
-        ? !roomLeft
-        : placement.align === "end"
-          ? roomRight
-          : roomRight || !roomLeft;
+    let goesRight: boolean;
+    if (placement.align === "start") {
+      goesRight = !roomLeft;
+    } else if (placement.align === "end") {
+      goesRight = roomRight;
+    } else {
+      goesRight = roomRight || !roomLeft;
+    }
 
     ov.label(label, goesRight ? edge + 6 : edge - 6, bottom + 4, {
       tone: "cinnabar",

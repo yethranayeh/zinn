@@ -268,12 +268,12 @@ export function findMentions(
     }
     const isTail = /^[*_~`]*$/.test(text.slice(end));
     const spanEnd = r ? r.spanEnd : null;
-    const anchor =
-      where === "prose"
-        ? anchorAfter(text, end)
-        : where === "inline-code" && opts.code === "after-span" && spanEnd !== null
-          ? spanEnd
-          : end;
+    let anchor = end;
+    if (where === "prose") {
+      anchor = anchorAfter(text, end);
+    } else if (where === "inline-code" && opts.code === "after-span" && spanEnd !== null) {
+      anchor = spanEnd;
+    }
     out.push({
       key,
       start,

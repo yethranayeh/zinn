@@ -327,12 +327,14 @@ function updateClaimDisplays() {
       : "Expired";
     const mark = article.querySelector<HTMLElement>("[data-claim-mark]")!;
     mark.hidden = !live;
-    const presentation =
-      claim.ownership === "chat"
-        ? marks.thisSession
-        : claim.ownership === "other"
-          ? marks.otherHolder
-          : marks.unknownOwnership;
+    let presentation: TaskViews["glyphs"]["claimHolder"]["thisSession"];
+    if (claim.ownership === "chat") {
+      presentation = marks.thisSession;
+    } else if (claim.ownership === "other") {
+      presentation = marks.otherHolder;
+    } else {
+      presentation = marks.unknownOwnership;
+    }
     const words =
       claim.ownership === "unknown" && claim.holderName
         ? `${presentation.words} by ${claim.holderName}`
@@ -485,12 +487,13 @@ async function moveTask(key: string, column: string, expectedColumn: string) {
     }
 
     const result = response.structuredContent as TaskActionRead;
-    message =
-      result.kind === "ready"
-        ? result.changed
-          ? `Moved ${key} to ${column}.`
-          : `${key} is already in ${column}.`
-        : (result.error ?? `Could not move ${key}.`);
+    if (result.kind !== "ready") {
+      message = result.error ?? `Could not move ${key}.`;
+    } else if (result.changed) {
+      message = `Moved ${key} to ${column}.`;
+    } else {
+      message = `${key} is already in ${column}.`;
+    }
   } catch (error) {
     message = String(error);
   } finally {
@@ -772,7 +775,10 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
     }
 
     function displayValue(value: string | null) {
-      return value === null ? "None" : value === "" ? "(empty)" : value;
+      if (value === null) {
+        return "None";
+      }
+      return value === "" ? "(empty)" : value;
     }
 
     draft = { form, changes };
@@ -1045,13 +1051,13 @@ async function saveEdits(
     uncertain = !confirmed && result.uncertain === true;
     conflicted = !confirmed && (result.changedFields?.length ?? 0) > 0;
     changedFields = result.changedFields ?? [];
-    message = confirmed
-      ? result.changed
-        ? `Saved ${key}.`
-        : `No stored changes for ${key}.`
-      : conflicted
-        ? `Saved values changed for: ${changedFields.join(", ")}. Your draft is kept.`
-        : (result.error ?? `Could not save ${key}.`);
+    if (confirmed) {
+      message = result.changed ? `Saved ${key}.` : `No stored changes for ${key}.`;
+    } else if (conflicted) {
+      message = `Saved values changed for: ${changedFields.join(", ")}. Your draft is kept.`;
+    } else {
+      message = result.error ?? `Could not save ${key}.`;
+    }
   } catch (error) {
     uncertain = true;
     message = String(error);
@@ -1110,13 +1116,15 @@ async function saveEdits(
       }
       if (!confirmed || readFailed) {
         feedback.textContent = "";
-        saveError.querySelector<HTMLElement>("[data-save-error-heading]")!.textContent = conflicted
-          ? "Save refused"
-          : confirmed
-            ? "Saved, but refresh failed"
-            : uncertain
-              ? "Save not confirmed"
-              : "Save failed";
+        let heading = "Save failed";
+        if (conflicted) {
+          heading = "Save refused";
+        } else if (confirmed) {
+          heading = "Saved, but refresh failed";
+        } else if (uncertain) {
+          heading = "Save not confirmed";
+        }
+        saveError.querySelector<HTMLElement>("[data-save-error-heading]")!.textContent = heading;
         saveError.querySelector<HTMLElement>("[data-save-error-message]")!.textContent = message;
         saveError.hidden = false;
       } else {
@@ -1214,12 +1222,12 @@ function sectionContents(
     case "times": {
       const times = text("dl", "", "flex flex-wrap gap-x-5 gap-y-2 text-xs");
       for (const item of view.items ?? []) {
-        const timestamp =
-          item.role === "createdAt"
-            ? task.created_at
-            : item.role === "updatedAt"
-              ? task.updated_at
-              : undefined;
+        let timestamp: number | undefined;
+        if (item.role === "createdAt") {
+          timestamp = task.created_at;
+        } else if (item.role === "updatedAt") {
+          timestamp = task.updated_at;
+        }
         if (timestamp === undefined) {
           continue;
         }
@@ -1358,12 +1366,16 @@ function render(value: InspectorRead) {
   } else if (value.kind === "idle") {
     renderState("No task selected", "Enter a task key or choose one from the lists.", "lookup");
   } else {
+    let heading: string;
+    if (value.kind === "missing") {
+      heading = `${value.key} is not in this store`;
+    } else if (value.kind === "invalid") {
+      heading = "Enter a task key";
+    } else {
+      heading = `Could not open ${value.key ?? "task"}`;
+    }
     renderState(
-      value.kind === "missing"
-        ? `${value.key} is not in this store`
-        : value.kind === "invalid"
-          ? "Enter a task key"
-          : `Could not open ${value.key ?? "task"}`,
+      heading,
       value.error ?? "Task read failed.",
       value.kind === "invalid" ? "lookup" : "retry",
     );
@@ -1450,13 +1462,15 @@ async function openTask(
   status.textContent = key ? `Loading ${key}…` : "Reading selected store…";
   renderState(key ? `Loading ${key}…` : "Loading…", "Reading from the selected store.");
   try {
+    let inspectArguments: Record<string, string | boolean | undefined> = {};
+    if (revealView) {
+      inspectArguments = { key, history: historyRequested, expectedScope };
+    } else if (key !== undefined) {
+      inspectArguments = { key, history: historyRequested, checkRex: !options.automatic };
+    }
     const result = await app.callServerTool({
       name: "inspect_task",
-      arguments: revealView
-        ? { key, history: historyRequested, expectedScope }
-        : key === undefined
-          ? {}
-          : { key, history: historyRequested, checkRex: !options.automatic },
+      arguments: inspectArguments,
     });
 
     if (disposed || version !== selectionVersion) {

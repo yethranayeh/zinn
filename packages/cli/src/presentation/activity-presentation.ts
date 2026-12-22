@@ -493,12 +493,10 @@ export function presentActivities(
 function formatNavigation(entry: PresentedActivity, options: { showsFullNames?: boolean } = {}) {
   const { event, navigation } = entry;
   const identity = navigation.distinguishesTaskId ? `; ${event.entity_id}` : "";
-  const name =
-    navigation.name === undefined
-      ? event.entity_id
-      : options.showsFullNames
-        ? navigation.name
-        : formatDescriptionPreview(navigation.name);
+  let name = event.entity_id;
+  if (navigation.name !== undefined) {
+    name = options.showsFullNames ? navigation.name : formatDescriptionPreview(navigation.name);
+  }
   return `${event.entity_type} ${name} [${navigation.status}${identity}]`;
 }
 
@@ -683,12 +681,12 @@ function formatActivityContent(entry: PresentedActivity) {
   const isMutableCurrentName =
     navigation.status === "current" &&
     (event.entity_type === "label" || event.entity_type === "column");
-  const marker =
-    navigation.status === "deleted" || navigation.showsStatus
-      ? ` [${navigation.status}]`
-      : isMutableCurrentName
-        ? " [current name]"
-        : "";
+  let marker = "";
+  if (navigation.status === "deleted" || navigation.showsStatus) {
+    marker = ` [${navigation.status}]`;
+  } else if (isMutableCurrentName) {
+    marker = " [current name]";
+  }
   const action = formatActivityAction(event);
   const summary = formatChangeSummary(entry, { showsRemovedTasks: false, omitsIdentity: true });
   // Keep the content cells together so only metadata aligns across rows.
@@ -702,12 +700,12 @@ function formatActivityContent(entry: PresentedActivity) {
   const lines = [cells.join(formatCellSeparator())];
 
   if (shortName !== name) {
-    const nameLabel =
-      navigation.name === undefined
-        ? "Entity ID"
-        : event.entity_type === "task" || event.entity_type === "project"
-          ? `Full ${event.entity_type} key`
-          : `Full ${event.entity_type} name`;
+    let nameLabel = "Entity ID";
+    if (navigation.name !== undefined) {
+      const field =
+        event.entity_type === "task" || event.entity_type === "project" ? "key" : "name";
+      nameLabel = `Full ${event.entity_type} ${field}`;
+    }
     lines.push(`${nameLabel}: ${name}`);
   }
   if (navigation.distinguishesTaskId) {

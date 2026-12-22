@@ -403,12 +403,14 @@ test.skipIf(process.platform === "win32")(
       ]) {
         const home = join(context.directory, `home-${selection}`);
         mkdirSync(join(home, ".zinn"), { recursive: true });
-        const store =
-          selection === "relative-environment"
-            ? join(home, "relative-store")
-            : selection === "global" || selection === "environment"
-              ? join(context.directory, `${selection}-selected-store`)
-              : join(home, ".zinn");
+        let store: string;
+        if (selection === "relative-environment") {
+          store = join(home, "relative-store");
+        } else if (selection === "global" || selection === "environment") {
+          store = join(context.directory, `${selection}-selected-store`);
+        } else {
+          store = join(home, ".zinn");
+        }
         mkdirSync(store, { recursive: true });
         if (selection === "older") {
           seedOlderStore(store);
@@ -424,16 +426,17 @@ test.skipIf(process.platform === "win32")(
             }),
           );
         }
+        let environmentStore: string | undefined;
+        if (selection === "relative-environment") {
+          environmentStore = "./relative-store";
+        } else if (selection === "environment") {
+          environmentStore = store;
+        }
         const env = {
           HOME: home,
           USERPROFILE: home,
           ZINN_CODEX_CONFIG: undefined,
-          ZINN_DIR:
-            selection === "relative-environment"
-              ? "./relative-store"
-              : selection === "environment"
-                ? store
-                : undefined,
+          ZINN_DIR: environmentStore,
           PATH: `${bin}:${process.env.PATH}`,
         };
         let ordinaryState;

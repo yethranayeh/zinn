@@ -23,11 +23,14 @@ export function inventory(directory: string): unknown {
     .map((name) => {
       const path = join(directory, name);
       const stat = lstatSync(path);
-      const content = stat.isSymbolicLink()
-        ? readlinkSync(path)
-        : stat.isDirectory()
-          ? inventory(path)
-          : createHash("sha256").update(readFileSync(path)).digest("hex");
+      let content: unknown;
+      if (stat.isSymbolicLink()) {
+        content = readlinkSync(path);
+      } else if (stat.isDirectory()) {
+        content = inventory(path);
+      } else {
+        content = createHash("sha256").update(readFileSync(path)).digest("hex");
+      }
       return { name, mode: stat.mode, modified: stat.mtimeMs, content };
     });
 }
@@ -178,7 +181,10 @@ export function capabilityConsumer(
     assert.ok(command, `Unknown command ${path.join(" ")}`);
     const supplied = (name: string) => {
       const value = positionals[name];
-      return value === undefined ? [] : Array.isArray(value) ? value : [value];
+      if (value === undefined) {
+        return [];
+      }
+      return Array.isArray(value) ? value : [value];
     };
     const form = command.input.forms.find(
       (form) =>

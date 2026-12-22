@@ -117,5 +117,12 @@ export function back(v: PaneView): PaneView | null {
 }
 
 /** What a tab or a back button calls an entry: `ABC-8`, `ABC board`, `boards`. */
-export const entryName = (e: Entry): string =>
-  e.kind === "task" ? e.key : e.kind === "board" ? `${e.key} board` : "boards";
+export function entryName(e: Entry): string {
+  if (e.kind === "task") {
+    return e.key;
+  }
+  if (e.kind === "board") {
+    return `${e.key} board`;
+  }
+  return "boards";
+}

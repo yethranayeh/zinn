@@ -288,16 +288,19 @@ registerAppTool(
     const result: TaskActionRead = error
       ? { kind: "error" as const, store: settings.store, key, error }
       : await moveTask(settings, key, column, humanActionReader, extra.signal, expectedColumn);
+    let message: string;
+    if (result.kind === "error") {
+      message = result.error!;
+    } else if (result.changed) {
+      message = `Moved ${result.key}.`;
+    } else {
+      message = `${result.key} was already in the ${result.task!.column} column.`;
+    }
     return {
       content: [
         {
           type: "text",
-          text:
-            result.kind === "error"
-              ? result.error!
-              : result.changed
-                ? `Moved ${result.key}.`
-                : `${result.key} was already in the ${result.task!.column} column.`,
+          text: message,
         },
       ],
       structuredContent: result,

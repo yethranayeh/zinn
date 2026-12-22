@@ -510,7 +510,12 @@ for (const command of [
         }
       }
 
-      const seedTarget = isComment && isEdit ? "SHOP-1#1" : isEdit || isComment ? "SHOP-1" : "SHOP";
+      let seedTarget = "SHOP";
+      if (isComment && isEdit) {
+        seedTarget = "SHOP-1#1";
+      } else if (isEdit || isComment) {
+        seedTarget = "SHOP-1";
+      }
       const titleArgs = !isComment && !isEdit ? ["--title", title] : [];
       const before = snapshot();
       for (const [extraArgs, argument] of [

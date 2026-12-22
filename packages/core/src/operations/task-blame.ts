@@ -78,7 +78,10 @@ export function blameTask(taskKey: string): TaskBlame {
       for (const field of ["title", "column", "priority", "due_at"] as const) {
         if (recordsField(field)) {
           const value = isCreation ? changes?.[field] : getRecordedNewValue(changes?.[field]);
-          const comparable = field === "column" ? (isRecord(value) ? value.id : undefined) : value;
+          let comparable = value;
+          if (field === "column") {
+            comparable = isRecord(value) ? value.id : undefined;
+          }
           setters.set(field, {
             value: comparable,
             attribution: comparable === undefined ? null : attribution,
@@ -160,15 +163,14 @@ export function blameTask(taskKey: string): TaskBlame {
         event?.action === "relation_create" &&
         event.created_at === entry.created_at &&
         event.id > entry.id;
+      let direction: TaskBlame["relations"][number]["direction"] = null;
+      if (entry.relation_type !== "related") {
+        direction = entry.source_task_id === current.id ? "outgoing" : "incoming";
+      }
       return {
         id: entry.id,
         type: entry.relation_type,
-        direction:
-          entry.relation_type === "related"
-            ? null
-            : entry.source_task_id === current.id
-              ? ("outgoing" as const)
-              : ("incoming" as const),
+        direction,
         task: { id: otherId, key: otherKeys.get(otherId)! },
         attribution: matchesCreation ? toAttribution(event) : null,
       };

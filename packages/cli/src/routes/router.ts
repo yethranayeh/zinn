@@ -78,11 +78,12 @@ const FIELDS_FLAG = `--${routerOptionNames.fields}`;
 
 function rejectReservedFieldValues(routerWords: Array<string>) {
   for (const [index, word] of routerWords.entries()) {
-    const value = word.startsWith(`${FIELDS_FLAG}=`)
-      ? word.slice(FIELDS_FLAG.length + 1)
-      : word === FIELDS_FLAG
-        ? routerWords[index + 1]
-        : undefined;
+    let value: string | undefined;
+    if (word.startsWith(`${FIELDS_FLAG}=`)) {
+      value = word.slice(FIELDS_FLAG.length + 1);
+    } else if (word === FIELDS_FLAG) {
+      value = routerWords[index + 1];
+    }
 
     if (value !== undefined && RESERVED_FIELD_VALUES.includes(value)) {
       quit(

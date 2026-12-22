@@ -112,14 +112,16 @@ export function drawExplode(stage: HTMLElement, target: HTMLElement): ExplodeHan
     const rootCx = root.rect.x + root.rect.w / 2;
     const rootCy = root.rect.y + root.rect.h / 2;
     const [ux, uy] = EXPLODE[part.name] ?? unitX(cx - rootCx, cy - rootCy, [0, -1]);
-    const distance =
-      part.name === "content"
-        ? 84
-        : part.name === "bridge"
-          ? 112
-          : part.name === "trigger"
-            ? 64
-            : 52 + part.depth * 12;
+    let distance: number;
+    if (part.name === "content") {
+      distance = 84;
+    } else if (part.name === "bridge") {
+      distance = 112;
+    } else if (part.name === "trigger") {
+      distance = 64;
+    } else {
+      distance = 52 + part.depth * 12;
+    }
 
     return {
       ...part.rect,

@@ -350,8 +350,13 @@ for (const runtime of ["node", "bun"]) {
             delete env.ZINN_DIR;
             let chosenBy = "ZINN_DIR";
             if (source === "env") {
-              env.ZINN_DIR =
-                state === "empty" ? "" : state === "relative" ? "store with ' quote" : selected;
+              if (state === "empty") {
+                env.ZINN_DIR = "";
+              } else if (state === "relative") {
+                env.ZINN_DIR = "store with ' quote";
+              } else {
+                env.ZINN_DIR = selected;
+              }
             } else {
               chosenBy =
                 source === "local"

@@ -180,11 +180,21 @@ export function paint(panel: HTMLElement, active: RegionId | null) {
 
     const index = Number(line.dataset.line);
     const distance = Math.min(
-      ...ranges.map((range) =>
-        index < range.start ? range.start - index : index > range.end ? index - range.end : 0,
-      ),
+      ...ranges.map((range) => {
+        if (index < range.start) {
+          return range.start - index;
+        }
+        if (index > range.end) {
+          return index - range.end;
+        }
+        return 0;
+      }),
     );
 
-    line.dataset.state = distance === 0 ? "focus" : distance <= NEAR_LINES ? "near" : "far";
+    if (distance === 0) {
+      line.dataset.state = "focus";
+    } else {
+      line.dataset.state = distance <= NEAR_LINES ? "near" : "far";
+    }
   }
 }

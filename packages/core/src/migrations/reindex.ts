@@ -1,3 +1,4 @@
+import type { FailureFacts } from "../errors.js";
 import type { Database } from "../sqlite/database.js";
 import type { Migration } from "./registry.js";
 import type { FreeSpace } from "./space.js";
@@ -52,6 +53,12 @@ export function reindexSearch(
     const latest = latestVersion(migrations);
 
     if (version !== latest) {
+      let reason: FailureFacts["reason"] = "older_database";
+      if (version < BASELINE_VERSION) {
+        reason = "unmarked_database";
+      } else if (version > latest) {
+        reason = "newer_database";
+      }
       throw new CoreError(
         `The database at ${databasePath} has schema version ${version}, and this build rebuilds the search index only at version ${latest}. It was left unchanged`,
         "conflict",
@@ -60,12 +67,7 @@ export function reindexSearch(
           databasePath,
           schemaVersion: version,
           supportedSchemaVersion: latest,
-          reason:
-            version < BASELINE_VERSION
-              ? "unmarked_database"
-              : version > latest
-                ? "newer_database"
-                : "older_database",
+          reason,
         },
       );
     }

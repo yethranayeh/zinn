@@ -142,12 +142,10 @@ export function boardRow(
   const updatedAt = task.updatedAt ?? 0;
   const holder = claimHolder(task.claim, sessions, now);
 
-  const claim =
-    views === undefined || holder === null
-      ? undefined
-      : holder === "mine"
-        ? views.claimHolder.thisSession
-        : views.claimHolder.otherHolder;
+  let claim: ClaimMark | undefined;
+  if (views !== undefined && holder !== null) {
+    claim = holder === "mine" ? views.claimHolder.thisSession : views.claimHolder.otherHolder;
+  }
 
   return {
     key: task.key,

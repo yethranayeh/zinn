@@ -80,15 +80,14 @@ export type ActivityQuery = Pick<
 export function getAll(input: ActivityQuery = {}): Array<Activity> {
   const predicates: Array<string> = [];
   const bindings: Record<string, string | number> = {};
-  for (const [field, column] of [
-    ["sessionId", "actor_session_id"],
-    ["threadId", "actor_thread_id"],
-    ["since", "created_at"],
-    ["until", "created_at"],
+  for (const [field, column, operator] of [
+    ["sessionId", "actor_session_id", "="],
+    ["threadId", "actor_thread_id", "="],
+    ["since", "created_at", ">="],
+    ["until", "created_at", "<="],
   ] as const) {
     const value = input[field];
     if (value !== undefined) {
-      const operator = field === "since" ? ">=" : field === "until" ? "<=" : "=";
       predicates.push(`${column} ${operator} $${field}`);
       bindings[`$${field}`] = value;
     }

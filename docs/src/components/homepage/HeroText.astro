@@ -327,7 +327,13 @@ const { word = "agents" } = Astro.props;
         if (!scene) {
           return;
         }
-        paint(finished ? scene.lastFrame : paintedFrame < 0 ? -1 : paintedFrame);
+        let frame = paintedFrame;
+        if (finished) {
+          frame = scene.lastFrame;
+        } else if (paintedFrame < 0) {
+          frame = -1;
+        }
+        paint(frame);
       });
     }
 

@@ -131,7 +131,11 @@ export function setupVideoPlayers(root: ParentNode) {
       toggleButton.setAttribute("aria-label", isPaused ? "Play video" : "Pause video");
       togglePlayIcon.hidden = !isPaused;
       togglePauseIcon.hidden = isPaused;
-      status.textContent = video.ended ? "Ended" : isPaused ? "Paused" : "Playing";
+      if (video.ended) {
+        status.textContent = "Ended";
+      } else {
+        status.textContent = isPaused ? "Paused" : "Playing";
+      }
     }
 
     function updateVolume() {

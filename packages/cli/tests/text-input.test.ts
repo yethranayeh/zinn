@@ -87,8 +87,12 @@ test("the table of text commands covers every route command with a text flag", (
 
 test("every text flag has a file flag declared as its alternative, with the same modifiers and help", () => {
   for (const { command, input, help } of parseRoutes(routes)) {
-    const name =
-      "description" in input.options ? "description" : "text" in input.options ? "text" : null;
+    let name: "description" | "text" | null = null;
+    if ("description" in input.options) {
+      name = "description";
+    } else if ("text" in input.options) {
+      name = "text";
+    }
     if (name === null) {
       continue;
     }

@@ -540,12 +540,12 @@ export type PresentedSkillStatus = z.infer<typeof skillStatusSchema>;
  */
 export function resultFieldNames(name: ResultSchemaName): Array<string> | undefined {
   const schema: z.ZodType = resultSchemas[name];
-  const itemSchema =
-    schema instanceof z.ZodArray
-      ? schema.element
-      : schema instanceof z.ZodNullable
-        ? schema.unwrap()
-        : schema;
+  let itemSchema: z.core.$ZodType = schema;
+  if (schema instanceof z.ZodArray) {
+    itemSchema = schema.element;
+  } else if (schema instanceof z.ZodNullable) {
+    itemSchema = schema.unwrap();
+  }
 
   return itemSchema instanceof z.ZodObject ? Object.keys(itemSchema.shape) : undefined;
 }

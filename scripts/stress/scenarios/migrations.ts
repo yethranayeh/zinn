@@ -249,12 +249,18 @@ export async function runMigrateOpenRace(
           lines.some((line) => line.includes(backupPath)),
         );
         const strays = linesPerProcess.flat().filter((line) => !line.includes(backupPath));
-        const noticeProblems =
-          printers.length === 1
-            ? printers[0]!.length === 1
-              ? checkUpgradeNotice(printers[0]![0]!, backupPath)
-              : [`the process that printed the notice printed ${printers[0]!.length} lines`]
-            : [`${printers.length} processes printed the upgrade notice, expected one`];
+        let noticeProblems: Array<string>;
+        if (printers.length === 1) {
+          const lines = printers[0]!;
+          noticeProblems =
+            lines.length === 1
+              ? checkUpgradeNotice(lines[0]!, backupPath)
+              : [`the process that printed the notice printed ${lines.length} lines`];
+        } else {
+          noticeProblems = [
+            `${printers.length} processes printed the upgrade notice, expected one`,
+          ];
+        }
         if (strays.length > 0) {
           fail(
             "unexpected output on stderr",

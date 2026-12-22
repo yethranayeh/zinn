@@ -43,13 +43,14 @@ function shown(col: BoardColumn, showAll: boolean): { tasks: Array<BoardTask>; h
   const all = closed
     ? [...col.tasks].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
     : col.tasks;
-  const cap = showAll
-    ? all.length
-    : closed
-      ? CLOSED_ROWS
-      : isBacklog(col)
-        ? BACKLOG_ROWS
-        : all.length;
+  let cap = all.length;
+  if (!showAll) {
+    if (closed) {
+      cap = CLOSED_ROWS;
+    } else if (isBacklog(col)) {
+      cap = BACKLOG_ROWS;
+    }
+  }
   return { tasks: all.slice(0, cap), hidden: Math.max(0, all.length - cap) };
 }
 
@@ -79,7 +80,12 @@ export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean; views: Vi
   const cols = b.columns.map((col) => ({ col, ...shown(col, ctx.showAll) }));
   // Digits, in the order of who needs them: in flight, then the first column, then the last.
   const digits = new Map<string, number>();
-  const rank = (c: BoardColumn): number => (isClosed(c) ? 2 : isBacklog(c) ? 1 : 0);
+  const rank = (c: BoardColumn): number => {
+    if (isClosed(c)) {
+      return 2;
+    }
+    return isBacklog(c) ? 1 : 0;
+  };
   for (const c of [...cols].sort((x, y) => rank(x.col) - rank(y.col))) {
     for (const t of c.tasks) {
       if (digits.size < 9) {

@@ -437,7 +437,12 @@ test.each(docsSources)(
       const commands = isCommandList
         ? splitShellCommands(sourceCommands!)
         : [sourceCommands!.replace(/^\n|\n$/g, "")];
-      const blockKind = isCommandList ? "commands" : isScript ? "script" : "example";
+      let blockKind = "example";
+      if (isCommandList) {
+        blockKind = "commands";
+      } else if (isScript) {
+        blockKind = "script";
+      }
       const expectedLabel =
         sourceLabel ?? `${language === "text" ? "Code" : language} ${blockKind}`;
       const promptCount = block[2]!.match(/aria-hidden="true">\$ <\/span>/g)?.length ?? 0;

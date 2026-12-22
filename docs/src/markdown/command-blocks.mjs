@@ -14,11 +14,12 @@ export const commandBlocks = {
       ctx.setProperty(node, "dataLabel", code.data?.meta?.match(/title="([^"]*)"/)?.[1]);
 
       const classes = code.properties?.className;
-      const classNames = Array.isArray(classes)
-        ? classes
-        : typeof classes === "string"
-          ? [classes]
-          : [];
+      let classNames = [];
+      if (Array.isArray(classes)) {
+        classNames = classes;
+      } else if (typeof classes === "string") {
+        classNames = [classes];
+      }
       const languageClass = classNames.find((className) => className.startsWith("language-"));
 
       ctx.setProperty(node, "dataLanguage", languageClass?.slice("language-".length));

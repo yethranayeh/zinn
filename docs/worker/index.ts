@@ -48,8 +48,9 @@ export default {
         headers.delete(header);
       }
     }
-    const body =
-      request.method === "HEAD" ? null : wantsMarkdown ? markdownNotFound : response.body;
-    return new Response(body, { status: 404, headers });
+    if (request.method === "HEAD") {
+      return new Response(null, { status: 404, headers });
+    }
+    return new Response(wantsMarkdown ? markdownNotFound : response.body, { status: 404, headers });
   },
 };

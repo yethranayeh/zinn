@@ -892,8 +892,12 @@ export function parseArgsFailure(
   const dashMessage = dashValueMessage(error, args, options, isParsedWord);
   const isMissingValue =
     code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE" && error.message.endsWith(" argument missing");
-  const reason =
-    dashMessage === null ? (isMissingValue ? "missing_argument" : undefined) : "dash_value";
+  let reason: ErrorDetails["reason"];
+  if (dashMessage !== null) {
+    reason = "dash_value";
+  } else if (isMissingValue) {
+    reason = "missing_argument";
+  }
 
   return new CliError(
     dashMessage ?? boundParserMessage(error.message),

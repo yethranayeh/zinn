@@ -331,7 +331,12 @@ function toCountMap(counts: Map<string, number>): CountMap {
   return Object.fromEntries(
     [...counts]
       .filter(([, count]) => count !== 0)
-      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
+      .sort(([left], [right]) => {
+        if (left < right) {
+          return -1;
+        }
+        return left > right ? 1 : 0;
+      }),
   );
 }
 

@@ -91,14 +91,14 @@ export async function resumeInRex(
     if (result.resumed) {
       return { opened: true, message: "Session opened in Rex." };
     }
-    const message =
-      result.reason === "unknown_session"
-        ? "The holder’s session is missing from this task’s activity."
-        : result.reason === "session_not_found"
-          ? "The OpenCode session was not found."
-          : result.reason === "invalid_dir"
-            ? "Rex refused the database path."
-            : "Rex could not open the session.";
+    let message = "Rex could not open the session.";
+    if (result.reason === "unknown_session") {
+      message = "The holder’s session is missing from this task’s activity.";
+    } else if (result.reason === "session_not_found") {
+      message = "The OpenCode session was not found.";
+    } else if (result.reason === "invalid_dir") {
+      message = "Rex refused the database path.";
+    }
     return { opened: false, message };
   } catch {
     return { opened: false, message: "Rex did not confirm that the session opened." };

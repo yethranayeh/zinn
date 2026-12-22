@@ -38,12 +38,12 @@ export const NO_CAP_FROM = 1000;
 
 /** The cap from an option or a variable: whole number >= 0, or null when it is absent or not a number. */
 export function parseMaxEntries(v: unknown): number | null {
-  const n =
-    typeof v === "number"
-      ? v
-      : typeof v === "string" && /^\s*\d+\s*$/.test(v)
-        ? Number(v)
-        : Number.NaN;
+  let n = Number.NaN;
+  if (typeof v === "number") {
+    n = v;
+  } else if (typeof v === "string" && /^\s*\d+\s*$/.test(v)) {
+    n = Number(v);
+  }
   if (!Number.isFinite(n) || n < 0) {
     return null;
   }
@@ -160,7 +160,12 @@ function pick<T extends string>(
 
 /** `ABC, xyz ,DEF` -> {ABC, XYZ, DEF}. Empty or `*` -> null (all). */
 export function parseProjects(v: unknown): ReadonlySet<string> | null {
-  const raw = typeof v === "string" ? v : Array.isArray(v) ? v.join(",") : "";
+  let raw = "";
+  if (typeof v === "string") {
+    raw = v;
+  } else if (Array.isArray(v)) {
+    raw = v.join(",");
+  }
   const keys = raw
     .split(/[\s,;]+/)
     .map((s) => s.trim().toUpperCase())

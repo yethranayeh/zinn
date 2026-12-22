@@ -153,16 +153,20 @@ export function decoText(
   marks: Marks,
   markdown: boolean,
 ): string {
-  const open = look === "brackets" ? (markdown ? " \\[" : " [") : SEPARATOR;
-  const close = look === "brackets" ? (markdown ? "\\]" : "]") : "";
+  let open = SEPARATOR;
+  let close = "";
+  if (look === "brackets") {
+    open = markdown ? " \\[" : " [";
+    close = markdown ? "\\]" : "]";
+  }
   if (d.kind === "unknown") {
     return open + (markdown ? `**${UNKNOWN_MARK}**` : UNKNOWN_MARK) + close;
   }
-  const body = markAndTitle(
-    d.mark,
-    d.title === null ? null : markdown ? escapeMarkdown(d.title) : d.title,
-    marks,
-  );
+  let title = d.title;
+  if (title !== null && markdown) {
+    title = escapeMarkdown(title);
+  }
+  const body = markAndTitle(d.mark, title, marks);
   return open + body + close;
 }
 

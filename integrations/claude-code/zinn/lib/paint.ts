@@ -93,8 +93,24 @@ export function ansi256ToAnsi(code: number): number {
 const CUBE = [0, 95, 135, 175, 215, 255];
 /** The engine's own rgb -> 256 downsampler (`function E` beside its 38;2 -> 38;5 rewrite, 2.1.296). */
 export function engineAnsi256(r: number, g: number, b: number): number {
-  const q = (v: number): number =>
-    v < 48 ? 0 : v < 115 ? 1 : v < 155 ? 2 : v < 195 ? 3 : v < 235 ? 4 : 5;
+  const q = (v: number): number => {
+    if (v < 48) {
+      return 0;
+    }
+    if (v < 115) {
+      return 1;
+    }
+    if (v < 155) {
+      return 2;
+    }
+    if (v < 195) {
+      return 3;
+    }
+    if (v < 235) {
+      return 4;
+    }
+    return 5;
+  };
   const o = q(r),
     gg = q(g),
     t = q(b);

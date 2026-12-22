@@ -142,7 +142,12 @@ async function loadBoard($: Dollar, project: string): Promise<Loaded<BoardEntry>
     zinn($, ["project", "view", project, "--json"]),
     zinn($, ["task", "list", project, "--json"]),
   ]);
-  const bad = p.ok ? (t.ok ? null : t) : p;
+  let bad: Extract<Ran, { ok: false }> | null = null;
+  if (!p.ok) {
+    bad = p;
+  } else if (!t.ok) {
+    bad = t;
+  }
   if (bad !== null) {
     return {
       entry: { ...loadingBoard(project), state: "failed", error: bad.error },
@@ -184,12 +189,15 @@ async function loadProjects($: Dollar): Promise<Loaded<ProjectsEntry>> {
   }
 }
 
-const load = ($: Dollar, e: { kind: Entry["kind"]; key: string }): Promise<Loaded<Entry>> =>
-  e.kind === "task"
-    ? loadTask($, e.key)
-    : e.kind === "board"
-      ? loadBoard($, e.key)
-      : loadProjects($);
+function load($: Dollar, e: { kind: Entry["kind"]; key: string }): Promise<Loaded<Entry>> {
+  if (e.kind === "task") {
+    return loadTask($, e.key);
+  }
+  if (e.kind === "board") {
+    return loadBoard($, e.key);
+  }
+  return loadProjects($);
+}
 
 /**
  * A press on the claim holder's session: Rex opens it. Silent when it opened, else a toast with the reason.
@@ -221,12 +229,14 @@ async function canResume($: Dollar, surface: string): Promise<boolean> {
 
 /** A press inside the pane: the entry goes on the stack as loading, then settles with the CLI's answer. Never throws. */
 async function open($: Dollar, target: { kind: Entry["kind"]; key: string }): Promise<void> {
-  const loading: Entry =
-    target.kind === "task"
-      ? loadingTask(target.key)
-      : target.kind === "board"
-        ? loadingBoard(target.key)
-        : loadingProjects();
+  let loading: Entry;
+  if (target.kind === "task") {
+    loading = loadingTask(target.key);
+  } else if (target.kind === "board") {
+    loading = loadingBoard(target.key);
+  } else {
+    loading = loadingProjects();
+  }
   await update($, view, (v) => push(v, loading));
   const { entry } = await load($, target);
   await update($, view, (v) => settle(v, entry));
@@ -327,12 +337,12 @@ async function showCommand($: Dollar, rawArgs: string): Promise<void> {
   }
   const layout = args.layout ?? now.layout ?? cfg.layout;
   await update($, view, (v) => push(v, entry));
-  const seat =
-    entry.kind === "task"
-      ? { rows: ROWS_WANTED[layout], columns: COLUMNS_WANTED[layout] }
-      : entry.kind === "board"
-        ? BOARD_SEAT
-        : PROJECTS_SEAT;
+  let seat: { rows: number; columns: number } = PROJECTS_SEAT;
+  if (entry.kind === "task") {
+    seat = { rows: ROWS_WANTED[layout], columns: COLUMNS_WANTED[layout] };
+  } else if (entry.kind === "board") {
+    seat = BOARD_SEAT;
+  }
   const opened = await $.ui.open({
     id: PANE,
     title: entryName(entry),
@@ -476,40 +486,42 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     } else if (top.state === "loading") {
       body = [line([sp(`loading ${entryName(top)}…`, { dimColor: true })])];
     } else if (top.kind === "task") {
-      body =
-        top.state === "failed" || top.task === null
-          ? failedLine(top)
-          : top.tab === "description"
-            ? draw(descriptionRows(top.task, { width }))
-            : top.tab === "comments"
-              ? draw(commentRows(top.task, { width }))
-              : views.state === "ready"
-                ? draw(
-                    layoutRows(layout, top.task, {
-                      width,
-                      views: views.views,
-                      claims: await claimCtx($, [top.task.claim]),
-                      canResume: await canResume($, e.surface),
-                    }),
-                  )
-                : viewsLine();
+      if (top.state === "failed" || top.task === null) {
+        body = failedLine(top);
+      } else if (top.tab === "description") {
+        body = draw(descriptionRows(top.task, { width }));
+      } else if (top.tab === "comments") {
+        body = draw(commentRows(top.task, { width }));
+      } else if (views.state === "ready") {
+        body = draw(
+          layoutRows(layout, top.task, {
+            width,
+            views: views.views,
+            claims: await claimCtx($, [top.task.claim]),
+            canResume: await canResume($, e.surface),
+          }),
+        );
+      } else {
+        body = viewsLine();
+      }
     } else if (top.kind === "board") {
-      body =
-        top.state === "failed" || top.board === null
-          ? failedLine(top)
-          : views.state === "ready"
-            ? draw(
-                boardRows(top.board, {
-                  width,
-                  showAll: top.showAll,
-                  views: views.views,
-                  claims: await claimCtx(
-                    $,
-                    top.board.columns.flatMap((c) => c.tasks.map((t) => t.claim)),
-                  ),
-                }),
-              )
-            : viewsLine();
+      if (top.state === "failed" || top.board === null) {
+        body = failedLine(top);
+      } else if (views.state === "ready") {
+        body = draw(
+          boardRows(top.board, {
+            width,
+            showAll: top.showAll,
+            views: views.views,
+            claims: await claimCtx(
+              $,
+              top.board.columns.flatMap((c) => c.tasks.map((t) => t.claim)),
+            ),
+          }),
+        );
+      } else {
+        body = viewsLine();
+      }
     } else {
       body =
         top.state === "failed" || top.projects === null

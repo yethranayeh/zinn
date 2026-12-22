@@ -50,8 +50,15 @@ const BAR = " │ ";
 /** The digit key of the i-th pressable row: 1..9, then none. */
 export const digit = (i: number): number => (i < 9 ? i + 1 : 0);
 
-export const commentWord = (n: number): string =>
-  n === 0 ? "no comments" : n === 1 ? "1 comment" : `${n} comments`;
+export function commentWord(n: number): string {
+  if (n === 0) {
+    return "no comments";
+  }
+  if (n === 1) {
+    return "1 comment";
+  }
+  return `${n} comments`;
+}
 const taskMark = (t: TaskView): Span => markOf(t.column, t.status === "Archived", t);
 const isArchived = (t: TaskView): boolean => t.status === "Archived";
 
@@ -149,7 +156,12 @@ const latest = (t: TaskView): Comment | undefined => t.comments[0];
 function timeSpans(t: TaskView, ctx: Ctx, maxRank: number): Array<Span> {
   const parts: Array<Array<Span>> = [];
   for (const role of rolesFor(ctx.views, "times", maxRank)) {
-    const at = role === "createdAt" ? t.createdAt : role === "updatedAt" ? t.updatedAt : null;
+    let at = null;
+    if (role === "createdAt") {
+      at = t.createdAt;
+    } else if (role === "updatedAt") {
+      at = t.updatedAt;
+    }
     const label = itemLabel(ctx.views, "times", role);
     if (at !== null && label !== null) {
       parts.push([dim(`${label}: ${fmtDate(at)}`)]);
@@ -168,11 +180,13 @@ function bySections(layout: Layout, ctx: Ctx, draw: Drawers): Array<Row> {
 }
 
 export function layoutRows(layout: Layout, t: TaskView, ctx: Ctx): Array<Row> {
-  return layout === "card"
-    ? card(t, ctx)
-    : layout === "sectioned"
-      ? sectioned(t, ctx)
-      : table(t, ctx);
+  if (layout === "card") {
+    return card(t, ctx);
+  }
+  if (layout === "sectioned") {
+    return sectioned(t, ctx);
+  }
+  return table(t, ctx);
 }
 
 /** A. compact card: rank 0 and 1 only, the description's first paragraph, relations as keys. No headings. */
@@ -341,18 +355,24 @@ function table(t: TaskView, ctx: Ctx): Array<Row> {
   });
 }
 
-export const rowText = (r: Row): string =>
-  r.kind === "blank"
-    ? ""
-    : r.kind === "md"
-      ? r.text
-      : r.kind === "line"
-        ? r.spans.map((s) => s.s).join("")
-        : r.kind === "resume"
-          ? r.lead.map((s) => s.s).join("") + r.spans.map((s) => s.s).join("")
-          : r.kind === "rels"
-            ? [
-                ...(r.lead ?? []).map((s) => s.s),
-                r.items.map((i) => i.spans.map((s) => s.s).join("")).join("  "),
-              ].join("")
-            : r.lead.map((s) => s.s).join("") + r.item.spans.map((s) => s.s).join("");
+export function rowText(r: Row): string {
+  if (r.kind === "blank") {
+    return "";
+  }
+  if (r.kind === "md") {
+    return r.text;
+  }
+  if (r.kind === "line") {
+    return r.spans.map((s) => s.s).join("");
+  }
+  if (r.kind === "resume") {
+    return r.lead.map((s) => s.s).join("") + r.spans.map((s) => s.s).join("");
+  }
+  if (r.kind === "rels") {
+    return [
+      ...(r.lead ?? []).map((s) => s.s),
+      r.items.map((i) => i.spans.map((s) => s.s).join("")).join("  "),
+    ].join("");
+  }
+  return r.lead.map((s) => s.s).join("") + r.item.spans.map((s) => s.s).join("");
+}
