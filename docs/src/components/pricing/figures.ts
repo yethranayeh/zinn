@@ -13,89 +13,90 @@ import {
 } from "../../config/pricing";
 
 /**
- * Calculator stops: one comment per task sharing the pricing config's fixture and method
+ * Calculator stops: one comment per task sharing the pricing config's fixture and method.
+ * 100, 1_000 and 10_000 tasks come from the same run as the command figures.
  * Only `markedStops` get a mark.
  */
 export const calculatorStops = [
   {
     tasks: 1,
-    databaseBytes: 122_880,
-    seconds: 0.12,
-    memoryBytes: 79_020_032,
+    databaseBytes: 126_976,
+    seconds: 0.08,
+    memoryBytes: 64_397_312,
     outputBytes: 64,
-    jsonOutputBytes: 717,
+    jsonOutputBytes: 770,
   },
   {
     tasks: 10,
-    databaseBytes: 147_456,
-    seconds: 0.12,
-    memoryBytes: 79_708_160,
+    databaseBytes: 159_744,
+    seconds: 0.08,
+    memoryBytes: 64_913_408,
     outputBytes: 650,
-    jsonOutputBytes: 7_144,
+    jsonOutputBytes: 7_674,
   },
   {
     tasks: 100,
-    databaseBytes: 471_040,
-    seconds: 0.12,
-    memoryBytes: 81_920_000,
+    databaseBytes: 491_520,
+    seconds: 0.08,
+    memoryBytes: 66_043_904,
     outputBytes: 6_600,
-    jsonOutputBytes: 71_495,
+    jsonOutputBytes: 76_795,
   },
   {
     tasks: 1_000,
-    databaseBytes: 3_072_000,
-    seconds: 0.18,
-    memoryBytes: 94_142_464,
+    databaseBytes: 3_137_536,
+    seconds: 0.09,
+    memoryBytes: 75_980_800,
     outputBytes: 67_000,
-    jsonOutputBytes: 715_896,
+    jsonOutputBytes: 768_896,
   },
   {
     tasks: 1_585,
-    databaseBytes: 4_751_360,
-    seconds: 0.24,
-    memoryBytes: 101_040_128,
+    databaseBytes: 4_845_568,
+    seconds: 0.1,
+    memoryBytes: 84_008_960,
     outputBytes: 106_195,
-    jsonOutputBytes: 1_135_341,
+    jsonOutputBytes: 1_219_346,
   },
   {
     tasks: 2_512,
-    databaseBytes: 7_438_336,
-    seconds: 0.34,
-    memoryBytes: 114_180_096,
+    databaseBytes: 7_585_792,
+    seconds: 0.11,
+    memoryBytes: 91_119_616,
     outputBytes: 168_304,
-    jsonOutputBytes: 1_800_000,
+    jsonOutputBytes: 1_933_136,
   },
   {
     tasks: 3_981,
-    databaseBytes: 11_677_696,
-    seconds: 0.56,
-    memoryBytes: 134_381_568,
+    databaseBytes: 11_902_976,
+    seconds: 0.12,
+    memoryBytes: 113_655_808,
     outputBytes: 266_727,
-    jsonOutputBytes: 2_853_273,
+    jsonOutputBytes: 3_064_266,
   },
   {
     tasks: 6_310,
-    databaseBytes: 18_456_576,
-    seconds: 1.38,
-    memoryBytes: 171_098_112,
+    databaseBytes: 18_796_544,
+    seconds: 0.15,
+    memoryBytes: 132_268_032,
     outputBytes: 422_770,
-    jsonOutputBytes: 4_523_166,
+    jsonOutputBytes: 4_857_596,
   },
   {
     tasks: 7_943,
-    databaseBytes: 23_171_072,
-    seconds: 2.32,
-    memoryBytes: 172_687_360,
+    databaseBytes: 23_613_440,
+    seconds: 0.17,
+    memoryBytes: 162_807_808,
     outputBytes: 532_181,
-    jsonOutputBytes: 5_694_027,
+    jsonOutputBytes: 6_115_006,
   },
   {
     tasks: 10_000,
-    databaseBytes: 29_044_736,
+    databaseBytes: 29_597_696,
     seconds: largeListCost.seconds,
     memoryBytes: largeListCost.memoryBytes,
     outputBytes: largeListCost.output,
-    jsonOutputBytes: 7_168_897,
+    jsonOutputBytes: 7_698_897,
   },
 ];
 
@@ -113,10 +114,10 @@ export const netShare = pricingTotals.softwareDownload / pricingTotals.download;
  * with `powermetrics`.
  */
 export const energyPerCommand: Record<string, string> = {
-  "zinn task list": "0.21 mWh",
-  "zinn task list --json": "0.20 mWh",
-  "zinn task view": "0.20 mWh",
-  "zinn task create": "0.24 mWh",
+  "zinn task list": "0.15 mWh",
+  "zinn task list --json": "0.15 mWh",
+  "zinn task view": "0.15 mWh",
+  "zinn task create": "0.16 mWh",
 };
 
 /** `node -e 0`, measured the same way. */
@@ -176,7 +177,12 @@ export const questions: Array<{ q: string; a: string; code?: string; after?: str
   },
 ];
 
-export const measurementNote = `Package and compile cache sizes are from CLI ${pricingRelease.cli}. Database sizes, memory, time, output and electricity are from CLI ${pricingEnvironment.cli}. Memory and time are medians of five runs on Node ${pricingEnvironment.node}, ${pricingEnvironment.platform}. Each task has a ${pricingEnvironment.titleChars}-character title, a ${pricingEnvironment.descriptionChars}-character description and one ${pricingEnvironment.commentChars}-character comment.`;
+const releaseNote =
+  pricingRelease.cli === pricingEnvironment.cli
+    ? `All figures are from CLI ${pricingEnvironment.cli}.`
+    : `Package and compile cache sizes are from CLI ${pricingRelease.cli}. Database sizes, memory, time, output and electricity are from CLI ${pricingEnvironment.cli}.`;
+
+export const measurementNote = `${releaseNote} Memory and time are medians of 30 runs on Node ${pricingEnvironment.node}, ${pricingEnvironment.platform}, with the compile cache already written. Each task has a ${pricingEnvironment.titleChars}-character title, a ${pricingEnvironment.descriptionChars}-character description and one ${pricingEnvironment.commentChars}-character comment.`;
 
 export const storageNote = `An empty database is ${sizeLabel(databaseSizes.empty)}. In large projects, a task adds about ${sizeLabel(databaseSizes.task)} and a comment about ${sizeLabel(databaseSizes.comment)}.`;
 

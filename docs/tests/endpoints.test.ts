@@ -360,7 +360,6 @@ test("pricing page and its Markdown twin carry the same measured figures", async
     energyMethodNote,
     nodeEnergyLabel,
     pricingRelease.integrity,
-    sizeLabel(pricingTotals.compileCache),
     measurementNote,
     ...comparison.flat(),
     ...questions.flatMap(({ q, a, code, after }) =>
@@ -372,6 +371,9 @@ test("pricing page and its Markdown twin carry the same measured figures", async
     expect(pageText).toContain(fact);
     expect(markdown).toContain(fact);
   }
+  // The compile cache is in the second story step, which the page renders from its step data.
+  expect(html).toContain(`compile cache of about ${sizeLabel(pricingTotals.compileCache)}`);
+  expect(markdown).toContain(`compile cache of about ${sizeLabel(pricingTotals.compileCache)}`);
   // The package is presented as a whole, so no dependency is named.
   for (const dependency of pricingPackages.filter((entry) => !entry.zinn)) {
     expect(pageText).not.toContain(dependency.name);

@@ -16,15 +16,16 @@ import { kindColors } from "./flow-palette";
 /** Flow figures for the performance page. */
 export const fixture = pricingEnvironment;
 
-export const performanceNote = `Measured with CLI ${pricingEnvironment.cli}. Package sizes are from CLI ${pricingRelease.cli}. Command times are medians of 30 runs, p95 is the nearest rank of those 30, and peak memory is the median per-run peak RSS from hyperfine. Each task has a ${pricingEnvironment.titleChars}-character title, a ${pricingEnvironment.descriptionChars}-character description and one ${pricingEnvironment.commentChars}-character comment.`;
+export const performanceNote = `${
+  pricingRelease.cli === pricingEnvironment.cli
+    ? `Measured with CLI ${pricingEnvironment.cli}.`
+    : `Measured with CLI ${pricingEnvironment.cli}. Package sizes are from CLI ${pricingRelease.cli}.`
+} Command times are medians of 30 runs, p95 is the nearest rank of those 30, and peak memory is the median per-run peak RSS from hyperfine. Runs start with the compile cache already written. Each task has a ${pricingEnvironment.titleChars}-character title, a ${pricingEnvironment.descriptionChars}-character description and one ${pricingEnvironment.commentChars}-character comment.`;
 
 /** Memory in whole megabytes, or gigabytes above 1_000 MB */
 export function memory(bytes: number) {
   return bytes >= 1_000_000_000 ? `${(bytes / 1_000_000_000).toFixed(1)} GB` : memoryLabel(bytes);
 }
-
-/** Hyperfine reports peak RSS in mebibytes. */
-const mib = (value: number) => Math.round(value * 1_048_576);
 
 export const secondsLabel = (seconds: number) => `${seconds.toFixed(2)} s`;
 export const output = outputLabel;
@@ -41,61 +42,61 @@ export interface CommandBenchmark {
 
 const listCommand: CommandBenchmark = {
   command: "zinn task list",
-  p50: 0.1172,
-  p95: 0.1239,
-  memoryBytes: mib(77.7),
+  p50: 0.0808,
+  p95: 0.0821,
+  memoryBytes: 66_043_904,
   outputBytes: 6_600,
 };
 
 const listJsonCommand: CommandBenchmark = {
   command: "zinn task list --json",
-  p50: 0.1169,
-  p95: 0.1185,
-  memoryBytes: mib(77.8),
-  outputBytes: 71_495,
+  p50: 0.0807,
+  p95: 0.0824,
+  memoryBytes: 66_060_288,
+  outputBytes: 76_795,
 };
 
 const viewCommand: CommandBenchmark = {
   command: "zinn task view BNCH-50",
-  p50: 0.1134,
-  p95: 0.1149,
-  memoryBytes: mib(75.7),
-  outputBytes: 737,
+  p50: 0.0792,
+  p95: 0.0806,
+  memoryBytes: 64_086_016,
+  outputBytes: 615,
 };
 
 const createCommand: CommandBenchmark = {
   command: "zinn task create",
-  p50: 0.157,
-  p95: 0.161,
-  memoryBytes: mib(77.2),
+  p50: 0.1014,
+  p95: 0.1037,
+  memoryBytes: 66_224_128,
   outputBytes: 66,
 };
 
 const moveCommand: CommandBenchmark = {
   command: "zinn task move BNCH-50 TODO",
-  p50: 0.1557,
-  p95: 0.1591,
-  memoryBytes: mib(76.8),
+  p50: 0.1007,
+  p95: 0.1021,
+  memoryBytes: 65_052_672,
   outputBytes: 62,
 };
 
 const searchCommand: CommandBenchmark = {
   command: "zinn task search amarillo BNCH",
-  p50: 0.1156,
-  p95: 0.1169,
-  memoryBytes: mib(75.9),
-  outputBytes: 390,
+  p50: 0.1084,
+  p95: 0.11,
+  memoryBytes: 78_274_560,
+  outputBytes: 1_293,
 };
 
 const backupCommand: CommandBenchmark = {
   command: "zinn backup",
-  p50: 0.1546,
-  p95: 0.1601,
-  memoryBytes: mib(76.2),
-  outputBytes: 140,
+  p50: 0.1161,
+  p95: 0.1207,
+  memoryBytes: 65_290_240,
+  outputBytes: 137,
 };
 
-/** The 100-task fixture, 30 runs after 3 warmups, CLI 0.44.0. */
+/** The 100-task fixture, 30 runs after 3 warmups, CLI 0.49.0. */
 export const commands: Array<CommandBenchmark> = [
   listCommand,
   listJsonCommand,
@@ -126,27 +127,27 @@ export interface ProjectSize {
   jsonBytes: number;
 }
 
-/** `zinn task list` at each size, 30 runs after 3 warmups, CLI 0.44.0. */
+/** `zinn task list` at each size, 30 runs after 3 warmups, CLI 0.49.0. */
 export const projectSizes: Array<ProjectSize> = [
   {
     tasks: 100,
     databaseBytes: stop100.databaseBytes,
-    seconds: 0.1172,
-    memoryBytes: mib(77.7),
+    seconds: 0.0808,
+    memoryBytes: 66_043_904,
     jsonBytes: stop100.jsonOutputBytes,
   },
   {
     tasks: 1_000,
     databaseBytes: stop1k.databaseBytes,
-    seconds: 0.1601,
-    memoryBytes: mib(89.0),
+    seconds: 0.0919,
+    memoryBytes: 75_980_800,
     jsonBytes: stop1k.jsonOutputBytes,
   },
   {
     tasks: 10_000,
     databaseBytes: stop10k.databaseBytes,
-    seconds: 3.4508,
-    memoryBytes: mib(178.4),
+    seconds: 0.1895,
+    memoryBytes: 180_461_568,
     jsonBytes: stop10k.jsonOutputBytes,
   },
 ];
@@ -259,11 +260,11 @@ const readFlow: Flow = {
       x: -280,
       y: -80,
       number: 1,
-      metric: { label: "waits", value: "0.12 s" },
+      metric: { label: "waits", value: "0.08 s" },
       rows: [
         { label: "command", value: "task list --json" },
-        { label: "waits", value: "0.12 s" },
-        { label: "context", value: "71.5 KB" },
+        { label: "waits", value: "0.08 s" },
+        { label: "context", value: "76.8 KB" },
       ],
       outputs: [{ name: "argv", row: 0 }],
       note: "The agent sends one command and waits. The wait is the whole round trip.",
@@ -294,7 +295,7 @@ const readFlow: Flow = {
       metric: { label: "parse", value: "12 ms" },
       rows: [
         { label: "argv", value: "parsed" },
-        { label: "heap", value: "82 MB" },
+        { label: "heap", value: "66 MB" },
         { label: "parse", value: "12 ms" },
         { label: "operation", value: "task.list" },
       ],
@@ -317,7 +318,7 @@ const readFlow: Flow = {
         { label: "operation", value: "task.list" },
         { label: "schema", value: "0.8 ms" },
         { label: "query", value: "SELECT" },
-        { label: "rows", value: "71.5 KB" },
+        { label: "rows", value: "76.8 KB" },
       ],
       inputs: [
         { name: "operation", row: 0 },
@@ -340,7 +341,7 @@ const readFlow: Flow = {
       rows: [
         { label: "query", value: "SELECT" },
         { label: "pages", value: "41" },
-        { label: "rows", value: "71.5 KB" },
+        { label: "rows", value: "76.8 KB" },
       ],
       inputs: [{ name: "query", row: 0 }],
       outputs: [
@@ -359,11 +360,11 @@ const readFlow: Flow = {
       metric: { label: "read", value: "512 KB" },
       rows: [
         { label: "pages", value: "512 KB" },
-        { label: "file", value: "471 KB" },
+        { label: "file", value: "492 KB" },
         { label: "open", value: "0.3 ms" },
       ],
       inputs: [{ name: "pages", row: 0 }],
-      note: "The database file is 471 KB at 100 tasks. The read touches 512 KB.",
+      note: "The database file is 492 KB at 100 tasks. The read touches 512 KB.",
     },
     {
       id: "output",
@@ -372,15 +373,15 @@ const readFlow: Flow = {
       x: 660,
       y: 20,
       number: 7,
-      metric: { label: "JSON", value: "71.5 KB" },
+      metric: { label: "JSON", value: "76.8 KB" },
       rows: [
-        { label: "rows", value: "71.5 KB" },
+        { label: "rows", value: "76.8 KB" },
         { label: "write", value: "0.4 ms" },
-        { label: "JSON", value: "71.5 KB" },
+        { label: "JSON", value: "76.8 KB" },
       ],
       inputs: [{ name: "rows", row: 0 }],
       outputs: [{ name: "JSON", row: 2 }],
-      note: "The JSON is 71.5 KB for 100 tasks. The agent reads it as context.",
+      note: "The JSON is 76.8 KB for 100 tasks. The agent reads it as context.",
     },
     {
       id: "context",
@@ -389,14 +390,14 @@ const readFlow: Flow = {
       x: 960,
       y: 20,
       number: 8,
-      metric: { label: "tokens", value: "17.9k" },
+      metric: { label: "tokens", value: "19.2k" },
       rows: [
-        { label: "JSON", value: "71.5 KB" },
-        { label: "tokens", value: "17.9k" },
+        { label: "JSON", value: "76.8 KB" },
+        { label: "tokens", value: "19.2k" },
         { label: "budget", value: "200k" },
       ],
       inputs: [{ name: "JSON", row: 0 }],
-      note: "About 17,900 tokens of context for 100 tasks, against a 200,000-token budget.",
+      note: "About 19,200 tokens of context for 100 tasks, against a 200,000-token budget.",
     },
   ],
   links: [
@@ -405,7 +406,7 @@ const readFlow: Flow = {
     { from: "cli", fromPort: 0, to: "core", toPort: 0, label: "task.list" },
     { from: "core", fromPort: 0, to: "sqlite", toPort: 0, label: "SELECT" },
     { from: "sqlite", fromPort: 1, to: "core", toPort: 1, label: "100 rows", dashed: true },
-    { from: "core", fromPort: 1, to: "output", toPort: 0, label: "71.5 KB" },
+    { from: "core", fromPort: 1, to: "output", toPort: 0, label: "76.8 KB" },
     { from: "sqlite", fromPort: 0, to: "disk", toPort: 0, label: "512 KB" },
     { from: "output", fromPort: 0, to: "context", toPort: 0, label: "JSON" },
   ],
@@ -442,10 +443,10 @@ const writeFlow: Flow = {
       x: -280,
       y: -80,
       number: 1,
-      metric: { label: "waits", value: "0.16 s" },
+      metric: { label: "waits", value: "0.10 s" },
       rows: [
         { label: "command", value: "task create" },
-        { label: "waits", value: "0.16 s" },
+        { label: "waits", value: "0.10 s" },
         { label: "context", value: "66 B" },
       ],
       outputs: [{ name: "argv", row: 0 }],
@@ -477,7 +478,7 @@ const writeFlow: Flow = {
       metric: { label: "parse", value: "14 ms" },
       rows: [
         { label: "argv", value: "parsed" },
-        { label: "heap", value: "81 MB" },
+        { label: "heap", value: "66 MB" },
         { label: "parse", value: "14 ms" },
         { label: "operation", value: "task.create" },
       ],
@@ -536,7 +537,7 @@ const writeFlow: Flow = {
       metric: { label: "write", value: "4 KB" },
       rows: [
         { label: "frames", value: "4 KB" },
-        { label: "file", value: "471 KB" },
+        { label: "file", value: "492 KB" },
         { label: "sync", value: "0.6 ms" },
         { label: "WAL", value: "8 KB" },
       ],
