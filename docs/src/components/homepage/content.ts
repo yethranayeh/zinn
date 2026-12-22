@@ -25,7 +25,7 @@ export const agentsSection: HomepageSection = {
   heading: "Share tasks between your agents",
   paragraphs: [
     "When you run several coding agents at once, each can simply ask for the next task that is ready to pick up with `zinn task next` and lay a claim on it. Then, the others can just pick something else. An agent can wait for another's comment with `zinn activity wait` and continue when it arrives. [Hooks](/docs/hooks) can run your own command after every change if you want to get notified.",
-    "The Zinn workflow skill teaches an agent to find its task, keep context in comments, record follow-ups and hand off at the project's review column. [Set it up for your agent](/docs/installation#use-with-coding-agents), then read how to [share tasks between coding agents](/docs/guides/multiple-agents).",
+    "The Zinn workflow skill teaches an agent to find its task, keep context in comments, record follow-ups and hand off at the project's review column. [Set it up for your agent](/docs/installation#use-with-coding-agents), then read how to [share tasks between coding agents](/docs/guides/multiple-agents) and [how agents share the road](/docs/coordination).",
     "For scripts, `--json` prints a command's output as JSON. Read [scripting and JSON output](/docs/scripting) for the details.",
   ],
 };

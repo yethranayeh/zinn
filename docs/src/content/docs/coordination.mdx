@@ -1,0 +1,95 @@
+---
+title: How agents share the road
+navTitle: Coordination
+description: Coordinate several coding agents with Zinn. Tasks, columns, claims, dependencies, waits, hooks and blame, explained as a road that every agent shares.
+---
+
+# How agents share the road
+
+Zinn is the road, not the driver. It does not run your agents. They travel on it, read the signs and decide for themselves. The signs show what is taken, what is closed and what comes first, but a road sign stops nobody.
+
+## A task is a load that changes hands
+
+When a session ends, its load stays on the road. The task keeps its scope, comments and state, so another session or another agent can pick it up and carry it on.
+
+```sh title="Find the next task"
+zinn task next MDR
+```
+
+This shows the [next ready task](/docs/cli/next#next-ready-task) in the project `MDR`. Tasks in todo columns come before those in backlog columns, and within each, the most urgent one goes first.
+
+## Columns are milestones
+
+Columns such as `Backlog`, `Doing` and `Review` show how far a task has come. The agent moves the task itself when it reaches the next one.
+
+```sh title="Move a task only if it is still in Backlog"
+zinn task move MDR-2 Doing --from Backlog
+```
+
+With [`--from`](/docs/cli/editing#move-only-from-an-expected-column), the move fails if another agent has already moved the task. The agent can then ask for the next one.
+
+## A claim is a parking spot with a meter
+
+An agent that [claims a task](/docs/cli/next#claim-tasks) parks on it for a set time. The others see that the spot is taken and drive on. `task next` skips the task, and another agent's claim fails unless it uses `--force`.
+
+```sh title="Claim a task for 30 minutes"
+zinn task claim MDR-2 --lease 30m
+```
+
+Every change the agent makes to the task restarts the meter, and so does `zinn task heartbeat MDR-2`. When the meter runs out, the spot is free again. A claim is advisory, so anyone can still change the task.
+
+## A dependency is a closed gate
+
+Some work has to wait until other work is done. A [dependency](/docs/cli/relations) closes the gate in front of it. Here `MDR-3` depends on `MDR-2`:
+
+```sh title="Make MDR-3 wait for MDR-2"
+zinn task relation create MDR-3 MDR-2 --type dependency
+```
+
+`task next` leaves `MDR-3` out until `MDR-2` is done, cancelled or archived. Then the gate opens by itself. An agent can still walk around the gate and work on `MDR-3` directly.
+
+## A wait is a narrow bridge
+
+Sometimes an agent has to let another one cross first, for example when it needs an answer. This command [waits for a new comment](/docs/cli/activity#wait-for-activity) on `MDR-2`, prints it and exits:
+
+```sh title="Wait for a comment"
+zinn activity wait --task MDR-2 --action comment_create
+```
+
+The waiting agent goes on as soon as the other one has commented. After nine minutes without a comment, the command gives up and tells the agent how to continue without missing one.
+
+## A hook is a wire that rings a bell
+
+Whoever passes trips the wire, and a bell rings somewhere else. A [hook](/docs/hooks) is a command of your own that Zinn runs after every saved change, whether a person or an agent made it. This one goes in `~/.zinn/settings.json` and appends each activity record to a file:
+
+```json title="~/.zinn/settings.json"
+{
+	"hooks": {
+		"log-changes": { "command": "cat >> ~/zinn-changes.jsonl" }
+	}
+}
+```
+
+The bell can be anything you can run from a shell, such as a notification or a sync.
+
+## Blame reads the footprints
+
+Everyone who passes leaves footprints. Zinn records every change, with the agent and session behind it when the agent's host provides them. [Task blame](/docs/blame) shows which person or agent set each field and each line of the description:
+
+```sh title="See who set what"
+zinn task blame MDR-2
+```
+
+When a priority or a sentence surprises you, you can see who set it and when.
+
+## You turn the signposts
+
+You set [priorities](/docs/cli/editing#task-priority), open and close gates and decide what is done, with the same commands as your agents.
+
+```sh title="Make MDR-1 urgent"
+zinn task edit MDR-1 --priority urgent
+```
+
+The next agent that runs `task next` follows the new order. One that is already on its way keeps going until it looks again.
+
+To set up your agents and see a task change hands, read [Share tasks between coding agents](/docs/guides/multiple-agents).
