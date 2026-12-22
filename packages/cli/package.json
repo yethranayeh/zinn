@@ -1,7 +1,7 @@
 {
   "name": "@zinn-dev/cli",
-  "version": "0.49.0-dev",
-  "description": "A kanban workflow in the terminal.",
+  "version": "0.49.0",
+  "description": "Task management for coding agents.",
   "keywords": [
     "cli",
     "coding-agents",

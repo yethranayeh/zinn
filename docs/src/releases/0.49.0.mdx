@@ -1,0 +1,23 @@
+---
+version: 0.49.0
+date: "2026-12-22"
+cli: 0.49.0
+core: 0.38.0
+---
+
+### Added
+
+- `task list` and `task search` find tasks by claim. `--claimed` selects tasks with a live claim and shows the time left, `--claimed-by <id|@me>` selects one holder's, and `--unclaimed` selects the rest. See [Filter by claim](/docs/cli/tasks#filter-by-claim).
+- Core's `task.getAll`, `task.getPage` and `task.search` accept the same filters as `claimed`, `claimedBy` and `unclaimed`. See [Reading and pagination](/docs/core/reading#filter-by-claim).
+- `ZINN_NO_TELEMETRY=1` turns off local telemetry for Zinn alone, unless a settings file sets the telemetry mode. See [Settings](/docs/settings#control-local-telemetry).
+
+### Changed
+
+- **Breaking JSON:** `activity wait` calls its time limit `--timeout`, and `--for` still works as an alias. Scripts that read this option from `zinn capabilities --json`, or from `error.details.argument`, now find `timeout` and `--timeout`. See [Activity](/docs/cli/activity).
+- Task rows show a shortened session ID after the holder of a live claim, so two sessions of the same agent look different. See [Filter by claim](/docs/cli/tasks#filter-by-claim).
+- The agent skill tells agents to release a task when they stop partway, and to ask you when another session holds the task you named. Run `zinn skill install` to update it. See [Agent skill](/docs/cli/help#agent-skill).
+- `zinn --help` describes Zinn as task management for coding agents and names two more uses: asking other sessions and waiting for an answer, and holding something shared for a limited time.
+
+### Fixed
+
+- When Zinn cannot write to its data folder, such as in an agent's sandbox, the error names the folder. `zinn doctor` advises granting access and no longer suggests restoring a backup. See [Check for problems](/docs/cli/help#check-for-problems).

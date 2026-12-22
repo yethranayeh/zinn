@@ -227,7 +227,7 @@ function formatCommands(parsedRoutes: Array<ParsedRoute>, prefix: string) {
 
 function getRootHelp(parsedRoutes: Array<ParsedRoute>) {
   // TODO: maybe "brand" text that is exported and used here for title and desc
-  return `ZINN - A kanban workflow in the terminal.
+  return `ZINN - Task management for coding agents.
 
 ${usageLabel}zinn <command>
 

@@ -1,8 +1,8 @@
 {
   "name": "@zinn-dev/core",
-  "version": "0.38.0-dev",
+  "version": "0.38.0",
   "private": false,
-  "description": "Shared logic for zinn, a kanban workflow in the terminal.",
+  "description": "Shared operations and SQLite storage for Zinn.",
   "keywords": [
     "kanban",
     "sqlite",

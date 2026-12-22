@@ -1,7 +1,7 @@
 {
   "name": "@zinn-dev/tui",
   "version": "0.0.1",
-  "description": "The TUI for zinn, a kanban workflow in the terminal. Experimental.",
+  "description": "The terminal interface for Zinn, task management for coding agents. Experimental.",
   "homepage": "https://zinn.sh",
   "bugs": {
     "url": "https://github.com/yethranayeh/zinn/issues"

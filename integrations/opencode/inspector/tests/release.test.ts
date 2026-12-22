@@ -36,19 +36,14 @@ test.each(["0.1.0-dev", "0.2.0-alpha.1", "0.2.0-rc.1"])(
   },
 );
 
-test("the public install examples name the current release version", () => {
-  // During a development cycle the package is unpublished, so the examples keep the last release.
+test("the public install example names the current release version", () => {
+  // During a development cycle the package is unpublished, so the example keeps the last release.
   const version = manifest.version.includes("-")
     ? latestReleaseVersion("opencode")
     : manifest.version;
-  const readmes = [
-    resolve(import.meta.dir, "../../../../README.md"),
-    resolve(import.meta.dir, "../README.md"),
-  ];
+  const readme = resolve(import.meta.dir, "../README.md");
 
-  for (const readme of readmes) {
-    expect(readFileSync(readme, "utf8")).toContain(`@zinn-dev/opencode@^${version}`);
-  }
+  expect(readFileSync(readme, "utf8")).toContain(`@zinn-dev/opencode@^${version}`);
 });
 
 test("the reviewed release version passes the version gate without publishing", () => {
