@@ -6,9 +6,9 @@ import { twMerge } from "tailwind-merge";
 
 import { kbdVariants } from "./variants";
 
-interface Props extends HTMLAttributes<"kbd"> {
+type Props = {
   variant?: KbdVariant;
-}
+} & HTMLAttributes<"kbd">;
 
 const {
   variant = kbdVariants.defaultVariants.variant,

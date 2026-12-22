@@ -5,7 +5,7 @@ import SiteHeader from "../components/SiteHeader.astro";
 import { isProductionSite, minimumNodeVersion, projectLinks } from "../config/site";
 import { markdownTwinPath } from "../markdown/twin-path";
 
-interface Props {
+type Props = {
   /** The page name. The document title is `{title} | Zinn` unless `fullTitle` is given. */
   title: string;
   /** Replaces the generated document title. */
@@ -16,7 +16,7 @@ interface Props {
   socialImage?: string;
   /** Alt text for the social image. */
   socialImageAlt?: string;
-}
+};
 
 const {
   title,

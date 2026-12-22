@@ -84,7 +84,7 @@ function zinnEnvironments(outcome: Run) {
     const next = outcome.calls[index + 1];
     if (
       call.name === "exec" &&
-      (call.args as unknown as string[])[0] === "zinn" &&
+      (call.args as unknown as Array<string>)[0] === "zinn" &&
       next?.name === "exec_env"
     ) {
       runs.push(next.args as Record<string, string>);

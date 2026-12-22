@@ -8,12 +8,12 @@ import { projectLinks } from "./site";
 
 type ReleaseEntry = CollectionEntry<"releases"> | CollectionEntry<"integrationReleases">;
 
-export interface ReleasePackage {
+export type ReleasePackage = {
   label: string;
   url: string;
-}
+};
 
-export interface ChangelogRelease {
+export type ChangelogRelease = {
   anchor: string;
   /** Zinn releases show the version alone, integration releases lead with the integration's name. */
   heading: string;
@@ -21,13 +21,13 @@ export interface ChangelogRelease {
   version: string;
   name?: string;
   date: string;
-  packages: ReleasePackage[];
+  packages: Array<ReleasePackage>;
   entry: ReleaseEntry;
-}
+};
 
 /** Newest first. Zinn releases come before integration releases from the same day, and releases
  * that tie on date and version fall back to the order of their line labels. */
-export async function getReleases(): Promise<ChangelogRelease[]> {
+export async function getReleases(): Promise<Array<ChangelogRelease>> {
   const zinnReleases = (await getCollection("releases")).map((entry): ChangelogRelease => {
     const { version, name, date, cli, core } = entry.data;
 
@@ -88,7 +88,7 @@ export async function getReleases(): Promise<ChangelogRelease[]> {
 function githubPackages(
   entry: CollectionEntry<"integrationReleases">,
   folder: string,
-): ReleasePackage[] {
+): Array<ReleasePackage> {
   const { commit, plugins } = entry.data;
   if (commit === undefined || plugins === undefined) {
     throw new Error(`src/releases/${entry.id}.mdx needs commit and plugins`);

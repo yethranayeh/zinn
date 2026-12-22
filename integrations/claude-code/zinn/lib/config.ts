@@ -15,7 +15,7 @@ import { parsePollSeconds } from "./watch";
  * - `off`:      nothing drawn.
  */
 export type Look = "suffix" | "brackets" | "colour" | "under" | "off";
-export const LOOKS: readonly Look[] = ["suffix", "brackets", "colour", "under", "off"];
+export const LOOKS: ReadonlyArray<Look> = ["suffix", "brackets", "colour", "under", "off"];
 export const DEFAULT_LOOK: Look = "under";
 
 /**
@@ -26,7 +26,7 @@ export const DEFAULT_LOOK: Look = "under";
  * - `stacked`:  one entry per line, each line starting `↳ `, keys padded to align. The default, for every count of tasks.
  */
 export type Legend = "spaced" | "brackets" | "dots" | "stacked";
-export const LEGENDS: readonly Legend[] = ["spaced", "brackets", "dots", "stacked"];
+export const LEGENDS: ReadonlyArray<Legend> = ["spaced", "brackets", "dots", "stacked"];
 export const DEFAULT_LEGEND: Legend = "stacked";
 
 /**
@@ -39,7 +39,11 @@ export const NO_CAP_FROM = 1000;
 /** The cap from an option or a variable: whole number >= 0, or null when it is absent or not a number. */
 export function parseMaxEntries(v: unknown): number | null {
   const n =
-    typeof v === "number" ? v : typeof v === "string" && /^\s*\d+\s*$/.test(v) ? Number(v) : NaN;
+    typeof v === "number"
+      ? v
+      : typeof v === "string" && /^\s*\d+\s*$/.test(v)
+        ? Number(v)
+        : Number.NaN;
   if (!Number.isFinite(n) || n < 0) {
     return null;
   }
@@ -55,7 +59,7 @@ export function parseMaxEntries(v: unknown): number | null {
  * - `off`:    nothing is pressable.
  */
 export type KeyPress = "off" | "button" | "link";
-export const KEY_PRESSES: readonly KeyPress[] = ["off", "button", "link"];
+export const KEY_PRESSES: ReadonlyArray<KeyPress> = ["off", "button", "link"];
 export const DEFAULT_KEY_PRESS: KeyPress = "button";
 
 /**
@@ -66,7 +70,7 @@ export const DEFAULT_KEY_PRESS: KeyPress = "button";
  * - `off`:      never a line. A fault then shows on the footer label alone.
  */
 export type StatusLine = "problems" | "always" | "off";
-export const STATUS_LINES: readonly StatusLine[] = ["problems", "always", "off"];
+export const STATUS_LINES: ReadonlyArray<StatusLine> = ["problems", "always", "off"];
 export const DEFAULT_STATUS_LINE: StatusLine = "problems";
 
 /** The person's own prompts are left as typed unless asked. */
@@ -74,7 +78,7 @@ export const DEFAULT_MY_PROMPTS = "leave";
 
 /** The status mark: `shapes` (○ ◐ ◑ ⊘ ●, ▪ archived) or `words` (todo, in progress, review, ...). */
 export type Marks = "shapes" | "words";
-export const MARKS: readonly Marks[] = ["shapes", "words"];
+export const MARKS: ReadonlyArray<Marks> = ["shapes", "words"];
 
 export type Config = {
   enabled: boolean;
@@ -133,16 +137,16 @@ const lower = (v: unknown): string => (typeof v === "string" ? v.trim().toLowerC
 function pick<T extends string>(
   option: unknown,
   env: string | undefined,
-  allowed: readonly T[],
+  allowed: ReadonlyArray<T>,
   fallback: T,
   envName: string,
 ): { value: T; source: string } {
   const opt = lower(option);
-  if (opt !== "" && opt !== "from-env" && (allowed as readonly string[]).includes(opt)) {
+  if (opt !== "" && opt !== "from-env" && (allowed as ReadonlyArray<string>).includes(opt)) {
     return { value: opt as T, source: "userConfig" };
   }
   const e = lower(env);
-  if ((allowed as readonly string[]).includes(e)) {
+  if ((allowed as ReadonlyArray<string>).includes(e)) {
     return { value: e as T, source: envName };
   }
   if (e !== "") {

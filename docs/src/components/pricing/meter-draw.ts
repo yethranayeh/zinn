@@ -24,7 +24,7 @@ function size(canvas: HTMLCanvasElement) {
 }
 
 /** A stepped strip chart: one bar per sample, held until the next */
-export function drawStrip(canvas: HTMLCanvasElement, samples: number[]) {
+export function drawStrip(canvas: HTMLCanvasElement, samples: Array<number>) {
   const sized = size(canvas);
   if (!sized) {
     return;

@@ -105,9 +105,9 @@ export async function checkSkillExamples(options: {
   const examples = [...skill.matchAll(/```sh\n([\s\S]*?)```/g)].map((match) => match[1]!);
   assert.ok(examples.length > 0, "The skill has no shell examples to check");
 
-  const script =
-    'set -e\nzinn() { "$ZINN_SKILL_TEST_RUNTIME" "$ZINN_SKILL_TEST_CLI" "$@"; }\n' +
-    examples.join("\n");
+  const script = `set -e\nzinn() { "$ZINN_SKILL_TEST_RUNTIME" "$ZINN_SKILL_TEST_CLI" "$@"; }\n${examples.join(
+    "\n",
+  )}`;
   const result = await runProcessAsync(["/bin/sh", "-c", script], {
     cwd: directory,
     env,

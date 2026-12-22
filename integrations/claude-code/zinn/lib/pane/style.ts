@@ -1,9 +1,10 @@
 // The pane's spans and marks. Pure. Colours are Claude Code theme keys only, never hex or 256-colour values,
 // and every meaning also carries as a character or bold/dim, so the pane reads with colour off.
 
+import type { Category, ColumnPos } from "../columns";
 import type { ThemeColor } from "../style";
 
-import { lookOf, type Category, type ColumnPos } from "../columns";
+import { lookOf } from "../columns";
 import { ARCHIVED_SHAPE } from "../decorate";
 
 export type SpanStyle = {
@@ -17,7 +18,7 @@ export type Span = { s: string; style: SpanStyle };
 export const sp = (s: string, style: SpanStyle = {}): Span => ({ s, style });
 export const dim = (s: string): Span => sp(s, { dimColor: true });
 export const bold = (s: string): Span => sp(s, { bold: true });
-export const spansText = (spans: readonly Span[]): string => spans.map((x) => x.s).join("");
+export const spansText = (spans: ReadonlyArray<Span>): string => spans.map((x) => x.s).join("");
 
 /** The mark of a column (lib/columns.ts). `?` when neither its category, its name nor its position is known. */
 export function markOf(
@@ -41,7 +42,7 @@ export function cut(s: string, max: number): string {
   if (max <= 0) {
     return "";
   }
-  return s.length <= max ? s : s.slice(0, Math.max(0, max - 1)).trimEnd() + "…";
+  return s.length <= max ? s : `${s.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
 }
 
 /** Epoch milliseconds as `YYYY-MM-DD` (UTC, as the CLI prints its times). '' for none. */

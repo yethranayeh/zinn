@@ -1,9 +1,9 @@
 ---
 import type { ReleasePackage } from "../../config/changelog";
 
-interface Props {
-  packages: ReleasePackage[];
-}
+type Props = {
+  packages: Array<ReleasePackage>;
+};
 
 const { packages } = Astro.props;
 ---

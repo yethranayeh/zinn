@@ -1,6 +1,7 @@
 /** @jsxImportSource solid-js */
 
 import type { SessionActivity } from "../rpc.ts";
+import type { ReceiptState } from "./receipt.ts";
 import type { Context, MountedSession } from "@opencode/plugin/gui";
 import type { JSX } from "solid-js";
 
@@ -18,7 +19,6 @@ import {
   describeEvent,
   receiptGroups,
   settleReceipt,
-  type ReceiptState,
 } from "./receipt.ts";
 import { ZINN_WORDMARK } from "./wordmark.ts";
 
@@ -124,7 +124,7 @@ export function ReceiptPanel(props: {
     return view === undefined || (view.loading && view.events.length === 0);
   };
   const readAt = () => current()?.readAt ?? 0;
-  const stampTitle = () => (error() !== "" ? error() : "Read this chat's activity again");
+  const stampTitle = () => (error() === "" ? "Read this chat's activity again" : error());
   const summary = () => {
     if (loading()) {
       return "reading…";

@@ -1,3 +1,6 @@
+import type { Claim } from "../lib/claims";
+import type { Views } from "../lib/cli-views";
+
 // Who holds a task: the claim as the CLI prints it, drawn in the legend, the board and the task pane. Pure.
 import { test, expect } from "claude-code/testing";
 
@@ -24,9 +27,8 @@ import {
   wallTime,
   warnLeadMs,
   WARN_LEAD_MAX_MS,
-  type Claim,
 } from "../lib/claims";
-import { parseViews, type Views } from "../lib/cli-views";
+import { parseViews } from "../lib/cli-views";
 import { findMentions, parseTaskList } from "../lib/keys";
 import { parseBoard } from "../lib/pane/board";
 import { layoutRows, rowText } from "../lib/pane/layouts";
@@ -172,7 +174,7 @@ test("legend: a held entry cuts its title by the claim part, so it is no wider t
     },
   ];
   const text = "CLM-1 and CLM-2";
-  const legend = (titleMax: number): string[] =>
+  const legend = (titleMax: number): Array<string> =>
     underLines(
       text,
       findMentions(text, parseTaskList(JSON.stringify(rows)), {
@@ -223,15 +225,18 @@ test("board: ◆ for this session, ◇ for another, ? when this session cannot t
   const row = (key: string) => rows.find((r) => r.includes(key))!;
   expect(row("CLM-1")).toContain("CLM-1 ◆ │");
   expect(row("CLM-2")).toContain("CLM-2 ◇ │");
-  for (const k of ["CLM-3", "CLM-4", "CLM-5"]) expect(row(k)).toContain(`${k}   │`);
+  for (const k of ["CLM-3", "CLM-4", "CLM-5"]) {
+    expect(row(k)).toContain(`${k}   │`);
+  }
   const unknown = boardRows(b, {
     width: 100,
     showAll: true,
     views: V,
     claims: { me: null, now: NOW },
   }).map(rowText);
-  for (const k of ["CLM-1", "CLM-2"])
+  for (const k of ["CLM-1", "CLM-2"]) {
     expect(unknown.find((r) => r.includes(k))).toContain(`${k} ? │`);
+  }
   const free = parseBoard(
     JSON.stringify(PROJECT),
     JSON.stringify(tasks.filter((t) => t.key === "CLM-4" || t.key === "CLM-3")),
@@ -280,7 +285,7 @@ test("expiry: the earliest live claim still to run out", () => {
 });
 
 test("toast keys: a watched key another session newly holds or took over; never my own, never an unchanged holder", () => {
-  const at = (rows: object[]) => parseTaskList(JSON.stringify(rows)).keys;
+  const at = (rows: Array<object>) => parseTaskList(JSON.stringify(rows)).keys;
   const free = at([
     { key: "CLM-9", title: "t", column: "TODO", claim: null },
     { key: "CLM-8", title: "t", column: "TODO", claim: claimJson(ME, NOW + HOUR) },
@@ -311,7 +316,7 @@ test("warning lead: 5 minutes, or a tenth of a lease shorter than 50 minutes", (
   expect(leaseOf(null)).toBeNull();
 });
 
-const held = (rows: object[]) => parseTaskList(JSON.stringify(rows)).keys;
+const held = (rows: Array<object>) => parseTaskList(JSON.stringify(rows)).keys;
 const row = (key: string, claim: object | null) => ({ key, title: "t", column: "TODO", claim });
 
 test("alerts: this session's live claim warns ahead and then expires; another session's never does", () => {

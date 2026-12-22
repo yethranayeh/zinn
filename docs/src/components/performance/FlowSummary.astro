@@ -5,9 +5,9 @@ import InspectorRow from "./InspectorRow.astro";
 import { copy } from "./performance-data";
 import SplitBar from "./SplitBar.astro";
 
-interface Props {
+type Props = {
   flow: Flow;
-}
+};
 
 const { flow } = Astro.props;
 ---

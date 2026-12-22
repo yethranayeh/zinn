@@ -173,7 +173,7 @@ test("comment create and edit cap human echoes while reads and JSON retain the f
       expect(JSON.parse(viewed.stdout)).toEqual(comment);
     }
 
-    const fullText = "First line\n" + "Full comment text. ".repeat(20);
+    const fullText = `First line\n${"Full comment text. ".repeat(20)}`;
     const created = await run("task", "comment", "create", "NOTE-1", "--text", fullText, "--json");
     const { key } = JSON.parse(created.stdout);
     for (const args of [
@@ -200,7 +200,7 @@ test("task comment view reads only the requested current comment, including on a
     expect((await run("task", "comment", "create", "NOTE-1", "--text", "Original text")).code).toBe(
       0,
     );
-    const text = "  Current first line\n\tSecond line\n" + "Full comment text. ".repeat(40) + "\n";
+    const text = `  Current first line\n\tSecond line\n${"Full comment text. ".repeat(40)}\n`;
     const edited = await run("task", "comment", "edit", "NOTE-1#2", "--text", text, "--json");
     expect(edited.code).toBe(0);
     const { changed, ...expected } = JSON.parse(edited.stdout);

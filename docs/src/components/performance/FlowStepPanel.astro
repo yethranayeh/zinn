@@ -4,11 +4,11 @@ import type { FlowStep } from "./performance-data";
 import PricingLabel from "../pricing/PricingLabel.astro";
 import InspectorRow from "./InspectorRow.astro";
 
-interface Props {
+type Props = {
   step: FlowStep;
   /** The step's place in the flow, such as "2 of 6" */
   position: string;
-}
+};
 
 const { step, position } = Astro.props;
 const [lead, ...others] = step.figures;

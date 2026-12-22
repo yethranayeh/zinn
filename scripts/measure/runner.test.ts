@@ -1,6 +1,8 @@
+import type { OutputLine } from "./runner.ts";
+
 import { expect, test } from "bun:test";
 
-import { createRunner, type OutputLine } from "./runner.ts";
+import { createRunner } from "./runner.ts";
 
 // These tests only run ordinary shell commands. They touch no system setting.
 
@@ -14,7 +16,7 @@ test("the runner captures stdout, stderr and the exit code", async () => {
 
 test("the runner streams stdout and stderr line by line", async () => {
   const runner = createRunner();
-  const lines: OutputLine[] = [];
+  const lines: Array<OutputLine> = [];
   const handle = runner.spawn(["sh", "-c", "printf 'first\\nsecond\\n'; printf 'warning\\n' >&2"], {
     onOutput: (output) => {
       lines.push(output);
@@ -37,7 +39,7 @@ test("stopping a process-group job ends the job", async () => {
 
 test("a process-group job leads its own group in the wrapper's session", async () => {
   const runner = createRunner();
-  const lines: OutputLine[] = [];
+  const lines: Array<OutputLine> = [];
   const handle = runner.spawn(["sh", "-c", "ps -o pid=,pgid=,sess= -p $$"], {
     processGroup: true,
     onOutput: (output) => {

@@ -1,9 +1,9 @@
 ---
 import type { ChangelogRelease } from "../../config/changelog";
 
-interface Props {
-  releases: ChangelogRelease[];
-}
+type Props = {
+  releases: Array<ChangelogRelease>;
+};
 
 // Sits right of the max-w-5xl release plates. Its ground runs to the viewport edge, so the section rules stop at the plate frame.
 const { releases } = Astro.props;

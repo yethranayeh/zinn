@@ -7,9 +7,9 @@ import ComponentHeading from "../components/ComponentHeading.astro";
 import Specimen from "../components/Specimen.astro";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 
-const variants = Object.keys(switchVariants.variants.variant) as SwitchVariant[];
+const variants = Object.keys(switchVariants.variants.variant) as Array<SwitchVariant>;
 // Variants made for Soot surfaces render on Soot.
-const sootVariants: SwitchVariant[] = ["inverted"];
+const sootVariants: Array<SwitchVariant> = ["inverted"];
 const columns = [
   { heading: 'before="Debug"', props: { before: "Debug" } },
   { heading: 'after="Debug"', props: { after: "Debug" } },

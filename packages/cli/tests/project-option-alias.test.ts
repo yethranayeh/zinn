@@ -8,7 +8,7 @@ const projectSelectors = [["--project", "APP"], ["--project=APP"]];
 
 test("the project option selects the same project as the positional key", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const succeed = async (...args: string[]) => {
+    const succeed = async (...args: Array<string>) => {
       const result = await runZinn(args, dir);
       expect(result.code, result.stderr).toBe(0);
       return result.stdout;

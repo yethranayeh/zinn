@@ -18,7 +18,7 @@ import { runCliInTerminal } from "../testing";
 
 test("label list explains global definitions when given a project selector", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const cases: Array<{ args: string[]; named: string; details: ErrorDetails }> = [
+    const cases: Array<{ args: Array<string>; named: string; details: ErrorDetails }> = [
       { args: ["APP"], named: "APP", details: { field: [], reason: "unexpected_argument" } },
       {
         args: ["arbitrary word"],
@@ -109,7 +109,7 @@ test("label list includes unused labels even with a default project configured",
 
 test("global label workflows support repeated create/edit flags and preserve task content", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const run = (...args: string[]) => runZinn(args, dir);
+    const run = (...args: Array<string>) => runZinn(args, dir);
     expect((await run("project", "create", "APP")).code).toBe(0);
     for (const name of ["bug", "auth", "needs review, soon"]) {
       expect(
@@ -223,7 +223,7 @@ test.serial(
   "label text output colors the name in a terminal and names the color when piped, while JSON keeps the color value",
   async () => {
     await withIsolatedZinnDir(async (dir) => {
-      const run = (...args: string[]) => runZinn(args, dir);
+      const run = (...args: Array<string>) => runZinn(args, dir);
 
       expect(
         (await run("label", "create", "bug", "--color", "red", "--description", "Broken")).stdout,
@@ -325,7 +325,7 @@ test("label create, edit and list preview descriptions while view and JSON retai
 test("label view preserves full descriptions and reads one case-insensitive name without writes", async () => {
   await withIsolatedZinnDir(async (directory) => {
     const run = (...args: Array<string>) => runZinn(args, directory);
-    const description = "  First line\n\tSecond line\n" + "Full description. ".repeat(20) + "\n";
+    const description = `  First line\n\tSecond line\n${"Full description. ".repeat(20)}\n`;
     expect((await run("project", "create", "APP")).code).toBe(0);
     expect(
       (await run("label", "create", "Needs Review", "--color", "red", "--description", description))
@@ -409,7 +409,7 @@ test("label view rejects invalid arguments and missing labels with structured er
 
 test("label list pads names and color words so descriptions line up, with no cell for a missing description", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const run = (...args: string[]) => runZinn(args, dir);
+    const run = (...args: Array<string>) => runZinn(args, dir);
     await run("label", "create", "bug", "--color", "red", "--description", "Broken");
     await run("label", "create", "chore", "--color", "magenta");
     await run("label", "create", "documentation", "--color", "gray", "--description", "Docs");
@@ -514,7 +514,7 @@ test.serial(
   "label deletion confirms global removal and cancellation preserves attachments and timestamps",
   async () => {
     await withIsolatedZinnDir(async (dir) => {
-      const run = (...args: string[]) => runZinn(args, dir);
+      const run = (...args: Array<string>) => runZinn(args, dir);
       await run("project", "create", "APP");
       await run("label", "create", "bug");
       await run("label", "create", "keep");
@@ -555,7 +555,7 @@ test.serial(
 
 test("label edit validates changes, uniqueness, and missing labels", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const run = (...args: string[]) => runZinn(args, dir);
+    const run = (...args: Array<string>) => runZinn(args, dir);
     await run("label", "create", "bug");
     await run("label", "create", "auth");
 

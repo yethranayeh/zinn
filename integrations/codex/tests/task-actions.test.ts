@@ -17,10 +17,10 @@ const settings: Settings = {
 };
 
 test("field saves do not preflight or replay a write when completion is uncertain", async () => {
-  const calls: string[][] = [];
+  const calls: Array<Array<string>> = [];
   let failure: CliResult = { ok: false, error: "Unreadable result" };
   const reader: CliReader = {
-    async run<Value>(args: string[]) {
+    async run<Value>(args: Array<string>) {
       calls.push(args);
       return failure as CliResult<Value>;
     },
@@ -84,9 +84,9 @@ test("edit options follow configured CLI capabilities and report unavailable met
 });
 
 test("guarded field saves send literal bases once and preserve conflict fields", async () => {
-  const calls: string[][] = [];
+  const calls: Array<Array<string>> = [];
   const reader: CliReader = {
-    async run<Value>(args: string[]) {
+    async run<Value>(args: Array<string>) {
       calls.push(args);
       return {
         ok: false,

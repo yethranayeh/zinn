@@ -1,14 +1,15 @@
 ---
+import type { SeparatorOrientation } from "../../src/components/ui/separator/variants";
+
 import Separator from "../../src/components/ui/separator/Separator.astro";
-import {
-  separatorVariants,
-  type SeparatorOrientation,
-} from "../../src/components/ui/separator/variants";
+import { separatorVariants } from "../../src/components/ui/separator/variants";
 import ComponentHeading from "../components/ComponentHeading.astro";
 import Specimen from "../components/Specimen.astro";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 
-const orientations = Object.keys(separatorVariants.variants.orientation) as SeparatorOrientation[];
+const orientations = Object.keys(
+  separatorVariants.variants.orientation,
+) as Array<SeparatorOrientation>;
 // Each orientation needs a parent that gives it room: a column for a horizontal line, a row with a height for a vertical one.
 const parents: Record<SeparatorOrientation, string> = {
   horizontal: "flex w-full flex-col gap-4",

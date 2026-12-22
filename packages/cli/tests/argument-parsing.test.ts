@@ -40,13 +40,13 @@ test("every command rejects an unknown option before it opens the database", asy
 
 type CommandWords = {
   // ? Words that fill every slot of the usage line, the optional ones included.
-  words: string[];
+  words: Array<string>;
   // ? How many of those words the command requires.
   required: number;
   // ? Whether a word of the usage line repeats (<task-key>...), so no word is one too many.
   repeats?: boolean;
   // ? Flags the command accepts more than once; every other flag is accepted once.
-  repeatableFlags?: string[];
+  repeatableFlags?: Array<string>;
 };
 
 const commandWords: Record<string, CommandWords> = {
@@ -691,7 +691,7 @@ test("task commands with a column filter point --status to --column", async () =
 
 test("guessed flag corrections survive either end of a pipe and keep complete JSON usage", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const shellRun = (script: string, args: string[]) =>
+    const shellRun = (script: string, args: Array<string>) =>
       runProcessAsync(["/bin/sh", "-c", script, process.execPath, CLI_PATH, ...args], {
         env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
         cwd: dir,
@@ -709,7 +709,7 @@ test("guessed flag corrections survive either end of a pipe and keep complete JS
     // An oversized correction names the fix but leaves out the long value it would have to repeat.
     const cases = [
       { args: searchArgs(probe), facts: ["zinn task search", "--column Doing"], hasUsage: false },
-      { args: searchArgs(atLimit + "x"), facts: ["--column"], omits: atLimit, hasUsage: false },
+      { args: searchArgs(`${atLimit}x`), facts: ["--column"], omits: atLimit, hasUsage: false },
       {
         args: ["task", "edit", "SHOP-1", "--status", longValue],
         facts: ["task move"],
@@ -780,7 +780,7 @@ test("a guessed --status or --column on task edit or task move suggests the task
           .map(({ column }) => column),
       );
 
-    const cases: Array<[string[], string[]]> = [
+    const cases: Array<[Array<string>, Array<string>]> = [
       [
         ["task", "edit", "SHOP-1", "--status", "Doing"],
         ["Doing", "Backlog"],
@@ -1035,9 +1035,9 @@ test("project list, project view, the project column commands, task view and tas
     // ? ZINN-51: an unknown option is named; an extra word is named and shown with the usage line;
     // ? a missing word shows the usage line. A -- in front or at the end adds no word, and a second -- is a word.
     type RejectedCases = {
-      unknownOption: [string[], string];
-      extraWords: Array<[string[], string]>;
-      missingWords: Array<string[]>;
+      unknownOption: [Array<string>, string];
+      extraWords: Array<[Array<string>, string]>;
+      missingWords: Array<Array<string>>;
     };
     const casesByCommand: Record<string, RejectedCases> = {
       "project list": {
@@ -1161,7 +1161,7 @@ test("a -- in front of the words or at the end leaves a valid command working", 
     await runZinn(["task", "create", "SHOP", "--title", "First"], dir);
     await runZinn(["task", "create", "SHOP", "--title", "Second"], dir);
 
-    const sameAsWithout: Array<[string[], string[]]> = [
+    const sameAsWithout: Array<[Array<string>, Array<string>]> = [
       [
         ["task", "view", "--", "SHOP-1"],
         ["task", "view", "SHOP-1"],
@@ -1205,7 +1205,7 @@ test("delete commands reject invalid keys and repeated --yes without deleting an
       }));
     const before = read();
     // ? Each case lists the facts its error carries.
-    const cases: Array<[string[], ...string[]]> = [
+    const cases: Array<[Array<string>, ...Array<string>]> = [
       [["project", "delete", "A", "B", "--yes"], `"B"`, "Usage: zinn project delete"],
       // After --, a flag is a task-key operand and fails key validation.
       [["task", "delete", "--", "A-1", "--yes"], `"--yes"`],
@@ -1303,7 +1303,7 @@ test("shared option checks reject repeated scalar flags and retain positional va
       expect(result.stderr).toContain(args[args.length - 2]!);
     }
     // ? Each case lists the facts its error carries.
-    const labelWordCases: Array<[string[], ...string[]]> = [
+    const labelWordCases: Array<[Array<string>, ...Array<string>]> = [
       [["label", "create"], "Usage: zinn label create"],
       [["label", "create", "one", "two"], `"two"`, "Usage: zinn label create"],
       [["label", "edit"], "Usage: zinn label edit"],

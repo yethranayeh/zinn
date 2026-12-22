@@ -1,5 +1,7 @@
+import type { ViewsState } from "./views-parse.ts";
+
 import { runZinn } from "./data.ts";
-import { parseViews, type ViewsState } from "./views-parse.ts";
+import { parseViews } from "./views-parse.ts";
 
 export * from "./views-parse.ts";
 

@@ -199,10 +199,10 @@ export function Row(props: {
     </box>
   );
 
-  const metaPlan = createMemo<MetaPart[]>(() => {
+  const metaPlan = createMemo<Array<MetaPart>>(() => {
     const budget = props.metaColumns;
-    const parts: MetaPart[] = [];
-    const contexts: MetaPart[] = [];
+    const parts: Array<MetaPart> = [];
+    const contexts: Array<MetaPart> = [];
     if (props.row.column.length > 0) {
       contexts.push({ text: props.row.column, color: null, chip: false, sep: false });
     }

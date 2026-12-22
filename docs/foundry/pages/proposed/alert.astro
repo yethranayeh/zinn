@@ -1,11 +1,13 @@
 ---
+import type { AlertVariant } from "../../proposed/alert/variants";
+
 import ComponentHeading from "../../components/ComponentHeading.astro";
 import Specimen from "../../components/Specimen.astro";
 import FoundryLayout from "../../layouts/FoundryLayout.astro";
 import Alert from "../../proposed/alert/Alert.astro";
-import { alertVariants, type AlertVariant } from "../../proposed/alert/variants";
+import { alertVariants } from "../../proposed/alert/variants";
 
-const variants = Object.keys(alertVariants.variants.variant) as AlertVariant[];
+const variants = Object.keys(alertVariants.variants.variant) as Array<AlertVariant>;
 ---
 
 <FoundryLayout

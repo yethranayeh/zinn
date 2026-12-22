@@ -10,7 +10,7 @@
  *                 `.partial` files (and their `-journal`), but a file under a final `.sqlite` name
  *                 must be a complete backup.
  */
-import type { Options, ScenarioResult } from "../harness.ts";
+import type { Options, ScenarioResult, RunDirectory } from "../harness.ts";
 
 import {
   existsSync,
@@ -33,7 +33,6 @@ import {
   countBy,
   createResult,
   formatBytes,
-  RunDirectory,
   runToCompletion,
   sleep,
 } from "../harness.ts";

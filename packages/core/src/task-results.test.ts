@@ -363,7 +363,7 @@ test("column filtering narrows ordered project and global lists together with la
         projectId: string,
         title: string,
         columnName: string,
-        labelNames: string[] = [],
+        labelNames: Array<string> = [],
       ) =>
         task.create(
           {
@@ -431,9 +431,7 @@ test("task create places a task last in the named column and a bad column saves 
       const app = project.create({ key: "APP", name: "App" }, actor);
       const [backlog, , doing] = column.getAllByProjectKey("APP");
       const count = (table: string) =>
-        getDb()
-          .query<{ n: number }>("SELECT COUNT(*) AS n FROM " + table)
-          .get()!.n;
+        getDb().query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`).get()!.n;
 
       const first = task.create({ project_id: app.id, title: "First", description: null }, actor);
       assert.equal(first.column_id, backlog!.id);
@@ -620,9 +618,7 @@ test("task create with a bad relation target or a broken relation rule saves not
       task.create({ project_id: app.id, title: "First", description: null }, actor);
       task.create({ project_id: app.id, title: "Second", description: null }, actor);
       const count = (table: string) =>
-        getDb()
-          .query<{ n: number }>("SELECT COUNT(*) AS n FROM " + table)
-          .get()!.n;
+        getDb().query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`).get()!.n;
       const snapshot = () => ({
         tasks: count("task"),
         activity: count("activity"),

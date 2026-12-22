@@ -16,9 +16,9 @@ export type ActivityFilter = "session" | "thread";
  * event ID, newest first, and keep the limit.
  */
 export const mergeActivityEvents = (
-  sessionEvents: readonly SessionActivityEvent[],
-  threadEvents: readonly SessionActivityEvent[],
-): SessionActivityEvent[] => {
+  sessionEvents: ReadonlyArray<SessionActivityEvent>,
+  threadEvents: ReadonlyArray<SessionActivityEvent>,
+): Array<SessionActivityEvent> => {
   const byId = new Map<string, SessionActivityEvent>();
   for (const event of sessionEvents) {
     byId.set(event.id, event);
@@ -33,7 +33,7 @@ export const mergeActivityEvents = (
  * One page of `activity list` for a conversation. A row's `task_key` is the key the
  * CLI resolved for its task, and `changes` is the row's recorded payload.
  */
-export const parseActivity = (raw: string): SessionActivityEvent[] => {
+export const parseActivity = (raw: string): Array<SessionActivityEvent> => {
   const start = raw.indexOf("[");
   if (start < 0) {
     throw new Error("zinn activity list returned no JSON");
@@ -41,7 +41,7 @@ export const parseActivity = (raw: string): SessionActivityEvent[] => {
 
   const rows = JSON.parse(raw.slice(start)) as Array<unknown>;
 
-  const events: SessionActivityEvent[] = [];
+  const events: Array<SessionActivityEvent> = [];
   for (const row of rows) {
     if (!isRecord(row) || asString(row["entity_type"]) !== "task") {
       continue;
@@ -76,7 +76,7 @@ export type ActivityReader = {
 
 export type ActivityReaderOptions = {
   /** Returns the merged events for one conversation. */
-  readActivity?: (directory: string, session: string) => Promise<SessionActivityEvent[]>;
+  readActivity?: (directory: string, session: string) => Promise<Array<SessionActivityEvent>>;
   now?: () => number;
 };
 
@@ -93,8 +93,8 @@ const EMPTY_ANSWER: SessionActivity = { events: [], readAt: 0, error: "" };
 const readActivityWithCli = async (
   directory: string,
   session: string,
-): Promise<SessionActivityEvent[]> => {
-  const readFilter = (filter: ActivityFilter): Promise<SessionActivityEvent[]> =>
+): Promise<Array<SessionActivityEvent>> => {
+  const readFilter = (filter: ActivityFilter): Promise<Array<SessionActivityEvent>> =>
     runZinn(
       resolveZinn(),
       [

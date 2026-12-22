@@ -1,9 +1,9 @@
 ---
 import type { MarkdownHeading } from "astro";
 
-interface Props {
-  headings: MarkdownHeading[];
-}
+type Props = {
+  headings: Array<MarkdownHeading>;
+};
 
 const { headings } = Astro.props;
 ---

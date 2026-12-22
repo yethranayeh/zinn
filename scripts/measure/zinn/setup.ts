@@ -1,6 +1,7 @@
 /** Installs a published CLI release or a packed local build, and builds its fixture databases. */
 
 import type { Runner } from "../runner.ts";
+import type { LocalBuildMeta, SavedLocalBuild } from "./local-build.ts";
 
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { mkdir, stat, writeFile } from "node:fs/promises";
@@ -8,7 +9,7 @@ import path from "node:path";
 
 import { installPackedPackages } from "../../pack-work-tree.ts";
 import { measuredEnvironment, runWithEnvironment } from "./exec.ts";
-import { packingCommandRunner, type LocalBuildMeta, type SavedLocalBuild } from "./local-build.ts";
+import { packingCommandRunner } from "./local-build.ts";
 import { assertInside, canonicalPath, resolveScratchDirectory } from "./paths.ts";
 
 const CLI_PACKAGE = "@zinn-dev/cli";
@@ -63,7 +64,15 @@ export async function ensureInstall(options: {
   const cliIndex = path.join(installDirectory, "node_modules", CLI_PACKAGE, "index.js");
   if (existsSync(cliIndex)) {
     console.log(`Reusing install in ${installDirectory}`);
-  } else if (options.localBuild !== undefined) {
+  } else if (options.localBuild === undefined) {
+    await mkdir(installDirectory, { recursive: true });
+    console.log(`Installing ${CLI_PACKAGE}@${options.version} in ${installDirectory}`);
+    await installPublishedPackages(
+      installDirectory,
+      { [CLI_PACKAGE]: options.version },
+      options.runner,
+    );
+  } else {
     await mkdir(installDirectory, { recursive: true });
     console.log(`Installing the local build ${options.version} in ${installDirectory}`);
     await installPackedPackages({
@@ -72,14 +81,6 @@ export async function ensureInstall(options: {
       run: packingCommandRunner(options.runner),
       installArguments: ["--ignore-workspace"],
     });
-  } else {
-    await mkdir(installDirectory, { recursive: true });
-    console.log(`Installing ${CLI_PACKAGE}@${options.version} in ${installDirectory}`);
-    await installPublishedPackages(
-      installDirectory,
-      { [CLI_PACKAGE]: options.version },
-      options.runner,
-    );
   }
 
   let resolvedPackages = await listResolvedPackages(installDirectory, options.runner);
@@ -195,17 +196,17 @@ export function findInstalledCoreIndex(installDirectory: string): string {
 async function listResolvedPackages(
   installDirectory: string,
   runner: Runner,
-): Promise<ResolvedPackage[]> {
+): Promise<Array<ResolvedPackage>> {
   const result = await runner.capture(["pnpm", "list", "--depth", "Infinity", "--json"], {
     cwd: installDirectory,
   });
   if (result.exitCode !== 0) {
     throw new Error(`pnpm list failed:\n${result.stderr.trim()}`);
   }
-  return collectResolvedPackages(JSON.parse(result.stdout) as PnpmDependency[]);
+  return collectResolvedPackages(JSON.parse(result.stdout) as Array<PnpmDependency>);
 }
 
-function collectResolvedPackages(entries: PnpmDependency[]): ResolvedPackage[] {
+function collectResolvedPackages(entries: Array<PnpmDependency>): Array<ResolvedPackage> {
   const found = new Map<string, string>();
 
   function walk(dependencies: Record<string, PnpmDependency> | undefined): void {

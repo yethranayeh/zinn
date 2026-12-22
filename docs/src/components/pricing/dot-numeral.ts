@@ -1,6 +1,6 @@
 import { fit, ink, noise, onResize, stepper } from "../ui/texture-slider/canvas";
 
-const glyphs: Record<string, string[]> = {
+const glyphs: Record<string, Array<string>> = {
   "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
   "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
   "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],

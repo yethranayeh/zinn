@@ -2,6 +2,8 @@
 
 import type { Runner } from "../runner.ts";
 import type { EnergyArguments } from "./args.ts";
+import type { FixedEnvironment } from "./exec.ts";
+import type { InstallInfo } from "./setup.ts";
 
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -10,10 +12,10 @@ import { commandLine } from "../format.ts";
 import { createRecordFolder, writeMeta } from "../record.ts";
 import { DEFAULT_ENERGY_SIZES } from "./args.ts";
 import { COMMAND_NAMES, selectCommands } from "./commands.ts";
-import { measuredEnvironment, type FixedEnvironment } from "./exec.ts";
+import { measuredEnvironment } from "./exec.ts";
 import { buildMeta } from "./meta.ts";
 import { resolveScratchDirectory } from "./paths.ts";
-import { ensureFixture, fixtureDatabasePath, fixtureSpec, type InstallInfo } from "./setup.ts";
+import { ensureFixture, fixtureDatabasePath, fixtureSpec } from "./setup.ts";
 import { readLoadAverages } from "./system.ts";
 
 /** The benchdown release energy records are made with. Another version can change the figures. */
@@ -36,7 +38,7 @@ type PlannedWorkload = {
 };
 
 /** The default set: node, four commands at 100 tasks, and list at 10000 tasks. */
-export const DEFAULT_ENERGY_WORKLOADS: readonly PlannedWorkload[] = [
+export const DEFAULT_ENERGY_WORKLOADS: ReadonlyArray<PlannedWorkload> = [
   { command: undefined, size: undefined },
   { command: "list", size: SMALL_FIXTURE_TASKS },
   { command: "list-json", size: SMALL_FIXTURE_TASKS },
@@ -45,13 +47,13 @@ export const DEFAULT_ENERGY_WORKLOADS: readonly PlannedWorkload[] = [
   { command: "list", size: LARGE_FIXTURE_TASKS },
 ];
 
-export function energyWorkloadPlan(arguments_: EnergyArguments): PlannedWorkload[] {
+export function energyWorkloadPlan(arguments_: EnergyArguments): Array<PlannedWorkload> {
   if (arguments_.commands === undefined && arguments_.sizes === undefined) {
     return DEFAULT_ENERGY_WORKLOADS.map((entry) => ({ ...entry }));
   }
   const commands = arguments_.commands ?? [...COMMAND_NAMES];
   const sizes = arguments_.sizes ?? [...DEFAULT_ENERGY_SIZES];
-  const plan: PlannedWorkload[] = [{ command: undefined, size: undefined }];
+  const plan: Array<PlannedWorkload> = [{ command: undefined, size: undefined }];
   for (const command of commands) {
     for (const size of sizes) {
       plan.push({ command, size });
@@ -79,12 +81,12 @@ export type EnergyWorkload = {
 };
 
 export function createEnergyWorkloads(options: {
-  plan: readonly PlannedWorkload[];
+  plan: ReadonlyArray<PlannedWorkload>;
   fixturesDirectory: string;
   scratch: string;
   cliIndex: string;
   nodePath: string;
-}): EnergyWorkload[] {
+}): Array<EnergyWorkload> {
   const dataDirectory = path.join(options.scratch, "data");
   return options.plan.map((entry) => {
     const label = energyWorkloadLabel(entry);
@@ -118,11 +120,11 @@ export function createEnergyWorkloads(options: {
 
 export function buildBenchdownArguments(options: {
   parsed: EnergyArguments;
-  workloads: readonly EnergyWorkload[];
+  workloads: ReadonlyArray<EnergyWorkload>;
   environment: FixedEnvironment;
   workDirectory: string;
   outputDirectory: string;
-}): string[] {
+}): Array<string> {
   return [
     "benchdown",
     "run",
@@ -165,7 +167,7 @@ export async function checkBenchdownVersion(
 type EnergyRunOptions = {
   parsed: EnergyArguments;
   version: string;
-  arguments: readonly string[];
+  arguments: ReadonlyArray<string>;
   runner: Runner;
   repositoryRoot: string;
   resultsDirectory: string;

@@ -7,12 +7,12 @@ import { twMerge } from "tailwind-merge";
 import { highlightCode } from "./highlight";
 import { codeThemes, defaultCodeTheme } from "./variants";
 
-interface Props extends HTMLAttributes<"span"> {
+type Props = {
   code: string;
   /** A language name that the highlighter accepts. */
   lang: string;
   theme?: CodeTheme;
-}
+} & HTMLAttributes<"span">;
 
 const { code, lang, theme = defaultCodeTheme, class: className, ...attributes } = Astro.props;
 

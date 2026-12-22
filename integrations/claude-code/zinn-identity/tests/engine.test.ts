@@ -3,8 +3,9 @@
 // environment held at that moment, which is what a real child would have copied (a child's environment is copied at spawn).
 
 import type { On, TurnStepInput } from "claude-code";
+import type { Engine } from "claude-code/testing";
 
-import { test, expect, type Engine } from "claude-code/testing";
+import { test, expect } from "claude-code/testing";
 
 // The kit runs tests where timers exist. The hooks environment's declarations do not list them.
 declare const setTimeout: (f: () => void, ms: number) => unknown;
@@ -17,15 +18,16 @@ type World = {
   spawned: Map<string, Env>;
   /** gates holding a call in flight, by command */
   hold: Map<string, Promise<void>>;
-  steps: unknown[];
+  steps: Array<unknown>;
 };
 
 const ZINN = (env: Map<string, string | undefined>): Env => {
   const o: Env = {};
-  for (const [k, v] of env)
+  for (const [k, v] of env) {
     if (k.startsWith("ZINN_") && v !== undefined) {
       o[k] = v;
     }
+  }
   return o;
 };
 
@@ -215,11 +217,17 @@ test("concurrent loops: the call that starts while another loop's call is in fli
   w.hold.set("A", ga.promise);
   w.hold.set("B", gb.promise);
   const pa = bash($, "A", a);
-  while (!w.spawned.has("A")) await tick();
+  while (!w.spawned.has("A")) {
+    await tick();
+  }
   const pb = bash($, "B", b);
-  while (!w.spawned.has("B")) await tick();
+  while (!w.spawned.has("B")) {
+    await tick();
+  }
   const pm = bash($, "M");
-  while (!w.spawned.has("M")) await tick();
+  while (!w.spawned.has("M")) {
+    await tick();
+  }
   // A started alone: its own values. B and M started while another loop was in flight: session only.
   expect(w.spawned.get("A")).toEqual({
     ZINN_SESSION_ID: "sess-1",
@@ -246,7 +254,9 @@ test("concurrent loops: once the other loop's call ends, a lone loop is declared
   const ga = deferred();
   w.hold.set("A1", ga.promise);
   const pa = bash($, "A1", a);
-  while (!w.spawned.has("A1")) await tick();
+  while (!w.spawned.has("A1")) {
+    await tick();
+  }
   await bash($, "B1", b); // conflict: unset
   expect(w.spawned.get("B1")).toEqual({ ZINN_SESSION_ID: "sess-1" });
   await bash($, "A2", a); // only loop a in flight (A1): a's values
@@ -277,7 +287,9 @@ test("two calls of the same loop in parallel both carry that loop", async ($, on
   const g = deferred();
   w.hold.set("P1", g.promise);
   const p1 = bash($, "P1", a);
-  while (!w.spawned.has("P1")) await tick();
+  while (!w.spawned.has("P1")) {
+    await tick();
+  }
   await bash($, "P2", a);
   expect(w.spawned.get("P2")).toEqual(w.spawned.get("P1"));
   expect(w.spawned.get("P2")!["ZINN_THREAD_ID"]).toBe(a);
@@ -297,7 +309,7 @@ test("turn.step is passed through unchanged, input and result", async ($, on) =>
     agentId: "agent-z",
   };
   const s = $.turn.step(input);
-  const chunks: unknown[] = [];
+  const chunks: Array<unknown> = [];
   let it = await s.next();
   while (it.done !== true) {
     chunks.push(it.value);
@@ -345,7 +357,7 @@ test("the session id is refreshed on every shell call (a resume in-process)", as
 });
 
 test("the command is never rewritten and AI_AGENT is never written", async ($, on) => {
-  const seen: string[] = [];
+  const seen: Array<string> = [];
   // registered first, so it sits above the stub's bottom and sees what the plugin passed down
   on("tool.call", { tool: "Bash" }, async (_$, e, next) => {
     seen.push((e as { command: string }).command);
@@ -423,7 +435,9 @@ test("PowerShell calls get the same guard as Bash", async ($, on) => {
   const g = deferred();
   w.hold.set("PS-A", g.promise);
   const pa = $.tool.call({ tool: "PowerShell", command: "PS-A", agentId: a } as never);
-  while (!w.spawned.has("PS-A")) await tick();
+  while (!w.spawned.has("PS-A")) {
+    await tick();
+  }
   await bash($, "main-during-ps");
   expect(w.spawned.get("PS-A")).toEqual({
     ZINN_SESSION_ID: "sess-1",
@@ -445,7 +459,9 @@ test("a subagent start holds: its MCP servers (started before its first step) ne
   const g = deferred();
   w.hold.set("A-long", g.promise);
   const pa = bash($, "A-long", a);
-  while (!w.spawned.has("A-long")) await tick();
+  while (!w.spawned.has("A-long")) {
+    await tick();
+  }
   expect(ZINN(w.env)["ZINN_THREAD_ID"]).toBe(a); // a alone in flight: declared
   const b = await spawn($, "b", "envdump");
   // during the spawn, and after it resolved until b's first step, nothing per-loop is in the environment

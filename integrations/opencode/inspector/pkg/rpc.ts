@@ -181,7 +181,7 @@ export const ZinnSnapshot = Rpc.define({
 });
 
 /** A key lookup over every task in a read, archived included. */
-export function taskMap(tasks: readonly TaskEntry[]): Map<string, TaskEntry> {
+export function taskMap(tasks: ReadonlyArray<TaskEntry>): Map<string, TaskEntry> {
   const map = new Map<string, TaskEntry>();
   for (const task of tasks) {
     map.set(task.key, task);
@@ -190,7 +190,7 @@ export function taskMap(tasks: readonly TaskEntry[]): Map<string, TaskEntry> {
 }
 
 /** A task lookup by stored task ID, for joining recorded activity to board rows. */
-export function taskMapById(tasks: readonly TaskEntry[]): Map<string, TaskEntry> {
+export function taskMapById(tasks: ReadonlyArray<TaskEntry>): Map<string, TaskEntry> {
   const map = new Map<string, TaskEntry>();
   for (const task of tasks) {
     if (task.id !== "") {

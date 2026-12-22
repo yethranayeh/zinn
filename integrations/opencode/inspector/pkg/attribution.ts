@@ -186,7 +186,7 @@ export function createAttribution(deps: AttributionDeps): Attribution {
 
   const run = async (
     sessionID: string,
-    pending: readonly PendingObservation[],
+    pending: ReadonlyArray<PendingObservation>,
     force: boolean,
   ): Promise<void> => {
     const timestamp = now();
@@ -194,7 +194,7 @@ export function createAttribution(deps: AttributionDeps): Attribution {
     const info = await getInfo(sessionID);
     const directory = resolveDirectory(info);
 
-    const observations: Observation[] = pending.map((observation) => ({
+    const observations: Array<Observation> = pending.map((observation) => ({
       key: observation.key,
       source: observation.source,
       at,
@@ -282,13 +282,13 @@ export function createAttribution(deps: AttributionDeps): Attribution {
 
   const idle = async (): Promise<void> => {
     while (queues.size > 0) {
-      await Promise.all([...queues.values()]);
+      await Promise.all(queues.values());
     }
   };
 
   return {
     prompt(sessionID, text) {
-      const pending: PendingObservation[] = explicitKeys(text).map((key) => ({
+      const pending: Array<PendingObservation> = explicitKeys(text).map((key) => ({
         key,
         source: "explicit",
       }));
@@ -304,7 +304,7 @@ export function createAttribution(deps: AttributionDeps): Attribution {
       if (title.trim() === "") {
         return;
       }
-      const pending: PendingObservation[] = proseKeys(title).map((key) => ({
+      const pending: Array<PendingObservation> = proseKeys(title).map((key) => ({
         key,
         source: "title",
       }));

@@ -85,7 +85,7 @@ test("a surface that does not show the board arms no timer and makes no read", a
 });
 
 test("a forced read calls read once with true while the interval is armed", async () => {
-  const flags: boolean[] = [];
+  const flags: Array<boolean> = [];
   let armed = 0;
   const board = createBoardRefresh({
     shown: () => true,
@@ -111,7 +111,7 @@ test("a forced read calls read once with true while the interval is armed", asyn
 });
 
 test("a plain refresh calls read with false", async () => {
-  const flags: boolean[] = [];
+  const flags: Array<boolean> = [];
   const board = createBoardRefresh({
     shown: () => true,
     directory: () => "/work",
@@ -131,7 +131,7 @@ test("a plain refresh calls read with false", async () => {
 });
 
 test("a forced read makes no read and arms no timer when no surface shows the board", async () => {
-  const flags: boolean[] = [];
+  const flags: Array<boolean> = [];
   let armed = 0;
   const board = createBoardRefresh({
     shown: () => false,
@@ -157,7 +157,7 @@ test("a forced read makes no read and arms no timer when no surface shows the bo
 });
 
 test("a forced read makes no read when the directory is empty", async () => {
-  const flags: boolean[] = [];
+  const flags: Array<boolean> = [];
   const board = createBoardRefresh({
     shown: () => true,
     directory: () => "",
@@ -177,7 +177,7 @@ test("a forced read makes no read when the directory is empty", async () => {
 });
 
 test("a forced read makes no read when no session is routed", async () => {
-  const flags: boolean[] = [];
+  const flags: Array<boolean> = [];
   const board = createBoardRefresh({
     shown: () => true,
     directory: () => "/work",
@@ -197,7 +197,7 @@ test("a forced read makes no read when no session is routed", async () => {
 });
 
 test("a forced read does not arm or re-arm the interval", async () => {
-  const flags: boolean[] = [];
+  const flags: Array<boolean> = [];
   let armed = 0;
   let cleared = 0;
   const board = createBoardRefresh({

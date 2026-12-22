@@ -7,7 +7,7 @@ import ComponentHeading from "../components/ComponentHeading.astro";
 import Specimen from "../components/Specimen.astro";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 
-const variants = Object.keys(chipVariants.variants.variant) as ChipVariant[];
+const variants = Object.keys(chipVariants.variants.variant) as Array<ChipVariant>;
 ---
 
 <FoundryLayout

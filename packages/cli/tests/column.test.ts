@@ -682,7 +682,7 @@ test("project column order moves a column in every direction and prints it", asy
     expect(ordered.stdout).toContain("Review");
     expect(await listColumns()).toEqual(["Review", "Backlog", "TODO", "Doing", "Done"]);
 
-    const steps: Array<[string[], string[]]> = [
+    const steps: Array<[Array<string>, Array<string>]> = [
       [
         ["Review", "next"],
         ["Backlog", "Review", "TODO", "Doing", "Done"],

@@ -1,11 +1,11 @@
 ---
 import type { CaptureAnnotation, CaptureAnnotationGeometry } from "./capture-annotations";
 
-interface Props {
-  annotations: CaptureAnnotation[];
+type Props = {
+  annotations: Array<CaptureAnnotation>;
   activeId: string;
   geometry: CaptureAnnotationGeometry;
-}
+};
 
 const { annotations, activeId, geometry } = Astro.props;
 ---

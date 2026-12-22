@@ -2,13 +2,13 @@
 
 export type CommandSpec = {
   name: string;
-  args: readonly string[];
+  args: ReadonlyArray<string>;
 };
 
 /** The 40-character title used for the create command. */
 export const CREATE_TITLE = "insinking copleased rutinose stoach sari";
 
-export const MEASURED_COMMANDS: readonly CommandSpec[] = [
+export const MEASURED_COMMANDS: ReadonlyArray<CommandSpec> = [
   { name: "list", args: ["task", "list", "BNCH"] },
   { name: "list-json", args: ["task", "list", "BNCH", "--json"] },
   { name: "list-all-json", args: ["task", "list", "--all", "--json"] },
@@ -19,10 +19,12 @@ export const MEASURED_COMMANDS: readonly CommandSpec[] = [
   { name: "backup", args: ["backup"] },
 ];
 
-export const COMMAND_NAMES: readonly string[] = MEASURED_COMMANDS.map((command) => command.name);
+export const COMMAND_NAMES: ReadonlyArray<string> = MEASURED_COMMANDS.map(
+  (command) => command.name,
+);
 
 /** Returns the named commands in definition order, so a subset keeps the table stable. */
-export function selectCommands(names: readonly string[]): CommandSpec[] {
+export function selectCommands(names: ReadonlyArray<string>): Array<CommandSpec> {
   const selected = new Set(names);
   return MEASURED_COMMANDS.filter((command) => selected.has(command.name));
 }
@@ -30,11 +32,11 @@ export function selectCommands(names: readonly string[]): CommandSpec[] {
 export type StartupCommand = {
   name: string;
   /** Arguments after the program, without the CLI entry point for a plain node run. */
-  args: readonly string[];
+  args: ReadonlyArray<string>;
   nodeOnly: boolean;
 };
 
-export const STARTUP_COMMANDS: readonly StartupCommand[] = [
+export const STARTUP_COMMANDS: ReadonlyArray<StartupCommand> = [
   { name: "node -e 0", args: ["-e", "0"], nodeOnly: true },
   { name: "zinn --version", args: ["--version"], nodeOnly: false },
   { name: "zinn --help", args: ["--help"], nodeOnly: false },

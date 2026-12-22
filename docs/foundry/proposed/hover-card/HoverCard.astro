@@ -1,12 +1,12 @@
 ---
-interface Link {
+type Link = {
   href: string;
   title: string;
   /** A muted second line under the title. */
   detail?: string;
-}
+};
 
-interface Props {
+type Props = {
   /** The trigger's accessible name. It says what opens. */
   label: string;
   links: Array<Link>;
@@ -16,7 +16,7 @@ interface Props {
   hitArea?: boolean;
   /** Classes for the trigger. */
   triggerClass?: string;
-}
+};
 
 const { label, links, boundary, hitArea = false, triggerClass } = Astro.props;
 const cardId = `hover-card-${crypto.randomUUID()}`;

@@ -1,14 +1,19 @@
 #!/usr/bin/env bun
 /** Measures a published @zinn-dev/cli release, or a local build of the work tree, against cached fixtures. */
 
+import type { Runner } from "../runner.ts";
+import type { TimeArguments } from "./args.ts";
+import type { CommandTiming, HyperfineEntry } from "./hyperfine.ts";
+import type { InstallInfo } from "./setup.ts";
+
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { copyFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
 import { createRecordFolder, writeJson, writeMeta } from "../record.ts";
-import { createRunner, type Runner } from "../runner.ts";
-import { parseArguments, USAGE, type TimeArguments } from "./args.ts";
+import { createRunner } from "../runner.ts";
+import { parseArguments, USAGE } from "./args.ts";
 import { selectCommands, STARTUP_COMMANDS } from "./commands.ts";
 import { computeDiskSlopes, DISK_FIXTURES } from "./disk.ts";
 import { runEnergy } from "./energy.ts";
@@ -20,20 +25,12 @@ import {
   buildPrepareCommand,
   joinPrepareCommands,
   readHyperfineSummary,
-  type CommandTiming,
-  type HyperfineEntry,
 } from "./hyperfine.ts";
 import { LOCAL_BUILD, packLocalBuild, saveLocalBuild } from "./local-build.ts";
 import { buildMeta } from "./meta.ts";
 import { canonicalPath, isInside, removeRunDirectory, resolveScratchDirectory } from "./paths.ts";
 import { formatTimingTable } from "./report.ts";
-import {
-  ensureFixture,
-  ensureInstall,
-  fixtureDatabasePath,
-  fixtureSpec,
-  type InstallInfo,
-} from "./setup.ts";
+import { ensureFixture, ensureInstall, fixtureDatabasePath, fixtureSpec } from "./setup.ts";
 import { readLoadAverages, readNodeVersion } from "./system.ts";
 
 type FileEntry = {
@@ -46,14 +43,14 @@ type SingleRunOutput = {
   stdoutBytes: number;
   exitCode: number;
   databaseBytes: number;
-  files: FileEntry[];
+  files: Array<FileEntry>;
 };
 
 type SizeRecord = {
   tasks: number;
   fixture: string;
   fixtureBytes: number;
-  commands: SingleRunOutput[];
+  commands: Array<SingleRunOutput>;
 };
 
 const USAGE_ERROR_EXIT = 2;
@@ -123,7 +120,7 @@ async function main(): Promise<number> {
 async function runTime(options: {
   parsed: TimeArguments;
   version: string;
-  arguments: readonly string[];
+  arguments: ReadonlyArray<string>;
   runner: Runner;
   repositoryRoot: string;
   resultsDirectory: string;
@@ -172,7 +169,7 @@ async function runTime(options: {
     startedAt,
   );
 
-  const sizeRecords: SizeRecord[] = [];
+  const sizeRecords: Array<SizeRecord> = [];
   const timingsBySize = new Map<number, Record<string, CommandTiming>>();
 
   for (const tasks of options.parsed.sizes) {
@@ -180,7 +177,7 @@ async function runTime(options: {
     const fixturePath = fixtureDatabasePath(fixturesDirectory, spec.name);
     const fixtureBytes = statSync(fixturePath).size;
     const scratch = resolveScratchDirectory(runsDirectory, `t${tasks}`);
-    const commands: SingleRunOutput[] = [];
+    const commands: Array<SingleRunOutput> = [];
 
     for (const command of selected) {
       await prepareScratchDatabase(scratch, runsDirectory, fixturePath);
@@ -208,7 +205,7 @@ async function runTime(options: {
 
     console.log(`Timing ${tasks} tasks`);
     const exportPath = path.join(recordDirectory, `t${tasks}.json`);
-    const entries: HyperfineEntry[] = selected.map((command) => ({
+    const entries: Array<HyperfineEntry> = selected.map((command) => ({
       name: command.name,
       command: buildCommandLine({
         environment: measuredEnvironment(scratch, compileCacheDirectory, isCompileCacheDisabled),
@@ -248,7 +245,7 @@ async function runTime(options: {
   await removeRunDirectory(startupScratch, runsDirectory);
   await mkdir(startupScratch, { recursive: true });
   console.log("Timing startup");
-  const startupEntries: HyperfineEntry[] = STARTUP_COMMANDS.map((command) => ({
+  const startupEntries: Array<HyperfineEntry> = STARTUP_COMMANDS.map((command) => ({
     name: command.name,
     command: buildCommandLine({
       environment: measuredEnvironment(
@@ -342,7 +339,7 @@ async function runTime(options: {
 
 async function runDisk(options: {
   version: string;
-  arguments: readonly string[];
+  arguments: ReadonlyArray<string>;
   runner: Runner;
   repositoryRoot: string;
   resultsDirectory: string;
@@ -403,7 +400,11 @@ async function runDisk(options: {
   console.log(`Results: ${recordDirectory}`);
 }
 
-async function runHyperfine(runner: Runner, args: readonly string[], cwd: string): Promise<void> {
+async function runHyperfine(
+  runner: Runner,
+  args: ReadonlyArray<string>,
+  cwd: string,
+): Promise<void> {
   // Streamed, so each command's result reaches the terminal or session log as hyperfine prints it.
   const result = await runner.spawn(args, {
     cwd,
@@ -427,8 +428,8 @@ async function prepareScratchDatabase(
   await copyFile(fixtureDatabase, path.join(scratch, "data", "zinn.sqlite"));
 }
 
-function listFiles(directory: string): FileEntry[] {
-  const files: FileEntry[] = [];
+function listFiles(directory: string): Array<FileEntry> {
+  const files: Array<FileEntry> = [];
   function walk(current: string, relative: string): void {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
       const entryRelative = relative === "" ? entry.name : `${relative}/${entry.name}`;

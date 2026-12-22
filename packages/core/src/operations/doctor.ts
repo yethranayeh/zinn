@@ -350,7 +350,9 @@ export const doctor = {
       }),
     );
 
-    if (report.database.error !== null) {
+    if (report.database.error === null) {
+      checks.push(...databaseChecks);
+    } else {
       const accessError =
         report.database.path === null
           ? undefined
@@ -364,8 +366,6 @@ export const doctor = {
             ? RESTORE_REMEDY
             : "Grant write access to the data folder, then run `zinn doctor` again",
       });
-    } else {
-      checks.push(...databaseChecks);
     }
 
     return checks;

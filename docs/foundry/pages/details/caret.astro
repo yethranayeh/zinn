@@ -1,7 +1,9 @@
 ---
+import type { InputVariant } from "../../../src/components/ui/input/variants";
+
 import Icon from "../../../src/components/ui/icon/Icon.astro";
 import Input from "../../../src/components/ui/input/Input.astro";
-import { inputVariants, type InputVariant } from "../../../src/components/ui/input/variants";
+import { inputVariants } from "../../../src/components/ui/input/variants";
 import Link from "../../../src/components/ui/link/Link.astro";
 import Table from "../../../src/components/ui/table/Table.astro";
 import TableCell from "../../../src/components/ui/table/TableCell.astro";
@@ -11,7 +13,7 @@ import CaretSimulation from "../../components/CaretSimulation.astro";
 import Specimen from "../../components/Specimen.astro";
 import FoundryLayout from "../../layouts/FoundryLayout.astro";
 
-const variants = Object.keys(inputVariants.variants.variant) as InputVariant[];
+const variants = Object.keys(inputVariants.variants.variant) as Array<InputVariant>;
 const browsers = ["Chrome", "Edge", "Firefox", "Safari"];
 // First supporting version per browser, from MDN's browser compatibility data
 const support = [

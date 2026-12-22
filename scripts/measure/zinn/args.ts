@@ -7,7 +7,7 @@ import { LOCAL_BUILD } from "./local-build.ts";
 export const packageVersionPattern =
   /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
-export const DEFAULT_SIZES: readonly number[] = [100, 1_000, 10_000];
+export const DEFAULT_SIZES: ReadonlyArray<number> = [100, 1_000, 10_000];
 export const DEFAULT_RUNS = 30;
 export const DEFAULT_WARMUP = 3;
 
@@ -28,17 +28,17 @@ export const CHECK_WORK_SECONDS = 5;
 export const CHECK_SETTLE_SECONDS = 2;
 
 /** Sizes used when only --commands overrides the default energy workload set. */
-export const DEFAULT_ENERGY_SIZES: readonly number[] = [100, 10_000];
+export const DEFAULT_ENERGY_SIZES: ReadonlyArray<number> = [100, 10_000];
 
 export type TimeArguments = {
   kind: "time";
   /** A release version, or "local" for a build of the work tree. */
   version: string;
-  sizes: number[];
+  sizes: Array<number>;
   runs: number;
   warmup: number;
   /** Selected command names, in definition order. */
-  commands: string[];
+  commands: Array<string>;
   compileCache: CompileCacheMode;
 };
 
@@ -50,9 +50,9 @@ export type EnergyArguments = {
   workSeconds: number;
   settleSeconds: number;
   /** Undefined keeps the fixed default workload set. */
-  commands: string[] | undefined;
+  commands: Array<string> | undefined;
   /** Undefined keeps the fixed default workload set. */
-  sizes: number[] | undefined;
+  sizes: Array<number> | undefined;
 };
 
 export type ParsedArguments =
@@ -61,7 +61,7 @@ export type ParsedArguments =
   | { kind: "disk"; version: string }
   | { kind: "error"; message: string };
 
-export function parseArguments(args: readonly string[]): ParsedArguments {
+export function parseArguments(args: ReadonlyArray<string>): ParsedArguments {
   const mode = args[0];
   if (mode === undefined) {
     return { kind: "error", message: "pass a mode and a release version or local" };
@@ -86,10 +86,10 @@ export function parseArguments(args: readonly string[]): ParsedArguments {
     return parseEnergyArguments(args, version);
   }
 
-  let sizes: number[] = [...DEFAULT_SIZES];
+  let sizes: Array<number> = [...DEFAULT_SIZES];
   let runs = DEFAULT_RUNS;
   let warmup = DEFAULT_WARMUP;
-  let commands: string[] = [...COMMAND_NAMES];
+  let commands: Array<string> = [...COMMAND_NAMES];
   let compileCache: CompileCacheMode = "off";
 
   for (let index = 2; index < args.length; index++) {
@@ -167,11 +167,11 @@ export function parseArguments(args: readonly string[]): ParsedArguments {
   return { kind: "time", version, sizes, runs, warmup, commands, compileCache };
 }
 
-function parseEnergyArguments(args: readonly string[], version: string): ParsedArguments {
+function parseEnergyArguments(args: ReadonlyArray<string>, version: string): ParsedArguments {
   let rounds = DEFAULT_ENERGY_ROUNDS;
   let check = false;
-  let commands: string[] | undefined;
-  let sizes: number[] | undefined;
+  let commands: Array<string> | undefined;
+  let sizes: Array<number> | undefined;
 
   for (let index = 2; index < args.length; index++) {
     const argument = args[index]!;
@@ -247,7 +247,11 @@ function parseEnergyArguments(args: readonly string[], version: string): ParsedA
 
 type OptionValue = { value: string | undefined; index: number };
 
-function readOptionValue(argument: string, args: readonly string[], index: number): OptionValue {
+function readOptionValue(
+  argument: string,
+  args: ReadonlyArray<string>,
+  index: number,
+): OptionValue {
   const separator = argument.indexOf("=");
   if (separator !== -1) {
     return { value: argument.slice(separator + 1), index };
@@ -259,12 +263,12 @@ function readOptionValue(argument: string, args: readonly string[], index: numbe
   return { value: next, index: index + 1 };
 }
 
-function parseSizes(text: string): number[] | undefined {
+function parseSizes(text: string): Array<number> | undefined {
   const parts = text.split(",");
   if (text.length === 0 || parts.some((part) => part.length === 0)) {
     return undefined;
   }
-  const sizes: number[] = [];
+  const sizes: Array<number> = [];
   for (const part of parts) {
     const value = parsePositiveInteger(part);
     if (value === undefined) {
@@ -277,7 +281,7 @@ function parseSizes(text: string): number[] | undefined {
   return sizes;
 }
 
-function parseCommands(text: string | undefined): string[] | undefined {
+function parseCommands(text: string | undefined): Array<string> | undefined {
   if (text === undefined || text.length === 0) {
     return undefined;
   }

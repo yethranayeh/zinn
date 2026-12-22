@@ -38,7 +38,7 @@ const createdTask: TaskWithKey = task.create(
 const key: string = createdTask.key;
 const taskPageInput: TaskPageInput = { limit: 2, sort: "activity" };
 const taskPage = task.getPage(taskPageInput);
-const pageTasks: TaskWithKey[] = taskPage.tasks;
+const pageTasks: Array<TaskWithKey> = taskPage.tasks;
 const pageHasMore: boolean = taskPage.hasMore;
 const nextTaskCursor: string | undefined = taskPage.nextCursor;
 task.getPage({ ...taskPageInput, startingAfter: nextTaskCursor });
@@ -55,7 +55,7 @@ relation.create({ ...relationRequest, replace: true }, actor);
 // @ts-expect-error replacement authorization takes a boolean or relation IDs.
 relation.create({ ...relationRequest, replace: "yes" }, actor);
 const placement: TaskOrderManyInput = { taskKeys: [key], direction: "top" };
-const ordered: TaskChange[] = task.orderMany(placement, actor);
+const ordered: Array<TaskChange> = task.orderMany(placement, actor);
 // @ts-expect-error relative task ordering requires a target.
 task.orderMany({ taskKeys: [key], direction: "before" }, actor);
 const failureFacts: FailureFacts = { entity: "task", key };
@@ -67,7 +67,7 @@ const sqlite: Error = new SqliteError("Busy", 5, null);
 void pageTasks;
 void pageHasMore;
 void parsedTaskPage;
-const page: { events: Activity[]; hasMore: boolean; nextCursor?: string } = activity.getAll({
+const page: { events: Array<Activity>; hasMore: boolean; nextCursor?: string } = activity.getAll({
   sessionId: "conversation",
   threadId: "child",
   actions: ["create", "edit"],
@@ -79,7 +79,7 @@ const page: { events: Activity[]; hasMore: boolean; nextCursor?: string } = acti
   limit: 1,
 });
 const nextEventCursor: string | undefined = page.nextCursor;
-const events: Activity[] = activity.getAll({ startingAfter: page.events[0]?.id }).events;
+const events: Array<Activity> = activity.getAll({ startingAfter: page.events[0]?.id }).events;
 void nextEventCursor;
 // @ts-expect-error only column, priority and labels support changed value filters.
 activity.getAll({ changed: [{ field: "comment", value: "text" }] });

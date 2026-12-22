@@ -12,6 +12,11 @@
 // One read per question: a key from a selection is judged by the `task view` that would load it anyway.
 
 import type { Claim, ClaimCtx } from "../lib/claims";
+import type { Config, EnvReads } from "../lib/pane/config";
+import type { Item, ItemTarget, Row } from "../lib/pane/layouts";
+import type { BoardEntry, Entry, PaneView, ProjectsEntry, Tab, TaskEntry } from "../lib/pane/model";
+import type { Layout } from "../lib/pane/resolve";
+import type { Span } from "../lib/pane/style";
 import type { ZinnTaskPaneView } from "../types/index";
 import type {
   EngineInterface,
@@ -24,8 +29,8 @@ import type {
 import { atom, read, update } from "claude-code";
 
 import { parseBoard, parseProjects } from "../lib/pane/board";
-import { parseConfig, type Config, type EnvReads } from "../lib/pane/config";
-import { commentWord, layoutRows, type Item, type ItemTarget, type Row } from "../lib/pane/layouts";
+import { parseConfig } from "../lib/pane/config";
+import { commentWord, layoutRows } from "../lib/pane/layouts";
 import {
   back,
   EMPTY,
@@ -38,16 +43,10 @@ import {
   push,
   settle,
   TABS,
-  type BoardEntry,
-  type Entry,
-  type PaneView,
-  type ProjectsEntry,
-  type Tab,
-  type TaskEntry,
 } from "../lib/pane/model";
-import { LAYOUTS, parseArgs, resolveTarget, type Layout } from "../lib/pane/resolve";
+import { LAYOUTS, parseArgs, resolveTarget } from "../lib/pane/resolve";
 import { resumeArgv, resumeNotice, RESUME_TIMEOUT_MS } from "../lib/pane/resume";
-import { sp, type Span } from "../lib/pane/style";
+import { sp } from "../lib/pane/style";
 import { failureOf, parseTask, projectOf } from "../lib/pane/task";
 import {
   boardIsCut,
@@ -86,7 +85,7 @@ const errText = (err: unknown): string =>
 type Ran = { ok: true; stdout: string } | { ok: false; code: string | null; error: string };
 
 /** One `zinn` run by argv. Never throws: a failure is a value with the envelope's `code` and one line. */
-async function zinn($: Dollar, argv: string[]): Promise<Ran> {
+async function zinn($: Dollar, argv: Array<string>): Promise<Ran> {
   try {
     const r = await $.process.run(["zinn", ...argv], {
       timeoutMs: 5000,
@@ -143,7 +142,7 @@ async function loadBoard($: Dollar, project: string): Promise<Loaded<BoardEntry>
     zinn($, ["project", "view", project, "--json"]),
     zinn($, ["task", "list", project, "--json"]),
   ]);
-  const bad = !p.ok ? p : !t.ok ? t : null;
+  const bad = p.ok ? (t.ok ? null : t) : p;
   if (bad !== null) {
     return {
       entry: { ...loadingBoard(project), state: "failed", error: bad.error },
@@ -384,7 +383,7 @@ export const registerPane = (on: On, options: PluginOptions): void => {
     const top = v.stack[v.stack.length - 1];
     const width = e.props.bodyColumns;
     const layout: Layout = v.layout ?? cfg.layout;
-    const line = (spans: readonly Span[], wrap: "wrap" | "truncate" = "wrap") => (
+    const line = (spans: ReadonlyArray<Span>, wrap: "wrap" | "truncate" = "wrap") => (
       <Txt wrap={wrap}>{spans.map(T)}</Txt>
     );
     // A minimized pane on the desktop app: one line that reads at a glance, no buttons (clicks may not reach it).
@@ -404,7 +403,7 @@ export const registerPane = (on: On, options: PluginOptions): void => {
         {i.spans.map(T)}
       </Button>
     );
-    const draw = (rows: readonly Row[]): RenderElement[] =>
+    const draw = (rows: ReadonlyArray<Row>): Array<RenderElement> =>
       rows.map((r, i) => {
         if (r.kind === "blank") {
           return <Txt key={`b${i}`}> </Txt>;
@@ -422,7 +421,7 @@ export const registerPane = (on: On, options: PluginOptions): void => {
         if (r.kind === "rels") {
           return (
             <Box key={`r${i}`} flexDirection="row" flexWrap="wrap" columnGap={2}>
-              {r.lead !== undefined ? <Txt wrap="truncate">{r.lead.map(T)}</Txt> : null}
+              {r.lead === undefined ? null : <Txt wrap="truncate">{r.lead.map(T)}</Txt>}
               {r.items.map(item)}
             </Box>
           );
@@ -466,7 +465,7 @@ export const registerPane = (on: On, options: PluginOptions): void => {
     const viewsLine = () => [
       line([sp("✗ ", { color: "error", bold: true }), sp(unusableText(views), { dimColor: true })]),
     ];
-    let body: RenderElement[];
+    let body: Array<RenderElement>;
     if (top === undefined) {
       body = [
         line([
@@ -485,23 +484,22 @@ export const registerPane = (on: On, options: PluginOptions): void => {
             ? draw(descriptionRows(top.task, { width }))
             : top.tab === "comments"
               ? draw(commentRows(top.task, { width }))
-              : views.state !== "ready"
-                ? viewsLine()
-                : draw(
+              : views.state === "ready"
+                ? draw(
                     layoutRows(layout, top.task, {
                       width,
                       views: views.views,
                       claims: await claimCtx($, [top.task.claim]),
                       canResume: await canResume($, e.surface),
                     }),
-                  );
+                  )
+                : viewsLine();
     } else if (top.kind === "board") {
       body =
         top.state === "failed" || top.board === null
           ? failedLine(top)
-          : views.state !== "ready"
-            ? viewsLine()
-            : draw(
+          : views.state === "ready"
+            ? draw(
                 boardRows(top.board, {
                   width,
                   showAll: top.showAll,
@@ -511,7 +509,8 @@ export const registerPane = (on: On, options: PluginOptions): void => {
                     top.board.columns.flatMap((c) => c.tasks.map((t) => t.claim)),
                   ),
                 }),
-              );
+              )
+            : viewsLine();
     } else {
       body =
         top.state === "failed" || top.projects === null
@@ -520,7 +519,7 @@ export const registerPane = (on: On, options: PluginOptions): void => {
     }
 
     // ---- the footer: chrome, one row per kind of choice, the keys always written out --------------------
-    const footer: RenderElement[] = [];
+    const footer: Array<RenderElement> = [];
     if (top !== undefined && top.kind === "task" && top.state === "ready" && top.task !== null) {
       const count = top.task.commentCount;
       const label: Record<Tab, string> = {
@@ -572,20 +571,20 @@ export const registerPane = (on: On, options: PluginOptions): void => {
     const goBack = () => {
       void read($, view).then(async (cur) => {
         const prev = back(cur);
-        if (prev !== null) {
-          await update($, view, () => prev);
-        } else {
+        if (prev === null) {
           await $.ui.close({ id: PANE });
+        } else {
+          await update($, view, () => prev);
         }
       });
     };
     const depth = v.stack.length;
     const under = v.stack[depth - 2];
-    const nav: RenderElement[] = [
+    const nav: Array<RenderElement> = [
       <Button key="nav:back" plain hotkey="j" onPress={goBack}>
-        {under !== undefined
-          ? `back to ${entryName(under)}${depth > 2 ? ` (${depth - 1} behind)` : ""}`
-          : "back (closes)"}
+        {under === undefined
+          ? "back (closes)"
+          : `back to ${entryName(under)}${depth > 2 ? ` (${depth - 1} behind)` : ""}`}
       </Button>,
     ];
     // Up one level, when that level is not already the entry underneath: a task's board, a board's list.

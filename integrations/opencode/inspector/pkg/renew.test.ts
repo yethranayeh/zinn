@@ -55,8 +55,8 @@ function textTurn(idleID: string): Array<{
   ];
 }
 type Toast = { variant?: string; title?: string; message: string };
-function fakeContext(): { ctx: Ctx; toasts: Toast[] } {
-  const toasts: Toast[] = [];
+function fakeContext(): { ctx: Ctx; toasts: Array<Toast> } {
+  const toasts: Array<Toast> = [];
   const ctx = {
     ui: {
       toast: {
@@ -66,9 +66,9 @@ function fakeContext(): { ctx: Ctx; toasts: Toast[] } {
   } as unknown as Ctx;
   return { ctx, toasts };
 }
-type RunCall = { args: string[]; timeoutMs: number; environment: ChildEnvironment };
-function fakeRunner(results: Loaded<string>[]) {
-  const calls: RunCall[] = [];
+type RunCall = { args: Array<string>; timeoutMs: number; environment: ChildEnvironment };
+function fakeRunner(results: Array<Loaded<string>>) {
+  const calls: Array<RunCall> = [];
   const run: RenewRun = async (args, timeoutMs = CLI_READ_TIMEOUT_MS, environment = {}) => {
     calls.push({ args, timeoutMs, environment });
     return results.shift() ?? { ok: true, value: "{}" };
@@ -268,7 +268,7 @@ test("a failure without a reason is logged and retried at the next run", async (
 test("an alive check that turns false stops the loop", async () => {
   let alive = true;
   const { ctx } = fakeContext();
-  const calls: string[] = [];
+  const calls: Array<string> = [];
   const run: RenewRun = async (args) => {
     calls.push(args[2] ?? "");
     alive = false;

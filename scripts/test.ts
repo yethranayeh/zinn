@@ -523,12 +523,12 @@ export function formatSummary(summary: Summary) {
         `${timeouts} of the failures are timeouts (load average up to ${peakLoad} on ${cpus} CPUs). Timeouts often come from load rather than from the code: rerun the failed tests before reading them as bugs.`,
       );
     }
-  } else if (exitCode !== 0) {
+  } else if (exitCode === 0) {
+    lines.push(`${run} passed: ${results.passed} tests.`);
+  } else {
     lines.push(
       `${run} failed outside any test (exit code ${exitCode}): ${results.passed} tests passed. The error is in output.log.`,
     );
-  } else {
-    lines.push(`${run} passed: ${results.passed} tests.`);
   }
 
   const nearTimeouts = summary.nearTimeouts ?? [];

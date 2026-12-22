@@ -1,15 +1,17 @@
 ---
+import type { TableVariant } from "../../src/components/ui/table/variants";
+
 import Table from "../../src/components/ui/table/Table.astro";
 import TableCell from "../../src/components/ui/table/TableCell.astro";
 import TableHead from "../../src/components/ui/table/TableHead.astro";
 import TableRow from "../../src/components/ui/table/TableRow.astro";
-import { tableVariants, type TableVariant } from "../../src/components/ui/table/variants";
+import { tableVariants } from "../../src/components/ui/table/variants";
 import ComponentHeading from "../components/ComponentHeading.astro";
 import Specimen from "../components/Specimen.astro";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 import { aliases, options } from "../samples";
 
-const variants = Object.keys(tableVariants.variants.variant) as TableVariant[];
+const variants = Object.keys(tableVariants.variants.variant) as Array<TableVariant>;
 ---
 
 <FoundryLayout title="Table" description="Table lays out rows and columns of short facts.">

@@ -7,7 +7,7 @@ import { ageOf } from "./keys.ts";
 
 export { moveTargets } from "../board-write.ts";
 
-export type BoardColumn = { name: string; category: string; tasks: readonly TaskEntry[] };
+export type BoardColumn = { name: string; category: string; tasks: ReadonlyArray<TaskEntry> };
 
 export type BoardRow = {
   key: string;
@@ -42,11 +42,11 @@ export function matchesFilter(task: TaskEntry, filter: BoardFilter): boolean {
 
 /** One entry per column, in the given order, holding its matching tasks in the iterable's order. Archived tasks stay out. */
 export function boardColumns(
-  columns: readonly ColumnCount[],
+  columns: ReadonlyArray<ColumnCount>,
   tasks: Iterable<TaskEntry>,
   filter: BoardFilter = EMPTY_FILTER,
-): BoardColumn[] {
-  const byColumn = new Map<string, TaskEntry[]>();
+): Array<BoardColumn> {
+  const byColumn = new Map<string, Array<TaskEntry>>();
   for (const column of columns) {
     byColumn.set(column.name, []);
   }
@@ -88,9 +88,9 @@ export function boardTotal(tasks: Iterable<TaskEntry>, filter: BoardFilter): num
 
 /** The label and priority values the given drawn tasks carry, for the filter choices. */
 export function boardFilterValues(
-  drawn: readonly TaskEntry[],
+  drawn: ReadonlyArray<TaskEntry>,
   views: Views | undefined,
-): { labels: string[]; priorities: Array<{ value: string; word: string }> } {
+): { labels: Array<string>; priorities: Array<{ value: string; word: string }> } {
   const labels = new Set<string>();
   const present = new Set<string>();
 
@@ -103,7 +103,7 @@ export function boardFilterValues(
     }
   }
 
-  const ordered: string[] = [];
+  const ordered: Array<string> = [];
   for (const value of Object.keys(views?.priorities ?? {})) {
     if (present.has(value)) {
       ordered.push(value);

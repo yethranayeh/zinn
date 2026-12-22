@@ -60,7 +60,7 @@ test("activity lists accept optional filters and limits from 1 through the large
     taskKey: "APP-1",
     limit: Number.MAX_SAFE_INTEGER,
   });
-  for (const limit of [0, -1, 1.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1, "2", null]) {
+  for (const limit of [0, -1, 1.5, Infinity, Number.NaN, Number.MAX_SAFE_INTEGER + 1, "2", null]) {
     expect(activityListSchema.safeParse({ limit }).error?.issues[0]?.path).toEqual(["limit"]);
   }
   expect(activityListSchema.safeParse({ unknown: "APP" }).success).toBe(false);
@@ -75,7 +75,7 @@ test("activity time bounds accept integer Date values and locate invalid or reve
       -8_640_000_000_000_001,
       8_640_000_000_000_001,
       0.1,
-      NaN,
+      Number.NaN,
       Infinity,
       -Infinity,
       "1",
@@ -106,9 +106,9 @@ test("task identity selectors normalize only full UUIDs and locate invalid input
   for (const input of [
     "019abcdf",
     id.slice(0, -1),
-    id + "0",
+    `${id}0`,
     "019a-bcdf123470008000123456abcdef",
-    id + " ",
+    `${id} `,
     "",
     null,
     1,
@@ -229,7 +229,7 @@ test("project selectors share key and full UUID normalization and reject every s
   for (const projectId of [
     "019abcdf",
     id.slice(0, -1),
-    id + "0",
+    `${id}0`,
     "019a-bcdf123470008000123456abcdef",
     "",
     null,

@@ -6,13 +6,20 @@
   },
   "ignorePatterns": ["**/*.min.js"],
   "rules": {
+    "curly": ["error", "all"],
     "eqeqeq": ["error", "always", { "null": "ignore" }],
     "func-style": ["error", "declaration", { "allowArrowFunctions": true }],
+    "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     "no-else-return": "error",
     "no-lonely-if": "error",
+    "eslint/no-negated-condition": "error",
     "no-var": "error",
     "object-shorthand": "error",
+    "prefer-template": "error",
+    "typescript/array-type": ["error", { "default": "generic", "readonly": "generic" }],
+    "typescript/consistent-type-imports": ["error", { "disallowTypeAnnotations": false }],
     "unicorn/prefer-node-protocol": "error",
+    "unicorn/prefer-number-properties": "error",
     "import/namespace": "off",
     "jsdoc/check-tag-names": "off",
     "jsdoc/require-yields": "off",
@@ -23,8 +30,7 @@
     "no-useless-escape": "off",
     "require-yield": "off",
     "unicorn/no-new-array": "off",
-    "unicorn/no-useless-spread": "off",
-    "unicorn/prefer-string-starts-ends-with": "off"
+    "unicorn/no-useless-spread": "off"
   },
   "overrides": [
     {

@@ -2,7 +2,7 @@
 import CornerSun from "./CornerSun.astro";
 import HorizonSun from "./HorizonSun.astro";
 
-interface Props {
+type Props = {
   id?: string;
   labelledBy: string;
   surface?: "limestone" | "bone";
@@ -11,7 +11,7 @@ interface Props {
   decorated?: boolean;
   /** Shows the sun rising from the section's bottom rule on wide screens. */
   sunrise?: boolean;
-}
+};
 
 const {
   id,

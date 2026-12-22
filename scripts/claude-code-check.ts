@@ -55,7 +55,7 @@ const compilerOptions = {
   jsxFragmentFactory: "Fragment",
 };
 
-function run(argv: string[], timeout: number): { status: number; output: string } {
+function run(argv: Array<string>, timeout: number): { status: number; output: string } {
   const result = spawnSync(argv[0]!, argv.slice(1), {
     cwd: repositoryDirectory,
     encoding: "utf8",
@@ -68,7 +68,7 @@ function run(argv: string[], timeout: number): { status: number; output: string 
   return { status: result.status ?? 1, output: `${result.stdout}${result.stderr}` };
 }
 
-function listFiles(directory: string): string[] {
+function listFiles(directory: string): Array<string> {
   if (!existsSync(directory)) {
     return [];
   }
@@ -96,7 +96,7 @@ function engineDeclarations(version: string | null): string | null {
   if (version === null) {
     return null;
   }
-  const candidates: string[] = [];
+  const candidates: Array<string> = [];
   for (const base of new Set([tmpdir(), "/tmp", "/private/tmp"])) {
     if (!existsSync(base)) {
       continue;
@@ -118,10 +118,10 @@ function engineDeclarations(version: string | null): string | null {
   return candidates[0] ?? null;
 }
 
-function marketplacePlugins(): string[] {
+function marketplacePlugins(): Array<string> {
   const manifest = JSON.parse(
     readFileSync(join(integrationDirectory, ".claude-plugin", "marketplace.json"), "utf8"),
-  ) as { plugins: { name: string }[] };
+  ) as { plugins: Array<{ name: string }> };
   return manifest.plugins.map((plugin) => plugin.name);
 }
 
@@ -216,7 +216,7 @@ function main(): number {
   const args = process.argv.slice(2);
   let skipTests = false;
   let typesFile: string | null = null;
-  const names: string[] = [];
+  const names: Array<string> = [];
   for (let index = 0; index < args.length; index++) {
     const arg = args[index]!;
     if (arg === "--skip-test") {
@@ -249,13 +249,13 @@ function main(): number {
   const declarations = typesFile ?? engineDeclarations(installed);
   console.log(`Claude Code ${installed ?? "not found"}, declarations: ${declarations ?? "none"}`);
 
-  const results: Result[] = [];
+  const results: Array<Result> = [];
   const scratch = mkdtempSync(join(tmpdir(), "zinn-claude-code-check-"));
   try {
     for (const plugin of plugins) {
       const pluginDirectory = join(integrationDirectory, plugin);
       console.log(`\n${plugin}`);
-      const checks: [string, () => [Outcome, string]][] = [
+      const checks: Array<[string, () => [Outcome, string]]> = [
         ["manifest", () => checkManifest(pluginDirectory)],
         ["purity", () => checkPurity(pluginDirectory)],
         ["validate", () => checkValidate(pluginDirectory)],

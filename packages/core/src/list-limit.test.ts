@@ -24,7 +24,16 @@ test("list schemas share limits from 1 through the largest safe integer without 
     for (const limit of [1, 10, 11_872, Number.MAX_SAFE_INTEGER]) {
       expect(schema.safeParse({ ...input, limit }).success).toBe(true);
     }
-    for (const limit of [0, -1, 1.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1, "2", null]) {
+    for (const limit of [
+      0,
+      -1,
+      1.5,
+      Infinity,
+      Number.NaN,
+      Number.MAX_SAFE_INTEGER + 1,
+      "2",
+      null,
+    ]) {
       expect(schema.safeParse({ ...input, limit }).error?.issues[0]?.path).toEqual(["limit"]);
     }
   }

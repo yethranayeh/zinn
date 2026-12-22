@@ -6,15 +6,15 @@ export const sectionNames: Record<string, string> = {
   [integrationsHub.path.slice(1)]: integrationsHub.title,
 };
 
-interface Page {
+type Page = {
   id: string;
   data: { title: string; navTitle?: string };
-}
+};
 
-export interface BreadcrumbItem {
+export type BreadcrumbItem = {
   name: string;
   path: string;
-}
+};
 
 export function getBreadcrumbItems(
   pathname: string,

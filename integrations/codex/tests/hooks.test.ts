@@ -1,5 +1,6 @@
 import type { HookPayload } from "../src/hooks/types";
 import type { SettingsOptions } from "../src/settings";
+import type { Observation } from "../src/shared/feed";
 
 import { afterAll, expect, test } from "bun:test";
 import {
@@ -36,7 +37,6 @@ import {
   MAX_EVENT_BYTES,
   MAX_RECENT_KEYS,
   persist,
-  type Observation,
 } from "../src/shared/feed";
 import { argvKeys, keyCandidates } from "../src/shared/keys";
 import { cliPath, fixture, inspectStore, seedOlderStore, traceHook } from "./helpers";
@@ -175,7 +175,7 @@ function pickupFixture(scenario: string) {
   const context = fixture();
   const timings = { "fixture CLI": 0, PreToolUse: 0, command: 0, PostToolUse: 0, replay: 0 };
   const config = join(context.directory, "pickup.json");
-  const quote = (word: string) => "'" + word.replace(/'/g, "'\\''") + "'";
+  const quote = (word: string) => `'${word.replace(/'/g, "'\\''")}'`;
   writeFileSync(config, JSON.stringify({ ...context.settings, observe: false }));
 
   function measure<T>(phase: keyof typeof timings, call: () => T): T {
@@ -187,7 +187,7 @@ function pickupFixture(scenario: string) {
     }
   }
 
-  function cli(args: string[], store?: string) {
+  function cli(args: Array<string>, store?: string) {
     return measure("fixture CLI", () => context.cli(args, store));
   }
 
@@ -206,8 +206,8 @@ function pickupFixture(scenario: string) {
     ),
   );
   function run(
-    args: string[],
-    keys: string[],
+    args: Array<string>,
+    keys: Array<string>,
     options: { session?: string; store?: string; exitCode?: number; human?: boolean } = {},
   ) {
     const session = options.session ?? "pickup-chat";
@@ -513,7 +513,7 @@ test("effort requires exact thread, turn, model and a unique context", () => {
     type: "turn_context",
     payload: { turn_id: base.turn_id, model: base.model, effort: "high" },
   };
-  const text = (...rows: unknown[]) => rows.map((row) => JSON.stringify(row)).join("\n");
+  const text = (...rows: Array<unknown>) => rows.map((row) => JSON.stringify(row)).join("\n");
   expect(fromTranscript(text(header, turn), base)).toEqual({ effort: "high", outcome: "matched" });
   expect(fromTranscript(text(header, turn, turn), base)).toEqual({
     effort: null,
@@ -521,7 +521,7 @@ test("effort requires exact thread, turn, model and a unique context", () => {
   });
   expect(fromTranscript(text(header, turn), { ...base, model: "different" }).effort).toBeNull();
   expect(fromTranscript(text(header, turn), { ...base, agent_id: "another" }).effort).toBeNull();
-  expect(fromTranscript(text(header, turn) + '\n{"type":', base).effort).toBeNull();
+  expect(fromTranscript(`${text(header, turn)}\n{"type":`, base).effort).toBeNull();
   const transcript = join(context.directory, "transcript.jsonl");
   writeFileSync(transcript, text(header, turn));
   const payload = {
@@ -639,7 +639,7 @@ test.skipIf(process.platform === "win32")(
       context.cli(["project", "create", "APP"], store);
       context.cli(["task", "create", "APP", "--title", title], store);
     }
-    const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
+    const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
     const view = [...context.settings.cli, "task", "view", "APP-1", "--json"].map(quote).join(" ");
     const cases = [
       { name: "unchanged", command: view, title: "Origin task", recorded: firstStore },

@@ -1,7 +1,7 @@
 ---
-interface Props {
+type Props = {
   subClass?: string;
-}
+};
 
 const { subClass } = Astro.props;
 const hasSub = Astro.slots.has("sub");

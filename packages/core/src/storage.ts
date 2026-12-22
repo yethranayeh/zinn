@@ -1,3 +1,4 @@
+import type { ResolvedPath } from "./database-path.js";
 import type { ResolvedSettings, SettingsInputs } from "./settings.js";
 
 import { realpathSync, statSync } from "node:fs";
@@ -6,7 +7,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { z } from "zod";
 
 import { DB_FILE_NAME, MAIN_FOLDER_NAME } from "./constant.js";
-import { resolveBackupDirectory, resolveDatabasePath, type ResolvedPath } from "./database-path.js";
+import { resolveBackupDirectory, resolveDatabasePath } from "./database-path.js";
 import { CoreError, isMissingFileError } from "./errors.js";
 import { resolveSettings } from "./settings.js";
 

@@ -10,7 +10,7 @@ import Specimen from "../components/Specimen.astro";
 import Inspector from "../inspector/Inspector.astro";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 
-const placements = Object.keys(tooltipVariants.variants.placement) as TooltipPlacement[];
+const placements = Object.keys(tooltipVariants.variants.placement) as Array<TooltipPlacement>;
 ---
 
 <FoundryLayout title="Tooltip" description="Tooltip shows a short text hint on hover or focus.">

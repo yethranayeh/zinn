@@ -1,6 +1,8 @@
+import type { PagefindResult } from "../src/components/search/pagefind";
+
 import { expect, test } from "bun:test";
 
-import { type PagefindResult, matchedPhrase, sectionUrl } from "../src/components/search/pagefind";
+import { matchedPhrase, sectionUrl } from "../src/components/search/pagefind";
 
 test("the phrase starts at the sentence the match sits in", () => {
   expect(

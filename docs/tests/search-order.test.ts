@@ -1,10 +1,8 @@
+import type { PagefindResult } from "../src/components/search/pagefind";
+
 import { expect, test } from "bun:test";
 
-import {
-  orderResults,
-  sectionsToShow,
-  type PagefindResult,
-} from "../src/components/search/pagefind";
+import { orderResults, sectionsToShow } from "../src/components/search/pagefind";
 
 function section(title: string): PagefindResult["sub_results"][number] {
   return {
@@ -16,7 +14,7 @@ function section(title: string): PagefindResult["sub_results"][number] {
   };
 }
 
-function page(title: string, subTitleList: string[] = []): PagefindResult {
+function page(title: string, subTitleList: Array<string> = []): PagefindResult {
   return {
     url: `/${title.toLowerCase().replaceAll(" ", "-")}/`,
     excerpt: "",
@@ -25,7 +23,7 @@ function page(title: string, subTitleList: string[] = []): PagefindResult {
   };
 }
 
-const titles = (pages: PagefindResult[]) => pages.map((result) => result.meta.title);
+const titles = (pages: Array<PagefindResult>) => pages.map((result) => result.meta.title);
 
 test("a section title naming the query leads its page above a page named only by body matches", () => {
   const pages = orderResults("telemetry", [

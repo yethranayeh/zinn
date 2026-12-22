@@ -157,7 +157,7 @@ export function segments(command: string) {
   return segs;
 }
 
-export function redactArgv(argv: readonly string[]) {
+export function redactArgv(argv: ReadonlyArray<string>) {
   const out: Array<string> = [];
   let redactNext = false;
 
@@ -170,7 +170,7 @@ export function redactArgv(argv: readonly string[]) {
 
     const eq = a.indexOf("=");
     const flag = eq === -1 ? a : a.slice(0, eq);
-    if ((FREE_TEXT_FLAGS as readonly string[]).includes(flag)) {
+    if ((FREE_TEXT_FLAGS as ReadonlyArray<string>).includes(flag)) {
       if (eq === -1) {
         out.push(a);
         redactNext = true;

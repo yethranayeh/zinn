@@ -1,8 +1,9 @@
 // The plugin against the kit's stubbed engine. process.run is stubbed, so no store is touched and no model runs.
 
 import type { On } from "claude-code";
+import type { Engine } from "claude-code/testing";
 
-import { test, expect, type Engine } from "claude-code/testing";
+import { test, expect } from "claude-code/testing";
 
 import { VERSION } from "../hooks/register";
 
@@ -11,8 +12,8 @@ const ON = { options: { taskLookup: true } };
 
 type Zinn = { exitCode: number; stdout: string; stderr?: string } | "throw";
 type World = {
-  registered: { name: string; isDeferred?: unknown }[];
-  runs: { argv: string[]; env: Record<string, string> | undefined }[];
+  registered: Array<{ name: string; isDeferred?: unknown }>;
+  runs: Array<{ argv: Array<string>; env: Record<string, string> | undefined }>;
 };
 
 function world(on: On, zinn: Zinn): World {

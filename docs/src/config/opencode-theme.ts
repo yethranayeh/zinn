@@ -14,7 +14,7 @@ export const opencodeTheme = {
   ],
 };
 
-export const opencodeScenes: ScreenshotScene[] = [
+export const opencodeScenes: Array<ScreenshotScene> = [
   {
     id: "welcome",
     label: "Welcome",

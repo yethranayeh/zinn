@@ -11,8 +11,8 @@ const link = /^\[([^\]]+)\]\(([^)]+)\)/;
 const key = /^<kbd>([^<]+)<\/kbd>/;
 
 /** Parses code spans, bold text, Markdown links and key caps. Forms cannot nest. */
-export function parseInline(text: string): InlineToken[] {
-  const tokens: InlineToken[] = [];
+export function parseInline(text: string): Array<InlineToken> {
+  const tokens: Array<InlineToken> = [];
   let rest = text;
 
   const pushText = (value: string) => {

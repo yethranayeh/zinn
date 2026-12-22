@@ -80,25 +80,25 @@ export const outputLines = [
 
 export type RegionId = "fields" | "agentLine" | "client";
 
-export interface Range {
+export type Range = {
   /** Inclusive line indices into `outputLines`. */
   start: number;
   end: number;
-}
+};
 
-export interface Region extends Range {
+export type Region = {
   id: RegionId;
   /** Further ranges the same note points at, such as the event a set of fields references. */
   also?: Array<Range>;
-}
+} & Range;
 
-export interface Note {
+export type Note = {
   id: RegionId;
   number: string;
   /** The line or block the note points at. */
   label: string;
   body: string;
-}
+};
 
 const agentLine = description[1]!;
 const agentCredit = credits[1]!;

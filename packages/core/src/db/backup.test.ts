@@ -259,7 +259,7 @@ function expectSynced(outcome: Outcome, backupDirectory: string) {
   const path = outcome.events[rename]!.path;
   expect(outcome.events.slice(0, rename)).toContainEqual({
     operation: "sync",
-    path: path + ".partial",
+    path: `${path}.partial`,
   });
   const returned = outcome.events.findIndex((event) => event.operation === "return");
   const directorySync = outcome.events.findIndex(

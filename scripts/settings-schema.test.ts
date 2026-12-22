@@ -13,7 +13,7 @@ import {
 const PUBLISH_HINT = "the settings schema changed: run `bun run settings-schema`";
 
 /** The paths of every property in a JSON Schema that has no description, such as "storage.directory". */
-function findUndescribedProperties(schema: Record<string, unknown>, prefix = ""): string[] {
+function findUndescribedProperties(schema: Record<string, unknown>, prefix = ""): Array<string> {
   const properties = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
 
   return Object.entries(properties).flatMap(([name, property]) => {

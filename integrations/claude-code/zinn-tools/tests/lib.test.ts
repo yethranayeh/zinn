@@ -91,7 +91,7 @@ test("the command's arguments: first word the key, the rest the request, one pai
 });
 
 test("readTaskJson keeps the CLI's JSON whole and reads a failure like readLookup", () => {
-  const stdout = JSON.stringify(VIEW, null, 2) + "\n";
+  const stdout = `${JSON.stringify(VIEW, null, 2)}\n`;
   const found = readTaskJson({ exitCode: 0, stdout, stderr: "" });
   expect(found).toEqual({ ok: true, key: "TRY-7", title: VIEW.title, json: stdout.trim() });
   const stderr = JSON.stringify({ error: { code: "not_found", message: "no such task" } });

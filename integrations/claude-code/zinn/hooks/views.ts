@@ -1,9 +1,10 @@
+import type { Outdated, Views } from "../lib/cli-views";
 // The CLI's task view description (`views` in `zinn capabilities --json`), read once at session start and kept for
 // the session. The pane draws task detail and board marks from it, and the footer label takes its claim mark from it.
 // The command reads no store and writes no telemetry: it describes the installed CLI.
 import type { EngineInterface } from "claude-code";
 
-import { parseViews, type Outdated, type Views } from "../lib/cli-views";
+import { parseViews } from "../lib/cli-views";
 import { failureReason } from "../lib/pane/task";
 import { zinnEnv } from "./client";
 

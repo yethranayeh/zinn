@@ -82,7 +82,9 @@ const eventDataAttributes = Object.fromEntries(
 </Button>
 
 <script>
-  import { trackEvent, type WebsiteEvent } from "../scripts/analytics";
+  import type { WebsiteEvent } from "../scripts/analytics";
+
+  import { trackEvent } from "../scripts/analytics";
 
   const copyEventPrefix = "data-copy-event-";
   function readCopyEventData(button: HTMLElement): Record<string, string | number> {
@@ -127,10 +129,10 @@ const eventDataAttributes = Object.fromEntries(
 
       button.title = originalTitle;
 
-      if (originalLabel !== null) {
-        button.setAttribute("aria-label", originalLabel);
-      } else {
+      if (originalLabel === null) {
         button.removeAttribute("aria-label");
+      } else {
+        button.setAttribute("aria-label", originalLabel);
       }
     }
 

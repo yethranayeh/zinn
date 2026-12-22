@@ -13,7 +13,7 @@ test("recognizes the host's unavailable RPC rejection", () => {
 
 test("retries unavailable RPC calls with the configured delays", async () => {
   let calls = 0;
-  const waits: number[] = [];
+  const waits: Array<number> = [];
   const value = await retryRpcUnavailable(
     async () => {
       calls += 1;
@@ -37,7 +37,7 @@ test("retries unavailable RPC calls with the configured delays", async () => {
 
 test("gives up after the retry delays are exhausted", async () => {
   let calls = 0;
-  const waits: number[] = [];
+  const waits: Array<number> = [];
   let caught: unknown;
   try {
     await retryRpcUnavailable(

@@ -3,7 +3,7 @@ import { basename, isAbsolute, resolve } from "node:path";
 import { segments, redactArgv } from "./shell";
 
 export type Call = {
-  argv: string[];
+  argv: Array<string>;
   store: string | null;
   cwd: string | null;
   storeKnown: boolean;
@@ -25,7 +25,7 @@ const COMMAND_PREFIXES = new Set([
 // Parse direct shell calls without evaluating expansions or embedded programs.
 export function calls(
   command: string,
-  cli: readonly string[],
+  cli: ReadonlyArray<string>,
   cwd: string | null,
   inheritedStore: string | null,
 ): Array<Call> {

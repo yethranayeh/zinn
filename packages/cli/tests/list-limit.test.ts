@@ -7,7 +7,7 @@ const limitedRoutes = parsedRoutes.filter((route) => route.input?.options?.limit
 
 test("every route with --limit accepts the same decimal spellings and limits from 1 through the largest safe integer", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const run = (...args: string[]) => runZinn([...args, "--json"], directory);
+    const run = (...args: Array<string>) => runZinn([...args, "--json"], directory);
     expect((await run("project", "create", "APP")).code).toBe(0);
     expect((await run("task", "create", "APP", "--title", "needle")).code).toBe(0);
     const before = withTestDb(directory, (db) => db.query("SELECT * FROM activity").all());
@@ -63,7 +63,7 @@ test("every route with --limit accepts the same decimal spellings and limits fro
 
 test("task list caps filtered JSON and plain output once across projects", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const run = async (...args: string[]) => {
+    const run = async (...args: Array<string>) => {
       const result = await runZinn(args, directory);
       expect(result.code).toBe(0);
       return result;

@@ -1,6 +1,7 @@
 import type { Settings } from "../settings";
 import type { CliReader } from "../shared/cli";
 import type { TaskViews } from "./capabilities";
+import type { InspectorClaim } from "./claims";
 import type { RexSession } from "./rex";
 import type { TaskRead } from "./task-reader";
 
@@ -18,7 +19,7 @@ import {
 import { join } from "node:path";
 
 import { argvKeys } from "../shared/keys";
-import { presentInspectorClaim, type InspectorClaim } from "./claims";
+import { presentInspectorClaim } from "./claims";
 import { chatStoreScope, resolveChat } from "./references";
 import { readTask } from "./task-reader";
 
@@ -28,7 +29,7 @@ export type InspectorRead = TaskRead & {
   selection: SelectionContext;
   claim: InspectorClaim | null;
   views?: TaskViews;
-  rexSessions?: RexSession[];
+  rexSessions?: Array<RexSession>;
 };
 export type SelectionSave = { saved: boolean; warning?: string };
 
@@ -135,7 +136,7 @@ export function rememberSelection(
     };
   }
   const key = rawKey.trim().toUpperCase();
-  const bytes = Buffer.from(JSON.stringify({ version: 1, key }) + "\n");
+  const bytes = Buffer.from(`${JSON.stringify({ version: 1, key })}\n`);
   if (argvKeys([key])[0] !== key || bytes.length > MAX_SELECTION_BYTES) {
     return {
       saved: false,

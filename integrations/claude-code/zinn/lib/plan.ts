@@ -1,40 +1,37 @@
+import type { ClaimCtx } from "./claims";
+import type { Config, Legend, Look } from "./config";
+import type { Deco } from "./decorate";
 // What to draw for one message, as plain data. Pure.
 //
 // One plan feeds two consumers, so they cannot drift apart:
 // - hooks/mentions.tsx turns it into the engine's props or elements (the only version-bound step).
 // - lib/paint.ts turns it into terminal text at a colour depth (the colour test).
 import type { KeyMap, Mention } from "./keys";
+import type { Span } from "./style";
 
-import { legendClaim, type ClaimCtx } from "./claims";
-import { DEFAULT_LEGEND, DEFAULT_MAX_ENTRIES, type Config, type Legend, type Look } from "./config";
-import { decoFor, markAndTitle, rewriteText, SEPARATOR, UNKNOWN_MARK, type Deco } from "./decorate";
+import { legendClaim } from "./claims";
+import { DEFAULT_LEGEND, DEFAULT_MAX_ENTRIES } from "./config";
+import { decoFor, markAndTitle, rewriteText, SEPARATOR, UNKNOWN_MARK } from "./decorate";
 import { findMentions } from "./keys";
 import { drawBlock, drawPlain } from "./markdown";
-import {
-  DIM,
-  KEY_STYLE,
-  pushSpan,
-  UNKNOWN_KEY_STYLE,
-  UNKNOWN_MARK_STYLE,
-  type Span,
-} from "./style";
+import { DIM, KEY_STYLE, pushSpan, UNKNOWN_KEY_STYLE, UNKNOWN_MARK_STYLE } from "./style";
 
-export type PlanBlock = { t: "md"; text: string } | { t: "spans"; lines: Span[][] };
+export type PlanBlock = { t: "md"; text: string } | { t: "spans"; lines: Array<Array<Span>> };
 
 export type Plan =
   | { kind: "pass" }
   /** Hand the engine this text in place of the message's (it draws it as it would the original). */
   | { kind: "rewrite"; text: string }
   /** The mod's own tree: Markdown blocks the engine draws, and span blocks the mod draws. */
-  | { kind: "own"; blocks: PlanBlock[]; fallbacks: number }
+  | { kind: "own"; blocks: Array<PlanBlock>; fallbacks: number }
   /** The engine's own drawing, untouched, then the legend under it: one line, or one per key when `stacked`. */
-  | { kind: "under"; lines: Span[][]; keys: (string | null)[] };
+  | { kind: "under"; lines: Array<Array<Span>>; keys: Array<string | null> };
 
 export type Block = { start: number; end: number; text: string; isFence: boolean };
 
 /** The text cut at blank lines outside fences. A fence is one block. */
-export function toBlocks(text: string): Block[] {
-  const out: Block[] = [];
+export function toBlocks(text: string): Array<Block> {
+  const out: Array<Block> = [];
   let offset = 0;
   let cur: { start: number; isFence: boolean } | null = null;
   let fence: { ch: string; len: number } | null = null;
@@ -68,8 +65,8 @@ export function toBlocks(text: string): Block[] {
 }
 
 /** The decoration's spans for the `colour` look: the same characters as `suffix`, styled. */
-export function colourSpans(d: Deco, marks: Config["marks"]): Span[] {
-  const out: Span[] = [];
+export function colourSpans(d: Deco, marks: Config["marks"]): Array<Span> {
+  const out: Array<Span> = [];
   pushSpan(out, SEPARATOR, DIM);
   if (d.kind === "unknown") {
     pushSpan(out, UNKNOWN_MARK, UNKNOWN_MARK_STYLE);
@@ -104,8 +101,8 @@ function entrySpans(
   cfg: Pick<Config, "marks" | "titleMax">,
   pad = 0,
   claims?: ClaimCtx,
-): Span[] {
-  const out: Span[] = [];
+): Array<Span> {
+  const out: Array<Span> = [];
   const held =
     claims === undefined ? [] : legendClaim(m.info?.claim ?? null, claims.me, claims.now);
   const titleMax = heldTitleMax(
@@ -119,11 +116,11 @@ function entrySpans(
     if (pad > 0) {
       pushSpan(out, gap, {});
     }
-    pushSpan(out, " " + UNKNOWN_MARK, UNKNOWN_MARK_STYLE);
+    pushSpan(out, ` ${UNKNOWN_MARK}`, UNKNOWN_MARK_STYLE);
     return out;
   }
   pushSpan(out, m.key, KEY_STYLE);
-  pushSpan(out, gap + " ", {});
+  pushSpan(out, `${gap} `, {});
   pushSpan(out, d.mark, d.color ? { color: d.color } : DIM);
   if (d.title !== null) {
     pushSpan(out, markAndTitle("", d.title, cfg.marks), DIM);
@@ -154,7 +151,7 @@ export const KEY_FLOOR_WIDTH = 7;
  * If a key were not plain ASCII (it cannot be today), length would not be display width: fall back to
  * the fixed floor KEY_FLOOR_WIDTH (`KEY-000`).
  */
-export function keyWidth(keys: readonly string[]): number {
+export function keyWidth(keys: ReadonlyArray<string>): number {
   if (keys.some((k) => !/^[\x21-\x7e]+$/.test(k))) {
     return Math.max(KEY_FLOOR_WIDTH, ...keys.map((k) => [...k].length));
   }
@@ -166,11 +163,11 @@ export const UNKNOWN_ON_OVERFLOW = 5;
 
 /** Which mentions the legend shows: each key once in order of first mention, capped as `underLines` says. */
 function selectEntries(
-  mentions: readonly Mention[],
+  mentions: ReadonlyArray<Mention>,
   maxEntries: number,
-): { shown: Mention[]; moreKnown: number; tailUnknown: Mention[] } {
+): { shown: Array<Mention>; moreKnown: number; tailUnknown: Array<Mention> } {
   const seen = new Set<string>();
-  const list: Mention[] = [];
+  const list: Array<Mention> = [];
   for (const m of mentions) {
     if (seen.has(m.key)) {
       continue;
@@ -180,7 +177,7 @@ function selectEntries(
   }
   let shown = list;
   let moreKnown = 0;
-  let tailUnknown: Mention[] = [];
+  let tailUnknown: Array<Mention> = [];
   if (maxEntries > 0 && list.length > maxEntries) {
     const known = list.filter((m) => m.kind !== "unknown");
     shown = known.slice(0, maxEntries);
@@ -196,15 +193,15 @@ function selectEntries(
  * Contract with `underLines`: a stacked line's spans are `['↳ ', KEY, ...rest]`, the key always its own span.
  */
 export function underKeys(
-  mentions: readonly Mention[],
+  mentions: ReadonlyArray<Mention>,
   legend: Legend = DEFAULT_LEGEND,
   maxEntries: number = DEFAULT_MAX_ENTRIES,
-): (string | null)[] {
+): Array<string | null> {
   if (legend !== "stacked") {
     return [];
   }
   const { shown, moreKnown, tailUnknown } = selectEntries(mentions, maxEntries);
-  const out: (string | null)[] = shown.map((m) => (m.kind === "unknown" ? null : m.key));
+  const out: Array<string | null> = shown.map((m) => (m.kind === "unknown" ? null : m.key));
   if (moreKnown > 0 || tailUnknown.length > 0) {
     out.push(null);
   }
@@ -226,28 +223,30 @@ export function underKeys(
  */
 export function underLines(
   text: string,
-  mentions: readonly Mention[],
+  mentions: ReadonlyArray<Mention>,
   cfg: Pick<Config, "marks" | "titleMax">,
   legend: Legend = DEFAULT_LEGEND,
   maxEntries: number = DEFAULT_MAX_ENTRIES,
   claims?: ClaimCtx,
-): Span[][] {
+): Array<Array<Span>> {
   const { shown, moreKnown, tailUnknown } = selectEntries(mentions, maxEntries);
   const width = legend === "stacked" ? keyWidth(shown.map((m) => m.key)) : 0;
   const entries = shown.map((m) =>
     entrySpans(text, m, cfg, legend === "stacked" ? width - m.key.length : 0, claims),
   );
-  const lead = (line: Span[]): void => pushSpan(line, "↳ ", DIM);
-  const out: Span[][] = [];
+  const lead = (line: Array<Span>): void => pushSpan(line, "↳ ", DIM);
+  const out: Array<Array<Span>> = [];
   if (legend === "stacked") {
     for (const e of entries) {
-      const line: Span[] = [];
+      const line: Array<Span> = [];
       lead(line);
-      for (const sp of e) pushSpan(line, sp.s, sp.style);
+      for (const sp of e) {
+        pushSpan(line, sp.s, sp.style);
+      }
       out.push(line);
     }
   } else {
-    const line: Span[] = [];
+    const line: Array<Span> = [];
     lead(line);
     entries.forEach((e, i) => {
       if (i > 0) {
@@ -260,7 +259,9 @@ export function underLines(
       if (legend === "brackets") {
         pushSpan(line, "[", DIM);
       }
-      for (const sp of e) pushSpan(line, sp.s, sp.style);
+      for (const sp of e) {
+        pushSpan(line, sp.s, sp.style);
+      }
       if (legend === "brackets") {
         pushSpan(line, "]", DIM);
       }
@@ -268,20 +269,24 @@ export function underLines(
     out.push(line);
   }
   if (moreKnown > 0 || tailUnknown.length > 0) {
-    const line: Span[] = [];
+    const line: Array<Span> = [];
     lead(line);
     let first = true;
-    const part = (spans: Span[]): void => {
+    const part = (spans: Array<Span>): void => {
       if (!first) {
         pushSpan(line, " | ", DIM);
       }
       first = false;
-      for (const sp of spans) pushSpan(line, sp.s, sp.style);
+      for (const sp of spans) {
+        pushSpan(line, sp.s, sp.style);
+      }
     };
     if (moreKnown > 0) {
       part([{ s: `+${moreKnown} more`, style: DIM }]);
     }
-    for (const m of tailUnknown.slice(0, UNKNOWN_ON_OVERFLOW)) part(entrySpans(text, m, cfg));
+    for (const m of tailUnknown.slice(0, UNKNOWN_ON_OVERFLOW)) {
+      part(entrySpans(text, m, cfg));
+    }
     if (tailUnknown.length > UNKNOWN_ON_OVERFLOW) {
       part([
         { s: `+${tailUnknown.length - UNKNOWN_ON_OVERFLOW} unknown`, style: UNKNOWN_MARK_STYLE },
@@ -295,9 +300,9 @@ export function underLines(
 /** The `spaced` legend as one line (no cap): `↳ KEY ◐ title   KEY ✗ not in Zinn`. */
 export function underLine(
   text: string,
-  mentions: readonly Mention[],
+  mentions: ReadonlyArray<Mention>,
   cfg: Pick<Config, "marks" | "titleMax">,
-): Span[] {
+): Array<Span> {
   return underLines(text, mentions, cfg, "spaced", 0)[0]!;
 }
 
@@ -305,7 +310,7 @@ export type PlanInput = {
   text: string;
   /** A reply block (Markdown) or a person's prompt (printable text). */
   markdown: boolean;
-  mentions: readonly Mention[];
+  mentions: ReadonlyArray<Mention>;
   look: Look;
   cfg: Pick<Config, "marks" | "titleMax">;
   /** The `under` look's layout; absent = `spaced`. */
@@ -338,7 +343,7 @@ export function planFor(p: PlanInput): Plan {
   const decided = new Map(
     mentions.map((m) => [m.key, colourSpans(decoFor(text, m, cfg), cfg.marks)] as const),
   );
-  const deco = (m: Mention): Span[] => decided.get(m.key) ?? [];
+  const deco = (m: Mention): Array<Span> => decided.get(m.key) ?? [];
   const keyStyle = (m: Mention) => (m.kind === "unknown" ? UNKNOWN_KEY_STYLE : KEY_STYLE);
   if (!markdown) {
     return {
@@ -348,7 +353,7 @@ export function planFor(p: PlanInput): Plan {
     };
   }
   let fallbacks = 0;
-  const blocks: PlanBlock[] = toBlocks(text).map((b) => {
+  const blocks: Array<PlanBlock> = toBlocks(text).map((b) => {
     const own = mentions
       .filter((m) => m.start >= b.start && m.end <= b.end)
       .map((m) => ({

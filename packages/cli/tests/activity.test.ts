@@ -721,7 +721,7 @@ test("activity continuation commands preserve filters, globals and shell-sensiti
       expect(command).toContain("--json");
       expect(command.match(/--starting-after/g)).toHaveLength(1);
       result = await runProcessAsync(
-        ["/bin/sh", "-c", 'zinn() { bun "$ZINN_TEST_CLI" "$@"; }\n' + command],
+        ["/bin/sh", "-c", `zinn() { bun "$ZINN_TEST_CLI" "$@"; }\n${command}`],
         {
           cwd: directory,
           env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, ZINN_TEST_CLI: CLI_PATH },

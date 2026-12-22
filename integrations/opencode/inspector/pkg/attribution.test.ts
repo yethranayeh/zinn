@@ -45,7 +45,7 @@ function claim(overrides: Partial<TaskClaim> = {}): TaskClaim {
   };
 }
 
-function snapshotOf(tasks: TaskEntry[], error = ""): Snapshot {
+function snapshotOf(tasks: Array<TaskEntry>, error = ""): Snapshot {
   return {
     tasks,
     active: tasks.filter((task) => task.status === "Active"),
@@ -70,16 +70,16 @@ function fakeReader(read: () => Snapshot) {
 function fakeSession(
   options: {
     infos?: Map<string, AttributionSessionInfo>;
-    children?: Map<string, string[]>;
+    children?: Map<string, Array<string>>;
     failGet?: Set<string>;
     failList?: Set<string>;
   } = {},
 ) {
   const infos = options.infos ?? new Map<string, AttributionSessionInfo>();
-  const children = options.children ?? new Map<string, string[]>();
+  const children = options.children ?? new Map<string, Array<string>>();
   const failGet = options.failGet ?? new Set<string>();
   const failList = options.failList ?? new Set<string>();
-  const getCalls: string[] = [];
+  const getCalls: Array<string> = [];
   const listCalls: Array<{ parentID?: string; limit?: number }> = [];
 
   const session: AttributionSession = {
@@ -115,7 +115,7 @@ function read(sessionDir: string, sessionID: string) {
   return readSidecarFile(join(sessionDir, sidecarFileName(sessionID)));
 }
 
-function runCli(args: string[], cwd: string, env: Record<string, string | undefined>): string {
+function runCli(args: Array<string>, cwd: string, env: Record<string, string | undefined>): string {
   const result = Bun.spawnSync([process.execPath, CLI_ENTRY, ...args], { cwd, env });
   expect(result.exitCode).toBe(0);
   return result.stdout.toString();

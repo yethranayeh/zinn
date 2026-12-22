@@ -1,14 +1,14 @@
 ---
-interface Props {
+type Props = {
   /** 1-based callout number. */
   number: number;
   /** Stable key the owning figure script uses to find the related images. */
   id: string;
   label: string;
   /** State labels in order. The first one is shown before the script runs. */
-  states: readonly string[];
+  states: ReadonlyArray<string>;
   class?: string;
-}
+};
 
 const { number, id, label, states, class: className } = Astro.props;
 const displayNumber = String(number).padStart(2, "0");

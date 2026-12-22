@@ -27,7 +27,7 @@ export const blameCommand = `zinn task blame ${task.key}`;
 /** The lines that explain one agent edit, up to the last of them. An ellipsis line stands for each run of lines left out before it. */
 export const blameExcerpt = outputLines
   .slice(0, Math.max(...shownLines) + 1)
-  .reduce<string[]>((lines, line, index) => {
+  .reduce<Array<string>>((lines, line, index) => {
     if (shownLines.has(index)) {
       lines.push(line);
     } else if (lines.at(-1) !== ELLIPSIS) {

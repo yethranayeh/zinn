@@ -11,13 +11,13 @@ export type ViewSection = {
   heading?: string;
   short?: string;
   onRequest?: boolean;
-  items: ViewItem[];
+  items: Array<ViewItem>;
 };
 export type RelationWords = string | { outgoing: string; incoming: string };
 export type ClaimMark = { glyph: string; words: string };
 export type Views = {
   cliVersion: string;
-  sections: ViewSection[];
+  sections: Array<ViewSection>;
   relations: Record<string, RelationWords>;
   priorities: Record<string, { word: string; initial: string }>;
   claimHolder: {
@@ -34,11 +34,11 @@ export type ViewsState =
 function asRank(value: unknown): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
 }
-function parseItems(value: unknown): ViewItem[] {
+function parseItems(value: unknown): Array<ViewItem> {
   if (!Array.isArray(value)) {
     return [];
   }
-  const items: ViewItem[] = [];
+  const items: Array<ViewItem> = [];
   for (const item of value) {
     if (!isRecord(item)) {
       continue;
@@ -53,11 +53,11 @@ function parseItems(value: unknown): ViewItem[] {
   }
   return items;
 }
-function parseSections(value: unknown): ViewSection[] {
+function parseSections(value: unknown): Array<ViewSection> {
   if (!Array.isArray(value)) {
     return [];
   }
-  const sections: ViewSection[] = [];
+  const sections: Array<ViewSection> = [];
   for (const section of value) {
     if (!isRecord(section)) {
       continue;

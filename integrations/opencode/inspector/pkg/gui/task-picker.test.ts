@@ -17,7 +17,7 @@ const task = (patch: Partial<TaskEntry> = {}): TaskEntry => ({
   ...patch,
 });
 
-const board = (...tasks: TaskEntry[]) =>
+const board = (...tasks: Array<TaskEntry>) =>
   new Map<string, TaskEntry>(tasks.map((item) => [item.key, item] as const));
 
 describe("taskPickerOptions", () => {

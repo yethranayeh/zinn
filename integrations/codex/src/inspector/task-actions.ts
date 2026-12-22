@@ -50,7 +50,7 @@ export type TaskActionRead = {
   changed?: boolean;
   error?: string;
   uncertain?: boolean;
-  changedFields?: string[];
+  changedFields?: Array<string>;
 };
 
 export type TaskEdits = {
@@ -61,7 +61,7 @@ export type TaskEdits = {
 
 export type TaskEditOptionsRead = {
   kind: "ready" | "error";
-  priorities?: string[];
+  priorities?: Array<string>;
   error?: string;
 };
 

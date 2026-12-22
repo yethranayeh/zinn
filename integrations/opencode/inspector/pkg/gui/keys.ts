@@ -8,7 +8,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 /** Oldest first, then by key, so the newest key sits at the right edge. ISO strings sort as text. */
-export function oldestFirst(keys: readonly SessionKey[]): SessionKey[] {
+export function oldestFirst(keys: ReadonlyArray<SessionKey>): Array<SessionKey> {
   return [...keys].sort((a, b) => {
     if (a.at !== b.at) {
       return a.at < b.at ? -1 : 1;
@@ -21,7 +21,7 @@ export function oldestFirst(keys: readonly SessionKey[]): SessionKey[] {
 }
 
 /** Newest first, the reverse of `oldestFirst`. */
-export function newestFirst(keys: readonly SessionKey[]): SessionKey[] {
+export function newestFirst(keys: ReadonlyArray<SessionKey>): Array<SessionKey> {
   return oldestFirst(keys).reverse();
 }
 
@@ -29,7 +29,7 @@ export function newestFirst(keys: readonly SessionKey[]): SessionKey[] {
  * The keys the strip shows, pinned keys and keys on a live claim of the session
  * family, pins first and each group newest first.
  */
-export function handledKeys(keys: readonly SessionKey[]): SessionKey[] {
+export function handledKeys(keys: ReadonlyArray<SessionKey>): Array<SessionKey> {
   const shown = keys.filter((entry) => entry.pinned || entry.source === "claim");
   const pinned = shown.filter((entry) => entry.pinned);
   const claims = shown.filter((entry) => !entry.pinned);
@@ -38,7 +38,7 @@ export function handledKeys(keys: readonly SessionKey[]): SessionKey[] {
 
 /** The header's count text and the key names its accessible label carries, newest first. */
 export function mentionsLabel(
-  keys: readonly SessionKey[],
+  keys: ReadonlyArray<SessionKey>,
 ): { text: string; aria: string } | undefined {
   const newest = newestFirst(keys);
   if (newest.length === 0) {
@@ -51,7 +51,7 @@ export function mentionsLabel(
 /** The one cell's key and how many other keys it rolls up. */
 export type KeysCell = { key: string; extra: number };
 
-export function keysCell(keys: readonly SessionKey[]): KeysCell | undefined {
+export function keysCell(keys: ReadonlyArray<SessionKey>): KeysCell | undefined {
   const shown = handledKeys(keys);
   const first = shown[0];
   if (first === undefined) {

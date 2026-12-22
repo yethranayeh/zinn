@@ -16,7 +16,7 @@ const CLI_PATH = new URL("../index.ts", import.meta.url).pathname;
 function fixture() {
   const directory = mkdtempSync(join(tmpdir(), "zinn-error-"));
   const databasePath = join(directory, "data/zinn.sqlite");
-  const invoke = (...args: string[]) =>
+  const invoke = (...args: Array<string>) =>
     runProcessAsync([process.execPath, CLI_PATH, ...args], {
       cwd: directory,
       env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, ZINN_DEBUG: undefined },
@@ -25,12 +25,12 @@ function fixture() {
     directory,
     databasePath,
     invoke,
-    succeed: async (...args: string[]) => {
+    succeed: async (...args: Array<string>) => {
       const result = await invoke(...args, "--json");
       expect(result.code, result.stderr).toBe(0);
       return JSON.parse(result.stdout);
     },
-    fail: async (...args: string[]) => {
+    fail: async (...args: Array<string>) => {
       const result = await invoke(...args, "--json");
       expect(result.code, result.stderr).toBe(1);
       expect(result.stdout).toBe("");
@@ -359,7 +359,7 @@ test("ZINN-346: canonical repair routes survive rendering limits and never enter
     { args: ["task", "nonsense"], route: ["task"] },
     { args: ["nonsense"], route: [] },
     {
-      args: ["task", "new", "APP", "--description", "- " + "x".repeat(1600)],
+      args: ["task", "new", "APP", "--description", `- ${"x".repeat(1600)}`],
       route: ["task", "create"],
     },
     {

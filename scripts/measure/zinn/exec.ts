@@ -31,7 +31,7 @@ export function measuredEnvironment(
 }
 
 export async function runWithEnvironment(
-  argv: readonly string[],
+  argv: ReadonlyArray<string>,
   options: { cwd: string; environment: FixedEnvironment },
 ): Promise<SpawnResult> {
   const child = Bun.spawn({

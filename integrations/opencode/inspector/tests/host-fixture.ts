@@ -23,7 +23,7 @@ async function until(predicate: () => boolean, failure: () => string) {
 }
 
 /** The visible rows of a host PTY stream, applying cursor moves and line erases. */
-function screenText(raw: string, rows = 45, columns = 140): string[] {
+function screenText(raw: string, rows = 45, columns = 140): Array<string> {
   const screen = Array.from({ length: rows }, () => Array.from({ length: columns }, () => " "));
   let row = 0;
   let column = 0;
@@ -175,7 +175,9 @@ export async function verifyHost(
         const response = await request("/api/plugin");
         const list = Array.isArray(response) ? response : response.data;
         const found = list.find((plugin: { id?: string }) => plugin.id === id);
-        if (found) return found;
+        if (found) {
+          return found;
+        }
         assert.ok(Date.now() - started < START_TIMEOUT_MS, `Server did not list plugin ${id}`);
         await Bun.sleep(POLL_MS);
       }
@@ -305,9 +307,9 @@ export async function verifyHost(
     const calls = join(fixture.directory, "zinn-calls.log");
     const config = join(configDirectory, "cli.json");
     const serverConfig = join(configDirectory, "opencode.json");
-    const frames: string[] = [];
+    const frames: Array<string> = [];
     const launch = async (
-      plugins: unknown[],
+      plugins: Array<unknown>,
       mode: "install" | "update" | "remove" | "hidden" | "settings",
     ) => {
       writeFileSync(
@@ -515,7 +517,7 @@ export async function verifyHost(
             .split("\n")
             .find((line) => line.includes("activity probes settled"))!;
           const matches = JSON.parse(settledLine.slice(settledLine.indexOf("{")))
-            .matches as string[];
+            .matches as Array<string>;
           assert.ok(
             matches.includes("PKG-1") && matches.includes("PKG-3") && matches.includes("PKG-4"),
             "Root and child task activity was not recognized",

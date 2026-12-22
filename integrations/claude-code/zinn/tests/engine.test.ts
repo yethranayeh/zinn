@@ -18,7 +18,7 @@ import { END_RESERVE_MS, heldColor } from "../lib/claims";
 import { claimJson, HOUR, ROWS } from "./fixtures";
 import { CAPABILITIES, VIEWS } from "./pane-fixtures";
 
-declare const console: { log: (...args: unknown[]) => void };
+declare const console: { log: (...args: Array<unknown>) => void };
 
 const SURFACES = ["terminal", "desktop"] as const;
 const RUNNING = "2.1.296";
@@ -31,38 +31,38 @@ type Zinn =
 // 'hang': the release runs until its timeout on the mock clock, then rejects, as the engine's killed child does.
 type Release = Zinn | "hang";
 type World = {
-  drawn: string[];
-  summaries: (boolean | null)[];
-  runs: string[][];
-  status: string[];
-  toasts: string[];
-  registered: string[];
+  drawn: Array<string>;
+  summaries: Array<boolean | null>;
+  runs: Array<Array<string>>;
+  status: Array<string>;
+  toasts: Array<string>;
+  registered: Array<string>;
   files: Map<string, string>;
   clock: ReturnType<typeof mock.clock>;
-  zinn: Zinn[];
+  zinn: Array<Zinn>;
   map: () => KeyMapState | undefined;
-  modes: string[];
-  envs: {
-    argv: string[];
+  modes: Array<string>;
+  envs: Array<{
+    argv: Array<string>;
     env: Record<string, string> | undefined;
     timeoutMs: number | undefined;
-  }[];
-  logs: string[];
-  notified: string[];
-  surfaces: string[];
+  }>;
+  logs: Array<string>;
+  notified: Array<string>;
+  surfaces: Array<string>;
   heartbeat: Record<string, Zinn>;
   release: Record<string, Release>;
   releaseHoldMs: number;
   sessionId: string;
   store: Map<string, unknown>;
-  capabilities: (Record<string, string> | undefined)[];
+  capabilities: Array<Record<string, string> | undefined>;
 };
 
 function world(
   on: On,
   o: {
     installed?: string;
-    zinn?: Zinn | Zinn[];
+    zinn?: Zinn | Array<Zinn>;
     env?: Record<string, string>;
     store?: Record<string, unknown>;
     capabilities?: Zinn;
@@ -222,7 +222,7 @@ function world(
   });
   on("ui.render", async (_$, e) => {
     if (e.component === "SessionMode") {
-      w.modes = [...(e.props as { modes: readonly string[] }).modes];
+      w.modes = [...(e.props as { modes: ReadonlyArray<string> }).modes];
       return { type: "Text", props: {}, children: [""] } as never;
     }
     const p = e.props as { text?: string; isSummary?: true };
@@ -265,7 +265,7 @@ const RUN = (args: string) =>
 const opts = (o: PluginOptions): { options: PluginOptions } => ({ options: o });
 let rid = 0;
 const nextId = (tag: string): string => `${tag}-${++rid}`;
-const records = (w: World): Record<string, unknown>[] =>
+const records = (w: World): Array<Record<string, unknown>> =>
   [...w.files.entries()]
     .filter(([p]) => p.endsWith(".jsonl"))
     .flatMap(([, t]) =>
@@ -308,7 +308,7 @@ test(
 
 // ZCC-2: the inherited chain, then the plugin's token. Only ZINN_CLIENT is set over the host's environment.
 const TOKEN = `zinn-claude-code:mentions/${VERSION}`;
-const CLIENT_CASES: [string, Record<string, string>, string][] = [
+const CLIENT_CASES: Array<[string, Record<string, string>, string]> = [
   ["no inherited chain", {}, TOKEN],
   ["an inherited chain", { ZINN_CLIENT: "rex/0.9" }, `rex/0.9 ${TOKEN}`],
   ["a padded inherited chain", { ZINN_CLIENT: "  rex/0.9 other/1  " }, `rex/0.9 other/1 ${TOKEN}`],
@@ -498,8 +498,8 @@ test(
 // that is just `↳ `. The pattern `^↳ \S` skips it and finds the outer line only (one hit per drawn line).
 // A style whose first span merges `↳ ` with a following dim `[` makes a nested hit that is a prefix of the line: dropped.
 const arrows = async (ui: {
-  findAll: (q: { type: "Text"; text: RegExp }) => Promise<{ text?: string }[]>;
-}): Promise<string[]> => {
+  findAll: (q: { type: "Text"; text: RegExp }) => Promise<Array<{ text?: string }>>;
+}): Promise<Array<string>> => {
   const all = (await ui.findAll({ type: "Text", text: /^↳ \S/ })).map((n) => String(n.text));
   // a one-span line (the dim `+N more`) is drawn as a Text inside a Text: both hit, so equal neighbours collapse
   return all
@@ -578,7 +578,7 @@ const LEGEND_TEXT = "Next ZCC-6 and ZCC-8, ZCC-99 is not on the board.";
 const L6 = "ZCC-6 ◐ Build key-lines MVP: key decorations in…";
 const L8 = "ZCC-8 ○ Task detail pane";
 const L99 = "ZCC-99 ✗ not in Zinn";
-const LEGEND_LINES: Record<string, string[]> = {
+const LEGEND_LINES: Record<string, Array<string>> = {
   spaced: [`↳ ${L6}   ${L8}   ${L99}`],
   brackets: [`↳ [${L6}] [${L8}] [${L99}]`],
   dots: [`↳ ${L6} · ${L8} · ${L99}`],
@@ -701,8 +701,7 @@ test(
 );
 
 // The default is stacked with a cap of 5 and a dim "+N more" line.
-const CAP_TEXT =
-  "Batch: " + [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `MNY-${n}`).join(", ") + " and ZCC-99.";
+const CAP_TEXT = `Batch: ${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `MNY-${n}`).join(", ")} and ZCC-99.`;
 const capRows = () => ({ zinn: { exitCode: 0, stdout: JSON.stringify([...MANY_ROWS, ...ROWS]) } });
 test(
   "under, defaults: stacked, cap 5, unknown ZCC-99 named on the overflow row, not counted against the cap",
@@ -934,18 +933,16 @@ const MANY_ROWS = Array.from({ length: 15 }, (_, i) => ({
 }));
 const MANY_MARK = ["○", "◐", "◑", "⊘", "●"];
 const MANY_ORDER = [1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 13, 14, 15];
-const MANY_LINE =
-  "↳ " +
-  [...new Set(MANY_ORDER)]
-    .map((n) => `MNY-${n} ${MANY_MARK[(n - 1) % 5]} Intake ${n}: reconcile the old board lanes`)
-    .join("   ");
+const MANY_LINE = `↳ ${[...new Set(MANY_ORDER)]
+  .map((n) => `MNY-${n} ${MANY_MARK[(n - 1) % 5]} Intake ${n}: reconcile the old board lanes`)
+  .join("   ")}`;
 test(
   `under, many keys: 15 distinct keys in one block -> exactly one line, in order of first mention, each once (${MANY_LINE.length} characters)`,
   opts({ look: "under", legend: "spaced", maxEntries: "0" }),
   async ($, on) => {
     const w = world(on, { zinn: { exitCode: 0, stdout: JSON.stringify(MANY_ROWS) } });
     await $.session.start(START);
-    const text = "Batch: " + MANY_ORDER.map((n) => `MNY-${n}`).join(", ") + " and that is all.";
+    const text = `Batch: ${MANY_ORDER.map((n) => `MNY-${n}`).join(", ")} and that is all.`;
     for (const surface of SURFACES) {
       const ui = await $.ui.mount({
         plugin: "zinn",
@@ -1206,8 +1203,8 @@ test("summary: a text look keeps isSummary for the engine; the colour look write
 const footer = async (
   $: Parameters<TestBody>[0],
   w: World,
-  modes: string[] = ["focus"],
-): Promise<string[]> => {
+  modes: Array<string> = ["focus"],
+): Promise<Array<string>> => {
   await $.ui.render({
     surface: "terminal",
     component: "SessionMode",
@@ -1365,14 +1362,14 @@ test(
 // What the mod draws after the engine's labels: each Text's string and colour, the core's empty Text left out.
 const footerClaim = async (
   $: Parameters<TestBody>[0],
-): Promise<{ s: string; color: unknown }[]> => {
-  const out: { s: string; color: unknown }[] = [];
+): Promise<Array<{ s: string; color: unknown }>> => {
+  const out: Array<{ s: string; color: unknown }> = [];
   const walk = (n: unknown): void => {
     if (typeof n !== "object" || n === null) {
       return;
     }
-    const el = n as { type?: unknown; props?: Record<string, unknown>; children?: unknown[] };
-    const kids = el.children ?? (el.props?.["children"] as unknown[] | undefined) ?? [];
+    const el = n as { type?: unknown; props?: Record<string, unknown>; children?: Array<unknown> };
+    const kids = el.children ?? (el.props?.["children"] as Array<unknown> | undefined) ?? [];
     const list = Array.isArray(kids) ? kids : [kids];
     const text = list.filter((k) => typeof k === "string").join("");
     if (text !== "") {
@@ -1464,7 +1461,7 @@ const claimedRows = (claim: object | null) => ({
   stdout: JSON.stringify(ROWS.map((r) => (r.key === "ZCC-6" ? { ...r, claim } : r))),
 });
 const SESSION_END = { reason: "other", sessionId: SESSION, resume: { id: SESSION } } as const;
-const taskReads = (w: World, from: number): string[][] =>
+const taskReads = (w: World, from: number): Array<Array<string>> =>
   w.runs.slice(from).filter((a) => a[0] === "zinn" && a[1] === "task");
 
 test(
@@ -1824,7 +1821,7 @@ test(
 
 // ZCC-25: a main-loop turn that ran a tool renews this session's claims with less than half the lease left.
 const LEASE = 30 * MINUTE;
-const heartbeats = (w: World): string[][] =>
+const heartbeats = (w: World): Array<Array<string>> =>
   w.runs.filter((a) => a[0] === "zinn" && a[2] === "heartbeat");
 const renewedRow = (expiresAt: number) => ({
   exitCode: 0,
@@ -1865,7 +1862,9 @@ async function turn(
     reason: "answer",
     ...loop,
   });
-  for (let i = 0; i < 5; i++) await w.clock.advance(10);
+  for (let i = 0; i < 5; i++) {
+    await w.clock.advance(10);
+  }
 }
 const held30 = () => ({ zinn: claimedRows(claimJson(SESSION, WORLD_NOW + LEASE, "live", LEASE)) });
 
@@ -1990,14 +1989,14 @@ test(
 );
 
 // ZCC-26: a session that is done releases the claims it holds, when asked. The world's clock stands still until a test moves it.
-const releases = (w: World): string[][] =>
+const releases = (w: World): Array<Array<string>> =>
   w.runs.filter((a) => a[0] === "zinn" && a[2] === "release");
-const releaseKeys = (w: World): string[] =>
+const releaseKeys = (w: World): Array<string> =>
   releases(w)
     .map((a) => a[3]!)
     .sort();
 /** The store as it reads when these keys are held by this session and those by another one. */
-const holding = (mine: string[], theirs: string[] = []) => ({
+const holding = (mine: Array<string>, theirs: Array<string> = []) => ({
   zinn: {
     exitCode: 0,
     stdout: JSON.stringify(
@@ -2023,7 +2022,7 @@ const RELEASES_AT_END: Record<SessionEndReason, boolean> = {
   unload: false,
 };
 
-for (const reason of Object.keys(RELEASES_AT_END) as SessionEndReason[]) {
+for (const reason of Object.keys(RELEASES_AT_END) as Array<SessionEndReason>) {
   for (const isOn of [true, false]) {
     test(
       `ZCC-26 session end (${reason}) with releaseClaims ${isOn}: ${isOn && RELEASES_AT_END[reason] ? "releases what this session holds, as this session" : "writes nothing and names the claims still held"}`,
@@ -2254,7 +2253,7 @@ const OLD_CLI: Zinn = {
   }),
 };
 
-const FAILS: [string, Zinn, string][] = [
+const FAILS: Array<[string, Zinn, string]> = [
   [
     "exit 1 with a JSON error on stderr",
     { exitCode: 1, stdout: "", stderr: '{"error":{"message":"database is locked"}}' },
@@ -2436,7 +2435,7 @@ test(
 );
 
 // ---- a press on a legend key opens the pane on that task, which reads it with `zinn task view KEY --json` ------
-const VIEW_RUN = (key: string): string[] => ["zinn", "task", "view", key, "--json"];
+const VIEW_RUN = (key: string): Array<string> => ["zinn", "task", "view", key, "--json"];
 
 test(
   "keyPress off: the stacked legend has no Button and no Markdown",
@@ -2588,11 +2587,11 @@ function benchText(salt: number): string {
   let text = "";
   for (let i = 0; text.length < 10000; i++) {
     const j = (i * 37 + salt) % 5000;
-    text +=
-      `Paragraph ${i} mentions **P${j % 50}-${j}** and \`code\` and then goes on with filler words, long enough that about fifty of these fill roughly ten thousand characters of one reply block. ` +
-      (i % 5 === 4 ? "\n\n" : "");
+    text += `Paragraph ${i} mentions **P${j % 50}-${j}** and \`code\` and then goes on with filler words, long enough that about fifty of these fill roughly ten thousand characters of one reply block. ${
+      i % 5 === 4 ? "\n\n" : ""
+    }`;
   }
-  return text + "end.";
+  return `${text}end.`;
 }
 for (const look of ["off", "suffix", "brackets", "colour", "under"] as const) {
   test(
@@ -2610,13 +2609,15 @@ for (const look of ["off", "suffix", "brackets", "colour", "under"] as const) {
         viewport: VIEW,
       });
       await ui.drawn();
-      for (let i = 1; i < 200; i++) await ui.redraw(AM(benchText(i)));
+      for (let i = 1; i < 200; i++) {
+        await ui.redraw(AM(benchText(i)));
+      }
       await ui.unmount();
       await w.clock.advance(2100);
       const renders = records(w).filter((r) => r["ev"] === "render");
       expect(renders.length).toBe(200);
       const own = renders.map((r) => Number(r["ownMs"])).sort((a, b) => a - b);
-      const pct = (xs: number[], p: number) =>
+      const pct = (xs: Array<number>, p: number) =>
         xs[Math.min(xs.length - 1, Math.max(0, Math.ceil((p / 100) * xs.length) - 1))]!;
       console.log(
         `BENCH ${look}: own p50=${pct(own, 50)} p95=${pct(own, 95)} max=${own.at(-1)} | calls max=${Math.max(...renders.map((r) => Number(r["calls"])))} | known(median)=${pct(

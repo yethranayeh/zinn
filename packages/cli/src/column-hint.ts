@@ -1,8 +1,8 @@
 import type { InputOptions } from "./input.js";
 import type { ParsedRoute } from "./types.js";
+import type { parseArgs } from "node:util";
 
 import { column, columnCreateSchema, parseTaskKey } from "@zinn-dev/core";
-import { parseArgs } from "node:util";
 
 import { classifyFailure } from "./errors.js";
 import {
@@ -56,7 +56,7 @@ function isEligible(error: unknown, command: string) {
   }
 }
 
-function joinWords(words: Word[]): Merge | undefined {
+function joinWords(words: Array<Word>): Merge | undefined {
   const first = words[0];
   const isContiguous =
     first !== undefined && words.every((word, offset) => word.index === first.index + offset);
@@ -88,7 +88,7 @@ function hasColumn(context: Context, projectKey: string, name: string) {
   );
 }
 
-function applyMerges(args: string[], merges: Merge[]) {
+function applyMerges(args: Array<string>, merges: Array<Merge>) {
   const corrected = [...args];
   for (const merge of [...merges].sort((left, right) => right.start - left.start)) {
     corrected.splice(merge.start, merge.end - merge.start, merge.value);
@@ -100,7 +100,7 @@ function applyMerges(args: string[], merges: Merge[]) {
 export function quotedColumnHint(
   error: unknown,
   route: ParsedRoute,
-  rawArgs: string[],
+  rawArgs: Array<string>,
   routeWordCount: number,
 ): string | undefined {
   if (!isEligible(error, route.command)) {
@@ -145,7 +145,7 @@ export function quotedColumnHint(
     if (cannotSuggest) {
       return undefined;
     }
-    const words: Word[] = tokens.flatMap((token) =>
+    const words: Array<Word> = tokens.flatMap((token) =>
       token.kind === "positional" ? [{ value: token.value, index: token.index }] : [],
     );
     const isMove = route.command === "task move";
@@ -170,7 +170,7 @@ export function quotedColumnHint(
     }
 
     const candidates = new Set<string>();
-    const addCandidate = (merges: Merge[]) => {
+    const addCandidate = (merges: Array<Merge>) => {
       const corrected = [...rawArgs.slice(0, argumentStart), ...applyMerges(args, merges)];
       candidates.add(formatCommand(corrected));
     };

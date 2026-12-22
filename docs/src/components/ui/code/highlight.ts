@@ -58,14 +58,14 @@ function colorRole(color: string | undefined): CodeRole | undefined {
 }
 
 /** Splits code into tokens, each with the role that colors it */
-export function highlightCode(code: string, lang: string): CodeToken[] {
+export function highlightCode(code: string, lang: string): Array<CodeToken> {
   const isShell = shellLanguages.has(lang);
   const flags = isShell ? [...code.matchAll(flagPattern)] : [];
 
   const { tokens: lines, fg } = codeToTokens(code, { lang, theme });
 
   return lines.flatMap((line, lineIndex) => {
-    const tokens = line.flatMap(({ content, offset, color }, tokenIndex): CodeToken[] => {
+    const tokens = line.flatMap(({ content, offset, color }, tokenIndex): Array<CodeToken> => {
       if (color !== fg) {
         const role = colorRole(color);
         const isPartOfWord =
@@ -103,8 +103,12 @@ function diffLineRole(content: string): CodeRole | undefined {
 }
 
 // The highlighter returns shell flags together with the plain arguments around them
-function colorFlags(content: string, offset: number, flags: RegExpExecArray[]): CodeToken[] {
-  const tokens: CodeToken[] = [];
+function colorFlags(
+  content: string,
+  offset: number,
+  flags: Array<RegExpExecArray>,
+): Array<CodeToken> {
+  const tokens: Array<CodeToken> = [];
   let position = 0;
 
   for (const { 0: flag, index } of flags) {

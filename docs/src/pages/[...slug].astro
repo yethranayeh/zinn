@@ -12,9 +12,9 @@ export async function getStaticPaths() {
   return entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
 }
 
-interface Props {
+type Props = {
   entry: CollectionEntry<"prose">;
-}
+};
 
 const { entry } = Astro.props;
 const { Content, headings } = await render(entry);

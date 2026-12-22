@@ -3,10 +3,10 @@ import { twMerge } from "tailwind-merge";
 
 import Kbd from "../../src/components/ui/kbd/Kbd.astro";
 
-interface Props {
+type Props = {
   defaultInspecting?: boolean;
   class?: string;
-}
+};
 
 const { defaultInspecting = true, class: className } = Astro.props;
 ---
@@ -108,10 +108,13 @@ const { defaultInspecting = true, class: className } = Astro.props;
 </section>
 
 <script>
+  import type { ExplodeHandle } from "./explode";
+  import type { TabTraceHandle, TabTraceState } from "./trace";
+
   import { drawDrafting } from "./drafting";
-  import { drawExplode, type ExplodeHandle } from "./explode";
+  import { drawExplode } from "./explode";
   import { partsOf } from "./measure";
-  import { openTabTrace, type TabTraceHandle, type TabTraceState } from "./trace";
+  import { openTabTrace } from "./trace";
 
   const INPUT_TAGS = /^(INPUT|TEXTAREA|SELECT)$/;
 

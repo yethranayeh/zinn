@@ -53,7 +53,7 @@ const STYLES = CARD_CSS + HEADER_CSS;
 
 type OpenHeaderCard = {
   /** The rows actually shown, newest first. */
-  entries: SessionKey[];
+  entries: Array<SessionKey>;
   /** Older keys collapsed into a final "+N more" row. */
   hidden: number;
   /** True when more than one key was touched. */
@@ -66,7 +66,7 @@ type OpenHeaderCard = {
 
 export function SessionHeader(props: {
   active: () => boolean;
-  keys: () => readonly SessionKey[];
+  keys: () => ReadonlyArray<SessionKey>;
   tasks: () => ReadonlyMap<string, TaskEntry>;
   onOpenTask: (key: string) => void;
 }) {

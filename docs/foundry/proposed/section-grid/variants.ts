@@ -6,7 +6,7 @@ export type SectionGridScenario = {
   /** Section heading the specimen renders with. */
   title: string;
   /** Links the section lists. */
-  items: { name: string; href: string }[];
+  items: Array<{ name: string; href: string }>;
 };
 
 // The cases the specimen page renders: one item, a short last row, full rows.

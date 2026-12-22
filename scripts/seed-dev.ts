@@ -39,7 +39,7 @@ function createTask(
   projectId: string,
   title: string,
   description: string | null = null,
-  labelNames: string[] = [],
+  labelNames: Array<string> = [],
 ) {
   return task.create({ project_id: projectId, title, description, labelNames }, seedHuman);
 }

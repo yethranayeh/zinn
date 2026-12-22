@@ -358,7 +358,7 @@ export function defineContractChecks(test: DefineTest, adapter: Adapter) {
       const positional = db.query("SELECT ? AS value");
       const named = db.query("SELECT $value AS value");
 
-      for (const value of [NaN, Infinity, -Infinity]) {
+      for (const value of [Number.NaN, Infinity, -Infinity]) {
         assert.throws(() => positional.get(value), isBindingError, `${value}`);
         assert.throws(() => named.get({ $value: value }), isBindingError, `${value}`);
       }

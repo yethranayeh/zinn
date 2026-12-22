@@ -45,7 +45,7 @@ test("scans completed prose and the latest plan with project-aware recency", () 
     ["ZTP-1", summary("ZTP-1")],
     ["ZTP-3", summary("ZTP-3")],
   ]);
-  const messages: any[] = [
+  const messages: Array<any> = [
     { type: "user", text: "please look at ZTP-1" },
     {
       type: "assistant",

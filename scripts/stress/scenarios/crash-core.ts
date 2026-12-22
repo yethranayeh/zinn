@@ -11,15 +11,16 @@
  * The next worker then reopens the original files through getDb(), the real startup path.
  */
 import type { Database } from "../../../packages/core/src/sqlite/database.ts";
-import type { Options, ScenarioResult } from "../harness.ts";
+import type { Options, ScenarioResult, RunDirectory } from "../harness.ts";
+import type { Expectation } from "../workload.ts";
 import type { LabelSnapshot, ProjectSnapshot, TaskSnapshot } from "../zinn-checks.ts";
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { Child, CORE_WORKER, createResult, RunDirectory, sleep } from "../harness.ts";
+import { Child, CORE_WORKER, createResult, sleep } from "../harness.ts";
 import { createRandom, deriveSeed } from "../random.ts";
-import { completeLines, CRASH_PROJECT_KEY, type Expectation } from "../workload.ts";
+import { completeLines, CRASH_PROJECT_KEY } from "../workload.ts";
 import {
   checkZinnInvariants,
   maxActivityRowid,

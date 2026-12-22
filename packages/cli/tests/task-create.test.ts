@@ -106,7 +106,7 @@ test("task create --column rejects an unknown column and creates nothing", async
 
 test("task create relation flags relate the new task to existing tasks, from the new task's side", async () => {
   await withIsolatedZinnDir(async (testDir) => {
-    const run = (...args: string[]) => runZinn(args, testDir);
+    const run = (...args: Array<string>) => runZinn(args, testDir);
     await run("project", "create", "APP", "--name", "App");
     await run("project", "create", "OTHER", "--name", "Other");
     for (const title of ["Epic", "Prerequisite", "Sibling", "Original"]) {
@@ -183,7 +183,7 @@ test("task create relation flags relate the new task to existing tasks, from the
 
 test("task create rejects a missing, malformed or repeated relation target and creates nothing", async () => {
   await withIsolatedZinnDir(async (testDir) => {
-    const run = (...args: string[]) => runZinn(args, testDir);
+    const run = (...args: Array<string>) => runZinn(args, testDir);
     await run("project", "create", "APP", "--name", "App");
     await run("task", "create", "APP", "--title", "Epic");
     await run("task", "create", "APP", "--title", "Other epic");

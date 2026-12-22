@@ -7,14 +7,14 @@ import Prose from "../Prose.astro";
 import ReservedGround from "../ui/reserved-ground/ReservedGround.astro";
 import PackageBand from "./PackageBand.astro";
 
-interface Props {
+type Props = {
   anchor: string;
   heading: string;
   name?: string;
   date: string;
-  packages: ReleasePackage[];
+  packages: Array<ReleasePackage>;
   first?: boolean;
-}
+};
 
 const { anchor, heading, name, date, packages, first = false } = Astro.props;
 ---

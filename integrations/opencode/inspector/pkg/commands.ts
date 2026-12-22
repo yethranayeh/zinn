@@ -11,7 +11,7 @@ import { runSettingsMenu } from "./settings.ts";
 export type PanelSnapshot = {
   map: Map<string, TaskSummary> | undefined;
   activeMap: Map<string, TaskSummary> | undefined;
-  known: readonly Mention[];
+  known: ReadonlyArray<Mention>;
   sessionID: string;
 };
 
@@ -57,7 +57,7 @@ export function registerCommands(ctx: Ctx, settings: SettingsController): void {
     return result.snapshot;
   };
 
-  const commands: unknown[] = [
+  const commands: Array<unknown> = [
     {
       id: "zinn.chat",
       name: "zinn.chat",

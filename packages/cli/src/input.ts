@@ -255,7 +255,7 @@ export const invocation = {
 } as const;
 
 /** Formats the same positional facts used by validation */
-export function positionalWords(form: InputForm): string[] {
+export function positionalWords(form: InputForm): Array<string> {
   return form.positionals.map(({ name, min, max, value }) => {
     const word = value.choices === undefined ? `<${name}>` : `{${value.choices.join("|")}}`;
     const repeatedWord = max === null ? `${word}...` : word;
@@ -290,7 +290,7 @@ export function getOptionInputs(values: Record<string, unknown>) {
 }
 
 /** Generates syntax without the explanatory help stuff */
-export function generateInputUsage(input: CommandInput): string[] {
+export function generateInputUsage(input: CommandInput): Array<string> {
   const options = Object.entries(input.options).map(([name, option]) => {
     const value = option.value;
     const valueWord =
@@ -310,14 +310,14 @@ export function generateInputUsage(input: CommandInput): string[] {
    *  like how it is in git's synopsis notation.
    * {a|b} stays reserved for a choice of literal words.
    */
-  const isRequiredChoice = (members: readonly InputReference[]) =>
+  const isRequiredChoice = (members: ReadonlyArray<InputReference>) =>
     input.constraints.some(
       (constraint) =>
         constraint.kind === "atLeastOne" &&
         constraint.members.length === members.length &&
         constraint.members.every((member) => members.includes(member)),
     );
-  const choice = (alternatives: readonly string[], isRequired: boolean) =>
+  const choice = (alternatives: ReadonlyArray<string>, isRequired: boolean) =>
     isRequired ? `(${alternatives.join("|")})` : `[${alternatives.join("|")}]`;
 
   return input.forms.flatMap((form) => {
@@ -365,7 +365,7 @@ export function generateInputUsage(input: CommandInput): string[] {
       .map((constraint) => constraint.members)
       .filter((members) => members.every((member) => words.has(member)));
 
-    function renderChoices(remaining: Map<string, string>): string[] {
+    function renderChoices(remaining: Map<string, string>): Array<string> {
       const groups = exclusiveGroups
         .map((members) => members.filter((member) => remaining.has(member)))
         .filter((members) => members.length > 1);

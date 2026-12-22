@@ -6,10 +6,10 @@ import { twMerge } from "tailwind-merge";
 
 import { separatorVariants } from "./variants";
 
-interface Props {
+type Props = {
   orientation?: SeparatorOrientation;
   class?: string;
-}
+};
 
 const { orientation = separatorVariants.defaultVariants.orientation, class: className } =
   Astro.props;

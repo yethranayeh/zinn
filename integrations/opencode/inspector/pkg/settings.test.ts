@@ -31,7 +31,7 @@ function controller(over: Partial<SettingsController> = {}): SettingsController 
 
 function menuHost(
   select: SettingsMenuHost["ui"]["dialog"]["select"],
-  toasts: string[] = [],
+  toasts: Array<string> = [],
 ): SettingsMenuHost {
   return {
     ui: {
@@ -132,8 +132,8 @@ test("clears every stored value on reset", () => {
 
 test("the menu cycles a setting and reopens with the new value", async () => {
   const picks = [SETTING_ROWS, undefined];
-  const seen: string[][] = [];
-  const applied: string[] = [];
+  const seen: Array<Array<string>> = [];
+  const applied: Array<string> = [];
   let current = defaults;
   const host = menuHost(async (options) => {
     seen.push(options.options.map((choice) => `${choice.title}: ${choice.description}`));
@@ -171,7 +171,7 @@ test("the menu resets and closes on escape", async () => {
 });
 
 test("a failed write reports the error and closes the menu", async () => {
-  const toasts: string[] = [];
+  const toasts: Array<string> = [];
   const picks = [SETTING_ROWS, undefined];
   const host = menuHost(async () => picks.shift(), toasts);
   await runSettingsMenu(

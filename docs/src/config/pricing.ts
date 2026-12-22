@@ -13,7 +13,7 @@
  * The per-part figures are the measurement record. The page presents Zinn's
  *  package as a whole, so it renders the totals only and names no dependency.
  */
-export interface PricingPackage {
+export type PricingPackage = {
   name: string;
   version: string;
   /** Compressed bytes of this part in the registry tarball */
@@ -22,7 +22,7 @@ export interface PricingPackage {
   unpacked: number;
   /** True for the packages Zinn publishes */
   zinn: boolean;
-}
+};
 
 export const pricingPackages: Array<PricingPackage> = [
   {
@@ -62,7 +62,7 @@ export const pricingPackages: Array<PricingPackage> = [
   },
 ];
 
-const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+const sum = (values: Array<number>) => values.reduce((total, value) => total + value, 0);
 const zinnPackages = pricingPackages.filter((entry) => entry.zinn);
 
 export const pricingTotals = {
@@ -97,17 +97,17 @@ export const pricingEnvironment = {
   nodeMemoryBytes: 38_150_144,
 };
 
-export interface CommandCost {
+export type CommandCost = {
   command: string;
   /** Peak resident set size of the node process. */
   memoryBytes: number;
   seconds: number;
   /** Bytes written to stdout. */
   output: number;
-}
+};
 
 /** Against the fixture at 100 tasks with 100 comments. */
-export const pricingCommands: CommandCost[] = [
+export const pricingCommands: Array<CommandCost> = [
   { command: "zinn task list", memoryBytes: 66_043_904, seconds: 0.08, output: 6_600 },
   { command: "zinn task list --json", memoryBytes: 66_060_288, seconds: 0.08, output: 76_795 },
   { command: "zinn task view", memoryBytes: 64_086_016, seconds: 0.08, output: 615 },

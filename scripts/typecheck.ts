@@ -28,7 +28,7 @@ const files = listWorkingTreeFiles(repositoryDirectory).filter((path) => {
         !path.startsWith(inspectorDirectory) &&
         !path.startsWith(codexDirectory) &&
         !path.startsWith(claudeCodeDirectory)
-      : path.startsWith(project + "/");
+      : path.startsWith(`${project}/`);
   return ownsFile && /\.(?:[cm]?ts|tsx)$/.test(path);
 });
 const parsed = ts.parseJsonConfigFileContent(

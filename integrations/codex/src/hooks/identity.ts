@@ -5,11 +5,11 @@ import { CODEX_CLIENT } from "../shared/cli";
 import { segments } from "../shared/shell";
 
 const assignment = /^[A-Za-z_][A-Za-z0-9_]*=/;
-const quote = (value: string): string => "'" + value.replace(/'/g, "'\\''") + "'";
+const quote = (value: string): string => `'${value.replace(/'/g, "'\\''")}'`;
 const declaration = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
 // Limit rewriting to one literal direct command.
-export function simpleWords(command: string): string[] | null {
+export function simpleWords(command: string): Array<string> | null {
   let quoted: "'" | '"' | null = null;
 
   for (let index = 0; index < command.length; index++) {
@@ -61,7 +61,7 @@ export function simpleWords(command: string): string[] | null {
 
 export function rewrite(
   payload: HookPayload,
-  cli: readonly string[],
+  cli: ReadonlyArray<string>,
   effort: string | null = null,
 ): Record<string, unknown> | null {
   const command = payload.tool_input?.command;

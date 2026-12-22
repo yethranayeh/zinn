@@ -1,10 +1,10 @@
 ---
-interface Props {
+type Props = {
   label: string;
   meta?: string;
   class?: string;
   [key: string]: unknown;
-}
+};
 
 const { label, meta = "", class: className, ...attributes } = Astro.props;
 ---

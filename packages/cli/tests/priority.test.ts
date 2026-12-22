@@ -93,13 +93,13 @@ test("priority persists across CLI creation, editing, listing, clearing, and no-
       ).toBe(priority);
     }
     expect((await runZinn(["task", "list", "PRI"], directory)).stdout).toBe(
-      [
+      `${[
         `PRI-1 | Backlog | - | Default`,
         `PRI-2 | Backlog | L | low`,
         `PRI-3 | Backlog | M | medium`,
         `PRI-4 | Backlog | H | high`,
         `PRI-5 | Backlog | U | urgent`,
-      ].join("\n") + "\n",
+      ].join("\n")}\n`,
     );
     expect((await runZinn(["task", "edit", "PRI-1", "--priority", "high"], directory)).code).toBe(
       0,

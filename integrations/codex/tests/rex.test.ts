@@ -9,7 +9,7 @@ const resumeAction = {
 };
 
 test("Rex discovery lists destinations when the installed action accepts a session and store", async () => {
-  const calls: string[][] = [];
+  const calls: Array<Array<string>> = [];
   const sessions = await readRexSessions(undefined, async (argv) => {
     calls.push(argv);
     return argv.includes("actions")
@@ -37,7 +37,7 @@ test("Rex discovery offers no destination when Rex is unavailable or the action 
       throw new Error("Rex is unavailable");
     }),
   ).toEqual([]);
-  const calls: string[][] = [];
+  const calls: Array<Array<string>> = [];
   expect(
     await readRexSessions(undefined, async (argv) => {
       calls.push(argv);

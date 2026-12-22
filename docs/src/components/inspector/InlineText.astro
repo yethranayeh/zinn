@@ -3,11 +3,11 @@ import Kbd from "../ui/kbd/Kbd.astro";
 import Link from "../ui/link/Link.astro";
 import { parseInline } from "./inline";
 
-interface Props {
+type Props = {
   text: string;
   /** The analytics event for a link, by its href. */
   linkEvents?: Record<string, string>;
-}
+};
 
 const { text, linkEvents } = Astro.props;
 const tokens = parseInline(text);

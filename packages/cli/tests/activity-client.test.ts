@@ -7,7 +7,7 @@ import { runZinn, withIsolatedZinnDir } from "../test-helpers";
 test("CLI writes, whoami, activity JSON and text carry the client chain and support filtered continuation", async () => {
   await withIsolatedZinnDir(async (directory) => {
     const ownClient = `zinn-cli/${packageJson.version}`;
-    const run = async (args: string[], client?: string) => {
+    const run = async (args: Array<string>, client?: string) => {
       const result = await runZinn(
         args,
         directory,
@@ -16,7 +16,7 @@ test("CLI writes, whoami, activity JSON and text carry the client chain and supp
       expect(result.code, result.stderr).toBe(0);
       return result;
     };
-    const list = async (...flags: string[]) => {
+    const list = async (...flags: Array<string>) => {
       const result = await run(["activity", "list", ...flags, "--json"]);
       return resultSchemas.ActivityList.parse(JSON.parse(result.stdout));
     };

@@ -6,11 +6,11 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 export function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
-export function asStringArray(value: unknown): string[] {
+export function asStringArray(value: unknown): Array<string> {
   if (!Array.isArray(value)) {
     return [];
   }
-  const out: string[] = [];
+  const out: Array<string> = [];
   for (const item of value) {
     if (typeof item === "string") {
       out.push(item);

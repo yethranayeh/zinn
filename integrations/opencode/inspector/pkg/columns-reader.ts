@@ -5,8 +5,8 @@ import { runWithCli } from "./detail-reader.ts";
 import { asString, errorText, isRecord } from "./parse.ts";
 
 export type ColumnsRead =
-  | { kind: "ready"; error: string; columns: string[] }
-  | { kind: "error"; error: string; columns: string[] };
+  | { kind: "ready"; error: string; columns: Array<string> }
+  | { kind: "error"; error: string; columns: Array<string> };
 
 export type ColumnsReaderOptions = { run?: DetailRunner };
 
@@ -21,7 +21,7 @@ export function projectKeyOf(key: string): string | undefined {
 }
 
 /** The column names in a `project column list --json` result, in the order given. */
-export function parseColumnNames(raw: string): Loaded<string[]> {
+export function parseColumnNames(raw: string): Loaded<Array<string>> {
   let data: unknown;
   try {
     data = JSON.parse(raw);
@@ -31,7 +31,7 @@ export function parseColumnNames(raw: string): Loaded<string[]> {
   if (!Array.isArray(data)) {
     return { ok: false, error: "unexpected zinn column list shape" };
   }
-  const names: string[] = [];
+  const names: Array<string> = [];
   for (const item of data) {
     if (!isRecord(item)) {
       continue;

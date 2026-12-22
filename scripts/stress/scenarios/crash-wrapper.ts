@@ -8,12 +8,12 @@
  *  integrity, all-or-nothing balances, no rolled-back savepoint rows, every acknowledged transaction
  *  present, and at most the one in-flight transaction present without an acknowledgment.
  */
-import type { Options, ScenarioResult } from "../harness.ts";
+import type { Options, ScenarioResult, RunDirectory } from "../harness.ts";
 
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { Child, createResult, RunDirectory, sleep, WRAPPER_WORKER } from "../harness.ts";
+import { Child, createResult, sleep, WRAPPER_WORKER } from "../harness.ts";
 import { createRandom, deriveSeed } from "../random.ts";
 import { checkWrapperDatabase, readWorkerLog } from "../wrapper-checks.ts";
 import { withDatabase } from "../zinn-checks.ts";

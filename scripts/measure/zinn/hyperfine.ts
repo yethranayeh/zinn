@@ -17,10 +17,10 @@ export type HyperfineArgumentsOptions = {
   warmup: number;
   prepare?: string;
   exportPath: string;
-  entries: readonly HyperfineEntry[];
+  entries: ReadonlyArray<HyperfineEntry>;
 };
 
-export function buildHyperfineArguments(options: HyperfineArgumentsOptions): string[] {
+export function buildHyperfineArguments(options: HyperfineArgumentsOptions): Array<string> {
   const args = [
     "hyperfine",
     "-N",
@@ -42,7 +42,7 @@ export function buildHyperfineArguments(options: HyperfineArgumentsOptions): str
 /** Builds the env -i command string hyperfine splits, with shell quoting for the title. */
 export function buildCommandLine(options: {
   environment: FixedEnvironment;
-  argv: readonly string[];
+  argv: ReadonlyArray<string>;
 }): string {
   const parts = [
     "env",
@@ -83,7 +83,7 @@ export function buildCompileCacheResetCommand(compileCacheDirectory: string): st
 }
 
 /** Joins prepare steps into one shell command that stops at the first failure. */
-export function joinPrepareCommands(commands: readonly string[]): string | undefined {
+export function joinPrepareCommands(commands: ReadonlyArray<string>): string | undefined {
   return commands.length === 0 ? undefined : commands.join(" && ");
 }
 
@@ -103,7 +103,7 @@ type HyperfineDocument = {
     command?: string;
     /** hyperfine 2.x stores the -n name here, separately from the command text. */
     name?: string;
-    measurements?: HyperfineMeasurement[];
+    measurements?: Array<HyperfineMeasurement>;
   }>;
 };
 
@@ -120,7 +120,7 @@ const MEMORY_UNIT = "byte";
 /** Reads one export and summarizes every named command. */
 export async function readHyperfineSummary(
   filePath: string,
-  names: readonly string[],
+  names: ReadonlyArray<string>,
 ): Promise<Record<string, CommandTiming>> {
   const document = JSON.parse(await readFile(filePath, "utf8")) as HyperfineDocument;
   if (document.schema_version !== HYPERFINE_SCHEMA_VERSION) {

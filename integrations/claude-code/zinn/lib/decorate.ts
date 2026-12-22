@@ -42,12 +42,10 @@ export function cutTitle(title: string, max: number): string {
   if (max === 1) {
     return "…";
   }
-  return (
-    chars
-      .slice(0, max - 1)
-      .join("")
-      .trimEnd() + "…"
-  );
+  return `${chars
+    .slice(0, max - 1)
+    .join("")
+    .trimEnd()}…`;
 }
 
 /** Backslash-escapes what Markdown would read in a title: emphasis, code, links, tables, html, headings. */
@@ -63,7 +61,9 @@ const norm = (s: string): string =>
     .trim();
 const commonPrefix = (a: string, b: string): number => {
   let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  while (i < a.length && i < b.length && a[i] === b[i]) {
+    i++;
+  }
   return i;
 };
 
@@ -169,7 +169,7 @@ export function decoText(
 /** The text with each mention's decoration inserted at its anchor (keys in code are never passed in). */
 export function rewriteText(
   text: string,
-  mentions: readonly Mention[],
+  mentions: ReadonlyArray<Mention>,
   look: "suffix" | "brackets",
   cfg: Pick<Config, "marks" | "titleMax">,
   markdown: boolean,

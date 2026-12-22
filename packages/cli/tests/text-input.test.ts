@@ -22,7 +22,7 @@ type TextFlag = "--description" | "--text";
 type TextCommand = {
   flag: TextFlag;
   // ? The command's words; `id` keeps each created entity unique.
-  args: (id: number) => string[];
+  args: (id: number) => Array<string>;
 };
 
 // ? Seeds with seedText() create APP, APP-1, label bug and comment APP-1#1.
@@ -65,7 +65,7 @@ const snapshot = (dir: string) =>
     ),
   );
 
-function runZinnWithStdin(args: string[], dir: string, stdin: string | Uint8Array) {
+function runZinnWithStdin(args: Array<string>, dir: string, stdin: string | Uint8Array) {
   return runProcessAsync([process.execPath, CLI_PATH, ...args], {
     env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
     cwd: dir,
@@ -95,7 +95,7 @@ test("every text flag has a file flag declared as its alternative, with the same
 
     const inline = `option:${name}` as const;
     const file = `option:${name}-file` as const;
-    const constraints: unknown[] = [...input.constraints];
+    const constraints: Array<unknown> = [...input.constraints];
     expect(input.options[`${name}-file`], command).toMatchObject({
       type: "string",
       value: { kind: "path" },
@@ -302,8 +302,8 @@ test("with the project key omitted, the text is read before defaultProject is lo
 test("usage errors come before the text is read", async () => {
   await withIsolatedZinnDir(async (dir) => {
     const missing = join(dir, "missing.md");
-    const cases: Array<[string[], string]> = [
-      ...editCommands.flatMap(([, { flag, args }]): Array<[string[], string]> => [
+    const cases: Array<[Array<string>, string]> = [
+      ...editCommands.flatMap(([, { flag, args }]): Array<[Array<string>, string]> => [
         [[...args(0), `${flag}-file`, missing, "--append", "--replacing", "old"], "--append"],
         [[...args(0), `${flag}-file`, missing, "--all"], "--all"],
         [[...args(0), `${flag}-file`, missing, `${flag}-file`, missing], `${flag}-file`],
@@ -388,7 +388,7 @@ test("file input combines with the other fields of an edit", async () => {
     await seedText(dir);
     const path = join(dir, "description.md");
     writeFileSync(path, "From a file\n");
-    const edits: Array<[string[], Record<string, string>]> = [
+    const edits: Array<[Array<string>, Record<string, string>]> = [
       [["project", "edit", "APP", "--name", "Renamed"], { name: "Renamed" }],
       [
         ["task", "edit", "APP-1", "--title", "Retitled", "--priority", "high"],
@@ -459,7 +459,7 @@ test("names and titles share trimming and reject leading or trailing control cha
 
 // ? Creates project APP with task APP-1, label bug and comment APP-1#1, all with the given text.
 async function seedEditableText(dir: string, text: string) {
-  const run = (...args: string[]) => runZinn(args, dir);
+  const run = (...args: Array<string>) => runZinn(args, dir);
   expect((await run("project", "create", "APP", "--description", text)).code).toBe(0);
   expect((await run("task", "create", "APP", "--title", "Task", "--description", text)).code).toBe(
     0,
@@ -483,7 +483,7 @@ const storedTextOf = (dir: string) =>
 test("oversized partial text edits exit 1 with empty stdout and leave the database unchanged", async () => {
   await withIsolatedZinnDir(async (dir) => {
     const run = await seedEditableText(dir, "Seed");
-    const atLimit = "a".repeat(MAX_TEXT_BYTES - 4) + "😀";
+    const atLimit = `${"a".repeat(MAX_TEXT_BYTES - 4)}😀`;
     withTestDb(dir, (db) => {
       for (const table of ["project", "task", "label"]) {
         db.query(`UPDATE ${table} SET description = ?`).run(atLimit);
@@ -863,7 +863,7 @@ test.each([
   "$type descriptions normalize blank input and preserve meaningful formatting",
   async (entity) => {
     await withIsolatedZinnDir(async (dir) => {
-      const run = (...args: string[]) => runZinn(args, dir);
+      const run = (...args: Array<string>) => runZinn(args, dir);
       if (entity.type === "task") {
         expect((await run("project", "create", "APP")).code).toBe(0);
       }

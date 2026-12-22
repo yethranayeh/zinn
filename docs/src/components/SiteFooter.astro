@@ -2,9 +2,9 @@
 import NavLink from "./NavLink.astro";
 import Separator from "./ui/separator/Separator.astro";
 
-interface Props {
+type Props = {
   links?: boolean;
-}
+};
 
 const { links = true } = Astro.props;
 // A CLI flag with checkbox notation: the chosen theme carries an x between muted brackets

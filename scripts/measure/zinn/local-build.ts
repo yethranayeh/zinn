@@ -1,5 +1,6 @@
 /** Packs the work tree as a local build and names it by a checksum of its two packed files. */
 
+import type { PackageName, RunCommand } from "../../pack-work-tree.ts";
 import type { Runner } from "../runner.ts";
 
 import { createHash } from "node:crypto";
@@ -8,7 +9,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { packWorkTree, type PackageName, type RunCommand } from "../../pack-work-tree.ts";
+import { packWorkTree } from "../../pack-work-tree.ts";
 
 /** Stands in for the version on the command line. */
 export const LOCAL_BUILD = "local";
@@ -16,7 +17,7 @@ export const LOCAL_BUILD = "local";
 /** Hex characters of the checksum that name a local build's folders. */
 const CHECKSUM_NAME_LENGTH = 12;
 
-const PACKAGE_NAMES: readonly PackageName[] = ["cli", "core"];
+const PACKAGE_NAMES: ReadonlyArray<PackageName> = ["cli", "core"];
 
 export type PackageVersions = Record<PackageName, string>;
 

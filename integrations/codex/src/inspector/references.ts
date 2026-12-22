@@ -1,12 +1,13 @@
 import type { PresentedTask } from "../../../../packages/cli/src/result-schemas.js";
 import type { Settings } from "../settings";
 import type { CliReader } from "../shared/cli";
+import type { InspectorClaim } from "./claims";
 
 import { createHash } from "node:crypto";
 
 import { readTaskList } from "../shared/cli";
 import { readFeed } from "../shared/feed";
-import { isLiveClaim, presentInspectorClaim, type InspectorClaim } from "./claims";
+import { isLiveClaim, presentInspectorClaim } from "./claims";
 
 type TaskSummary = Pick<PresentedTask, "id" | "key" | "title" | "column" | "status"> & {
   claim: InspectorClaim | null;
@@ -23,7 +24,7 @@ export type RecentRead = {
   store: string;
   references: Array<ReadReference>;
   held: Array<TaskSummary & ClaimedTask>;
-  claimSnapshot?: { scope: string; watched: ClaimedTask[] };
+  claimSnapshot?: { scope: string; watched: Array<ClaimedTask> };
   incomplete: number;
   atCapacity: boolean;
   replyFailures?: number;
@@ -58,7 +59,7 @@ export async function readRecent(
   reader: CliReader,
   metadata?: Record<string, unknown>,
   signal?: AbortSignal,
-  watchedTaskIds: string[] = [],
+  watchedTaskIds: Array<string> = [],
 ): Promise<RecentRead> {
   const empty = {
     store: settings.store,
@@ -102,7 +103,7 @@ export async function readRecent(
 
   const now = Date.now();
   const watchedIds = new Set(watchedTaskIds);
-  const watched: ClaimedTask[] = [];
+  const watched: Array<ClaimedTask> = [];
   const byKey = new Map<string, TaskSummary>();
   for (const { id, key, title, column, status, claim } of tasks.value) {
     const inspectorClaim = presentInspectorClaim(claim, binding.session);

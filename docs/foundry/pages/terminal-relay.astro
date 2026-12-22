@@ -1,15 +1,16 @@
 ---
+import type { TerminalRelayVariant } from "../../src/components/ui/terminal-relay/variants";
+
 import TerminalRelay from "../../src/components/ui/terminal-relay/TerminalRelay.astro";
 import {
   terminalRelayStreams,
   terminalRelayVariants,
-  type TerminalRelayVariant,
 } from "../../src/components/ui/terminal-relay/variants";
 import ComponentHeading from "../components/ComponentHeading.astro";
 import Specimen from "../components/Specimen.astro";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 
-const variants = Object.keys(terminalRelayVariants.variants.variant) as TerminalRelayVariant[];
+const variants = Object.keys(terminalRelayVariants.variants.variant) as Array<TerminalRelayVariant>;
 const lines: Record<TerminalRelayVariant, string> = {
   neutral: "WEB-14 | Review | L | Add screenshots to the changelog",
   info: "Warning: --yes is ignored because no project key was typed",

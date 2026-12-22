@@ -6,7 +6,7 @@ import { twMerge } from "tailwind-merge";
 
 import { cloudinaryImage, cloudinarySources } from "../images/cloudinary";
 
-interface Props extends Omit<HTMLAttributes<"img">, "src" | "srcset" | "alt"> {
+type Props = {
   /** Cloudinary originals. With both, the one that contrasts with the site theme shows, before any script runs */
   images: Partial<Record<ScreenshotAppearance, string>>;
   alt: string;
@@ -14,7 +14,7 @@ interface Props extends Omit<HTMLAttributes<"img">, "src" | "srcset" | "alt"> {
   altMode?: boolean;
   /** Adds responsive Cloudinary sources for the sizes attribute */
   responsive?: boolean;
-}
+} & Omit<HTMLAttributes<"img">, "src" | "srcset" | "alt">;
 
 const {
   images,
@@ -30,7 +30,7 @@ const captures = pair
       ["light", images.light],
       ["dark", images.dark],
     ] as const)
-  : (Object.entries(images).slice(0, 1) as [ScreenshotAppearance, string][]);
+  : (Object.entries(images).slice(0, 1) as Array<[ScreenshotAppearance, string]>);
 // Important, so the theme wins over a parent's display rule. Hidden lazy images are not fetched.
 const themeClass: Record<ScreenshotAppearance, string> = {
   light: "hidden! dark:block!",

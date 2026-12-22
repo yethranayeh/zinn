@@ -9,7 +9,7 @@ const sharedPackages = ["astro/types", "tailwind-merge"];
 // Matches the specifier in `from "x"`, `import "x"` and `import("x")`.
 const importPattern = /(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"']+)["']/g;
 
-export function sourceFilesIn(directory: string): string[] {
+export function sourceFilesIn(directory: string): Array<string> {
   return [...new Bun.Glob(sourceFilePattern).scanSync({ cwd: directory, absolute: true })];
 }
 
@@ -18,7 +18,7 @@ export function isInside(path: string, directory: string): boolean {
 }
 
 // Each import as written, with the file it resolves to when it is relative.
-export function importsOf(file: string): { specifier: string; target?: string }[] {
+export function importsOf(file: string): Array<{ specifier: string; target?: string }> {
   return [...readFileSync(file, "utf8").matchAll(importPattern)].map(([, specifier]) => {
     const isRelative = specifier.startsWith(".") || specifier.startsWith("/");
     return {
@@ -31,9 +31,9 @@ export function importsOf(file: string): { specifier: string; target?: string }[
 // Lists each import of the files in `directory` that resolves outside `allowedDirectories` or names a package not allowed.
 export function importsOutside(
   directory: string,
-  allowedDirectories: string[],
-  additionalPackages: string[] = [],
-): string[] {
+  allowedDirectories: Array<string>,
+  additionalPackages: Array<string> = [],
+): Array<string> {
   const allowedPackages = [...sharedPackages, ...additionalPackages];
 
   return sourceFilesIn(directory).flatMap((file) =>

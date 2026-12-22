@@ -1,13 +1,13 @@
 ---
 import { twMerge } from "tailwind-merge";
 
-interface Props {
+type Props = {
   /** The number to show. An interactive bracket renders its label even without one. */
   number?: number;
   /** Renders the label as a button with a larger hit area, and makes the full height of the bracket take the pointer. */
   interactive?: boolean;
   class?: string;
-}
+};
 
 const { number, interactive = false, class: className } = Astro.props;
 const Label = interactive ? "button" : "span";

@@ -42,16 +42,16 @@ export type PipeProcess = {
   close: () => Promise<CommandResult>;
 };
 
-export interface Runner {
+export type Runner = {
   /** Runs a command to completion and captures its output. */
-  capture: (argv: readonly string[], options?: CaptureOptions) => Promise<CommandResult>;
+  capture: (argv: ReadonlyArray<string>, options?: CaptureOptions) => Promise<CommandResult>;
   /** Runs a command with the terminal attached, so sudo can prompt for a password. */
-  interactive: (argv: readonly string[], options?: { cwd?: string }) => Promise<CommandResult>;
+  interactive: (argv: ReadonlyArray<string>, options?: { cwd?: string }) => Promise<CommandResult>;
   /** Starts a command and streams its output line by line. */
-  spawn: (argv: readonly string[], options?: SpawnOptions) => ProcessHandle;
+  spawn: (argv: ReadonlyArray<string>, options?: SpawnOptions) => ProcessHandle;
   /** Starts a long-running command with piped stdin and stdout. */
-  pipe: (argv: readonly string[], options?: { cwd?: string }) => PipeProcess;
-}
+  pipe: (argv: ReadonlyArray<string>, options?: { cwd?: string }) => PipeProcess;
+};
 
 // A job that ignores SIGTERM gets SIGKILL after this long.
 const STOP_GRACE_MS = 5_000;

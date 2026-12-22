@@ -82,8 +82,8 @@ export function openTabTrace(
     cinnabar: token(stage, "--tone-cinnabar"),
   };
 
-  const stopNumbers: number[] = [];
-  const plates: Plate[] = [];
+  const stopNumbers: Array<number> = [];
+  const plates: Array<Plate> = [];
   let session: CaptureSession | null = null;
   let phase: TabTracePhase = "ready";
   let tracing = false;

@@ -136,7 +136,7 @@ export async function checkCapabilityDiscovery(options: {
       continue;
     }
 
-    const invokeHelp = (command: string[]) =>
+    const invokeHelp = (command: Array<string>) =>
       runCli([...command, "--help"], {
         runtime: options.runtime,
         cliPath: options.entryPoint,
@@ -166,13 +166,13 @@ export async function checkCapabilityDiscovery(options: {
 /** A consumer builds argv and selects result schemas from the emitted descriptors. */
 export function capabilityConsumer(
   manifest: Capabilities,
-  invoke: (args: string[]) => ReturnType<typeof runCli>,
+  invoke: (args: Array<string>) => ReturnType<typeof runCli>,
 ) {
   const ajv = capabilityValidator(manifest);
   return async (
-    path: string[],
-    positionals: Record<string, string | string[]> = {},
-    options: Record<string, string | string[] | boolean> = {},
+    path: Array<string>,
+    positionals: Record<string, string | Array<string>> = {},
+    options: Record<string, string | Array<string> | boolean> = {},
   ) => {
     const command = manifest.commands.find((command) => command.path.join(" ") === path.join(" "));
     assert.ok(command, `Unknown command ${path.join(" ")}`);
@@ -247,7 +247,7 @@ export function capabilityConsumer(
 
 export async function checkCapabilityConsumer(
   manifest: Capabilities,
-  invoke: (args: string[]) => ReturnType<typeof runCli>,
+  invoke: (args: Array<string>) => ReturnType<typeof runCli>,
 ) {
   const consume = capabilityConsumer(manifest, invoke);
   await consume(["project", "create"], { "project-key": "CAP" });

@@ -6,7 +6,7 @@ import { errorText, zinnErrorCode, zinnErrorReason, zinnErrorMessage } from "./p
 import { resolveZinn, runZinn, ZinnRunError } from "./snapshot.ts";
 import { parseViews } from "./views-parse.ts";
 
-export type DetailRunner = (directory: string, argv: string[]) => Promise<Loaded<string>>;
+export type DetailRunner = (directory: string, argv: Array<string>) => Promise<Loaded<string>>;
 export type DetailReaderOptions = { run?: DetailRunner };
 export type DetailReader = {
   detail(directory: string, key: string): Promise<DetailRead>;

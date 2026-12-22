@@ -24,11 +24,11 @@ let restoreSpawn: (() => void) | undefined;
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 const wrapper = `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(cli)} "$@"\n`;
 /** The marks one read finds for the given sessions and keys, or the failure. */
-async function marks(sessions: string[], keys: string[]) {
+async function marks(sessions: Array<string>, keys: Array<string>) {
   const read = await readActivityMarks(sessions, keys);
   return read.ok ? Object.fromEntries(read.value) : { failed: read.error };
 }
-function command(session: string, args: string[]) {
+function command(session: string, args: Array<string>) {
   const result = Bun.spawnSync([process.execPath, cli, ...args, "--json"], {
     env: { ...TEST_ENVIRONMENT, ZINN_DIR: store, ZINN_SESSION_ID: session, ZINN_AGENT: "opencode" },
   });
@@ -41,7 +41,7 @@ beforeAll(() => {
   writeFileSync(executable, wrapper);
   chmodSync(executable, 0o755);
   const mock = spyOn(Bun, "spawn").mockImplementation(((
-    cmd: string[],
+    cmd: Array<string>,
     options: Parameters<typeof Bun.spawn>[1],
   ) => {
     return spawn(cmd[0] === "zinn" ? [executable, ...cmd.slice(1)] : cmd, {
@@ -263,7 +263,7 @@ console.log(JSON.stringify([{task_key:"PANEL-1",actor_thread_id:"ses_native",act
   const calls = (await Bun.file(recorded).text())
     .trim()
     .split("\n")
-    .map((line) => JSON.parse(line) as string[]);
+    .map((line) => JSON.parse(line) as Array<string>);
   expect(calls).toHaveLength(1);
   const args = calls[0]!;
   expect(args.slice(0, 2)).toEqual(["activity", "list"]);

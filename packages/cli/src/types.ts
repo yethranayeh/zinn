@@ -25,7 +25,7 @@ export type FlagCorrection = {
 
 export type Command = {
   input: CommandInput;
-  results: readonly CommandResult[];
+  results: ReadonlyArray<CommandResult>;
   summary: string;
   effects: z.infer<typeof commandEffectsSchema>;
   confirmation: z.infer<typeof commandConfirmationSchema>;

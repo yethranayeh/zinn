@@ -8,17 +8,17 @@ export type PickerOption = {
   value: string;
 };
 export function pickerOptions(
-  keys: readonly string[],
+  keys: ReadonlyArray<string>,
   map: Map<string, TaskSummary> | undefined,
   includeUnknown: boolean,
-): PickerOption[] {
+): Array<PickerOption> {
   const shown = keys.filter((key) => map?.get(key) !== undefined || includeUnknown);
   let keyWidth = 0;
   for (const key of shown) {
     keyWidth = Math.max(keyWidth, key.length);
   }
 
-  const out: PickerOption[] = [];
+  const out: Array<PickerOption> = [];
   for (const key of shown) {
     const summary = map?.get(key);
     const keyCell = key.padEnd(keyWidth);

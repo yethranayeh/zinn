@@ -3,6 +3,7 @@
 import type { BoardWrite, BoardWriteResult } from "../board-write.ts";
 import type { BoardSummary, TaskEntry } from "../rpc.ts";
 import type { Views } from "../views-parse.ts";
+import type { BoardFilter, BoardRow } from "./board.ts";
 import type { Context, UiMenuEntry } from "@opencode/plugin/gui";
 import type { JSX } from "solid-js";
 
@@ -16,8 +17,6 @@ import {
   boardTotal,
   moveTargets,
   toggleCollapsed,
-  type BoardFilter,
-  type BoardRow,
 } from "./board.ts";
 import { MONO } from "./card.tsx";
 import { ZINN_WORDMARK } from "./wordmark.ts";
@@ -358,8 +357,8 @@ export function BoardPanel(props: BoardPanelProps) {
                     {(task) => {
                       const row = () =>
                         boardRow(task, props.views(), new Set([props.session()]), Date.now());
-                      const actionItems = (): UiMenuEntry[] => {
-                        const items: UiMenuEntry[] = [];
+                      const actionItems = (): Array<UiMenuEntry> => {
+                        const items: Array<UiMenuEntry> = [];
                         const targets = moveTargets(columns(), column.name);
                         if (targets.length > 0) {
                           items.push({

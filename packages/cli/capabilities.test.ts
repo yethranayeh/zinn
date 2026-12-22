@@ -516,7 +516,7 @@ test("text discovery does not generate result schemas", async () => {
     }));
   `,
   );
-  const invoke = (args: string[]) =>
+  const invoke = (args: Array<string>) =>
     runProcessAsync([process.execPath, "--preload", preload, entryPoint, "capabilities", ...args], {
       cwd: directory,
       env: { ...env, ZINN_DIR: join(directory, "store") },

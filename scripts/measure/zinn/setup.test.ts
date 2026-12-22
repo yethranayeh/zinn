@@ -108,7 +108,7 @@ test("a published CLI that bundles core gets the core version it reports", async
         }
       ).dependencies;
     const runner = {
-      capture: async (command: readonly string[]) => {
+      capture: async (command: ReadonlyArray<string>) => {
         const dependencies = readDependencies();
         if (command[1] === "install") {
           mkdirSync(path.join(scope, "cli"), { recursive: true });

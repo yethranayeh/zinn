@@ -3,9 +3,9 @@ import type { HTMLAttributes } from "astro/types";
 
 import { twMerge } from "tailwind-merge";
 
-interface Props extends HTMLAttributes<"aside"> {
+type Props = {
   label: string;
-}
+} & HTMLAttributes<"aside">;
 
 const { label, class: className, ...attributes } = Astro.props;
 ---

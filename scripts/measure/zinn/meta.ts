@@ -8,14 +8,14 @@ import { readHyperfineVersion, readRepositoryState, readSystemInfo } from "./sys
 export type MetaOptions = {
   mode: string;
   version: string;
-  arguments: readonly string[];
+  arguments: ReadonlyArray<string>;
   runner: Runner;
   repositoryRoot: string;
   install: InstallInfo;
   nodePath: string;
   nodeVersion: string;
-  loadStart: number[];
-  loadEnd: number[];
+  loadStart: Array<number>;
+  loadEnd: Array<number>;
   startedAt: Date;
   endedAt: Date;
   /** Mode-specific fields, added beside the common metadata. */

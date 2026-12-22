@@ -66,7 +66,7 @@ function packedFixture() {
   return fixture;
 }
 
-function run(command: string[], cwd: string, env = TEST_ENVIRONMENT) {
+function run(command: Array<string>, cwd: string, env = TEST_ENVIRONMENT) {
   const result = Bun.spawnSync(command, { cwd, env });
   expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
   return result.stdout.toString();
@@ -380,7 +380,7 @@ for (const runtime of ["bun", "node"] as const) {
         expected: sourceContract,
       });
       mkdirSync(join(root, `capabilities-consumer-${runtime}`));
-      const invokePacked = (args: string[]) =>
+      const invokePacked = (args: Array<string>) =>
         runCli(args, {
           runtime: Bun.which(runtime)!,
           cliPath: join(cli.extracted, "index.js"),

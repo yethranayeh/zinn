@@ -1,11 +1,12 @@
 import type { JsonValueName } from "../components/docs/json-value";
 import type { TerminalRelayVariant } from "../components/ui/terminal-relay/variants";
+import type { FilmName } from "../config/films";
 
 import { jsonValue } from "../components/docs/json-value";
 import { getTopicIndex } from "../components/docs/topic-index";
 import { typeShape, typeShapeProps } from "../components/docs/type-shape";
 import { terminalRelayStreams } from "../components/ui/terminal-relay/variants";
-import { films, type FilmName } from "../config/films";
+import { films } from "../config/films";
 import { minimumNodeVersion } from "../config/site";
 import { tagAttribute } from "./tag-attribute";
 import { markdownTwinPath } from "./twin-path";

@@ -2,11 +2,11 @@
 import PricingLabel from "./PricingLabel.astro";
 import PricingTitle from "./PricingTitle.astro";
 
-interface Props {
+type Props = {
   id: string;
   label: string;
   title?: string;
-}
+};
 
 const { id, label, title } = Astro.props;
 ---

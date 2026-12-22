@@ -1,7 +1,7 @@
 ---
-interface Props {
+type Props = {
   word?: string;
-}
+};
 
 const { word = "agents" } = Astro.props;
 ---
@@ -67,15 +67,15 @@ const { word = "agents" } = Astro.props;
   const LENS_EM = 1.8;
   const MAX_DPR = 3;
 
-  interface Dot {
+  type Dot = {
     x: number;
     y: number;
     glyph: number;
     row: number;
     col: number;
-  }
+  };
 
-  interface Scene {
+  type Scene = {
     width: number;
     height: number;
     fontSize: number;
@@ -83,13 +83,13 @@ const { word = "agents" } = Astro.props;
     lastFrame: number;
     sheetColor: string;
     dpr: number;
-    dots: Dot[];
-  }
+    dots: Array<Dot>;
+  };
 
-  interface Pointer {
+  type Pointer = {
     x: number;
     y: number;
-  }
+  };
 
   function buildScene(word: HTMLElement, text: string): Scene | null {
     const rect = word.getBoundingClientRect();
@@ -98,7 +98,7 @@ const { word = "agents" } = Astro.props;
     }
 
     const style = getComputedStyle(word);
-    const fontSize = parseFloat(style.fontSize) || 48;
+    const fontSize = Number.parseFloat(style.fontSize) || 48;
     const width = Math.max(1, rect.width);
     const height = Math.max(1, rect.height);
     const pitch = fontSize * PITCH_EM;
@@ -141,7 +141,7 @@ const { word = "agents" } = Astro.props;
     const pixels = image.data;
     const glyphWidth = fontSize * ADVANCE_EM;
     const offsetX = fontSize * ORIGIN_EM;
-    const dots: Dot[] = [];
+    const dots: Array<Dot> = [];
 
     for (let row = -rowsBelow; row < rowsAbove; row++) {
       const cy = baseline - pitch * 0.5 - row * pitch;

@@ -1,10 +1,13 @@
+import type { Views } from "../lib/cli-views";
+import type { Row } from "../lib/pane/layouts";
+import type { LAYOUTS } from "../lib/pane/resolve";
+
 // The claim holder's session in the pane: the row each layout draws and the command a press runs. Pure.
 import { test, expect } from "claude-code/testing";
 
 import { claimOf, claimSessionOf } from "../lib/claims";
-import { parseViews, type Views } from "../lib/cli-views";
-import { layoutRows, rowText, type Row } from "../lib/pane/layouts";
-import { LAYOUTS } from "../lib/pane/resolve";
+import { parseViews } from "../lib/cli-views";
+import { layoutRows, rowText } from "../lib/pane/layouts";
 import { resumeArgv, resumeNotice } from "../lib/pane/resume";
 import { parseTask } from "../lib/pane/task";
 import { claimJson, HOUR } from "./fixtures";
@@ -20,14 +23,14 @@ const rows = (
   layout: (typeof LAYOUTS)[number],
   claim: object | null,
   o: { canResume?: boolean; me?: string | null; views?: Views } = {},
-): Row[] =>
+): Array<Row> =>
   layoutRows(layout, parseTask(JSON.stringify({ ...TASK, claim })), {
     width: 100,
     views: o.views ?? V,
     claims: { me: o.me === undefined ? ME : o.me, now: NOW },
     ...(o.canResume === undefined ? {} : { canResume: o.canResume }),
   });
-const sessionRows = (rs: Row[]): Row[] =>
+const sessionRows = (rs: Array<Row>): Array<Row> =>
   rs.filter((r) => r.kind === "resume" || rowText(r).includes("Holder's session"));
 const SESSIONED = ["sectioned", "table"] as const;
 

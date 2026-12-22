@@ -2,10 +2,10 @@
 import Chip from "../../src/components/ui/chip/Chip.astro";
 import { proposedComponents, uiComponents } from "../ui";
 
-interface Props {
+type Props = {
   /** The component's folder in src/components/ui or foundry/proposed. */
   folder: string;
-}
+};
 
 const { folder } = Astro.props;
 const uiComponent = uiComponents.find((entry) => entry.folder === folder);

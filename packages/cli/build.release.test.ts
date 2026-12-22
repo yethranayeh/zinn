@@ -34,7 +34,7 @@ const HOOK_COMMAND_LIMIT_MS = 5_000;
 
 function runBuilt(
   runtime: string,
-  args: string[],
+  args: Array<string>,
   directory: string,
   env: Record<string, string> = {},
 ) {
@@ -119,7 +119,7 @@ for (const runtime of ["node", "bun"]) {
 
   test(`${runtime}: built task commands accept --body as their text option`, async () => {
     await withIsolatedZinnDir(async (directory) => {
-      const run = async (args: string[]) => {
+      const run = async (args: Array<string>) => {
         const result = await runBuilt(runtime, [...args, "--json"], directory);
         expect(result.code, result.stderr).toBe(0);
         return JSON.parse(result.stdout);
@@ -206,7 +206,7 @@ for (const runtime of ["node", "bun"]) {
 
   test(`${runtime}: built project activity selectors preserve deleted identities and full records`, async () => {
     await withIsolatedZinnDir(async (directory) => {
-      const run = async (args: string[]) => {
+      const run = async (args: Array<string>) => {
         const result = await runBuilt(runtime, args, directory, { NODE_NO_WARNINGS: "1" });
         expect(result.code, result.stderr).toBe(0);
         if (args.includes("--limit")) {

@@ -128,7 +128,7 @@ test("search evidence centers the first hit and clips excerpts and ranges by cod
   runSearchCheck(({ human, create }) => {
     const created = create(
       "Unrelated",
-      "🧪 before ".repeat(18) + "résumé " + "🧪 after ".repeat(18) + "résumé",
+      `${"🧪 before ".repeat(18)}résumé ${"🧪 after ".repeat(18)}résumé`,
     );
     const longWord = "word".repeat(45);
     comment.create({ taskKey: created.key, text: longWord }, human);
@@ -141,7 +141,7 @@ test("search evidence centers the first hit and clips excerpts and ranges by cod
     assert.equal(description!.highlights.length, 1);
     assert.equal(points.slice(...description!.highlights[0]!).join(""), "résumé");
     assert.deepEqual(body?.highlights, [[0, 119]]);
-    assert.equal(body?.snippet, longWord.slice(0, 119) + "…");
+    assert.equal(body?.snippet, `${longWord.slice(0, 119)}…`);
   });
 });
 
@@ -149,7 +149,7 @@ test("search excerpts preserve flag emoji and combining accents at both cuts", (
   runSearchCheck(({ create }) => {
     const flag = "🇹🇷";
     const accent = "e\u0301";
-    const created = create("Unicode example", flag.repeat(80) + " marker " + accent.repeat(80));
+    const created = create("Unicode example", `${flag.repeat(80)} marker ${accent.repeat(80)}`);
     const result = task.search({ query: "marker", includeMatches: true });
     const [excerpt] = result.matchesByTaskId!.get(created.id)!;
     assert.ok(excerpt);

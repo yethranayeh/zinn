@@ -27,7 +27,7 @@ const resultSchema = z.object({ resumed: z.boolean(), reason: z.string().optiona
 export type RexSession = { id: string; label: string };
 export type RexResumeResult = { opened: boolean; message: string };
 
-type RunRex = (argv: string[], timeout: number, signal?: AbortSignal) => Promise<unknown>;
+type RunRex = (argv: Array<string>, timeout: number, signal?: AbortSignal) => Promise<unknown>;
 
 const runRex: RunRex = async (argv, timeout, signal) => {
   const { stdout } = await execute("rex", argv, {
@@ -49,7 +49,7 @@ const runRex: RunRex = async (argv, timeout, signal) => {
 export async function readRexSessions(
   signal?: AbortSignal,
   run: RunRex = runRex,
-): Promise<RexSession[]> {
+): Promise<Array<RexSession>> {
   const options = ["--autostart=false", `--timeout=${discoveryTimeoutSeconds}s`];
   try {
     const { actions } = actionsSchema.parse(

@@ -44,8 +44,8 @@ for (const inputOrder of ["smaller first", "larger first"]) {
       ) =>
         relation.create(
           {
-            sourceTaskKey: "APP-" + source.number,
-            targetTaskKey: "APP-" + target.number,
+            sourceTaskKey: `APP-${source.number}`,
+            targetTaskKey: `APP-${target.number}`,
             relation_type: "related",
           },
           actor,
@@ -91,8 +91,8 @@ test("dependency preserves the dependent task as source regardless of task ID or
     for (const [dependent, prerequisite] of [tasks, [...tasks].reverse()]) {
       const dependency = relation.create(
         {
-          sourceTaskKey: "APP-" + dependent!.number,
-          targetTaskKey: "APP-" + prerequisite!.number,
+          sourceTaskKey: `APP-${dependent!.number}`,
+          targetTaskKey: `APP-${prerequisite!.number}`,
           relation_type: "dependency",
           replace: true,
         },

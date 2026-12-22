@@ -37,7 +37,7 @@ export type SettingsMenuHost = {
       select: (options: {
         title: string;
         placeholder?: string;
-        options: readonly SettingChoice[];
+        options: ReadonlyArray<SettingChoice>;
       }) => Promise<string | undefined>;
     };
     toast: {
@@ -67,8 +67,11 @@ export function effectiveOptions(config: unknown, stored: StoredSettings): Inspe
 export function hasStoredSettings(stored: StoredSettings): boolean {
   return Object.keys(cleanStoredSettings(stored)).length > 0;
 }
-export function settingsOptions(options: InspectorOptions, overridden: boolean): SettingChoice[] {
-  const choices: SettingChoice[] = [
+export function settingsOptions(
+  options: InspectorOptions,
+  overridden: boolean,
+): Array<SettingChoice> {
+  const choices: Array<SettingChoice> = [
     {
       title: "Sidepanel rows",
       value: SETTING_ROWS,

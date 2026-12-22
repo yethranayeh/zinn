@@ -1,12 +1,12 @@
 // Picker rows for the Insert task illustration: public Zinn tasks, as Zinn: Insert task lists them.
-export interface PickerRow {
+export type PickerRow = {
   key: string;
   title: string;
   subtitle: string;
   column: string;
-}
+};
 
-export const pickerRows: PickerRow[] = [
+export const pickerRows: Array<PickerRow> = [
   {
     key: "ZINN-395",
     title: "Fix error-code typing in column hint tests",

@@ -20,7 +20,7 @@ import {
   VIEWS,
 } from "./pane-fixtures";
 
-declare const console: { log: (...args: unknown[]) => void };
+declare const console: { log: (...args: Array<unknown>) => void };
 
 const SURFACES = ["terminal", "desktop"] as const;
 /** This session's own id, which a claim by another session differs from. */
@@ -35,20 +35,20 @@ type Seen = {
   showAll?: boolean;
 };
 type World = {
-  runs: string[][];
-  toasts: string[];
-  opens: { id: string; title?: string; focus?: true; closeOnEscape?: true }[];
-  registered: string[];
-  immediate: boolean[];
-  closes: string[];
+  runs: Array<Array<string>>;
+  toasts: Array<string>;
+  opens: Array<{ id: string; title?: string; focus?: true; closeOnEscape?: true }>;
+  registered: Array<string>;
+  immediate: Array<boolean>;
+  closes: Array<string>;
   selection: { text: string } | undefined;
-  view: () => { stack: Seen[]; layout: string | null } | undefined;
+  view: () => { stack: Array<Seen>; layout: string | null } | undefined;
   raw: () => unknown;
   seed: (value: unknown) => void;
   locked: boolean;
-  envs: (Record<string, string> | undefined)[];
-  capabilities: (Record<string, string> | undefined)[];
-  rex: string[][];
+  envs: Array<Record<string, string> | undefined>;
+  capabilities: Array<Record<string, string> | undefined>;
+  rex: Array<Array<string>>;
 };
 
 function world(
@@ -60,8 +60,8 @@ function world(
     selection?: string;
     env?: Record<string, string>;
     placed?: boolean;
-    capabilities?: Zinn | Zinn[];
-    rex?: Zinn | Zinn[];
+    capabilities?: Zinn | Array<Zinn>;
+    rex?: Zinn | Array<Zinn>;
   } = {},
 ): World {
   const w: World = {
@@ -117,7 +117,7 @@ function world(
   on("ui.open", async (_$, e) => {
     w.opens.push({
       id: e.id,
-      ...(e.title !== undefined ? { title: e.title } : {}),
+      ...(e.title === undefined ? {} : { title: e.title }),
       ...(e.focus ? { focus: true as const } : {}),
       ...(e.closeOnEscape ? { closeOnEscape: true as const } : {}),
     });
@@ -239,7 +239,7 @@ const PANE_PROPS = {
   view: {},
 } as never;
 const text = (tree: unknown): string => JSON.stringify(tree);
-const names = (w: World): string[] =>
+const names = (w: World): Array<string> =>
   (w.view()?.stack ?? []).map((x) => `${x.kind}:${x.key}:${x.state}`);
 const mount = (
   $: { ui: { mount: (a: never) => Promise<unknown> } },
@@ -411,8 +411,9 @@ test(
     expect(w.opens).toEqual([{ id: "zinn-show", title: "boards", focus: true }]);
     const ui = await mount($);
     const t = text(await ui.drawn());
-    for (const must of ["Boards", "SAM", "Sandboxes", "31 active", "ZCC", "TS"])
+    for (const must of ["Boards", "SAM", "Sandboxes", "31 active", "ZCC", "TS"]) {
       expect(t).toContain(must);
+    }
     expect(t).toContain("back (closes)");
     await ui.press({ key: "open:ZCC" });
     expect(w.runs.slice(1).sort()).toEqual([
@@ -434,8 +435,9 @@ test(
       "Task detail pane",
       "back to boards",
       "all tasks",
-    ])
+    ]) {
       expect(b).toContain(must);
+    }
     expect(b).not.toContain('"boards"]'); // no `p: boards` button: the list is already one step back
     await board.press({ key: "open:ZCC-8" });
     expect(names(w)).toEqual(["projects:*:ready", "board:ZCC:ready", "task:ZCC-8:ready"]);
@@ -593,8 +595,9 @@ for (const layout of ["card", "sectioned", "table"] as const) {
           "ZCC-9",
           "ZCC-16",
           "modal",
-        ])
+        ]) {
           expect(t).toContain(must);
+        }
         expect(t.includes("2 comments")).toBe(true); // the card drops the comments section, and the tab names their count
         await ui.unmount();
       }

@@ -12,13 +12,18 @@
  * Nothing under ~/.claude/
  */
 
+import type { LeftHeld } from "../lib/claims";
 import type { Config, EnvReads } from "../lib/config";
 import type { KeyMap, Mention } from "../lib/keys";
 import type { RenderRecord } from "../lib/log";
+import type { Fault } from "../lib/log";
 import type { Plan } from "../lib/plan";
+import type { ClaimCtx } from "../lib/plan";
 import type { KeyMapState } from "../lib/state";
+import type { MapFault } from "../lib/state";
 import type { Span } from "../lib/style";
 import type { ViewResult } from "../lib/watch";
+import type { HeartbeatResult, ReleaseResult } from "../lib/watch";
 import type { ZinnKeysMap } from "../types/index";
 import type {
   EngineInterface,
@@ -50,7 +55,6 @@ import {
   renewalsDue,
   renewFailText,
   stillHeld,
-  type LeftHeld,
 } from "../lib/claims";
 import { parseConfig } from "../lib/config";
 import { KEY_MAP_FIELDS, findMentions, parseTaskList } from "../lib/keys";
@@ -65,10 +69,9 @@ import {
   renderLine,
   stats,
   statusText,
-  type Fault,
 } from "../lib/log";
-import { planFor, UNDER_INDENT, type ClaimCtx } from "../lib/plan";
-import { failureReason, runFault, toState, type MapFault } from "../lib/state";
+import { planFor, UNDER_INDENT } from "../lib/plan";
+import { failureReason, runFault, toState } from "../lib/state";
 import { restartVerdict, versionCheckApplies } from "../lib/version";
 import {
   applyViews,
@@ -79,8 +82,6 @@ import {
   readRelease,
   readView,
   toastText,
-  type HeartbeatResult,
-  type ReleaseResult,
 } from "../lib/watch";
 import { VERSION, zinnEnv } from "./client";
 import { sessionDatabase, setSessionDatabase } from "./database";
@@ -129,8 +130,8 @@ let map: KeyMap | null = null;
 let mapNote = "key map loading";
 let restartPrefix = "";
 let logPath: string | null = null;
-let pending: string[] = [];
-let ownTimes: number[] = [];
+let pending: Array<string> = [];
+let ownTimes: Array<number> = [];
 let decorated = 0;
 let lastStatus: string | null = null; // null: nothing sent yet, so the first call always reaches the engine
 let lastProblem = false;
@@ -157,7 +158,7 @@ const mentioned = new Set<string>();
 // When the armed claim-expiry redraw fires. Null: none armed.
 let expiryAt: number | null = null;
 // Keys this session holds, for the footer label. Kept current wherever the map or the clock changes them.
-let held: string[] = [];
+let held: Array<string> = [];
 // The claim notices: the timer to the next one, those already given, and when this load began.
 let alertTimer: Timer | null = null;
 const alertsDone = new Set<string>();
@@ -168,8 +169,8 @@ let renewing = false;
 const renewStopped = new Set<string>();
 // The id of the conversation /clear ended.
 let clearedId: string | null = null;
-const t0 = typeof performance !== "undefined" ? performance.now() : 0;
-const now = (): number => (typeof performance !== "undefined" ? performance.now() : 0) - t0;
+const t0 = typeof performance === "undefined" ? 0 : performance.now();
+const now = (): number => (typeof performance === "undefined" ? 0 : performance.now()) - t0;
 const errText = (err: unknown): string =>
   (err instanceof Error ? err.message : String(err)).slice(0, 160);
 /** An environment value, trimmed. Null when unset or blank. */
@@ -221,7 +222,7 @@ function setStatus($: Dollar): void {
   }
 }
 
-async function flush($: Dollar, extra: string[] = []): Promise<void> {
+async function flush($: Dollar, extra: Array<string> = []): Promise<void> {
   setStatus($);
   const lines = [...pending, ...extra];
   pending = [];
@@ -478,7 +479,10 @@ async function refreshHeld($: Dollar): Promise<void> {
 }
 
 /** What the legend needs to say who holds a task, read only when a mentioned task has a claim. */
-async function claimCtx($: Dollar, mentions: readonly Mention[]): Promise<ClaimCtx | undefined> {
+async function claimCtx(
+  $: Dollar,
+  mentions: ReadonlyArray<Mention>,
+): Promise<ClaimCtx | undefined> {
   if (!mentions.some((m) => m.info !== null && m.info.claim !== null)) {
     return undefined;
   }
@@ -531,7 +535,7 @@ async function handle(comp: Comp, $: Dollar, e: MsgEvent, next: NextFn): Promise
   const text = props.text;
   let did = "pass";
   let why = "";
-  let mentions: Mention[] = [];
+  let mentions: Array<Mention> = [];
   let held = 0;
   let fallbacks = 0;
   let result: RenderElement;
@@ -540,9 +544,8 @@ async function handle(comp: Comp, $: Dollar, e: MsgEvent, next: NextFn): Promise
     why =
       cfg === null
         ? "not started"
-        : !cfg.enabled
-          ? "disabled"
-          : cfg.look === "off"
+        : cfg.enabled
+          ? cfg.look === "off"
             ? "off"
             : map === null
               ? "no map"
@@ -550,10 +553,9 @@ async function handle(comp: Comp, $: Dollar, e: MsgEvent, next: NextFn): Promise
                 ? "expanded"
                 : comp === "UserMessage" && !cfg.myPrompts
                   ? "own prompt left"
-                  : "";
-    if (why !== "") {
-      result = await timedNext(e);
-    } else {
+                  : ""
+          : "disabled";
+    if (why === "") {
       const c = cfg!;
       mentions = findMentions(text, map!, { repeat: "first", code: "skip", only: c.only });
       if (
@@ -593,6 +595,8 @@ async function handle(comp: Comp, $: Dollar, e: MsgEvent, next: NextFn): Promise
         }
         result = await draw($, e, timedNext, plan, props.isSummary === true);
       }
+    } else {
+      result = await timedNext(e);
     }
   } catch (err) {
     did = "error";
@@ -664,7 +668,7 @@ async function draw(
     e as RenderInput<"AssistantMessage", "terminal">,
   );
   const T = Text as unknown as (p: Record<string, unknown>) => RenderElement;
-  const line = (spans: readonly Span[], extra: RenderElement | null = null): RenderElement => (
+  const line = (spans: ReadonlyArray<Span>, extra: RenderElement | null = null): RenderElement => (
     <T>
       {spans.length === 0 && extra === null
         ? " "
@@ -760,11 +764,13 @@ async function activityHead($: Dollar): Promise<string | null> {
 }
 
 /** Asks for a refresh and arms the timer that drains the queue; returns at once. */
-function enqueue($: Dollar, want: { full: true } | { keys: string[] }): void {
+function enqueue($: Dollar, want: { full: true } | { keys: Array<string> }): void {
   if ("full" in want) {
     wantFull = true;
   } else {
-    for (const k of want.keys) wantKeys.add(k);
+    for (const k of want.keys) {
+      wantKeys.add(k);
+    }
   }
   try {
     $.clock.after(0, () => {
@@ -776,7 +782,7 @@ function enqueue($: Dollar, want: { full: true } | { keys: string[] }): void {
 }
 
 /** One refresh round: the keys by `zinn task view KEY --json`, or the whole map. Never throws. */
-async function refreshRound($: Dollar, full: boolean, keys: string[]): Promise<void> {
+async function refreshRound($: Dollar, full: boolean, keys: Array<string>): Promise<void> {
   const prev = map;
   const a = now();
   let how = full || prev === null ? "full" : "keys";
@@ -1177,7 +1183,7 @@ export const registerMentions = (on: On, options: PluginOptions): void => {
       pending.push(line);
       setStatus($);
       $.ui.toast(
-        mapFault !== null ? `zinn: ${faultText(mapFault)}` : `zinn: key map reloaded, ${mapNote}`,
+        mapFault === null ? `zinn: key map reloaded, ${mapNote}` : `zinn: ${faultText(mapFault)}`,
       );
       $.ui.invalidate("ui.render");
       return {};

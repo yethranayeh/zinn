@@ -7,7 +7,7 @@ import { runCliInTerminal } from "../testing";
 test("project, column, label and comment edits distinguish no-ops from changes in text and JSON", async () => {
   for (const json of [false, true]) {
     await withIsolatedZinnDir(async (directory) => {
-      const run = (...args: string[]) => runZinn(args, directory);
+      const run = (...args: Array<string>) => runZinn(args, directory);
       expect(
         (await run("project", "create", "EDIT", "--name", "App", "--description", "Alpha\nbeta"))
           .code,
@@ -143,7 +143,7 @@ test("project, column, label and comment edits distinguish no-ops from changes i
 test("task edits and label commands report no-ops and mixed changes in text and JSON", async () => {
   for (const json of [false, true]) {
     await withIsolatedZinnDir(async (directory) => {
-      const run = (...args: string[]) => runZinn(args, directory);
+      const run = (...args: Array<string>) => runZinn(args, directory);
       expect((await run("project", "create", "CHANGE")).code).toBe(0);
       for (const name of ["bug", "docs", "later"]) {
         expect((await run("label", "create", name)).code).toBe(0);

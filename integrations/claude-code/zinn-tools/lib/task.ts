@@ -13,7 +13,7 @@ export const INPUT_SCHEMA = {
 } as const;
 
 /** The CLI call. `--` keeps a key that starts with a dash from being read as an option. */
-export function lookupArgv(key: string): string[] {
+export function lookupArgv(key: string): Array<string> {
   return ["zinn", "task", "view", "--json", "--", key];
 }
 
@@ -41,7 +41,7 @@ function isTaskView(value: unknown): value is TaskView {
 
 /** The task as the model reads it: key and title, one line of fields, then the first description paragraph. */
 export function taskText(task: TaskView): string {
-  const fields: string[] = [];
+  const fields: Array<string> = [];
   if (typeof task.column === "string") {
     fields.push(`In ${task.column}.`);
   }

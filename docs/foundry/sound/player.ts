@@ -26,7 +26,7 @@ function loadRecording(name: string) {
   return recording;
 }
 
-export function preload(sounds: Sound[]) {
+export function preload(sounds: Array<Sound>) {
   for (const sound of sounds) {
     if ("recording" in sound) {
       void loadRecording(sound.recording);

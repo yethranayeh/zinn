@@ -1,4 +1,5 @@
 import type { SessionActivity, SessionActivityEvent, TaskEntry } from "../rpc.ts";
+import type { ReceiptState } from "./receipt.ts";
 
 import { describe, expect, test } from "bun:test";
 
@@ -10,7 +11,6 @@ import {
   describeEvent,
   receiptGroups,
   settleReceipt,
-  type ReceiptState,
 } from "./receipt.ts";
 
 const event = (patch: Partial<SessionActivityEvent> = {}): SessionActivityEvent => ({
@@ -36,12 +36,16 @@ const task = (patch: Partial<TaskEntry> = {}): TaskEntry => ({
   ...patch,
 });
 
-const byId = (...tasks: TaskEntry[]) => {
+const byId = (...tasks: Array<TaskEntry>) => {
   const map = new Map<string, TaskEntry>(tasks.map((item) => [item.id, item] as const));
   return { map, lookup: (entityId: string) => map.get(entityId) };
 };
 
-const activity = (events: SessionActivityEvent[], error = "", readAt = 1_000): SessionActivity => ({
+const activity = (
+  events: Array<SessionActivityEvent>,
+  error = "",
+  readAt = 1_000,
+): SessionActivity => ({
   events,
   readAt,
   error,

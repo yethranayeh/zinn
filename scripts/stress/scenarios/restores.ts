@@ -1,5 +1,5 @@
 /** Real CLI restores interrupted at transaction stages and raced with ordinary writers. */
-import type { Options, ScenarioResult } from "../harness.ts";
+import type { Options, ScenarioResult, RunDirectory } from "../harness.ts";
 import type { OlderStore, StoreRows } from "../migration-support.ts";
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -11,7 +11,6 @@ import {
   cliCommand,
   countBy,
   createResult,
-  RunDirectory,
   runToCompletion,
   sleep,
 } from "../harness.ts";

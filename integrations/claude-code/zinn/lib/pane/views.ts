@@ -1,21 +1,21 @@
+import type { ClaimCtx } from "../claims";
+import type { Views } from "../cli-views";
+import type { BoardColumn, BoardTask, BoardView, ProjectRow } from "./board";
+import type { Item, Row } from "./layouts";
+import type { Span } from "./style";
+import type { TaskView } from "./task";
+
 // The pages beside the task layouts, as plain rows: one board, the list of boards, a task's whole
 // description, a task's comments. Pure: hooks/pane.tsx turns rows into elements. They follow the `table`
 // layout, which reads like the CLI's output: cells split by a dim bar, nothing wraps but prose, everything is
 // cut to the width.
-import { boardMark, claimMarkOf, type ClaimCtx } from "../claims";
-import { priorityInitial, type Views } from "../cli-views";
+import { boardMark, claimMarkOf } from "../claims";
+import { priorityInitial } from "../cli-views";
 import { categoryWord, isBacklog, isClosed } from "../columns";
-import {
-  closedCount,
-  openCount,
-  type BoardColumn,
-  type BoardTask,
-  type BoardView,
-  type ProjectRow,
-} from "./board";
-import { commentWord, type Item, type Row } from "./layouts";
-import { bold, cut, dim, fmtDate, markOf, sp, type Span } from "./style";
-import { DESCRIPTION_MAX, type TaskView } from "./task";
+import { closedCount, openCount } from "./board";
+import { commentWord } from "./layouts";
+import { bold, cut, dim, fmtDate, markOf, sp } from "./style";
+import { DESCRIPTION_MAX } from "./task";
 
 export type Ctx = { width: number; claims?: ClaimCtx };
 
@@ -38,7 +38,7 @@ export const BACKLOG_ROWS = 10;
 export const CLOSED_ROWS = 5;
 
 /** A closed column (lib/columns.ts) reads newest first: what was just finished. Every other column keeps its board order. */
-function shown(col: BoardColumn, showAll: boolean): { tasks: BoardTask[]; hidden: number } {
+function shown(col: BoardColumn, showAll: boolean): { tasks: Array<BoardTask>; hidden: number } {
   const closed = isClosed(col);
   const all = closed
     ? [...col.tasks].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
@@ -59,10 +59,10 @@ function shown(col: BoardColumn, showAll: boolean): { tasks: BoardTask[]; hidden
  * The nine digit keys go to the tasks in flight first (neither backlog nor closed), then to the backlog, then to
  * the closed columns: on a board with a long backlog the digits still reach the work under way.
  */
-export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean; views: Views }): Row[] {
+export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean; views: Views }): Array<Row> {
   const w = Math.max(20, ctx.width);
-  const rows: Row[] = [];
-  const head: Span[] = [
+  const rows: Array<Row> = [];
+  const head: Array<Span> = [
     bold(b.key),
     dim(BAR),
     sp(cut(b.name, 40)),
@@ -81,10 +81,11 @@ export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean; views: Vi
   const digits = new Map<string, number>();
   const rank = (c: BoardColumn): number => (isClosed(c) ? 2 : isBacklog(c) ? 1 : 0);
   for (const c of [...cols].sort((x, y) => rank(x.col) - rank(y.col))) {
-    for (const t of c.tasks)
+    for (const t of c.tasks) {
       if (digits.size < 9) {
         digits.set(t.key, digits.size + 1);
       }
+    }
   }
   const kw = Math.max(0, ...cols.flatMap((c) => c.tasks.map((t) => t.key.length)));
   // A mark cell after the key (the CLI's claim marks), only on a board where some task holds a live claim.
@@ -108,14 +109,14 @@ export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean; views: Vi
     for (const t of tasks) {
       // lead (5) + key + mark cell + bar (3) + priority (1) + bar (3)
       const room = w - (5 + kw + mw + 3 + 1 + 3);
-      const tail = [t.dueAt !== null ? `due ${fmtDate(t.dueAt)}` : "", t.labels.join(", ")]
+      const tail = [t.dueAt === null ? "" : `due ${fmtDate(t.dueAt)}`, t.labels.join(", ")]
         .filter(Boolean)
         .join(" · ");
       const fits = tail !== "" && t.title.length + 3 + tail.length <= room;
-      const cell: Span[] = markCell
+      const cell: Array<Span> = markCell
         ? [sp(" "), boardMark(t.claim, claims!.me, claims!.now, ctx.views.claimHolder)]
         : [];
-      const spans: Span[] = [
+      const spans: Array<Span> = [
         sp(t.key.padEnd(kw), { bold: true }),
         ...cell,
         dim(BAR),
@@ -145,9 +146,9 @@ export const boardIsCut = (b: BoardView): boolean =>
   b.columns.some((c) => shown(c, false).hidden > 0);
 
 /** The list of boards: each one a pressable row that opens its board. */
-export function projectRows(projects: readonly ProjectRow[], ctx: Ctx): Row[] {
+export function projectRows(projects: ReadonlyArray<ProjectRow>, ctx: Ctx): Array<Row> {
   const w = Math.max(20, ctx.width);
-  const rows: Row[] = [];
+  const rows: Array<Row> = [];
   rows.push({ kind: "line", spans: [bold("Boards"), dim(` ${projects.length}`)] });
   rows.push(rule(w));
   if (projects.length === 0) {
@@ -160,7 +161,7 @@ export function projectRows(projects: readonly ProjectRow[], ctx: Ctx): Row[] {
     Math.min(Math.max(0, ...projects.map((p) => p.name.length)), w - (5 + kw + 3 + 3 + aw + 7)),
   );
   projects.forEach((p, i) => {
-    const spans: Span[] = [
+    const spans: Array<Span> = [
       sp(p.key.padEnd(kw), { bold: true }),
       dim(BAR),
       sp(cut(p.name, nw).padEnd(nw)),
@@ -189,9 +190,9 @@ const taskHead = (t: TaskView, w: number, what: string): Row => ({
 });
 
 /** The whole description, as the Markdown it is written in (the `meta.*` footer included: it is the assignment). */
-export function descriptionRows(t: TaskView, ctx: Ctx): Row[] {
+export function descriptionRows(t: TaskView, ctx: Ctx): Array<Row> {
   const w = Math.max(20, ctx.width);
-  const rows: Row[] = [taskHead(t, w, "description"), rule(w)];
+  const rows: Array<Row> = [taskHead(t, w, "description"), rule(w)];
   if (t.description.trim() === "") {
     rows.push({ kind: "line", spans: [dim("no description")] });
   } else {
@@ -207,9 +208,9 @@ export function descriptionRows(t: TaskView, ctx: Ctx): Row[] {
 }
 
 /** The comments, newest first: a dim line with the comment's key and day, then its text as Markdown. */
-export function commentRows(t: TaskView, ctx: Ctx): Row[] {
+export function commentRows(t: TaskView, ctx: Ctx): Array<Row> {
   const w = Math.max(20, ctx.width);
-  const rows: Row[] = [taskHead(t, w, commentWord(t.commentCount)), rule(w)];
+  const rows: Array<Row> = [taskHead(t, w, commentWord(t.commentCount)), rule(w)];
   if (t.comments.length === 0) {
     rows.push({ kind: "line", spans: [dim("no comments")] });
   }

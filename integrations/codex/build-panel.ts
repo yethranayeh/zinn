@@ -74,7 +74,7 @@ export async function buildPanel() {
       return `<style>${readFileSync(join(output, href), "utf8")}</style>`;
     });
 
-    const scripts: string[] = [];
+    const scripts: Array<string> = [];
     html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/g, (_tag, attributes, content) => {
       const source = attributes.match(/\bsrc="([^"]+)"/)?.[1];
       if (source) {

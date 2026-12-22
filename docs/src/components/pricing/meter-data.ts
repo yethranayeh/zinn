@@ -8,16 +8,16 @@ export type OptionalState = "ok" | "pending" | "unsupported";
 
 export type HistoryKey = "bytes" | "canvas" | "heap";
 
-export interface RequestRecord {
+export type RequestRecord = {
   name: string;
   label: string;
   kind: Kind;
   start: number;
   duration: number;
   transfer: number;
-}
+};
 
-export interface Snapshot {
+export type Snapshot = {
   total: number;
   kinds: Record<Kind, number>;
   requests: number;
@@ -38,10 +38,10 @@ export interface Snapshot {
   cpu: string | null;
   cpuState: OptionalState;
   connection: string | null;
-  history: Record<HistoryKey, number[]>;
-  timeline: RequestRecord[];
+  history: Record<HistoryKey, Array<number>>;
+  timeline: Array<RequestRecord>;
   timelineEnd: number;
-}
+};
 
 const extensionKinds: Record<string, Kind> = {
   js: "scripts",
@@ -108,7 +108,7 @@ function pageTiming() {
   const now = performance.now();
   return {
     openMs: now - started,
-    visibleMs: visibleTotal + (visibleSince !== 0 ? now - visibleSince : 0),
+    visibleMs: visibleTotal + (visibleSince === 0 ? 0 : now - visibleSince),
   };
 }
 
@@ -123,8 +123,8 @@ export function createMonitor() {
     other: 0,
   };
   const seen = new Set<string>();
-  const records: RequestRecord[] = [];
-  const history: Record<HistoryKey, number[]> = { bytes: [], canvas: [], heap: [] };
+  const records: Array<RequestRecord> = [];
+  const history: Record<HistoryKey, Array<number>> = { bytes: [], canvas: [], heap: [] };
   let total = 0;
   let requestCount = 0;
   let decoded = 0;
@@ -141,7 +141,7 @@ export function createMonitor() {
   let cpuState: OptionalState = "unsupported";
 
   function ingest(entries: ReadonlyArray<PerformanceEntry>) {
-    for (const entry of entries as PerformanceResourceTiming[]) {
+    for (const entry of entries as Array<PerformanceResourceTiming>) {
       if (typeof entry.startTime !== "number" || typeof entry.name !== "string") {
         continue;
       }

@@ -1,3 +1,5 @@
+import type { CoreError } from "./errors";
+
 import { expect, spyOn, test } from "bun:test";
 import {
   existsSync,
@@ -14,7 +16,6 @@ import { openDatabase } from "#sqlite";
 import { backup, configureDatabase, info, project, reindex } from "../index";
 import { resolveDatabasePath } from "./database-path";
 import { assertWritable, getDb } from "./db";
-import { CoreError } from "./errors";
 import { migrateDatabase } from "./migrations/migrate";
 import { latestVersion, MIGRATIONS } from "./migrations/registry";
 import { seedBaseline } from "./migrations/testing";

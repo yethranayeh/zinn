@@ -21,12 +21,12 @@ const map = new Map([
 function check(label: string, ok: boolean, detail = "") {
   expect(ok, `${label} ${detail}`).toBe(true);
 }
-function harness(initial: any[]) {
+function harness(initial: Array<any>) {
   let messages = initial;
   const ctx = { data: { session: { message: { list: () => messages } } } } as any;
   return {
     ctx,
-    set(next: any[]) {
+    set(next: Array<any>) {
       messages = next;
     },
     get messages() {

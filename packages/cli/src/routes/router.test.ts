@@ -64,7 +64,7 @@ test("aliases preserve root and namespace help", async () => {
 });
 
 test("beforeRun receives the matched route and completes once before the handler", async () => {
-  const events: string[] = [];
+  const events: Array<string> = [];
   const completion = Promise.withResolvers<void>();
   const run = mock(() => {
     events.push("run");
@@ -190,7 +190,7 @@ test("router calls the run functions", async () => {
     },
   };
 
-  let router = createRouter(routes);
+  const router = createRouter(routes);
   await router.route(["foo", "create"]);
   expect(mockCommand.run).toHaveBeenCalledTimes(1);
 
@@ -210,7 +210,7 @@ test("router calls the deepest nesting command", async () => {
     },
   } satisfies RouteDef;
 
-  let router = createRouter(routes);
+  const router = createRouter(routes);
   await router.route(["foo", "bar", "create"]);
   expect(routes.foo.bar.create.run).toHaveBeenCalledTimes(1);
   expect(routes.foo.create.run).not.toHaveBeenCalled();

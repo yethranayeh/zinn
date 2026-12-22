@@ -7,7 +7,7 @@ import path from "node:path";
 /** Resolves a path through its nearest existing ancestor, so links cannot escape a check. */
 export function canonicalPath(target: string): string {
   const absolute = path.resolve(target);
-  const missingSegments: string[] = [];
+  const missingSegments: Array<string> = [];
   let current = absolute;
   while (true) {
     try {

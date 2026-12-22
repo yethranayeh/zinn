@@ -1,8 +1,9 @@
 // Timing records, the optional JSONL log and the status line. Pure: the hooks module does the I/O. No
 // transcript text is ever written, only counts and timings.
 import type { Look } from "./config";
+import type { MapFault } from "./state";
 
-import { KEY_MAP_MIN_CLI, type MapFault } from "./state";
+import { KEY_MAP_MIN_CLI } from "./state";
 
 export type RenderRecord = {
   ev: "render";
@@ -47,7 +48,7 @@ export function renderLine(r: RenderRecord): string {
   });
 }
 
-export function percentile(sorted: readonly number[], p: number): number {
+export function percentile(sorted: ReadonlyArray<number>, p: number): number {
   if (sorted.length === 0) {
     return 0;
   }
@@ -56,7 +57,7 @@ export function percentile(sorted: readonly number[], p: number): number {
 }
 
 export type Stats = { n: number; p50: number; p95: number; max: number };
-export function stats(values: readonly number[]): Stats {
+export function stats(values: ReadonlyArray<number>): Stats {
   const s = [...values].sort((a, b) => a - b);
   return {
     n: s.length,
@@ -142,7 +143,7 @@ export const FOOTER_LABEL = "zinn";
 export const footerLabelText = (hasProblem: boolean): string =>
   hasProblem ? `${FOOTER_LABEL} ✗` : FOOTER_LABEL;
 /** True when the footer already carries a Zinn label (another Zinn mod's, or this one's from a hook above). */
-export const hasFooterLabel = (modes: readonly string[]): boolean =>
+export const hasFooterLabel = (modes: ReadonlyArray<string>): boolean =>
   modes.some((m) => m === FOOTER_LABEL || m.startsWith(`${FOOTER_LABEL} `));
 
 export function parentDir(path: string): string | null {
@@ -180,8 +181,12 @@ export function logFileFor(dir: string, day: string, sessionId: string): string 
 }
 
 /** Appends lines to a log's whole text and keeps the last `maxLines` (fs.write replaces the file). */
-export function appendCapped(existing: string, lines: readonly string[], maxLines: number): string {
+export function appendCapped(
+  existing: string,
+  lines: ReadonlyArray<string>,
+  maxLines: number,
+): string {
   const all = existing === "" ? [] : existing.split("\n").filter((l) => l !== "");
   all.push(...lines);
-  return all.slice(-maxLines).join("\n") + "\n";
+  return `${all.slice(-maxLines).join("\n")}\n`;
 }

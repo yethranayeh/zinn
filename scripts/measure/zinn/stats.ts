@@ -1,6 +1,6 @@
 /** Order statistics over one command's runs. */
 
-export function median(values: readonly number[]): number {
+export function median(values: ReadonlyArray<number>): number {
   if (values.length === 0) {
     throw new Error("median needs at least one value");
   }
@@ -13,7 +13,7 @@ export function median(values: readonly number[]): number {
 }
 
 /** Nearest rank: sort the values and take index ceil(fraction * n) - 1. */
-export function nearestRankPercentile(values: readonly number[], fraction: number): number {
+export function nearestRankPercentile(values: ReadonlyArray<number>, fraction: number): number {
   if (values.length === 0) {
     throw new Error("a percentile needs at least one value");
   }
@@ -27,6 +27,6 @@ export function nearestRankPercentile(values: readonly number[], fraction: numbe
 
 const P95_FRACTION = 0.95;
 
-export function p95(values: readonly number[]): number {
+export function p95(values: ReadonlyArray<number>): number {
   return nearestRankPercentile(values, P95_FRACTION);
 }

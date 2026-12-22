@@ -8,8 +8,11 @@
 // those would teach the eye to ignore the flag. The cost: a hallucinated *project*
 // (FOO-12 with no FOO board) is not caught.
 
-import { claimOf, leaseOf, type Claim } from "./claims";
-import { categoryOf, posOf, type ColumnRef } from "./columns";
+import type { Claim } from "./claims";
+import type { ColumnRef } from "./columns";
+
+import { claimOf, leaseOf } from "./claims";
+import { categoryOf, posOf } from "./columns";
 
 export type KeyInfo = ColumnRef & {
   key: string;
@@ -72,7 +75,7 @@ export function parseTaskList(stdout: string): KeyMap {
   const keys = new Map<string, KeyInfo>();
   const projects = new Set<string>();
   let archived = 0;
-  for (const row of data as unknown[]) {
+  for (const row of data as Array<unknown>) {
     const info = keyInfoOf(row);
     if (info === null || !KEY_EXACT.test(info.key)) {
       continue;
@@ -119,8 +122,8 @@ export type Mention = {
 type Range = { start: number; end: number; where: Where; spanEnd: number | null };
 
 /** Fenced blocks (``` or ~~~, CommonMark-style open/close) and inline code spans, per line. */
-export function codeRanges(text: string): Range[] {
-  const out: Range[] = [];
+export function codeRanges(text: string): Array<Range> {
+  const out: Array<Range> = [];
   let offset = 0;
   let fence: { ch: string; len: number; start: number } | null = null;
   for (const line of text.split("\n")) {
@@ -168,9 +171,13 @@ export function codeRanges(text: string): Range[] {
  */
 function isInUrl(text: string, start: number, end: number): boolean {
   let a = start;
-  while (a > 0 && !/\s/.test(text[a - 1]!)) a--;
+  while (a > 0 && !/\s/.test(text[a - 1]!)) {
+    a--;
+  }
   let b = end;
-  while (b < text.length && !/\s/.test(text[b]!)) b++;
+  while (b < text.length && !/\s/.test(text[b]!)) {
+    b++;
+  }
   const before = text.lastIndexOf("](", start);
   if (before >= a) {
     a = before + 2;
@@ -208,7 +215,7 @@ function anchorAfter(text: string, end: number): number {
  * - `inside`: the naive rewrite: the suffix goes right after the key, inside the code (fences too).
  */
 export type CodePolicy = "skip" | "after-span" | "inside";
-export const CODE_POLICIES: readonly CodePolicy[] = ["skip", "after-span", "inside"];
+export const CODE_POLICIES: ReadonlyArray<CodePolicy> = ["skip", "after-span", "inside"];
 
 /**
  * `only`: the projects to decorate (null = every project in the store). A key of a project outside it is
@@ -227,9 +234,9 @@ export function findMentions(
   text: string,
   map: KeyMap,
   opts: FindOptions = DEFAULT_FIND,
-): Mention[] {
+): Array<Mention> {
   const ranges = codeRanges(text);
-  const out: Mention[] = [];
+  const out: Array<Mention> = [];
   const seen = new Set<string>();
   for (const m of text.matchAll(KEY_IN_TEXT)) {
     const key = m[1]!;

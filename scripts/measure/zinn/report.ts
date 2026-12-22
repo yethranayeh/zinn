@@ -18,8 +18,8 @@ export type TimingTableRow = {
 export function formatTimingTable(
   tasks: number,
   fixtureName: string,
-  rows: readonly TimingTableRow[],
-): string[] {
+  rows: ReadonlyArray<TimingTableRow>,
+): Array<string> {
   const lines = [`${tasks} tasks (${fixtureName})`];
   lines.push(
     [

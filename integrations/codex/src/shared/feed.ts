@@ -31,7 +31,7 @@ export const sessionDirectory = (directory: string, session: string) =>
   join(directory, createHash("sha256").update(session).digest("hex"));
 
 export function persist(directory: string, observation: Observation): boolean {
-  const bytes = Buffer.from(JSON.stringify(observation) + "\n");
+  const bytes = Buffer.from(`${JSON.stringify(observation)}\n`);
   if (bytes.byteLength > MAX_EVENT_BYTES) {
     return false;
   }
@@ -67,9 +67,9 @@ export function persist(directory: string, observation: Observation): boolean {
 }
 
 export function readFeed(directory: string, session: string, store: string) {
-  const observations: Observation[] = [];
+  const observations: Array<Observation> = [];
   let incomplete = 0;
-  let files: string[];
+  let files: Array<string>;
   const target = sessionDirectory(directory, session);
 
   try {

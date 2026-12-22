@@ -1,11 +1,11 @@
 import { projectLinks } from "../../config/site";
 import { blameCommand } from "./blame-excerpt";
 
-export interface HomepageSection {
+export type HomepageSection = {
   heading: string;
   /** Inline text with `code` and [links](/path). */
   paragraphs: Array<string>;
-}
+};
 
 export const heroIntroduction =
   "Agents work from the same tasks, claim what they take and wait for each other. Every change shows who made it, and it all lives in one database on your machine.";

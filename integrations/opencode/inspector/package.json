@@ -1,6 +1,6 @@
 {
   "name": "@zinn-dev/opencode",
-  "version": "0.9.0",
+  "version": "0.10.0-dev",
   "description": "Experimental Zinn task inspector and desktop board summary for OpenCode.",
   "keywords": [
     "ai-agents",

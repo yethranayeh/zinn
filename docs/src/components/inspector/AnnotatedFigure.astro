@@ -1,9 +1,9 @@
 ---
 import type { AnnotatedFigureData } from "./annotated-figure";
 
-interface Props extends AnnotatedFigureData {
+type Props = {
   class?: string;
-}
+} & AnnotatedFigureData;
 
 const { src, width, height, alt, caption, annotations, class: className } = Astro.props;
 const percent = (value: number, total: number) => `${((value / total) * 100).toFixed(3)}%`;

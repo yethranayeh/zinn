@@ -83,7 +83,7 @@ if (targetName !== "site" && targetName !== "foundry") {
 }
 const target = targets[targetName];
 
-async function run(command: string[], env: Record<string, string> = {}) {
+async function run(command: Array<string>, env: Record<string, string> = {}) {
   const child = Bun.spawn([process.execPath, ...command], {
     cwd: docsDirectory,
     env: { ...process.env, ...env },

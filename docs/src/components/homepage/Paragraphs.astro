@@ -2,9 +2,9 @@
 import { projectLinks } from "../../config/site";
 import InlineText from "../inspector/InlineText.astro";
 
-interface Props {
-  paragraphs: string[];
-}
+type Props = {
+  paragraphs: Array<string>;
+};
 
 const { paragraphs } = Astro.props;
 

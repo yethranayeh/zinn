@@ -11,7 +11,7 @@ export type TaskRead = {
   kind: "idle" | "ready" | "invalid" | "missing" | "error";
   store: string;
   key?: string;
-  task?: PresentedTaskDetail & { activity?: PresentedActivity[] };
+  task?: PresentedTaskDetail & { activity?: Array<PresentedActivity> };
   error?: string;
   fetchedAt?: string;
 };

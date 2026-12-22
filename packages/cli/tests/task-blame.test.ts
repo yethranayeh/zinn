@@ -139,7 +139,7 @@ test("task blame exposes fields, line provenance, full identity and the read-onl
     }
     const capabilities = JSON.parse(await run(["capabilities", "--json"]));
     const command = capabilities.commands.find(
-      (entry: { path: string[] }) => entry.path.join(" ") === "task blame",
+      (entry: { path: Array<string> }) => entry.path.join(" ") === "task blame",
     );
     expect(command.effects).toEqual({ domain: "read", storage: "normal-open", external: [] });
     expect(command.confirmation).toEqual({ kind: "none" });
@@ -233,7 +233,7 @@ test("blame keeps description text in one column across line numbers and unrecor
 
 test("blame distinguishes absent provenance from absent actor identity and follows current key lifetimes", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const run = async (args: string[]) => {
+    const run = async (args: Array<string>) => {
       const result = await runZinn(args, directory, first);
       expect(result.code, result.stderr).toBe(0);
       return result.stdout;

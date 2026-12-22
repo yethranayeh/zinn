@@ -1,12 +1,12 @@
-export interface Stop {
+export type Stop = {
   tasks: number;
   databaseBytes: number;
   seconds: number;
   memoryBytes: number;
   outputBytes: number;
   jsonOutputBytes: number;
-}
-export interface Figures {
+};
+export type Figures = {
   packages: Array<{ download: number; zinn: boolean }>;
   gross: number;
   net: number;
@@ -14,7 +14,7 @@ export interface Figures {
   stops: Array<Stop>;
   story: Array<{ name: string; figure: string; text: string; fill: number }>;
   commands: Array<{ command: string; output: number }>;
-}
+};
 
 const root = document.querySelector<HTMLElement>("[data-figures]");
 if (!root?.dataset.figures) {

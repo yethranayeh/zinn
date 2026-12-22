@@ -9,9 +9,9 @@ export function startsWithShebang(source: string): boolean {
  * Splits fenced shell text into commands. A newline is considered a command, except
  *  when it follows a trailing backslash or a heredoc body.
  */
-export function splitShellCommands(source: string): string[] {
-  const commands: string[] = [];
-  let current: string[] = [];
+export function splitShellCommands(source: string): Array<string> {
+  const commands: Array<string> = [];
+  let current: Array<string> = [];
   let heredocDelimiter: string | null = null;
   let insideCommandSubstitution = false;
 

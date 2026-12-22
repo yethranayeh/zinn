@@ -11,7 +11,7 @@ export const claudeCode = {
   capture: { width: 3098, height: 1850 },
 };
 
-export const claudeCodeScenes: ScreenshotScene[] = [
+export const claudeCodeScenes: Array<ScreenshotScene> = [
   {
     id: "board",
     label: "Board",

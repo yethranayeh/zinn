@@ -92,7 +92,7 @@ type SearchHighlightRow = SearchText & {
   original?: SearchText;
 };
 
-function readHighlights(database: Database, match: string, rowIds: number[], marker: string) {
+function readHighlights(database: Database, match: string, rowIds: Array<number>, marker: string) {
   return database
     .query<SearchHighlightRow>(`SELECT rowid, task_id,
       highlight(${DB_TABLE.taskSearch}, 1, $marker, $marker) AS title,
@@ -110,7 +110,7 @@ function readHighlights(database: Database, match: string, rowIds: number[], mar
 function readHighlightsWithNul(
   database: Database,
   match: string,
-  rowIds: number[],
+  rowIds: Array<number>,
   marker: string,
 ) {
   const sources = database
@@ -146,7 +146,7 @@ function readHighlightsWithNul(
   }
 }
 
-export function getTaskHighlights(match: string, rowIds: number[]) {
+export function getTaskHighlights(match: string, rowIds: Array<number>) {
   const database = getDb();
   // The distinct end characters prevent a marker from overlapping an adjacent source character.
   const newMarker = () => `\u0001${randomUUID()}\u0002`;

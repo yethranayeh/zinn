@@ -21,7 +21,7 @@ export function textEditConstraints(textFlag: TextFlag) {
     { kind: "requiresAny", input: "option:append", members: textSources },
     { kind: "requiresAny", input: "option:replacing", members: textSources },
     { kind: "requires", input: "option:all", requires: "option:replacing" },
-  ] as const satisfies readonly InputConstraint[];
+  ] as const satisfies ReadonlyArray<InputConstraint>;
 }
 
 type TextEditFlags = TextValues & {

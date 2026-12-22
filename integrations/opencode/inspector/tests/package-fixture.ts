@@ -20,7 +20,7 @@ const repository = resolve(import.meta.dir, "../../../..");
 const integration = "integrations/opencode/inspector/";
 export const hostVersion = "2.3.2";
 
-export function run(args: string[], cwd: string, env: Record<string, string | undefined>) {
+export function run(args: Array<string>, cwd: string, env: Record<string, string | undefined>) {
   const result = Bun.spawnSync(args, { cwd, env, timeout: 120_000 });
   assert.equal(result.exitCode, 0, `${args[0]} failed: ${result.stderr.toString()}`);
   return result.stdout.toString();

@@ -3,10 +3,10 @@ import type { Flow } from "./performance-data";
 
 import Button from "../ui/button/Button.astro";
 
-interface Props {
+type Props = {
   flows: Array<Flow>;
   current: Flow["id"];
-}
+};
 
 const { flows, current } = Astro.props;
 ---

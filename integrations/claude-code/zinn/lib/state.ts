@@ -23,12 +23,12 @@ export type KeyMapState = {
   /** Every key in the store, archived included (`zinn task list --all --json`), full titles. */
   keys: Record<string, KeyEntry>;
   /** Project keys that have at least one task. A key-shaped token of another project is never judged. */
-  projects: string[];
+  projects: Array<string>;
   archived: number;
   /** ISO time the map was loaded (engine clock), null while loading. */
   loadedAt: string | null;
   /** The argv that produced it, for the record. */
-  argv: string[];
+  argv: Array<string>;
   /** Why the last load failed, one short line. Null when it did not. */
   error: string | null;
 };
@@ -36,7 +36,7 @@ export type KeyMapState = {
 export function toState(
   map: KeyMap | null,
   at: string | null,
-  argv: readonly string[],
+  argv: ReadonlyArray<string>,
   error: string | null,
 ): KeyMapState {
   if (map === null) {
@@ -51,8 +51,9 @@ export function toState(
     };
   }
   const keys: Record<string, KeyEntry> = {};
-  for (const [k, v] of map.keys)
+  for (const [k, v] of map.keys) {
     keys[k] = { column: v.column, category: v.category, title: v.title, isArchived: v.isArchived };
+  }
   return {
     status: "ready",
     keys,
@@ -121,5 +122,5 @@ export function failureReason(r: {
   if (f.kind === "outdated") {
     return `Zinn CLI older than ${KEY_MAP_MIN_CLI}`;
   }
-  return `exit ${f.exitCode}${f.message ? ": " + f.message : ""}`;
+  return `exit ${f.exitCode}${f.message ? `: ${f.message}` : ""}`;
 }

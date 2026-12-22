@@ -5,9 +5,9 @@ import ThemedImage from "../ThemedImage.astro";
 import Switch from "../ui/switch/Switch.astro";
 import CaptureAnnotations from "./CaptureAnnotations.astro";
 
-interface Props {
+type Props = {
   id: string;
-}
+};
 
 const { id } = Astro.props;
 const firstScene = rexScenes[0]!;

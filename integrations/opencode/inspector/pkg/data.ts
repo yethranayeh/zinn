@@ -70,7 +70,7 @@ export function buildChildEnvironment(
   return child;
 }
 export async function runZinn(
-  args: string[],
+  args: Array<string>,
   timeoutMs = CLI_READ_TIMEOUT_MS,
   environment: ChildEnvironment = {},
 ): Promise<Loaded<string>> {

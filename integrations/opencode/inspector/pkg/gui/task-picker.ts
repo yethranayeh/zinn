@@ -3,7 +3,7 @@ import type { TaskEntry } from "../rpc.ts";
 export type TaskPickerOption = { title: string; description: string; value: string };
 
 /** The picker's options: active tasks, newest update first, then key. */
-export function taskPickerOptions(tasks: ReadonlyMap<string, TaskEntry>): TaskPickerOption[] {
+export function taskPickerOptions(tasks: ReadonlyMap<string, TaskEntry>): Array<TaskPickerOption> {
   const rows = [...tasks.values()].filter(
     (task) => task.status !== "Archived" && task.key !== "" && task.title !== "",
   );

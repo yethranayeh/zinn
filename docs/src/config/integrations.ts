@@ -48,12 +48,12 @@ export const hostLogos: Record<string, string> = {
   Rex: "/images/logos/rex.png",
 };
 
-export const integrationGroups: { kind: IntegrationKind; id: string; title: string }[] = [
+export const integrationGroups: Array<{ kind: IntegrationKind; id: string; title: string }> = [
   { kind: "workflow", id: "workflow", title: "Workflow" },
   { kind: "theme", id: "themes", title: "Themes" },
 ];
 
-export const integrations: IntegrationEntry[] = [
+export const integrations: Array<IntegrationEntry> = [
   {
     kind: "workflow",
     path: claudeCode.path,

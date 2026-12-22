@@ -1,8 +1,9 @@
 // /zinn-task against the kit's stubbed engine. process.run is stubbed, so no store is touched and no model runs.
 
 import type { On } from "claude-code";
+import type { Engine } from "claude-code/testing";
 
-import { test, expect, mock, type Engine } from "claude-code/testing";
+import { test, expect, mock } from "claude-code/testing";
 
 import { VERSION } from "../hooks/register";
 
@@ -12,9 +13,9 @@ const SUBMIT_DELAY_MS = 100; // the plugin's delay, with room to spare
 
 type Zinn = { exitCode: number; stdout: string; stderr?: string } | "throw";
 type World = {
-  commands: { name: string; aliases?: readonly string[] }[];
-  runs: { argv: string[]; env: Record<string, string> | undefined }[];
-  submitted: { text: string; asUser?: unknown }[];
+  commands: Array<{ name: string; aliases?: ReadonlyArray<string> }>;
+  runs: Array<{ argv: Array<string>; env: Record<string, string> | undefined }>;
+  submitted: Array<{ text: string; asUser?: unknown }>;
 };
 
 function world(on: On, zinn: Zinn): World {
@@ -54,7 +55,7 @@ const start = ($: Engine) =>
 const type = ($: Engine, args: string) =>
   $.command.run({ command: "zinn-task", args } as never) as Promise<{
     text?: string;
-    context?: readonly string[];
+    context?: ReadonlyArray<string>;
     isTextDisplayOnly?: true;
   }>;
 
@@ -102,7 +103,7 @@ test(
   { options: { taskLookup: true, taskCommand: true } },
   async ($, on) => {
     const w = world(on, { exitCode: 0, stdout: FOUND });
-    const tools: string[] = [];
+    const tools: Array<string> = [];
     on("tool.register", async (_$, e) => {
       tools.push(e.name);
       return { value: { tool: `mcp__zinn-tools__${e.name}` } } as never;

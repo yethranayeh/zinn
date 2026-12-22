@@ -139,7 +139,9 @@ function factCard(
   const trigger = byName(parts, "trigger");
   const content = byName(parts, "content");
   const bridge = byName(parts, "bridge");
-  if (!trigger || !content || !bridge) return;
+  if (!trigger || !content || !bridge) {
+    return;
+  }
 
   const bridgeSize = isVertical(placement.side)
     ? `${Math.round(bridge.rect.h)}px tall`
@@ -250,7 +252,9 @@ export function drawDrafting(stage: HTMLElement, target: HTMLElement): () => voi
   parts.slice(1).forEach((part, index) => {
     const tone = TONES[(index + 1) % TONES.length]!;
     ov.box(part.rect, { tone, dash: "4 3" });
-    if (part.name === "bridge") return;
+    if (part.name === "bridge") {
+      return;
+    }
     const above = part.name === "trigger";
     const label = ov.label(
       `${part.name} · ${Math.round(part.rect.w)}×${Math.round(part.rect.h)}`,

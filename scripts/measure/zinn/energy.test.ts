@@ -1,11 +1,12 @@
 import type { Runner } from "../runner.ts";
+import type { EnergyArguments } from "./args.ts";
 
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { parseArguments, type EnergyArguments } from "./args.ts";
+import { parseArguments } from "./args.ts";
 import { CREATE_TITLE } from "./commands.ts";
 import {
   BENCHDOWN_VERSION,
@@ -17,7 +18,7 @@ import {
 } from "./energy.ts";
 import { fixtureDatabasePath, fixtureSpec } from "./setup.ts";
 
-function planFor(args: string[]) {
+function planFor(args: Array<string>) {
   const parsed = parseArguments(args);
   if (parsed.kind !== "energy") {
     throw new Error(`Expected energy arguments, got ${parsed.kind}`);

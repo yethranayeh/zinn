@@ -1068,7 +1068,7 @@ test("ZINN-719: holder selection matches effective IDs and applies the ownership
     const now = at(START + MINUTE_MS);
     const before = claimRows();
 
-    const selections: Array<[string | Actor, string[]]> = [
+    const selections: Array<[string | Actor, Array<string>]> = [
       [root, [rootKey, delegatedKey, threadKey, otherKey]],
       [delegated, [rootKey, delegatedKey, otherKey]],
       [differentSession, [differentKey, threadKey]],
@@ -1164,7 +1164,7 @@ test("ZINN-719: holder selection composes with list and search filters before li
     const claimedBy = agentA.sessionId!;
     const now = at(START + MINUTE_MS);
 
-    const selections: TaskListInput[] = [
+    const selections: Array<TaskListInput> = [
       {},
       { projectKey: app.key },
       { columnName: "Doing" },

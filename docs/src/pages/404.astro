@@ -119,7 +119,7 @@ const zParts = zPath.split(/(?=M)/);
     context.fillRect(0, 0, bounds.width, bounds.height);
 
     // Match the 135-degree CSS hatch while leaving the HDR video unfiltered.
-    const spacing = parseFloat(style.getPropertyValue("--line-spacing"));
+    const spacing = Number.parseFloat(style.getPropertyValue("--line-spacing"));
     const lineWidth = 1;
     const diagonalLength = (bounds.width + bounds.height) / Math.SQRT2;
     context.strokeStyle = style.getPropertyValue("--color-cinnabar").trim();

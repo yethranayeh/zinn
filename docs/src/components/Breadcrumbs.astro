@@ -1,14 +1,16 @@
 ---
+import type { BreadcrumbItem } from "../config/routes";
+
 import { getCollection } from "astro:content";
 import { twMerge } from "tailwind-merge";
 
-import { getBreadcrumbItems, type BreadcrumbItem } from "../config/routes";
+import { getBreadcrumbItems } from "../config/routes";
 
-interface Props {
+type Props = {
   /** Overrides the trail derived from the URL path. */
-  items?: BreadcrumbItem[];
+  items?: Array<BreadcrumbItem>;
   class?: string;
-}
+};
 
 const { items: suppliedItems, class: className } = Astro.props;
 const items =

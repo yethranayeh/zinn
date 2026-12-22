@@ -135,7 +135,7 @@ test("a read with a map and an error proceeds with the map", async () => {
 });
 
 test("a failed message sync continues with the cached messages", async () => {
-  const logs: string[] = [];
+  const logs: Array<string> = [];
   const result = await loadSessionSnapshot({
     currentRoute: sessionRoute,
     syncMessages: async () => {

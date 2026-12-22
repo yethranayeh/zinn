@@ -110,9 +110,9 @@ export function presentTask(taskMatch: TaskWithKey, board?: ColumnBoard): Presen
 }
 
 export function presentTaskSearchResults(
-  taskMatches: TaskWithKey[],
-  matchesByTaskId: ReadonlyMap<string, TaskSearchMatch[]> | undefined,
-): Array<PresentedTask & { matches?: TaskSearchMatch[] }> {
+  taskMatches: Array<TaskWithKey>,
+  matchesByTaskId: ReadonlyMap<string, Array<TaskSearchMatch>> | undefined,
+): Array<PresentedTask & { matches?: Array<TaskSearchMatch> }> {
   const tasks = presentTasks(taskMatches);
   if (matchesByTaskId === undefined) {
     return tasks;
@@ -184,11 +184,11 @@ function claimHolderAbbreviations(
         const abbreviation = abbreviations.get(id)!;
         const previous = byAbbreviation.get(abbreviation);
 
-        if (previous !== undefined) {
+        if (previous === undefined) {
+          byAbbreviation.set(abbreviation, id);
+        } else {
           collisions.add(previous);
           collisions.add(id);
-        } else {
-          byAbbreviation.set(abbreviation, id);
         }
       }
     }
@@ -278,7 +278,7 @@ function formatTaskSearchExcerpt(match: TaskSearchMatch) {
 }
 
 export function formatTaskList(
-  presentedTasks: Array<PresentedTask & { matches?: TaskSearchMatch[] }>,
+  presentedTasks: Array<PresentedTask & { matches?: Array<TaskSearchMatch> }>,
   options: {
     showsStatus?: boolean;
     showsFullPriority?: boolean;

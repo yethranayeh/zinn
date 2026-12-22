@@ -38,7 +38,7 @@ beforeEach(() => {
 
 afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
-function run(args: string[], declarations: Record<string, string> = {}, cwd = directory) {
+function run(args: Array<string>, declarations: Record<string, string> = {}, cwd = directory) {
   return runCli(args, { cwd, env: { ...env, ...declarations } });
 }
 
@@ -172,7 +172,8 @@ test("whoami uses repository git identity from the current folder and falls back
   writeFileSync(globalConfig, "[user]\nname = Global Human\nemail = global@example.com\n");
   env.GIT_CONFIG_GLOBAL = globalConfig;
   const repo = join(directory, "repo");
-  const git = (args: string[]) => execFileSync("git", args, { cwd: directory, env, stdio: "pipe" });
+  const git = (args: Array<string>) =>
+    execFileSync("git", args, { cwd: directory, env, stdio: "pipe" });
   git(["init", repo]);
   git(["-C", repo, "config", "user.name", "Local Human"]);
   git(["-C", repo, "config", "user.email", "local@example.com"]);

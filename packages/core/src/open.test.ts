@@ -56,7 +56,7 @@ function configureCore(openCase: OpenCase) {
   core.configureDatabase({ ...TEST_CLIENT, release: openCase.clientRelease ?? "source", actor });
 }
 function runOpen(location: Location, openCase: OpenCase) {
-  const mutableMigrations = MIGRATIONS as Migration[];
+  const mutableMigrations = MIGRATIONS as Array<Migration>;
   const originalMigrations = [...MIGRATIONS];
   const releaseSpy =
     openCase.coreRelease === undefined
@@ -79,7 +79,7 @@ function runOpen(location: Location, openCase: OpenCase) {
     return withLocation(location, () => {
       configureCore(openCase);
       const outcome: {
-        projects?: string[];
+        projects?: Array<string>;
         wrote?: boolean;
         readError?: ReturnType<typeof describeError>;
         writeError?: ReturnType<typeof describeError>;
@@ -801,7 +801,7 @@ function operationsWalk() {
     for (const [key, value] of Object.entries(object)) {
       const isListed = key in reads[name]! || key in mutations[name]!;
       if (typeof value === "function" && !isListed) {
-        unlisted.push(name + "." + key);
+        unlisted.push(`${name}.${key}`);
       }
     }
   }
@@ -811,10 +811,10 @@ function operationsWalk() {
     for (const [key, call] of Object.entries(calls)) {
       try {
         call();
-        outcomes[name + "." + key] = "changed";
+        outcomes[`${name}.${key}`] = "changed";
       } catch (error) {
         assert.ok(error instanceof Error);
-        outcomes[name + "." + key] = error.name;
+        outcomes[`${name}.${key}`] = error.name;
       }
     }
   }
@@ -826,7 +826,7 @@ function operationsWalk() {
         call();
       } catch (error) {
         assert.ok(error instanceof Error);
-        readErrors.push(name + "." + key + ": " + error.message);
+        readErrors.push(`${name}.${key}: ${error.message}`);
       }
     }
   }

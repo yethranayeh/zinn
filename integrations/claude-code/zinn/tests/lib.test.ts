@@ -1,3 +1,6 @@
+import type { KeyMap } from "../lib/keys";
+import type { Span } from "../lib/style";
+
 // Pure-logic tests of the transcript part. lib/ has no engine import. Only `test`/`expect` come from the kit.
 // `claude plugin test` runs them. No model call, no store.
 import { test, expect } from "claude-code/testing";
@@ -14,7 +17,7 @@ import {
   titleEchoed,
   UNKNOWN_MARK,
 } from "../lib/decorate";
-import { KEY_MAP_FIELDS, findMentions, keyInfoOf, parseTaskList, type KeyMap } from "../lib/keys";
+import { KEY_MAP_FIELDS, findMentions, keyInfoOf, parseTaskList } from "../lib/keys";
 import {
   faultText,
   footerLabelText,
@@ -39,7 +42,7 @@ import {
   UNDER_INDENT,
 } from "../lib/plan";
 import { KEY_MAP_MIN_CLI, failureReason, runFault, toState } from "../lib/state";
-import { lineText, type Span } from "../lib/style";
+import { lineText } from "../lib/style";
 import { THEMES } from "../lib/themes";
 import { restartVerdict, versionCheckApplies } from "../lib/version";
 import { HOUR, ROWS, claimJson } from "./fixtures";
@@ -48,7 +51,7 @@ const MAP: KeyMap = parseTaskList(JSON.stringify(ROWS));
 const CFG = { marks: "shapes" as const, titleMax: 40, only: null };
 const find = (t: string, only: ReadonlySet<string> | null = null) =>
   findMentions(t, MAP, { repeat: "first", code: "skip", only });
-const plain = (lines: Span[][]): string => lines.map(lineText).join("\n");
+const plain = (lines: Array<Array<Span>>): string => lines.map(lineText).join("\n");
 
 test("anchoring: known decorated, unknown key of a known project flagged; unknown project (UTF-8, FOO-12) ignored", async () => {
   expect(find("See SAM-27 and SAM-99, also ZCC-1.").map((m) => `${m.key}:${m.kind}`)).toEqual([
@@ -113,7 +116,7 @@ test("title cut: max characters with the ellipsis counted; 0 shows the mark only
 });
 
 test('no repeated title when the text already carries it ("ZCC-5: Spike: does…")', async () => {
-  const cases: [string, boolean][] = [
+  const cases: Array<[string, boolean]> = [
     ["**ZCC-5**: Spike: does rewriting AssistantMessage draw", true],
     ["ZCC-6 (Build key-lines MVP) is next", true],
     ["ZCC-6 — build key-lines mvp: key decorations", true],
@@ -184,8 +187,9 @@ test("block kinds: paragraph, list, heading drawn; tables, quotes, links, nested
     "go to https://x",
     "- one\n  - nested",
     "<b>x</b>",
-  ])
+  ]) {
     expect([b, classify(b)]).toEqual([b, "complex"]);
+  }
 });
 
 test("colour look: a list and a heading keep their formatting; the key is bold; bold/backticks never raw", async () => {
@@ -249,7 +253,7 @@ const LEGEND_TEXT = "ZCC-6 and ZCC-8, ZCC-6 again, SAM-99 too";
 const E6 = "ZCC-6 ◐ Build key-lines MVP: key decorations in…";
 const E8 = "ZCC-8 ○ Task detail pane";
 const E99 = "SAM-99 ✗ not in Zinn";
-const LEGEND_PLAIN: Record<string, string[]> = {
+const LEGEND_PLAIN: Record<string, Array<string>> = {
   spaced: [`↳ ${E6}   ${E8}   ${E99}`],
   brackets: [`↳ [${E6}] [${E8}] [${E99}]`],
   dots: [`↳ ${E6} · ${E8} · ${E99}`],
@@ -287,15 +291,15 @@ for (const legend of LEGENDS) {
     expect(plan).toEqual({ kind: "under", lines, keys: underKeys(find(LEGEND_TEXT), legend, 0) });
     // Only the stacked legend has a key per line; the key is always its own span, right after the lead.
     const keys = underKeys(find(LEGEND_TEXT), legend, 0);
-    if (legend !== "stacked") {
-      expect(keys).toEqual([]);
-    } else {
+    if (legend === "stacked") {
       expect(keys).toEqual(["ZCC-6", "ZCC-8", null]); // SAM-99 is not in the store: not pressable
       keys.forEach((k, i) => {
         if (k !== null) {
           expect(lines[i]![1]!.s).toBe(k);
         }
       });
+    } else {
+      expect(keys).toEqual([]);
     }
   });
 }
@@ -388,15 +392,15 @@ test('cap: unknown-only overflow starts the row with the first unknown entry (no
 });
 
 test('cap: more than 5 unknown keys -> five named, then "+M unknown"; none dropped silently', async () => {
-  const t =
-    "ZCC-6 ZCC-8 ZCC-7 ZCC-5 ZCC-1 SAM-27 " +
-    [91, 92, 93, 94, 95, 96, 97].map((n) => `ZCC-${n}`).join(" ");
+  const t = `ZCC-6 ZCC-8 ZCC-7 ZCC-5 ZCC-1 SAM-27 ${[91, 92, 93, 94, 95, 96, 97]
+    .map((n) => `ZCC-${n}`)
+    .join(" ")}`;
   const lines = underLines(t, find(t), CFG, "stacked");
   const last = lineText(lines.at(-1)!);
   expect(last).toBe(
-    "↳ +1 more | " +
-      [91, 92, 93, 94, 95].map((n) => `ZCC-${n} ✗ not in Zinn`).join(" | ") +
-      " | +2 unknown",
+    `↳ +1 more | ${[91, 92, 93, 94, 95]
+      .map((n) => `ZCC-${n} ✗ not in Zinn`)
+      .join(" | ")} | +2 unknown`,
   );
   expect(lines.at(-1)!.find((sp) => sp.s.includes("+2 unknown"))?.style.color).toBe("error");
 });
@@ -425,7 +429,7 @@ test("padding: stacked keys are padded with spaces to the longest key shown; oth
 });
 
 test('no colour: the stacked, capped legend reads from characters alone (padding and "+N more" are plain text)', async () => {
-  const t = MANY_TEXT + " ZCC-99";
+  const t = `${MANY_TEXT} ZCC-99`;
   const plan = planFor({ text: t, markdown: true, mentions: find(t), look: "under", cfg: CFG });
   const out = paintPlan(t, plan, true, { depth: 0, theme: THEMES["dark"]! });
   expect(out.includes("\x1b")).toBe(false);
@@ -540,7 +544,7 @@ const FULL_ROW = {
   due_at: null,
   claim: claimJson("sess-1", Date.UTC(2026, 11, 16, 12) + 2 * HOUR),
 };
-const onlyFields = (row: Record<string, unknown>, fields: readonly string[]) =>
+const onlyFields = (row: Record<string, unknown>, fields: ReadonlyArray<string>) =>
   Object.fromEntries(Object.entries(row).filter(([k]) => fields.includes(k)));
 
 test("key map fields: keyInfoOf reads exactly the fields the load asks for", async () => {
@@ -598,7 +602,7 @@ test("an older CLI: the unknown --fields option is read by its code, not by its 
 });
 
 // ZCC-38: in the default mode the pinned line states the fault alone, without the look, key counts or timing.
-const FAULT_CASES: [string, Parameters<typeof faultText>[0], string[]][] = [
+const FAULT_CASES: Array<[string, Parameters<typeof faultText>[0], Array<string>]> = [
   [
     "output over the limit",
     runFault({ exitCode: 0, stderr: "", isStdoutTruncated: true }),

@@ -11,7 +11,7 @@ test("CLI writes record the directory they ran in, and telemetry records leave i
     const nested = join(directory, "work", "nested");
     mkdirSync(nested, { recursive: true });
     const env = { ...TEST_ENVIRONMENT, ZINN_DIR: directory };
-    const runIn = async (cwd: string, args: string[]) => {
+    const runIn = async (cwd: string, args: Array<string>) => {
       const result = await runProcessAsync([process.execPath, CLI_PATH, ...args], { cwd, env });
       expect(result.code, result.stderr).toBe(0);
       return result;

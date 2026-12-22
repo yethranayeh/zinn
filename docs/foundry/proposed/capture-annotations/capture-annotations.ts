@@ -1,12 +1,12 @@
-export interface CaptureAnnotation {
+export type CaptureAnnotation = {
   id: string;
   label: string;
   /** Leader start on the capture, as a percentage of its width and height. */
   x: number;
   y: number;
-}
+};
 
-export interface CaptureAnnotationGeometry {
+export type CaptureAnnotationGeometry = {
   /** Space above the capture for the lines and labels. */
   gutter: number;
   /** Space between the horizontal line and the top of the capture. */
@@ -15,7 +15,7 @@ export interface CaptureAnnotationGeometry {
   run: number;
   /** Distance from the leader start to the diagonal. */
   inset: number;
-}
+};
 
 export function layoutCaptureAnnotations(figure: HTMLElement): void {
   const surface = figure.querySelector<HTMLElement>("[data-capture-surface]");

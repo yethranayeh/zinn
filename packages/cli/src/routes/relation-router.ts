@@ -86,7 +86,7 @@ function relationFlagSuggestions(action: "create" | "delete") {
   return Object.fromEntries([...guessedRelationTypes.keys()].map((name) => [`--${name}`, suggest]));
 }
 
-function parseRelationArgs(args: string[], action: "create" | "delete") {
+function parseRelationArgs(args: Array<string>, action: "create" | "delete") {
   const input = relationInputs[action];
   const { values, positionals } = parseCommandArgs(args, input);
 

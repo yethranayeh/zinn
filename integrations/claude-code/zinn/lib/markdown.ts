@@ -13,8 +13,9 @@
 // nested lists and html are NOT redrawn here: a block holding one is left to the engine (the caller
 // falls back to a plain text rewrite for it, so it is still decorated, without colour).
 import type { Mention } from "./keys";
+import type { Span, SpanStyle } from "./style";
 
-import { pushSpan, type Span, type SpanStyle } from "./style";
+import { pushSpan } from "./style";
 
 export type BlockKind = "fence" | "paragraph" | "list" | "heading" | "complex";
 
@@ -83,10 +84,10 @@ const isSpace = (c: string | undefined): boolean => c === undefined || /\s/.test
  * `**`/`__` strong, `~~` strikethrough, `*`/`_` emphasis (`_` not inside a word). An unmatched
  * delimiter stays literal text. Newlines are visible (a soft break is kept as a line break).
  */
-export function inline(src: string): { visible: boolean[]; flags: Flags[] } {
+export function inline(src: string): { visible: Array<boolean>; flags: Array<Flags> } {
   const n = src.length;
   const visible = new Array<boolean>(n).fill(true);
-  const flags: Flags[] = Array.from({ length: n }, () => ({}));
+  const flags: Array<Flags> = Array.from({ length: n }, () => ({}));
   const taken = new Array<boolean>(n).fill(false);
   // 1. code spans
   const runs = [...src.matchAll(/`+/g)];
@@ -166,10 +167,11 @@ export function inline(src: string): { visible: boolean[]; flags: Flags[] } {
         visible[x] = false;
         taken[x] = true;
       }
-      for (let x = i + d.length; x < j; x++)
+      for (let x = i + d.length; x < j; x++) {
         if (!flags[x]!.code) {
           flags[x]![flag] = true;
         }
+      }
       i = j + d.length - 1;
     }
   };
@@ -204,7 +206,7 @@ function styleOfFlags(f: Flags, base: SpanStyle): SpanStyle {
 /** One drawn item: a prefix (`- `, `1. `) and the raw ranges of its content lines in the block. */
 type Item = { prefix: string; indent: string; start: number; end: number; flags: Flags };
 
-function items(block: string, kind: "paragraph" | "list" | "heading"): Item[] {
+function items(block: string, kind: "paragraph" | "list" | "heading"): Array<Item> {
   if (kind === "paragraph") {
     return [{ prefix: "", indent: "", start: 0, end: block.length, flags: {} }];
   }
@@ -220,14 +222,14 @@ function items(block: string, kind: "paragraph" | "list" | "heading"): Item[] {
       },
     ];
   }
-  const out: Item[] = [];
+  const out: Array<Item> = [];
   let offset = 0;
   for (const line of block.split("\n")) {
     const m = LIST_ITEM.exec(line);
     if (m) {
-      const marker = /^\d/.test(m[1]!) ? `${parseInt(m[1]!, 10)}.` : "-";
+      const marker = /^\d/.test(m[1]!) ? `${Number.parseInt(m[1]!, 10)}.` : "-";
       out.push({
-        prefix: marker + " ",
+        prefix: `${marker} `,
         indent: " ".repeat(marker.length + 1),
         start: offset + m[0].length,
         end: offset + line.length,
@@ -248,25 +250,28 @@ function items(block: string, kind: "paragraph" | "list" | "heading"): Item[] {
  */
 export function drawBlock(
   block: string,
-  mentions: readonly Mention[],
-  decoration: (m: Mention) => readonly Span[],
+  mentions: ReadonlyArray<Mention>,
+  decoration: (m: Mention) => ReadonlyArray<Span>,
   keyStyle: (m: Mention) => SpanStyle,
-): Span[][] | null {
+): Array<Array<Span>> | null {
   const kind = classify(block);
   if (kind === "fence" || kind === "complex") {
     return null;
   }
-  const lines: Span[][] = [];
+  const lines: Array<Array<Span>> = [];
   for (const it of items(block, kind)) {
     const content = block.slice(it.start, it.end);
     const { visible, flags } = inline(content);
-    let line: Span[] = [];
+    let line: Array<Span> = [];
     pushSpan(line, it.prefix, {});
     const own = mentions.filter((m) => m.start >= it.start && m.end <= it.end);
-    const at = (rawIndex: number): Mention[] => own.filter((m) => m.anchor === rawIndex);
+    const at = (rawIndex: number): Array<Mention> => own.filter((m) => m.anchor === rawIndex);
     for (let k = 0; k <= content.length; k++) {
-      for (const m of at(it.start + k))
-        for (const sp of decoration(m)) pushSpan(line, sp.s, sp.style);
+      for (const m of at(it.start + k)) {
+        for (const sp of decoration(m)) {
+          pushSpan(line, sp.s, sp.style);
+        }
+      }
       if (k === content.length) {
         break;
       }
@@ -297,15 +302,18 @@ export function drawBlock(
 /** A person's prompt is printable text, not Markdown: every line as typed, decorations inserted. */
 export function drawPlain(
   text: string,
-  mentions: readonly Mention[],
-  decoration: (m: Mention) => readonly Span[],
+  mentions: ReadonlyArray<Mention>,
+  decoration: (m: Mention) => ReadonlyArray<Span>,
   keyStyle: (m: Mention) => SpanStyle,
-): Span[][] {
-  const lines: Span[][] = [];
-  let line: Span[] = [];
+): Array<Array<Span>> {
+  const lines: Array<Array<Span>> = [];
+  let line: Array<Span> = [];
   for (let k = 0; k <= text.length; k++) {
-    for (const m of mentions.filter((x) => x.anchor === k))
-      for (const sp of decoration(m)) pushSpan(line, sp.s, sp.style);
+    for (const m of mentions.filter((x) => x.anchor === k)) {
+      for (const sp of decoration(m)) {
+        pushSpan(line, sp.s, sp.style);
+      }
+    }
     if (k === text.length) {
       break;
     }

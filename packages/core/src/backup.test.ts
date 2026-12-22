@@ -34,7 +34,7 @@ test("same-time backups preserve earlier snapshots and include uncheckpointed WA
 
       for (let value = 1; value <= 20; value++) {
         db.query("UPDATE backup_test SET value = ?").run(value);
-        assert.ok(existsSync(databasePath + "-wal"));
+        assert.ok(existsSync(`${databasePath}-wal`));
         const { path } = backup.create(input);
         assert.ok(basename(path).startsWith("2026-10-03T12-30-05Z-test-1.2.3-"));
         assert.match(basename(path), /-[0-9a-f]{8}\.sqlite$/);

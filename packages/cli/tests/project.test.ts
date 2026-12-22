@@ -518,7 +518,7 @@ test("project mutations print the affected entity", async () => {
 
 test("project descriptions flow through creation, partial edits, view, list and clearing", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const run = (...args: string[]) => runZinn(args, dir);
+    const run = (...args: Array<string>) => runZinn(args, dir);
     const description = "Purpose\nMore context";
     const created = await run("project", "create", "DESC", "--description", description, "--json");
     expect(created.code).toBe(0);

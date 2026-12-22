@@ -6,7 +6,7 @@ import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 test("task list sorts filtered tasks before limiting with unchanged text and JSON fields", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const run = async (...args: string[]) => {
+    const run = async (...args: Array<string>) => {
       const result = await runZinn(args, directory);
       expect(result.code, result.stderr).toBe(0);
       expect(result.stderr).toBe("");

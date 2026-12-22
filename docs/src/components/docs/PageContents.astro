@@ -4,10 +4,10 @@ import type { MarkdownHeading } from "astro";
 import ContentsLinks from "./ContentsLinks.astro";
 import FurtherReading from "./FurtherReading.astro";
 
-interface Props {
+type Props = {
   headings: Array<MarkdownHeading>;
   mobile?: boolean;
-}
+};
 
 const { headings, mobile = false } = Astro.props;
 ---

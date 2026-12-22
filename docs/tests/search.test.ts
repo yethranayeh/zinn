@@ -9,12 +9,12 @@ if (!baseUrl) {
   throw new Error("Run bun run --cwd docs test to start the local Cloudflare server.");
 }
 
-interface SearchPage {
+type SearchPage = {
   url: string;
   content: string;
   meta: { title: string };
-  sub_results: { url: string; title: string }[];
-}
+  sub_results: Array<{ url: string; title: string }>;
+};
 
 const pagefind = await import(join(siteBuildDirectory, "pagefind/pagefind.js"));
 await pagefind.options({ basePath: new URL("/pagefind/", baseUrl).href, noWorker: true });
@@ -22,9 +22,9 @@ await pagefind.options({ basePath: new URL("/pagefind/", baseUrl).href, noWorker
 const pathOf = (url: string) => url.replace(baseUrl, "");
 
 // A null query returns every indexed page. Pagefind prefixes URLs with the origin of its absolute basePath.
-async function search(query: string | null): Promise<SearchPage[]> {
+async function search(query: string | null): Promise<Array<SearchPage>> {
   const { results } = await pagefind.search(query);
-  const pages: SearchPage[] = await Promise.all(
+  const pages: Array<SearchPage> = await Promise.all(
     results.map((result: { data(): Promise<SearchPage> }) => result.data()),
   );
   return pages.map((page) => ({

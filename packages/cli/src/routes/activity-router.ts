@@ -567,7 +567,7 @@ function readSelectedActivity<Result>(
       values["show-deleted"] !== true &&
       error instanceof CoreError &&
       error.kind === "missing" &&
-      error.facts.entity === (values.project !== undefined ? "project" : "task");
+      error.facts.entity === (values.project === undefined ? "task" : "project");
 
     if (isMissingCurrentSelection) {
       const selector = error.facts.entity === "project" ? "--project" : "--task";

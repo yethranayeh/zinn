@@ -1,9 +1,10 @@
 import type { Runner } from "../runner.ts";
+import type { MetaOptions } from "./meta.ts";
 import type { InstallInfo } from "./setup.ts";
 
 import { expect, test } from "bun:test";
 
-import { buildMeta, type MetaOptions } from "./meta.ts";
+import { buildMeta } from "./meta.ts";
 
 const REPLY = "reply";
 

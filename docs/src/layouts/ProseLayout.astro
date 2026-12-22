@@ -11,13 +11,13 @@ import { toIsoDate } from "../config/page-date";
 import { getBreadcrumbItems } from "../config/routes";
 import BaseLayout from "./BaseLayout.astro";
 
-interface Props {
+type Props = {
   title: string;
   description: string;
   lastUpdated?: string;
-  headings: MarkdownHeading[];
+  headings: Array<MarkdownHeading>;
   toc?: boolean;
-}
+};
 
 const { title, description, lastUpdated, headings, toc = false } = Astro.props;
 const sections = toc ? headings.filter(({ depth }) => depth === 2 || depth === 3) : [];

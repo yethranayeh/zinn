@@ -1,9 +1,9 @@
 ---
 import { outputLines, task } from "./example";
 
-interface Props {
+type Props = {
   label?: string;
-}
+};
 
 const { label = "Task blame output" } = Astro.props;
 ---

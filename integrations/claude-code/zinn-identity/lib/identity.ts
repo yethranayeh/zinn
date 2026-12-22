@@ -126,7 +126,7 @@ export class Tracker {
   }
 
   /** The loops that own the calls in flight now. */
-  inflightLoops(): string[] {
+  inflightLoops(): Array<string> {
     return [...new Set(this.inflight.values())];
   }
 
@@ -208,10 +208,10 @@ export function plan(
   last: Partial<Record<Name, string | undefined>>,
   known: ReadonlySet<Name>,
   want: Declared,
-): { name: Name; value: string | undefined }[] {
-  const order: readonly Name[] =
+): Array<{ name: Name; value: string | undefined }> {
+  const order: ReadonlyArray<Name> =
     want.ZINN_SESSION_ID === undefined ? [...NAMES.slice(1), "ZINN_SESSION_ID"] : NAMES;
-  const out: { name: Name; value: string | undefined }[] = [];
+  const out: Array<{ name: Name; value: string | undefined }> = [];
   for (const n of order) {
     if (known.has(n) && last[n] === want[n]) {
       continue;

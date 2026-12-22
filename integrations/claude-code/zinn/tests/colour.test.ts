@@ -12,26 +12,29 @@
 // What this does NOT prove is in lib/paint.ts's header: no live paint, no terminal palette, no wrapping.
 
 import type { Look, Marks } from "../lib/config";
+import type { Depth, Rgb256 } from "../lib/paint";
+import type { Plan } from "../lib/plan";
+import type { Span } from "../lib/style";
 
 import { test, expect } from "claude-code/testing";
 
 import { CATEGORY_LOOK, NAME_LOOK } from "../lib/columns";
 import { parseTaskList } from "../lib/keys";
-import { paintPlan, colourCode, stripAnsi, type Depth, type Rgb256 } from "../lib/paint";
-import { planText, type Plan } from "../lib/plan";
-import { THEME_COLORS, type Span } from "../lib/style";
+import { paintPlan, colourCode, stripAnsi } from "../lib/paint";
+import { planText } from "../lib/plan";
+import { THEME_COLORS } from "../lib/style";
 import { THEMES } from "../lib/themes";
 import { PROMPT, ROWS, SAMPLE, SAMPLE_KNOWN, SAMPLE_UNKNOWN } from "./fixtures";
 
-declare const console: { log: (...args: unknown[]) => void };
+declare const console: { log: (...args: Array<unknown>) => void };
 
 const MAP = parseTaskList(JSON.stringify(ROWS));
-const LOOKS: readonly Look[] = ["suffix", "brackets", "colour", "under"];
-const MARKS: readonly Marks[] = ["shapes", "words"];
-const DEPTHS: readonly Depth[] = [0, 1, 2];
-const RGB: readonly Rgb256[] = ["chalk", "engine"];
+const LOOKS: ReadonlyArray<Look> = ["suffix", "brackets", "colour", "under"];
+const MARKS: ReadonlyArray<Marks> = ["shapes", "words"];
+const DEPTHS: ReadonlyArray<Depth> = [0, 1, 2];
+const RGB: ReadonlyArray<Rgb256> = ["chalk", "engine"];
 
-function spansOf(plan: Plan): Span[] {
+function spansOf(plan: Plan): Array<Span> {
   if (plan.kind === "under") {
     return plan.lines.flat();
   }
@@ -72,7 +75,7 @@ for (const markdown of [true, false]) {
         // 4. theme keys only
         for (const sp of spansOf(plan)) {
           if (sp.style.color !== undefined) {
-            expect((THEME_COLORS as readonly string[]).includes(sp.style.color)).toBe(true);
+            expect((THEME_COLORS as ReadonlyArray<string>).includes(sp.style.color)).toBe(true);
           }
         }
         expect(JSON.stringify(plan)).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgb\(|ansi256|"color":\d/);
@@ -92,14 +95,15 @@ for (const markdown of [true, false]) {
                     true,
                   ]); // 2
                 }
-                for (const u of unknown)
+                for (const u of unknown) {
                   expect([
                     where,
                     u,
                     bare.includes(
-                      u + JOIN[look] + (look === "brackets" ? "" : "") + "✗ not in Zinn",
+                      `${u + JOIN[look] + (look === "brackets" ? "" : "")}✗ not in Zinn`,
                     ),
-                  ]).toEqual([where, u, true]); // 3
+                  ]).toEqual([where, u, true]);
+                } // 3
                 expect((bare.match(/✗ not in Zinn/g) ?? []).length).toBe(unknown.length); // 3: never on a known key
                 if (look === "colour") {
                   // colour only reinforces: with colour off, the colour look reads exactly as the suffix look
@@ -141,7 +145,7 @@ for (const markdown of [true, false]) {
 }
 
 test("colour gate findings: which meanings share one colour code, per theme and depth (printed, not failed)", async () => {
-  const meanings: [string, string][] = [
+  const meanings: Array<[string, string]> = [
     ...Object.entries(CATEGORY_LOOK)
       .filter(([c]) => c !== "backlog")
       .map(([c, l]): [string, string] => [`mark ${c}`, l.color]),
@@ -150,11 +154,11 @@ test("colour gate findings: which meanings share one colour code, per theme and 
     ["unknown ✗", "error"],
     ["inline code", "permission"],
   ];
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   for (const [themeName, theme] of Object.entries(THEMES)) {
     for (const depth of [1, 2] as const) {
       for (const rgb256 of depth === 2 ? RGB : (["chalk"] as const)) {
-        const code = new Map<string, string[]>();
+        const code = new Map<string, Array<string>>();
         for (const [label, key] of meanings) {
           const c = colourCode(theme[key], depth, rgb256);
           code.set(c, [...(code.get(c) ?? []), label]);
@@ -166,7 +170,7 @@ test("colour gate findings: which meanings share one colour code, per theme and 
       }
     }
   }
-  console.log("COLOUR FINDINGS\n" + lines.join("\n"));
+  console.log(`COLOUR FINDINGS\n${lines.join("\n")}`);
   expect(lines.length).toBe(6 * 3);
 });
 

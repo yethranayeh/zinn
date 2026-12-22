@@ -42,7 +42,7 @@ export default Plugin.define({
     const [summary, setSummary] = createSignal<BoardSummary | undefined>();
     const [error, setError] = createSignal("");
     const [directory, setDirectory] = createSignal("");
-    const [keys, setKeys] = createSignal<SessionKey[]>([]);
+    const [keys, setKeys] = createSignal<Array<SessionKey>>([]);
     const [current, setCurrent] = createSignal<SessionKey | undefined>();
     const [keysOwner, setKeysOwner] = createSignal("");
     const [tasks, setTasks] = createSignal<ReadonlyMap<string, TaskEntry>>(new Map());
@@ -574,7 +574,9 @@ export default Plugin.define({
 
     return () => {
       board.stop();
-      if (syncTimer !== undefined) clearInterval(syncTimer);
+      if (syncTimer !== undefined) {
+        clearInterval(syncTimer);
+      }
     };
   },
 });

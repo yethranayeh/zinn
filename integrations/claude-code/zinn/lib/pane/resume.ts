@@ -14,7 +14,7 @@ export const resumeArgv = (
   task: string,
   session: string,
   database: string | null = null,
-): string[] => [
+): Array<string> => [
   "rex",
   "do",
   RESUME_ACTION,

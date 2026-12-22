@@ -8,16 +8,16 @@ import Button from "./ui/button/Button.astro";
 import Icon from "./ui/icon/Icon.astro";
 import Switch from "./ui/switch/Switch.astro";
 
-interface Props {
+type Props = {
   id: string;
-  scenes: ScreenshotScene[];
+  scenes: Array<ScreenshotScene>;
   initialScene?: string;
   label: string;
   caption: string;
   /** Pixel size every capture shares. The frame and thumbnails take its shape. */
   width?: number;
   height?: number;
-}
+};
 
 const { id, scenes, initialScene, label, caption, width = 2840, height = 1640 } = Astro.props;
 const firstScene = scenes.find((scene) => scene.id === initialScene) ?? scenes[0]!;
@@ -159,7 +159,7 @@ const lightboxId = `${id}-lightbox`;
 
   for (const gallery of document.querySelectorAll<HTMLElement>("[data-screenshot-gallery]")) {
     const thumbnails = [...gallery.querySelectorAll<HTMLButtonElement>("[data-gallery-scene]")];
-    const scenes: ScreenshotScene[] = thumbnails.map((button) => ({
+    const scenes: Array<ScreenshotScene> = thumbnails.map((button) => ({
       id: button.dataset.galleryScene!,
       label: button.dataset.label!,
       images: JSON.parse(button.dataset.images!),

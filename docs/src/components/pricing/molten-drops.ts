@@ -1,7 +1,7 @@
 import { FRAME_MS, fit, ink, noise, onResize, reducedMotion } from "../ui/texture-slider/canvas";
 import { figures } from "./page-figures";
 
-interface Drop {
+type Drop = {
   x: number;
   y: number;
   vx: number;
@@ -9,7 +9,7 @@ interface Drop {
   bytes: number;
   parts: Array<{ download: number; zinn: boolean }>;
   leaving: boolean;
-}
+};
 
 const dropCell = 6;
 const simulationStepsPerFrame = 7;
@@ -49,7 +49,7 @@ export function setupDrops(initialMode: "net" | "gross") {
   }
 
   let mode = initialMode;
-  let drops: Drop[] = [];
+  let drops: Array<Drop> = [];
   let width = 0;
   let height = 0;
   let timer = 0;
@@ -84,7 +84,7 @@ export function setupDrops(initialMode: "net" | "gross") {
   }
 
   function split() {
-    const pieces: Drop[] = [];
+    const pieces: Array<Drop> = [];
     for (const drop of drops) {
       drop.parts.forEach((part, index) => {
         const angle =
@@ -368,10 +368,10 @@ export function setupDrops(initialMode: "net" | "gross") {
 
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
-    if (!visible) {
-      stop();
-    } else {
+    if (visible) {
       start();
+    } else {
+      stop();
     }
   }).observe(button);
 

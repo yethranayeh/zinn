@@ -22,11 +22,11 @@ export type ReceiptGroup = {
   key: string;
   title: string;
   column: string;
-  events: SessionActivityEvent[];
+  events: Array<SessionActivityEvent>;
 };
 
 export type ReceiptGroups = {
-  groups: ReceiptGroup[];
+  groups: Array<ReceiptGroup>;
   hidden: number;
 };
 
@@ -46,7 +46,7 @@ const labelWords = (value: unknown): string => {
   if (!isRecord(value)) {
     return "";
   }
-  const names = (key: string): string[] => {
+  const names = (key: string): Array<string> => {
     const list = value[key];
     return Array.isArray(list)
       ? list.filter((item): item is string => typeof item === "string")
@@ -114,12 +114,12 @@ export function describeEvent(action: string, changes: unknown): string {
 
 /** Groups by stored task ID, in the order each group's newest change appears. */
 export function receiptGroups(
-  events: readonly SessionActivityEvent[],
+  events: ReadonlyArray<SessionActivityEvent>,
   lookup: ReceiptLookup,
   limit = RECEIPT_LIMIT,
 ): ReceiptGroups {
   const shown = events.slice(0, Math.max(0, limit));
-  const groups: ReceiptGroup[] = [];
+  const groups: Array<ReceiptGroup> = [];
 
   for (const event of shown) {
     let group = groups.find((item) => item.entityId === event.entityId);
@@ -144,7 +144,7 @@ export type ReceiptState = {
   session: string;
   request: number;
   loading: boolean;
-  events: readonly SessionActivityEvent[];
+  events: ReadonlyArray<SessionActivityEvent>;
   board: ReadonlyMap<string, TaskEntry>;
   readAt: number;
   error: string;

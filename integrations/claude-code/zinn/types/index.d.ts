@@ -44,12 +44,12 @@ export type ZinnKeysMap = {
   /** Every key in the store, archived included (`zinn task list --all --json`, read-only, by argv). */
   keys: Record<string, ZinnKeysEntry>;
   /** Project keys with at least one task, sorted. */
-  projects: string[];
+  projects: Array<string>;
   archived: number;
   /** ISO time of the load (engine clock). Null while loading. */
   loadedAt: string | null;
   /** The argv that produced it. */
-  argv: string[];
+  argv: Array<string>;
   /** One short line on why the last load failed. Null otherwise. */
   error: string | null;
 };
@@ -81,11 +81,11 @@ export type ZinnTaskView = {
   isFirst: boolean;
   isLast: boolean;
   priority: string;
-  labels: string[];
-  relations: ZinnTaskRelation[];
+  labels: Array<string>;
+  relations: Array<ZinnTaskRelation>;
   description: string;
   commentCount: number;
-  comments: ZinnTaskComment[];
+  comments: Array<ZinnTaskComment>;
   dueAt: number | null;
   createdAt: number | null;
   updatedAt: number | null;
@@ -96,7 +96,7 @@ export type ZinnBoardTask = {
   key: string;
   title: string;
   priority: string;
-  labels: string[];
+  labels: Array<string>;
   dueAt: number | null;
   updatedAt: number | null;
   claim: ZinnClaim | null;
@@ -107,13 +107,13 @@ export type ZinnBoardColumn = {
   category: ZinnColumnCategory | null;
   isFirst: boolean;
   isLast: boolean;
-  tasks: ZinnBoardTask[];
+  tasks: Array<ZinnBoardTask>;
 };
 
 export type ZinnBoardView = {
   key: string;
   name: string;
-  columns: ZinnBoardColumn[];
+  columns: Array<ZinnBoardColumn>;
   archivedCount: number;
 };
 
@@ -143,14 +143,14 @@ export type ZinnProjectsEntry = {
   kind: "projects";
   key: string;
   state: ZinnLoadState;
-  projects: ZinnProjectRow[] | null;
+  projects: Array<ZinnProjectRow> | null;
   error: string | null;
 };
 
 export type ZinnPaneEntry = ZinnTaskEntry | ZinnBoardEntry | ZinnProjectsEntry;
 
 export type ZinnTaskPaneView = {
-  stack: ZinnPaneEntry[];
+  stack: Array<ZinnPaneEntry>;
   layout: "card" | "sectioned" | "table" | null;
 };
 

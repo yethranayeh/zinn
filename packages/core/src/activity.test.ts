@@ -1134,7 +1134,7 @@ test("project selection retains every member event across explicit deletion and 
       expected().some(
         (event) =>
           event.entity_id === first.id &&
-          (event.changes?.labels as { removed?: string[] } | undefined)?.removed,
+          (event.changes?.labels as { removed?: Array<string> } | undefined)?.removed,
       ),
     );
     assert.ok(expected().every((event) => event.entity_type !== "label"));
@@ -1334,7 +1334,7 @@ test("descriptions normalize before persistence and activity across projects, ta
     }> = [
       {
         type: "project",
-        create: (description, index) => project.create({ key: "DESC" + index, description }, human),
+        create: (description, index) => project.create({ key: `DESC${index}`, description }, human),
         edit: (entity, changes) =>
           project.edit({ projectKey: entity.key!, ...changes }, human).project,
         rename: { name: "Renamed" },
@@ -1342,14 +1342,14 @@ test("descriptions normalize before persistence and activity across projects, ta
       {
         type: "task",
         create: (description, index) =>
-          task.create({ project_id: app.id, title: "Task " + index, description }, human),
+          task.create({ project_id: app.id, title: `Task ${index}`, description }, human),
         edit: (entity, changes) => task.edit({ taskKey: entity.key!, ...changes }, human).task,
         rename: { title: "Renamed" },
       },
       {
         type: "label",
         create: (description, index) =>
-          label.create({ name: "label-" + index, description }, human),
+          label.create({ name: `label-${index}`, description }, human),
         edit: (entity, changes) => label.edit({ labelName: entity.name!, ...changes }, human).label,
         rename: { color: "red" },
       },
@@ -1368,7 +1368,7 @@ test("descriptions normalize before persistence and activity across projects, ta
         const created = entity.create(description, index);
         const read = () =>
           getDb()
-            .query<{ description: string | null }>("SELECT * FROM " + entity.type + " WHERE id = ?")
+            .query<{ description: string | null }>(`SELECT * FROM ${entity.type} WHERE id = ?`)
             .get(created.id);
         const history = () => dbActivity.getAllByEntity(entity.type, created.id);
         assert.equal(created.description, expectedDescription);

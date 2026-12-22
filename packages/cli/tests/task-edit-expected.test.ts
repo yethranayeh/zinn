@@ -39,7 +39,7 @@ const countEdits = (dir: string) =>
 
 const parseError = (stderr: string) => errorDocumentSchema.parse(JSON.parse(stderr)).error;
 
-function runZinnWithStdin(args: string[], dir: string, stdin: string) {
+function runZinnWithStdin(args: Array<string>, dir: string, stdin: string) {
   return runProcessAsync([process.execPath, CLI_PATH, ...args], {
     env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
     cwd: dir,
@@ -57,7 +57,7 @@ async function seedChangedTask(dir: string) {
   expect((await runZinn(["task", "edit", "APP-1", "--description", "C"], dir)).code).toBe(0);
 }
 
-async function expectValueChanged(dir: string, args: string[], changedFields: string[]) {
+async function expectValueChanged(dir: string, args: Array<string>, changedFields: Array<string>) {
   const before = { task: storedTask(dir), edits: countEdits(dir) };
   const result = await runZinn(["task", "edit", "APP-1", ...args, "--json"], dir);
 
@@ -70,7 +70,7 @@ async function expectValueChanged(dir: string, args: string[], changedFields: st
   expect({ task: storedTask(dir), edits: countEdits(dir) }).toEqual(before);
 }
 
-async function expectEdited(dir: string, args: string[]) {
+async function expectEdited(dir: string, args: Array<string>) {
   const result = await runZinn(["task", "edit", "APP-1", ...args, "--json"], dir);
   expect(result.code, `${args.join(" ")}: ${result.stderr}`).toBe(0);
 }
@@ -282,7 +282,7 @@ test("expect flag usage errors come before any text is read or the database open
   await withIsolatedZinnDir(async (dir) => {
     // ? Reading the missing file would fail as not_found, so invalid_input shows nothing was read.
     const missing = join(dir, "missing.md");
-    const cases: Array<[string[], string]> = [
+    const cases: Array<[Array<string>, string]> = [
       [
         ["--title", "T", "--expect-description", "A", "--expect-description-file", missing],
         "--expect-description-file",

@@ -81,7 +81,7 @@ test("bulk task order reports each step and retains the single-task JSON object"
 });
 
 test("bulk task order accepts all four block placements and separators", async () => {
-  const cases: Record<string, { placement: string[]; order: string[] }> = {
+  const cases: Record<string, { placement: Array<string>; order: Array<string> }> = {
     top: { placement: ["top"], order: ["APP-4", "APP-2", "APP-1", "APP-3"] },
     bottom: { placement: ["bottom"], order: ["APP-1", "APP-3", "APP-4", "APP-2"] },
     before: { placement: ["before", "APP-3"], order: ["APP-1", "APP-4", "APP-2", "APP-3"] },

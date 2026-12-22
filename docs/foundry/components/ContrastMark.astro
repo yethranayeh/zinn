@@ -4,12 +4,12 @@ import colorsCss from "../../src/styles/colors.css?raw";
 import { contrastRatio, levelOf, paletteFrom } from "../contrast";
 import SwatchPair from "./SwatchPair.astro";
 
-interface Props {
+type Props = {
   /** Palette token name, such as `cinnabar` */
   foreground: string;
   /** Palette token name, such as `limestone` */
   background: string;
-}
+};
 
 const { foreground, background } = Astro.props;
 const palette = paletteFrom(colorsCss);

@@ -24,9 +24,9 @@ import { createRandom } from "./random.ts";
 import { ACCOUNT_COUNT, INITIAL_BALANCE } from "./workload.ts";
 
 const adapter =
-  process.versions.bun != null
-    ? await import("../../packages/core/src/sqlite/bun.ts")
-    : await import("../../packages/core/src/sqlite/node.ts");
+  process.versions.bun == null
+    ? await import("../../packages/core/src/sqlite/node.ts")
+    : await import("../../packages/core/src/sqlite/bun.ts");
 
 const BUSY_TIMEOUT_MS = 30_000;
 // Commits that span many WAL frames, so a kill can land between frames of one transaction.
@@ -63,7 +63,7 @@ const { values } = parseArgs({
 const databasePath = values.db!;
 const worker = values.worker!;
 const random = createRandom(Number(values.seed ?? 1));
-const runtime = process.versions.bun != null ? "bun" : "node";
+const runtime = process.versions.bun == null ? "node" : "bun";
 
 class IntentionalRollback extends Error {}
 

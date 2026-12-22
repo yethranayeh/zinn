@@ -196,7 +196,7 @@ export function CardBody(props: CardBodyProps) {
 
 export type CardListProps = {
   /** The rows actually shown, newest first. */
-  entries: readonly SessionKey[];
+  entries: ReadonlyArray<SessionKey>;
   /** Older keys collapsed into a final "+N more" row. */
   hidden: number;
   task: (key: string) => TaskEntry | undefined;

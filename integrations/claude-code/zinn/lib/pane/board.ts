@@ -1,8 +1,11 @@
+import type { Claim } from "../claims";
+import type { Category } from "../columns";
+
 // One board (`zinn project view KEY --json` for the columns in their order, plus
 // `zinn task list KEY --json` for the active tasks) and the list of boards (`zinn project list --json`),
 // reduced to what the pane draws. Pure: nothing here imports the engine module.
-import { claimOf, type Claim } from "../claims";
-import { categoryOf, isClosed, type Category } from "../columns";
+import { claimOf } from "../claims";
+import { categoryOf, isClosed } from "../columns";
 import { num, str, strings } from "./task";
 
 export type BoardTask = {
@@ -52,7 +55,7 @@ export function parseBoard(projectStdout: string, tasksStdout: string): BoardVie
   }
   const columns: Array<BoardColumn> = [];
   const byName = new Map<string, BoardColumn>();
-  for (const x of Array.isArray(p["columns"]) ? (p["columns"] as unknown[]) : []) {
+  for (const x of Array.isArray(p["columns"]) ? (p["columns"] as Array<unknown>) : []) {
     const c = obj(x);
     if (c === null || typeof c["name"] !== "string") {
       continue;
@@ -67,7 +70,7 @@ export function parseBoard(projectStdout: string, tasksStdout: string): BoardVie
     columns.push(col);
     byName.set(col.name, col);
   }
-  for (const x of rows as unknown[]) {
+  for (const x of rows as Array<unknown>) {
     const t = obj(x);
     if (t === null || typeof t["key"] !== "string" || t["status"] === "Archived") {
       continue;
@@ -104,13 +107,13 @@ export function parseBoard(projectStdout: string, tasksStdout: string): BoardVie
 }
 
 /** Parses `zinn project list --json`. Throws a short reason on anything that is not a list. */
-export function parseProjects(stdout: string): ProjectRow[] {
+export function parseProjects(stdout: string): Array<ProjectRow> {
   const d: unknown = JSON.parse(stdout);
   if (!Array.isArray(d)) {
     throw new Error("expected a JSON array of projects");
   }
-  const out: ProjectRow[] = [];
-  for (const x of d as unknown[]) {
+  const out: Array<ProjectRow> = [];
+  for (const x of d as Array<unknown>) {
     const p = obj(x);
     if (p === null || typeof p["key"] !== "string") {
       continue;

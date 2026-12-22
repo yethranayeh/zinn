@@ -11,7 +11,8 @@
  *  transaction left a trace, invariants, and every error a writer saw.
  */
 import type { Database } from "../../../packages/core/src/sqlite/database.ts";
-import type { Options, ScenarioResult } from "../harness.ts";
+import type { Options, ScenarioResult, RunDirectory } from "../harness.ts";
+import type { Random } from "../random.ts";
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,12 +25,11 @@ import {
   createResult,
   describeLatencies,
   percentile,
-  RunDirectory,
   runToCompletion,
   sleep,
   WRAPPER_WORKER,
 } from "../harness.ts";
-import { createRandom, deriveSeed, type Random } from "../random.ts";
+import { createRandom, deriveSeed } from "../random.ts";
 import { completeLines, CONTEND_PROJECT_KEY } from "../workload.ts";
 import { checkWrapperDatabase, readWorkerLog } from "../wrapper-checks.ts";
 import { checkZinnInvariants, withDatabase } from "../zinn-checks.ts";

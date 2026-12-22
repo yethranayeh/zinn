@@ -1,10 +1,10 @@
 ---
 import PricingLabel from "./PricingLabel.astro";
 
-interface Props {
+type Props = {
   label: string;
   [key: string]: unknown;
-}
+};
 
 const { label, ...attributes } = Astro.props;
 ---

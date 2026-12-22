@@ -78,7 +78,7 @@ export function slotCapacity(
 }
 
 /** The stop numbers the strip keeps: the newest replace the oldest. */
-export function slotStops(stopNumbers: number[], capacity: number): number[] {
+export function slotStops(stopNumbers: Array<number>, capacity: number): Array<number> {
   const kept = clamp(Math.floor(capacity), 1, MAX_PLATES);
   return stopNumbers.slice(Math.max(stopNumbers.length - kept, 0));
 }

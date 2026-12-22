@@ -1,4 +1,4 @@
-export const commandAliases: Record<string, readonly string[]> = {
+export const commandAliases: Record<string, ReadonlyArray<string>> = {
   view: ["show"],
   list: ["ls"],
   delete: ["rm"],

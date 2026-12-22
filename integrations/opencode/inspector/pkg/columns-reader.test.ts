@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 
 import { createColumnsReader, parseColumnNames, projectKeyOf } from "./columns-reader.ts";
 
-const columnList = (names: string[]) =>
+const columnList = (names: Array<string>) =>
   JSON.stringify(names.map((name) => ({ name, category: "todo", task_count: 0 })));
 
 describe("projectKeyOf", () => {
@@ -35,7 +35,7 @@ describe("parseColumnNames", () => {
 
 describe("createColumnsReader", () => {
   test("lists the key's project columns with one CLI call", async () => {
-    const calls: Array<{ directory: string; argv: string[] }> = [];
+    const calls: Array<{ directory: string; argv: Array<string> }> = [];
     const run: DetailRunner = (directory, argv) => {
       calls.push({ directory, argv });
       return Promise.resolve({ ok: true, value: columnList(["Backlog", "Review"]) });

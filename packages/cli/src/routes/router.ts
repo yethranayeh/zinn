@@ -332,7 +332,7 @@ function routeToNamespace(
 }
 
 /** Resolves the longest canonical or alias command prefix. */
-function findCommand(parsedRoutes: ParsedRoute[], args: Array<string>) {
+function findCommand(parsedRoutes: Array<ParsedRoute>, args: Array<string>) {
   for (let endIndex = args.length; endIndex >= 0; endIndex--) {
     const command = toCommand(args.slice(0, endIndex));
     const match = parsedRoutes.find(

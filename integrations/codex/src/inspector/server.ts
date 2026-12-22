@@ -1,3 +1,6 @@
+import type { RexResumeResult } from "./rex";
+import type { TaskActionRead, TaskColumnsRead } from "./task-actions";
+
 import {
   registerAppTool,
   registerAppResource,
@@ -15,7 +18,7 @@ import { argvKeys } from "../shared/keys";
 import { createCapabilitiesReader, readTaskViews } from "./capabilities";
 import { claimSessionId } from "./claims";
 import { readRecent } from "./references";
-import { readRexSessions, resumeInRex, type RexResumeResult } from "./rex";
+import { readRexSessions, resumeInRex } from "./rex";
 import { readInspectorTask, rememberSelection, selectionContext } from "./selection";
 import {
   createHumanActionReader,
@@ -23,8 +26,6 @@ import {
   moveTask,
   readTaskColumns,
   readTaskEditOptions,
-  type TaskActionRead,
-  type TaskColumnsRead,
 } from "./task-actions";
 
 const startup = new AbortController();

@@ -563,7 +563,7 @@ export function parseCommandArgs<Input extends CommandInput>(args: Array<string>
 
 /** The choices a positional accepts; positionals without choices contribute never. */
 type PositionalChoices<Positional> = Positional extends {
-  value: { choices: readonly (infer Choice)[] };
+  value: { choices: ReadonlyArray<infer Choice> };
 }
   ? Choice
   : never;
@@ -584,7 +584,7 @@ type SelectedOrderForm<Form extends InputForm> = Form extends unknown
 /** Selects an order form after checking its required leading words. */
 export function validateOrderForms<Form extends InputForm>(
   positionals: Array<string>,
-  forms: readonly Form[],
+  forms: ReadonlyArray<Form>,
 ): SelectedOrderForm<Form> {
   const firstForm = forms[0]!;
   const directionPosition = firstForm.positionals.findIndex(({ name }) => name === "direction");
@@ -891,9 +891,9 @@ export function parseArgsFailure(
 
   const dashMessage = dashValueMessage(error, args, options, isParsedWord);
   const isMissingValue =
-    code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE" && / argument missing$/.test(error.message);
+    code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE" && error.message.endsWith(" argument missing");
   const reason =
-    dashMessage !== null ? "dash_value" : isMissingValue ? "missing_argument" : undefined;
+    dashMessage === null ? (isMissingValue ? "missing_argument" : undefined) : "dash_value";
 
   return new CliError(
     dashMessage ?? boundParserMessage(error.message),

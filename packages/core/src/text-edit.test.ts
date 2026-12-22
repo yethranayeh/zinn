@@ -110,13 +110,13 @@ function forEachDescriptionField(
 
 test("oversized description edits preserve the entity, timestamp, activity and search records", () => {
   runTextEditCheck(({ fields }) => {
-    const atLimit = "a".repeat(MAX_TEXT_BYTES - 4) + "😀";
+    const atLimit = `${"a".repeat(MAX_TEXT_BYTES - 4)}😀`;
     for (const field of fields) {
       const record = field.make(atLimit);
       const before = record.read();
       const history = record.history();
       const search = getDb().query("SELECT * FROM task_search ORDER BY rowid").all();
-      for (const edit of [atLimit + "a", { append: "x" }, { find: "😀", replace: "😀x" }]) {
+      for (const edit of [`${atLimit}a`, { append: "x" }, { find: "😀", replace: "😀x" }]) {
         assert.throws(() => record.edit(edit), InputValidationError);
         assert.deepEqual(record.read(), before);
         assert.deepEqual(record.history(), history);
@@ -132,12 +132,12 @@ test("oversized description edits preserve the entity, timestamp, activity and s
 test("oversized comment edits preserve text, timestamp, activity and search records", () => {
   runTextEditCheck(({ human, app }) => {
     task.create({ project_id: app.id, title: "Task" }, human);
-    const atLimit = "a".repeat(MAX_TEXT_BYTES - 4) + "😀";
+    const atLimit = `${"a".repeat(MAX_TEXT_BYTES - 4)}😀`;
     comment.create({ taskKey: "APP-1", text: atLimit }, human);
     const before = comment.getByKey("APP-1#1");
     const history = task.activity("APP-1");
     const search = getDb().query("SELECT * FROM task_search ORDER BY rowid").all();
-    for (const text of [atLimit + "a", { append: "x" }, { find: "😀", replace: "😀x" }]) {
+    for (const text of [`${atLimit}a`, { append: "x" }, { find: "😀", replace: "😀x" }]) {
       assert.throws(
         () => comment.edit({ commentKey: "APP-1#1", text }, human),
         InputValidationError,
@@ -160,9 +160,7 @@ test("unrelated edits allow existing oversized descriptions", () => {
     label.create({ name: "bug" }, human);
     const oversized = "a".repeat(MAX_TEXT_BYTES + 1);
     for (const table of ["project", "task", "label"]) {
-      getDb()
-        .query("UPDATE " + table + " SET description = ?")
-        .run(oversized);
+      getDb().query(`UPDATE ${table} SET description = ?`).run(oversized);
     }
     assert.equal(
       project.edit({ projectKey: "APP", name: "Renamed" }, human).project.description,

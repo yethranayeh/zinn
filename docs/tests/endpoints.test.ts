@@ -1,3 +1,5 @@
+import type { IntegrationLine } from "../src/config/release-lines";
+
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
@@ -35,7 +37,7 @@ import {
   pricingTotals,
   sizeLabel,
 } from "../src/config/pricing";
-import { integrationLines, type IntegrationLine } from "../src/config/release-lines";
+import { integrationLines } from "../src/config/release-lines";
 import { rexActions } from "../src/config/rex-actions";
 import { rexScenes, rexTheme } from "../src/config/rex-theme";
 import { agentSetupPrompt, installCommand, minimumNodeVersion } from "../src/config/site";
@@ -153,7 +155,7 @@ async function expectMarkdownTwin(page: string, source: string) {
       const stream = /variant='(?:info|error)'/.test(attributes) ? "stderr" : "stdout";
       const line = attributes.match(/title=\{`([^`]*)`\}|title='([^']*)'/);
       const text = line[1] ?? line[2];
-      const code = text.includes("`") ? "`` " + text + " ``" : "`" + text + "`";
+      const code = text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``;
       return `> **${stream}:** ${code}`;
     })
     .replace(
@@ -642,7 +644,7 @@ test("every sitemap page has a Markdown twin", async () => {
     (match) => new URL(match[1]!).pathname,
   );
   expect(pathnames.length).toBeGreaterThan(0);
-  const missing: string[] = [];
+  const missing: Array<string> = [];
   for (const pathname of pathnames) {
     if (pathname in pagesWithoutMarkdownTwin) {
       continue;
@@ -685,7 +687,7 @@ test("every same-site section link on a sitemap page reaches its heading", async
     }
     return page;
   };
-  const broken: string[] = [];
+  const broken: Array<string> = [];
   for (const pathname of pathnames) {
     const html = await pageAt(pathname);
     const hrefs = [...html.matchAll(/href="((?:https:\/\/zinn\.sh)?\/[^"#]*)#([^"]+)"/g)];
@@ -731,8 +733,8 @@ test.skipIf(!hasSteerdownGraph)(
     const pathnames = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
       (match) => new URL(match[1]!).pathname,
     );
-    const missing: string[] = [];
-    const broken: string[] = [];
+    const missing: Array<string> = [];
+    const broken: Array<string> = [];
     const targetPages = new Map<string, Promise<string>>();
     // Targets repeat across pages, so fetch each target page once.
     const targetPage = (path: string) => {
@@ -781,7 +783,7 @@ test("the further reading debug view is built only outside the production site",
   expect(html.includes("data-further-reading-debug")).toBe(!isProductionBuild);
   const scriptsDirectory = join(siteBuildDirectory, "_astro");
   const scripts = (await readdir(scriptsDirectory)).filter((file) => file.endsWith(".js"));
-  const withDebugView: string[] = [];
+  const withDebugView: Array<string> = [];
   for (const script of scripts) {
     if ((await Bun.file(join(scriptsDirectory, script)).text()).includes("further-reading-debug")) {
       withDebugView.push(script);

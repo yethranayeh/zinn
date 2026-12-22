@@ -8,7 +8,7 @@ import { DIM_SEPARATOR, runZinn, withIsolatedZinnDir } from "../test-helpers";
 
 test("relation commands show directional and symmetric links, including archived cross-project tasks", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const run = (...args: string[]) => runZinn(args, dir);
+    const run = (...args: Array<string>) => runZinn(args, dir);
     expect((await run("project", "create", "APP")).code).toBe(0);
     expect((await run("project", "create", "OTHER")).code).toBe(0);
     await run("task", "create", "APP", "--title", "Copy");
@@ -147,7 +147,7 @@ test("relation commands show directional and symmetric links, including archived
 
 test("relation list aligns and colors connected columns, and marks archived tasks", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const run = (...args: string[]) => runZinn(args, dir);
+    const run = (...args: Array<string>) => runZinn(args, dir);
     await run("project", "create", "APP");
     await run("project", "create", "LONGER");
     await run("task", "create", "APP", "--title", "Copy");
@@ -236,7 +236,7 @@ test("relation help and argument errors make types discoverable without promptin
 
 test("relation deletion is usable without a prompt and updates list and view", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const run = (...args: string[]) => runZinn(args, dir);
+    const run = (...args: Array<string>) => runZinn(args, dir);
     await run("project", "create", "APP");
     await run("task", "create", "APP", "--title", "First");
     await run("task", "create", "APP", "--title", "Second");

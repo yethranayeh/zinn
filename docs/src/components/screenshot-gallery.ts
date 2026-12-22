@@ -1,7 +1,7 @@
 export type ScreenshotAppearance = "dark" | "light";
 
-export interface ScreenshotScene {
+export type ScreenshotScene = {
   id: string;
   label: string;
   images: Partial<Record<ScreenshotAppearance, string>>;
-}
+};

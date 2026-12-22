@@ -14,7 +14,7 @@ const RENEWAL_TEST_BUDGET_MS = 10_000;
 function renewalFixture() {
   const renewal = fixture();
   const store = renewal.settings.store;
-  const cliAs = (session: string | null, thread: string, ...args: string[]) => {
+  const cliAs = (session: string | null, thread: string, ...args: Array<string>) => {
     const result = Bun.spawnSync(["node", cliPath, ...args, "--json"], {
       env: {
         ...renewal.env,
@@ -112,12 +112,12 @@ if (args[1] === "list" && existsSync(stalePath)) {
       performance.now() + RENEWAL_TEST_BUDGET_MS,
       signal,
     );
-  const count = (...args: string[]) =>
+  const count = (...args: Array<string>) =>
     existsSync(trace)
       ? readFileSync(trace, "utf8")
           .trim()
           .split("\n")
-          .map((line) => JSON.parse(line) as string[])
+          .map((line) => JSON.parse(line) as Array<string>)
           .filter((command) => args.every((arg, index) => command[index] === arg)).length
       : 0;
   const inherited = { ZINN_CLIENT: "fixture/1", CODEX_SESSION_ID: other, CODEX_THREAD_ID: other };
@@ -239,8 +239,8 @@ test.serial.each(["release", "takeover", "limit"] as const)(
         systemMessage: expect.stringContaining(key),
       });
       expect(count("task", "heartbeat", key)).toBe(1);
-      await renew("PostToolUse", action + "-stale");
-      expect(await renew("Stop", action + "-stale")).toBeNull();
+      await renew("PostToolUse", `${action}-stale`);
+      expect(await renew("Stop", `${action}-stale`)).toBeNull();
       expect(count("task", "heartbeat", key)).toBe(1);
       expect(history(key)).toHaveLength(0);
       rmSync(stale);
@@ -248,8 +248,8 @@ test.serial.each(["release", "takeover", "limit"] as const)(
       cliAs(action === "takeover" ? "takeover-chat" : chat, chat, "task", "release", key);
       cliAs(chat, chat, "task", "claim", key, "--lease", "1h");
       age(key, 35);
-      await renew("PostToolUse", action + "-reacquired");
-      expect(await renew("Stop", action + "-reacquired")).toBeNull();
+      await renew("PostToolUse", `${action}-reacquired`);
+      expect(await renew("Stop", `${action}-reacquired`)).toBeNull();
       expect(history(key)).toHaveLength(1);
     } finally {
       renewal.cleanup();

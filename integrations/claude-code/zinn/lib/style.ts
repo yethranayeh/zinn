@@ -27,7 +27,7 @@ export type ThemeColor =
   | "subtle"
   | "suggestion"
   | "permission";
-export const THEME_COLORS: readonly ThemeColor[] = [
+export const THEME_COLORS: ReadonlyArray<ThemeColor> = [
   "success",
   "warning",
   "error",
@@ -56,7 +56,7 @@ export function sameStyle(a: SpanStyle, b: SpanStyle): boolean {
 }
 
 /** Appends a span, merging it into the last one when the style is the same. */
-export function pushSpan(line: Span[], s: string, style: SpanStyle): void {
+export function pushSpan(line: Array<Span>, s: string, style: SpanStyle): void {
   if (s === "") {
     return;
   }
@@ -68,4 +68,4 @@ export function pushSpan(line: Span[], s: string, style: SpanStyle): void {
   }
 }
 
-export const lineText = (line: readonly Span[]): string => line.map((x) => x.s).join("");
+export const lineText = (line: ReadonlyArray<Span>): string => line.map((x) => x.s).join("");

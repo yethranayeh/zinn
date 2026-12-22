@@ -1,3 +1,4 @@
+import type { Figure, Split } from "../components/performance/performance-data";
 import type { APIRoute } from "astro";
 
 import {
@@ -11,8 +12,6 @@ import {
   projectSizes,
   size,
   storageSplit,
-  type Figure,
-  type Split,
 } from "../components/performance/performance-data";
 import { benchdownCredit } from "../components/pricing/figures";
 

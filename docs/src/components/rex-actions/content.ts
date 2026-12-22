@@ -5,43 +5,43 @@ import { pastedText } from "./insert-task-rows";
 
 export type RexProseElement =
   | { kind: "paragraph"; text: string; markdownHrefOverrides?: Record<string, string> }
-  | { kind: "list"; items: string[] }
+  | { kind: "list"; items: Array<string> }
   | { kind: "details"; summary: string; paragraph: string; code: RexCodeBlock };
 
-export interface RexCodeBlock {
+export type RexCodeBlock = {
   kind: "code";
   label: string;
   language: string;
-  commands: string[];
+  commands: Array<string>;
   showsPrompt?: boolean;
   wraps?: boolean;
-}
+};
 
-export type RexActionBlock = { kind: "prose"; blocks: RexProseElement[] } | RexCodeBlock;
+export type RexActionBlock = { kind: "prose"; blocks: Array<RexProseElement> } | RexCodeBlock;
 
-export interface RexActionScreenshot {
+export type RexActionScreenshot = {
   images: Record<ScreenshotAppearance, string>;
   alt: string;
   title: string;
   width: number;
   height: number;
-}
+};
 
-export interface RexActionDescription {
+export type RexActionDescription = {
   title: string;
-  blocks: RexActionBlock[];
+  blocks: Array<RexActionBlock>;
   screenshot?: RexActionScreenshot;
-}
+};
 
-export interface RexActionSection {
+export type RexActionSection = {
   id: string;
   headingId: string;
   title: string;
   surface: "limestone" | "bone";
   titleSide?: "left" | "right";
-  actions?: RexActionDescription[];
-  blocks?: RexActionBlock[];
-}
+  actions?: Array<RexActionDescription>;
+  blocks?: Array<RexActionBlock>;
+};
 
 export const actionIntroduction = `Three palette actions for [Rex](${rexActions.site}).`;
 
@@ -69,7 +69,7 @@ const taskPasteExample: RexCodeBlock = {
   wraps: true,
 };
 
-export const actionSections: RexActionSection[] = [
+export const actionSections: Array<RexActionSection> = [
   {
     id: "actions",
     headingId: "actions-list-heading",

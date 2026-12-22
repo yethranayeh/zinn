@@ -23,13 +23,13 @@ export const output = outputLabel;
 export const size = sizeLabel;
 export const count = groupedNumber;
 
-export interface CommandBenchmark {
+export type CommandBenchmark = {
   command: string;
   p50: number;
   p95: number;
   memoryBytes: number;
   outputBytes: number;
-}
+};
 
 const listCommand: CommandBenchmark = {
   command: "zinn task list",
@@ -117,13 +117,13 @@ const nodeAlone = {
 };
 const helpCommand = { command: "zinn --help", p50: 0.0657 };
 
-export interface ProjectSize {
+export type ProjectSize = {
   tasks: number;
   databaseBytes: number;
   p50: number;
   memoryBytes: number;
   outputBytes: number;
-}
+};
 
 /** `zinn task list --json` at each size, 30 runs after 3 warmups, CLI 0.49.0. */
 export const projectSizes: Array<ProjectSize> = [
@@ -152,12 +152,12 @@ export const projectSizes: Array<ProjectSize> = [
 
 // TODO: add the 100,000-task row once measured. The fixture is about 286 MB.
 
-export interface Figure {
+export type Figure = {
   label: string;
   value: string;
-}
+};
 
-export interface SplitPart {
+export type SplitPart = {
   label: string;
   detail?: string;
   value: string;
@@ -165,13 +165,13 @@ export interface SplitPart {
   amount: number;
   /** Background utility for the bar segment and its legend mark */
   color: string;
-}
+};
 
-export interface Split {
+export type Split = {
   label: string;
   total: string;
   parts: Array<SplitPart>;
-}
+};
 
 const commentBytes = stop10k.tasks * databaseSizes.comment;
 const taskBytes = stop10k.databaseBytes - databaseSizes.empty - commentBytes;
@@ -204,7 +204,7 @@ export const storageSplit: Split = {
   ],
 };
 
-export interface FlowStep {
+export type FlowStep = {
   id: string;
   title: string;
   /** What the step does, in a few words */
@@ -214,11 +214,11 @@ export interface FlowStep {
   figures: Array<Figure>;
   input: string;
   output: string;
-}
+};
 
 export type FlowId = "read" | "write";
 
-export interface Flow {
+export type Flow = {
   id: FlowId;
   name: string;
   command: string;
@@ -226,7 +226,7 @@ export interface Flow {
   figures: Array<Figure>;
   timeSplit: Split;
   steps: Array<FlowStep>;
-}
+};
 
 function flowFigures(entry: CommandBenchmark): Array<Figure> {
   return [

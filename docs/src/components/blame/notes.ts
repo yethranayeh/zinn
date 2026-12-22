@@ -5,13 +5,13 @@ import { notes, paint, rangesOf, regions } from "./example";
 const NOTE_SELECTOR = "[data-note]";
 const knownIds = new Set<string>(regions.map((region) => region.id));
 
-interface Bracket {
+type Bracket = {
   id: RegionId;
   range: Range;
   top: HTMLElement;
   bottom: HTMLElement;
   tag: HTMLElement;
-}
+};
 
 export function setupBlameNotes(init: HTMLElement) {
   const notesRoot = init.closest<HTMLElement>("[data-notes]");

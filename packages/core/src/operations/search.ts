@@ -172,7 +172,7 @@ export function getSearchMatches(
   pinnedTaskId: string | undefined,
 ) {
   const byTaskId = new Map<string, Array<TaskSearchMatch>>();
-  const rowIds: number[] = [];
+  const rowIds: Array<number> = [];
   for (const task of tasks) {
     byTaskId.set(
       task.id,

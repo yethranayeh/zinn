@@ -11,7 +11,7 @@ export const GIT_CONTEXT_VARIABLES = [
 ] as const;
 
 // Ignore inherited Git paths so commands use only the requested repository.
-export function git(directory: string, args: string[]) {
+export function git(directory: string, args: Array<string>) {
   const result = Bun.spawnSync(["git", "-c", "core.hooksPath=/dev/null", ...args], {
     cwd: directory,
     env: {

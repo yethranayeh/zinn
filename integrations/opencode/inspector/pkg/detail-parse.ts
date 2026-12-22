@@ -9,12 +9,12 @@ import {
   parseClaim,
 } from "./parse.ts";
 
-export function parseRelations(value: unknown): Relation[] {
+export function parseRelations(value: unknown): Array<Relation> {
   if (!Array.isArray(value)) {
     return [];
   }
 
-  const out: Relation[] = [];
+  const out: Array<Relation> = [];
 
   for (const item of value) {
     if (!isRecord(item)) {
@@ -41,11 +41,11 @@ export function parseRelations(value: unknown): Relation[] {
   }
   return out;
 }
-export function parseComments(value: unknown): TaskComment[] {
+export function parseComments(value: unknown): Array<TaskComment> {
   if (!Array.isArray(value)) {
     return [];
   }
-  const out: TaskComment[] = [];
+  const out: Array<TaskComment> = [];
   for (const item of value) {
     if (!isRecord(item)) {
       continue;

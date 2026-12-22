@@ -5,10 +5,10 @@ import { twMerge } from "tailwind-merge";
 
 import { reservedGroundVariants } from "./variants";
 
-interface Props {
+type Props = {
   texture?: ReservedGroundTexture;
   class?: string;
-}
+};
 
 const { texture = reservedGroundVariants.defaultVariants.texture, class: className } = Astro.props;
 ---

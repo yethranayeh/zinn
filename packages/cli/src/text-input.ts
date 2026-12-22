@@ -1,8 +1,9 @@
 import type { InputConstraint, InputOption } from "./input.js";
+import type { Stats } from "node:fs";
 
 import { isMissingFileError, MAX_TEXT_BYTES } from "@zinn-dev/core";
 import { Buffer } from "node:buffer";
-import { constants, promises as fs, type Stats } from "node:fs";
+import { constants, promises as fs } from "node:fs";
 import { z } from "zod";
 
 import { CliError, classifyFailure } from "./errors.js";

@@ -39,7 +39,7 @@ export const rexCapture = {
   noteInset: 8,
 };
 
-export const rexScenes: ScreenshotScene[] = [
+export const rexScenes: Array<ScreenshotScene> = [
   {
     id: "shell",
     label: "Shell",

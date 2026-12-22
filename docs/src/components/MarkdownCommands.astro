@@ -2,11 +2,11 @@
 import { splitShellCommands, startsWithShebang } from "../markdown/shell-commands";
 import TerminalCommands from "./TerminalCommands.astro";
 
-interface Props {
+type Props = {
   "data-label"?: string;
   "data-commands": string;
   "data-language"?: string;
-}
+};
 
 const {
   "data-label": sourceLabel,

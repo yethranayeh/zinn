@@ -29,8 +29,8 @@ export function renewalsDue(
   now: number,
   localRenewals: ReadonlyMap<string, number>,
   stopped: ReadonlySet<string> = new Set(),
-): string[] {
-  const due: string[] = [];
+): Array<string> {
+  const due: Array<string> = [];
 
   for (const [key, task] of tasks) {
     const claim = task.claim;
@@ -85,7 +85,7 @@ export function refusalText(key: string, reason: string): string {
 
 /** One heartbeat call, injectable for tests. */
 export type RenewRun = (
-  args: string[],
+  args: Array<string>,
   timeoutMs?: number,
   environment?: ChildEnvironment,
 ) => Promise<Loaded<string>>;

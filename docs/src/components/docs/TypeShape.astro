@@ -2,12 +2,12 @@
 import MarkdownCommands from "../MarkdownCommands.astro";
 import { typeShape } from "./type-shape";
 
-interface Props {
+type Props = {
   from: string;
   names: Array<string>;
   title: string;
   asWritten?: Array<string>;
-}
+};
 
 const { from, names, title, asWritten } = Astro.props;
 ---

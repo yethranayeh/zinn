@@ -1,11 +1,11 @@
 /** Time the pointer may be away from both the trigger and the card before the card closes, in milliseconds. */
 const closeDelay = 300;
 
-interface OpenCard {
+type OpenCard = {
   root: HTMLElement;
   trigger: HTMLButtonElement;
   content: HTMLElement;
-}
+};
 
 /** Wires every hover card under `scope`. Only one card is open at a time. */
 export function initHoverCards(scope: ParentNode) {

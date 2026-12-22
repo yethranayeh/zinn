@@ -50,8 +50,8 @@ export async function renewClaims(
   const thread = agent ?? session;
   const directory = sessionDirectory(join(settings.dataDirectory, "renewals"), session);
   const marker = sessionDirectory(directory, JSON.stringify([thread, turn]));
-  const usedTool = marker + ".tool";
-  const completed = marker + ".complete";
+  const usedTool = `${marker}.tool`;
+  const completed = `${marker}.complete`;
 
   if (event === "PostToolUse" && hasId(payload.tool_name) && hasId(payload.tool_use_id)) {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -70,7 +70,7 @@ export async function renewClaims(
 
   const resolved = await resolveSettings(settings, { deadline, signal });
   const reader = createCliReader(resolved.settings, { deadline, versionCheck: {} });
-  const notices: string[] = [];
+  const notices: Array<string> = [];
   try {
     const info = resolved.info ?? (await reader.run<PresentedInfo>(["info"], signal));
     if (
@@ -91,9 +91,9 @@ export async function renewClaims(
       }
       // A delegated tool shell declares the root session and the executing child thread.
       const ownsClaim =
-        claim.actor_session_id !== null
-          ? claim.actor_session_id === session
-          : claim.actor_thread_id === thread;
+        claim.actor_session_id === null
+          ? claim.actor_thread_id === thread
+          : claim.actor_session_id === session;
       return ownsClaim ? [{ id, key, claim }] : [];
     });
     claims.sort((left, right) => left.claim.expires_at - right.claim.expires_at);
@@ -111,13 +111,12 @@ export async function renewClaims(
         directory,
         JSON.stringify([resolved.settings.store, id, claim.claimed_at]),
       );
-      const refused = acquisition + ".refused";
+      const refused = `${acquisition}.refused`;
       // Two turns can list the same lease before either heartbeat completes.
-      const attempt =
-        sessionDirectory(
-          directory,
-          JSON.stringify([acquisition, claim.renewed_at, claim.lease_ms]),
-        ) + ".attempt";
+      const attempt = `${sessionDirectory(
+        directory,
+        JSON.stringify([acquisition, claim.renewed_at, claim.lease_ms]),
+      )}.attempt`;
       if (existsSync(refused) || !markOnce(attempt)) {
         continue;
       }

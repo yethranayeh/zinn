@@ -1,7 +1,8 @@
+import type { ClientPart } from "../lib/client";
 // The environment every `zinn` run of this plugin gets, so the CLI records the plugin in its client chain.
 import type { EngineInterface } from "claude-code";
 
-import { clientChain, clientToken, type ClientPart } from "../lib/client";
+import { clientChain, clientToken } from "../lib/client";
 
 const VERSION = "0.4.0-dev"; // the same as .claude-plugin/plugin.json. The check fails when the two differ
 

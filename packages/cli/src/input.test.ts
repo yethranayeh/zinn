@@ -1,3 +1,5 @@
+import type { CommandInput } from "./input.js";
+
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +14,6 @@ import {
   routerOptions,
   splitRouterWords,
   violatesConstraint,
-  type CommandInput,
 } from "./input.js";
 import { parseRoutes } from "./routes/router.js";
 import { routes } from "./routes/routes.js";
@@ -140,7 +141,7 @@ test("every positional form rejects missing and excess words before storage acce
           (count, positional) => count + positional.min,
           0,
         );
-        const scenarios: string[][] = [];
+        const scenarios: Array<Array<string>> = [];
         if (requiredCount > 0) {
           scenarios.push(words.slice(0, requiredCount - 1));
         }
@@ -191,7 +192,7 @@ test("structural presence retains empty text and treats false flags as absent", 
   }
 });
 
-type SuppliedValues = Record<string, string | string[] | boolean>;
+type SuppliedValues = Record<string, string | Array<string> | boolean>;
 
 function declaredArgv(
   path: string,

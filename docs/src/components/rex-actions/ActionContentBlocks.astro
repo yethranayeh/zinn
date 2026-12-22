@@ -6,9 +6,9 @@ import MarkdownList from "../MarkdownList.astro";
 import TerminalCommands from "../TerminalCommands.astro";
 import ActionSectionCopy from "./ActionSectionCopy.astro";
 
-interface Props {
-  blocks: RexActionBlock[];
-}
+type Props = {
+  blocks: Array<RexActionBlock>;
+};
 
 const { blocks } = Astro.props;
 

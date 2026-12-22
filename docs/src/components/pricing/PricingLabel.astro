@@ -3,9 +3,9 @@ import type { HTMLAttributes } from "astro/types";
 
 import { twMerge } from "tailwind-merge";
 
-interface Props extends HTMLAttributes<"p"> {
+type Props = {
   as?: "p" | "dt" | "h2";
-}
+} & HTMLAttributes<"p">;
 
 const { as: Tag = "p", class: className, ...attributes } = Astro.props;
 const base = "font-mono text-[11px]/[1.4] tracking-[0.16em] text-muted-foreground uppercase";

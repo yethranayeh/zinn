@@ -18,7 +18,7 @@ const outputDirectory = join(packageDirectory, "dist");
 const packageChecksDirectory = join(packageDirectory, "package-checks");
 const BUILD_CHECK_TIMEOUT_MS = 30_000;
 
-function run(command: string[], env = process.env) {
+function run(command: Array<string>, env = process.env) {
   const result = Bun.spawnSync(command, { cwd: repositoryDirectory, env });
   expect(result.exitCode, `${result.stdout.toString()}\n${result.stderr.toString()}`).toBe(0);
   return result.stdout.toString();

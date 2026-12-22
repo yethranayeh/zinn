@@ -144,7 +144,7 @@ export function paintSpan(sp: Span, o: PaintOptions): string {
     return sp.s;
   }
   const st: SpanStyle = sp.style;
-  const codes: string[] = [];
+  const codes: Array<string> = [];
   if (st.bold) {
     codes.push("1");
   }
@@ -169,11 +169,11 @@ export function paintSpan(sp: Span, o: PaintOptions): string {
   return codes.length === 0 ? sp.s : `\x1b[${codes.join(";")}m${sp.s}\x1b[0m`;
 }
 
-export const paintLine = (line: readonly Span[], o: PaintOptions): string =>
+export const paintLine = (line: ReadonlyArray<Span>, o: PaintOptions): string =>
   line.map((sp) => paintSpan(sp, o)).join("");
 
 /** A Markdown block as the engine would roughly draw it (the subset lib/markdown.ts knows). */
-export function markdownLines(text: string): Span[][] {
+export function markdownLines(text: string): Array<Array<Span>> {
   const kind = classify(text);
   if (kind === "fence") {
     const lines = text.split("\n");
@@ -196,17 +196,17 @@ export function markdownLines(text: string): Span[][] {
   return drawn ?? text.split("\n").map((l) => [{ s: l, style: {} }]);
 }
 
-function blockLines(b: PlanBlock): Span[][] {
+function blockLines(b: PlanBlock): Array<Array<Span>> {
   return b.t === "spans" ? b.lines : markdownLines(b.text);
 }
 
 /** Lines of spans for a whole message under a plan (blocks separated by one blank line, as the engine does). */
-export function planLines(original: string, plan: Plan, markdown: boolean): Span[][] {
-  const md = (text: string): Span[][] => {
+export function planLines(original: string, plan: Plan, markdown: boolean): Array<Array<Span>> {
+  const md = (text: string): Array<Array<Span>> => {
     if (!markdown) {
       return text.split("\n").map((l) => [{ s: l, style: {} }]);
     }
-    const out: Span[][] = [];
+    const out: Array<Array<Span>> = [];
     for (const block of splitBlocks(text)) {
       if (out.length > 0) {
         out.push([]);
@@ -223,7 +223,7 @@ export function planLines(original: string, plan: Plan, markdown: boolean): Span
     case "under":
       return [...md(original), ...plan.lines];
     case "own": {
-      const out: Span[][] = [];
+      const out: Array<Array<Span>> = [];
       for (const b of plan.blocks) {
         if (out.length > 0) {
           out.push([]);
@@ -250,9 +250,9 @@ export function paintPlan(
 export const stripAnsi = (s: string): string => s.replace(/\x1b\[[0-9;]*m/g, "");
 
 // local, to avoid importing plan.ts's value (keeps paint usable from a plan built elsewhere)
-function splitBlocks(text: string): string[] {
-  const out: string[] = [];
-  let cur: string[] = [];
+function splitBlocks(text: string): Array<string> {
+  const out: Array<string> = [];
+  let cur: Array<string> = [];
   let fence: string | null = null;
   for (const line of text.split("\n")) {
     const m = /^ {0,3}(`{3,}|~{3,})/.exec(line);

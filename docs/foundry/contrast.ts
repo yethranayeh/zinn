@@ -26,7 +26,7 @@ const channel = (value: number) => {
 export function contrastRatio(a: string, b: string): number {
   const luminance = (hex: string) => {
     const [r, g, blue] = (hex.replace("#", "").match(/../g) ?? []).map((part) =>
-      parseInt(part, 16),
+      Number.parseInt(part, 16),
     );
     return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(blue);
   };

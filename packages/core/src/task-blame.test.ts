@@ -1,15 +1,8 @@
+import type { TaskAttribution } from "../index";
+
 import { expect, spyOn, test } from "bun:test";
 
-import {
-  column,
-  comment,
-  label,
-  project,
-  relation,
-  task,
-  CoreError,
-  type TaskAttribution,
-} from "../index";
+import { column, comment, label, project, relation, task, CoreError } from "../index";
 import { getDb } from "./db";
 import { attributeLines } from "./line-attribution";
 import { withTestStore } from "./testing";

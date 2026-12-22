@@ -14,7 +14,7 @@ export type SystemInfo = {
   cpu: string;
 };
 
-async function capture(runner: Runner, argv: readonly string[], cwd?: string): Promise<string> {
+async function capture(runner: Runner, argv: ReadonlyArray<string>, cwd?: string): Promise<string> {
   const result = await runner.capture(argv, cwd === undefined ? undefined : { cwd });
   if (result.exitCode !== 0) {
     throw new Error(
@@ -24,7 +24,7 @@ async function capture(runner: Runner, argv: readonly string[], cwd?: string): P
   return result.stdout.trim();
 }
 
-export async function readLoadAverages(runner: Runner): Promise<number[]> {
+export async function readLoadAverages(runner: Runner): Promise<Array<number>> {
   const output = await capture(runner, ["sysctl", "-n", "vm.loadavg"]);
   const values = output.match(/[0-9]+(?:\.[0-9]+)?/g);
   if (values === null || values.length !== 3) {

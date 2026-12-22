@@ -1,11 +1,11 @@
-interface FirefoxTheme {
+type FirefoxTheme = {
   id: "halftone" | "lattice";
   name: string;
   description: string;
   addonUrl: string;
   image: string;
   imageAlt: string;
-}
+};
 
 export const firefoxTheme = {
   title: "Zinn for Firefox",
@@ -37,5 +37,5 @@ export const firefoxTheme = {
         "https://res.cloudinary.com/drwbqceye/image/upload/v1794760182/firefox-lattice_fw52im.png",
       imageAlt: "The Zinn Lattice theme across the Firefox tab strip and toolbar, light appearance",
     },
-  ] satisfies FirefoxTheme[],
+  ] satisfies Array<FirefoxTheme>,
 };

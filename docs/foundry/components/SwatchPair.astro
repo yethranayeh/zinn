@@ -1,13 +1,13 @@
 ---
 import Swatch from "../../src/components/ui/swatch/Swatch.astro";
 
-interface Props {
+type Props = {
   /** Any CSS colour value, such as `var(--color-cinnabar)` */
   foreground: string;
   /** Any CSS colour value, such as `var(--color-limestone)` */
   background: string;
   class?: string;
-}
+};
 
 const { foreground, background, class: className } = Astro.props;
 ---

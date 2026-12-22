@@ -10,7 +10,7 @@ import ComponentHeading from "../components/ComponentHeading.astro";
 import Specimen from "../components/Specimen.astro";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 
-const variants = Object.keys(inputVariants.variants.variant) as InputVariant[];
+const variants = Object.keys(inputVariants.variants.variant) as Array<InputVariant>;
 ---
 
 <FoundryLayout title="Input" description="Input is a single-line text field.">

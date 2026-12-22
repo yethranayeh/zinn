@@ -27,11 +27,11 @@ export function detailSectionRows(terminalRows: number, chromeRows: number): num
 
 /** The items that fit on one line of `columns`, dropping the highest rank first and the later item among equals. */
 export function planItems<T extends ViewItem>(
-  items: readonly T[],
+  items: ReadonlyArray<T>,
   widthOf: (item: T) => number,
   columns: number,
   separatorWidth: number,
-): T[] {
+): Array<T> {
   let kept = items.filter((item) => widthOf(item) > 0);
   const width = () =>
     kept.reduce((sum, item) => sum + widthOf(item), 0) +
@@ -61,7 +61,11 @@ export const LABEL_SEPARATOR = ", ";
 export type MetaCell = { role: string; rank: number; text: string };
 
 /** The task section's meta cells in the description's order: title and empty values left out. */
-export function metaCells(detail: TaskDetail, views: Views, claim: string | undefined): MetaCell[] {
+export function metaCells(
+  detail: TaskDetail,
+  views: Views,
+  claim: string | undefined,
+): Array<MetaCell> {
   const section = views.sections.find((entry) => entry.id === "task");
   if (section === undefined) {
     return [];
@@ -75,7 +79,7 @@ export function metaCells(detail: TaskDetail, views: Views, claim: string | unde
     claim,
     labels: detail.labels.length === 0 ? undefined : detail.labels.join(LABEL_SEPARATOR),
   };
-  const cells: MetaCell[] = [];
+  const cells: Array<MetaCell> = [];
   for (const item of section.items) {
     if (item.role === "title") {
       continue;
@@ -171,24 +175,24 @@ export function sectionHasContent(detail: TaskDetail, section: ViewSection): boo
 }
 
 /** The sections a detail lists, in the description's order, on-request sections left out. */
-export function listedSections(views: Views): ViewSection[] {
+export function listedSections(views: Views): Array<ViewSection> {
   return views.sections.filter((section) => !section.onRequest);
 }
 
 /** The dialog rows for one task, in the description's order. Composes the builders above. */
 export type DetailRow =
-  | { kind: "meta"; cells: MetaCell[]; claimSession?: ClaimSessionLine }
+  | { kind: "meta"; cells: Array<MetaCell>; claimSession?: ClaimSessionLine }
   | { kind: "description"; heading?: string; text: string }
   | { kind: "relations"; heading?: string; rows: Array<{ word: string; relation: Relation }> }
-  | { kind: "comments"; heading?: string; lines: string[] }
+  | { kind: "comments"; heading?: string; lines: Array<string> }
   | { kind: "times"; text: string };
 
 export function detailRows(
   detail: TaskDetail,
   views: Views,
   claim: string | undefined,
-): DetailRow[] {
-  const rows: DetailRow[] = [];
+): Array<DetailRow> {
+  const rows: Array<DetailRow> = [];
   for (const section of listedSections(views)) {
     if (!sectionHasContent(detail, section)) {
       continue;
@@ -263,7 +267,7 @@ export type ClaimSessionLine = { label?: string; value: string };
 
 /** The claim's recorded session or thread with the CLI's claimSession item label, when it publishes one. */
 export function claimSessionLine(
-  items: readonly ViewItem[],
+  items: ReadonlyArray<ViewItem>,
   claim: TaskClaim | null,
 ): ClaimSessionLine | undefined {
   const item = items.find((entry) => entry.role === "claimSession");

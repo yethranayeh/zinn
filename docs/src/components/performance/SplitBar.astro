@@ -3,10 +3,10 @@ import type { Split } from "./performance-data";
 
 import PricingLabel from "../pricing/PricingLabel.astro";
 
-interface Props {
+type Props = {
   split: Split;
   class?: string;
-}
+};
 
 const { split, class: className } = Astro.props;
 const whole = split.parts.reduce((sum, part) => sum + part.amount, 0);

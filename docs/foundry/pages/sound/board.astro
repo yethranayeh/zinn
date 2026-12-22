@@ -1,11 +1,13 @@
 ---
+import type { Meaning, SoundSet } from "../../sound/sounds";
+
 import Button from "../../../src/components/ui/button/Button.astro";
 import Chip from "../../../src/components/ui/chip/Chip.astro";
 import Icon from "../../../src/components/ui/icon/Icon.astro";
 import Link from "../../../src/components/ui/link/Link.astro";
 import Switch from "../../../src/components/ui/switch/Switch.astro";
 import FoundryLayout from "../../layouts/FoundryLayout.astro";
-import { defaultPicks, meanings, soundSets, type Meaning, type SoundSet } from "../../sound/sounds";
+import { defaultPicks, meanings, soundSets } from "../../sound/sounds";
 
 const columns = [
   {
@@ -19,8 +21,8 @@ const columns = [
   { name: "Review", tasks: [] },
   { name: "Done", tasks: [{ key: "MDR-2", title: "Review the numbers" }] },
 ];
-const meaningNames = Object.keys(meanings) as Meaning[];
-const setNames = Object.keys(soundSets) as SoundSet[];
+const meaningNames = Object.keys(meanings) as Array<Meaning>;
+const setNames = Object.keys(soundSets) as Array<SoundSet>;
 ---
 
 <FoundryLayout
@@ -176,8 +178,10 @@ const setNames = Object.keys(soundSets) as SoundSet[];
 </FoundryLayout>
 
 <script>
+  import type { Meaning, SoundSet } from "../../sound/sounds";
+
   import { play, preload } from "../../sound/player";
-  import { defaultPicks, soundSets, type Meaning, type SoundSet } from "../../sound/sounds";
+  import { defaultPicks, soundSets } from "../../sound/sounds";
 
   const AGENT_DELAY_MS = 3000;
 
@@ -336,7 +340,7 @@ const setNames = Object.keys(soundSets) as SoundSet[];
 
   // The other recordings load when they are first picked
   preload(
-    (Object.keys(defaultPicks) as Meaning[]).map(
+    (Object.keys(defaultPicks) as Array<Meaning>).map(
       (meaning) => soundSets[defaultPicks[meaning]].sounds[meaning],
     ),
   );

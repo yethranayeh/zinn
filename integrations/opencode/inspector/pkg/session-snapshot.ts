@@ -9,7 +9,7 @@ export type SessionSnapshot = {
   sessionID: string;
   map: Map<string, TaskSummary> | undefined;
   activeMap: Map<string, TaskSummary>;
-  known: readonly Mention[];
+  known: ReadonlyArray<Mention>;
   counts: ReadonlyMap<string, number>;
 };
 

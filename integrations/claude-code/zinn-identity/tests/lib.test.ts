@@ -1,7 +1,9 @@
+import type { Declared, Name } from "../lib/identity";
+
 // zinn-identity: the pure half, no engine.
 import { test, expect } from "claude-code/testing";
 
-import { NAMES, Tracker, clean, plan, type Declared, type Name } from "../lib/identity";
+import { NAMES, Tracker, clean, plan } from "../lib/identity";
 
 const unset: Declared = {
   ZINN_SESSION_ID: undefined,

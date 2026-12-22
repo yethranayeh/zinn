@@ -27,7 +27,7 @@ export async function packageIntegration(output: string, destination: string) {
     .update(await Bun.file(archive).bytes())
     .digest("hex");
 
-  writeFileSync(archive + ".sha256", `${sha256}  zinn-codex-${INSPECTOR_VERSION}.tar.gz\n`);
+  writeFileSync(`${archive}.sha256`, `${sha256}  zinn-codex-${INSPECTOR_VERSION}.tar.gz\n`);
   return { archive, sha256 };
 }
 

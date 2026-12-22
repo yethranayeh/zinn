@@ -14,7 +14,7 @@ try {
   const schemaVersion = readSchemaVersion(db);
   const output = join(import.meta.dir, "schema-snapshots", `v${schemaVersion}.json`);
   const snapshot = { schemaVersion, objects: applicationSchema(db) };
-  writeFileSync(output, JSON.stringify(snapshot, null, 2) + "\n", { flag: "wx" });
+  writeFileSync(output, `${JSON.stringify(snapshot, null, 2)}\n`, { flag: "wx" });
   console.log(`Captured schema v${schemaVersion} at ${output}`);
 } finally {
   db.close();

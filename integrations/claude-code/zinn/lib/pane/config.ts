@@ -1,6 +1,8 @@
+import type { Layout } from "./resolve";
+
 // The pane's options. An option left at `from-env` reads its variable, then its default. Pure: the caller
 // reads the environment and passes the values.
-import { isLayout, type Layout } from "./resolve";
+import { isLayout } from "./resolve";
 
 export type Config = { enabled: boolean; layout: Layout; layoutSource: string };
 export type EnvReads = { layout?: string | undefined };

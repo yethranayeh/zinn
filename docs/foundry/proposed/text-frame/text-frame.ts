@@ -5,12 +5,12 @@ const cornerArm = 5;
 /** Rects whose tops differ by less than this belong to the same line, in pixels. */
 const sameLineTolerance = 2;
 
-interface Box {
+type Box = {
   top: number;
   bottom: number;
   left: number;
   right: number;
-}
+};
 
 /** The passage's lines as boxes relative to the root, with the pieces of one line merged. */
 function lineBoxes(passage: HTMLElement, root: HTMLElement) {

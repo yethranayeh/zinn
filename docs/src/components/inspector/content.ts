@@ -13,15 +13,15 @@ export type InspectorProseBlock =
   | { kind: "paragraph"; text: InspectorInline }
   | { kind: "list"; items: Array<InspectorInline> }
   | { kind: "code"; label: string; language: string; code: string }
-  | { kind: "table"; columns: Array<InspectorInline>; rows: Array<InspectorInline>[] };
+  | { kind: "table"; columns: Array<InspectorInline>; rows: Array<Array<InspectorInline>> };
 
 export type InspectorBlock = InspectorProseBlock | { kind: "figure"; figure: AnnotatedFigureData };
 
-export interface InspectorSection {
+export type InspectorSection = {
   heading: string;
   id?: string;
-  blocks: InspectorBlock[];
-}
+  blocks: Array<InspectorBlock>;
+};
 
 // Give plain-word headings the same slug-based ID that the other pages generate
 export const sectionId = (section: InspectorSection): string =>
@@ -30,7 +30,7 @@ export const sectionId = (section: InspectorSection): string =>
 export const inspectorIntroduction =
   "The inspector reads tasks, labels and recorded activity through the local Zinn CLI. It uses the same [data directory and settings](/docs/settings) as the CLI running in that environment. It loads tasks from the default project, or from every project when no default is set, including archived tasks mentioned in the chat. The task count includes only active tasks. With a remote OpenCode server, the TUI inspector still runs locally and reads the local CLI's database. OpenCode Desktop also shows an experimental bottom strip with the board summary for the default project and the task keys the active session handles, a composer pill with the routed session's current task, a session activity tab opened from the side panel's + menu or the command palette, a board tab opened the same way, and a task detail dialog opened from the command palette, \`/detail\`, a row in a desktop key card or the composer pill's **Open task** row.";
 
-export const inspectorSections: InspectorSection[] = [
+export const inspectorSections: Array<InspectorSection> = [
   {
     heading: "Requirements",
     blocks: [

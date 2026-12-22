@@ -32,7 +32,7 @@ export class ZinnRunError extends Error {
 }
 
 /** The first existing file named by `names`, searched along PATH. */
-const onPath = (names: readonly string[]): string => {
+const onPath = (names: ReadonlyArray<string>): string => {
   for (const directory of (process.env.PATH ?? "").split(delimiter)) {
     if (!directory) {
       continue;
@@ -138,7 +138,7 @@ export const parseBoard = (raw: string): Array<Record<string, unknown>> => {
   return JSON.parse(raw.slice(start)) as Array<Record<string, unknown>>;
 };
 
-export const summarize = (tasks: readonly TaskEntry[], readAt: number): BoardSummary => {
+export const summarize = (tasks: ReadonlyArray<TaskEntry>, readAt: number): BoardSummary => {
   const counts = new Map<string, { count: number; category: string }>();
   let total = 0;
 

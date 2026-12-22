@@ -6,10 +6,10 @@ import Button from "../ui/button/Button.astro";
 import FlowStepPanel from "./FlowStepPanel.astro";
 import FlowSummary from "./FlowSummary.astro";
 
-interface Props {
+type Props = {
   flows: Array<Flow>;
   current: Flow["id"];
-}
+};
 
 const { flows, current } = Astro.props;
 ---

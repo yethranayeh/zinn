@@ -62,7 +62,7 @@ for (const version of ["0.47.0", "current"]) {
     consumer.useCLI(cli);
     const env = { ...consumer.env, ZINN_DIR: join(fixture.directory, `store-${version}`) };
     mkdirSync(env.ZINN_DIR);
-    const command = (args: string[], identity: Record<string, string> = {}) =>
+    const command = (args: Array<string>, identity: Record<string, string> = {}) =>
       JSON.parse(
         run([process.execPath, cli, ...args, "--json"], consumer.consumer, { ...env, ...identity }),
       );

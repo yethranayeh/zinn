@@ -30,7 +30,7 @@ export async function observe(
     return;
   }
 
-  const references: Reference[] = [];
+  const references: Array<Reference> = [];
   const add = (key: string, source: Reference["source"], store: string) => {
     references.push({ key, source, store });
   };

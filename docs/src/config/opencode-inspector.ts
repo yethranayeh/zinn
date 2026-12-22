@@ -12,11 +12,11 @@ const verifiedVersion = "2.3.2";
 const [openCodeMajor, openCodeMinor] = verifiedVersion.split(".");
 const openCodeRange = `${openCodeMajor}.${openCodeMinor}.x`;
 
-export interface InspectorOption {
+export type InspectorOption = {
   name: string;
   default: string;
   behavior: string;
-}
+};
 
 export const opencodeInspector = {
   title: "Zinn task inspector",
@@ -50,7 +50,7 @@ export const opencodeInspector = {
       behavior:
         "Renews the claims this conversation holds after a turn that ran a tool, on by default, with about four calls per hour per held claim in use on a 30 minute lease and none while idle.",
     },
-  ] satisfies InspectorOption[],
+  ] satisfies Array<InspectorOption>,
 };
 
 const exampleOptions = { rows: 2, current: "glyph" };
@@ -64,14 +64,14 @@ export const inspectorPluginConfig = {
   ),
 };
 
-export interface InspectorCollageState {
+export type InspectorCollageState = {
   label: string;
   image: string;
   alt: string;
   height: number;
-}
+};
 
-export interface InspectorCollagePart {
+export type InspectorCollagePart = {
   id: string;
   label: string;
   x: number;
@@ -80,7 +80,7 @@ export interface InspectorCollagePart {
   callout: { top: number; right: number };
   backdrop?: boolean;
   states: Array<InspectorCollageState>;
-}
+};
 
 const collageAssets = {
   base: "https://res.cloudinary.com/drwbqceye/image/upload/v1795373606/base_rjvdw8_tgbgwt.png",
@@ -198,7 +198,7 @@ export const inspectorCollage = {
         },
       ],
     },
-  ] satisfies InspectorCollagePart[],
+  ] satisfies Array<InspectorCollagePart>,
 };
 
 const desktopAssets = {

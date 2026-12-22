@@ -1,7 +1,7 @@
 type Component = { folder: string; name: string; source: string };
 
 // One entry per folder, from the file named like the folder. Globbed paths start with `prefix`
-function componentsIn(files: string[], prefix: string, sourceRoot: string): Component[] {
+function componentsIn(files: Array<string>, prefix: string, sourceRoot: string): Array<Component> {
   return files.flatMap((file) => {
     const [, folder, name] = file.slice(prefix.length).match(/^([^/]+)\/([^/]+)\.astro$/)!;
     if (name.toLowerCase() !== folder.replaceAll("-", "")) {
@@ -18,7 +18,7 @@ export const uiComponents = componentsIn(
 );
 
 // One entry per page in a folder of foundry/pages, named after its file
-function pagesIn(files: string[]) {
+function pagesIn(files: Array<string>) {
   return files.map((file) => {
     const path = file.slice("./pages".length, -".astro".length);
     const slug = path.slice(path.lastIndexOf("/") + 1);

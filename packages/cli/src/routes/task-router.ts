@@ -144,7 +144,7 @@ const claimedByOption = {
 const claimFilterConstraints = [
   { kind: "exclusive", members: ["option:unclaimed", "option:claimed"] },
   { kind: "exclusive", members: ["option:unclaimed", "option:claimed-by"] },
-] as const satisfies readonly InputConstraint[];
+] as const satisfies ReadonlyArray<InputConstraint>;
 const claimedFilterHelp = `Use --claimed to select tasks with a live claim and show the remaining lease time.
 Use --unclaimed to select tasks with an expired claim or no claim. Expired claims show the holder and time since expiry.
 Use --claimed-by <id|@me> to select live claims by full holder ID, or @me for the current actor.
@@ -1445,7 +1445,7 @@ function outputClaimChange(
   );
 }
 
-function parseTaskLabelArgs(args: string[]) {
+function parseTaskLabelArgs(args: Array<string>) {
   const { positionals } = parseCommandArgs(args, taskInputs.label_add);
 
   return { taskKey: positionals[0]!, labelNames: positionals.slice(1) };

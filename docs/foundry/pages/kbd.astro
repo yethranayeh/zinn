@@ -7,7 +7,7 @@ import ComponentHeading from "../components/ComponentHeading.astro";
 import Specimen from "../components/Specimen.astro";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 
-const variants = Object.keys(kbdVariants.variants.variant) as KbdVariant[];
+const variants = Object.keys(kbdVariants.variants.variant) as Array<KbdVariant>;
 
 const variantNotes: Record<KbdVariant, string> = {
   keycap: "The interface reading on Limestone. A search shortcut or a toolbar uses this form.",

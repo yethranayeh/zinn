@@ -35,9 +35,9 @@ function fixture() {
   };
   mkdirSync(settings.store);
   let result: CliResult = { ok: true, value: { key: "APP-1", title: "Current title" } };
-  const calls: string[][] = [];
+  const calls: Array<Array<string>> = [];
   const reader: CliReader = {
-    async run<Value>(args: string[]): Promise<CliResult<Value>> {
+    async run<Value>(args: Array<string>): Promise<CliResult<Value>> {
       calls.push(args);
       return result as CliResult<Value>;
     },

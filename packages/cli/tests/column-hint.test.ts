@@ -64,7 +64,7 @@ async function runSuggestion(command: string, directory: string) {
 }
 
 test("split-column hints cover six commands, retain error facts and execute only when entered", async () => {
-  const cases: Array<{ args: string[]; code: ErrorCode; correctedExit: number }> = [
+  const cases: Array<{ args: Array<string>; code: ErrorCode; correctedExit: number }> = [
     {
       args: ["project", "column", "new", "SHOP", "--category", "todo", "In", "Progress"],
       code: "invalid_input",

@@ -5,7 +5,7 @@ import { twMerge } from "tailwind-merge";
 
 import { defaultTexture } from "./variants";
 
-interface Props {
+type Props = {
   /** The texture drawn behind the track. */
   texture?: TextureName;
   id?: string;
@@ -15,7 +15,7 @@ interface Props {
   value?: number | string;
   "aria-valuetext"?: string;
   class?: string;
-}
+};
 
 const {
   texture = defaultTexture,

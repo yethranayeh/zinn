@@ -176,7 +176,7 @@ test("invalid encodings, NUL and blank input fail identically through files and 
 });
 
 test("the raw-byte cap includes BOM, whitespace and trailing line breaks before decoding", async () => {
-  const atLimit = Buffer.from("a".repeat(MAX_TEXT_BYTES - 4) + "😀");
+  const atLimit = Buffer.from(`${"a".repeat(MAX_TEXT_BYTES - 4)}😀`);
   const oversized = [
     Buffer.concat([atLimit, Buffer.from("x")]),
     Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), atLimit]),
@@ -209,8 +209,8 @@ test("long runs of trailing line breaks are removed completely within the byte c
   await withDirectory(async (directory) => {
     const path = join(directory, "input.md");
     for (const text of [
-      "x" + "\n".repeat(MAX_TEXT_BYTES - 1),
-      "x" + "\r\n".repeat((MAX_TEXT_BYTES - 2) / 2),
+      `x${"\n".repeat(MAX_TEXT_BYTES - 1)}`,
+      `x${"\r\n".repeat((MAX_TEXT_BYTES - 2) / 2)}`,
     ]) {
       writeFileSync(path, text);
       expect(await resolveTextInput(undefined, path, "--description")).toBe("x");

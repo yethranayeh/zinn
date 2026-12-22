@@ -17,7 +17,7 @@ import {
 import { rexActions } from "../../../config/rex-actions";
 import { projectLinks } from "../../../config/site";
 
-function fence(language: string, lines: string[]): string {
+function fence(language: string, lines: Array<string>): string {
   return `\`\`\`${language}\n${lines.join("\n")}\n\`\`\``;
 }
 

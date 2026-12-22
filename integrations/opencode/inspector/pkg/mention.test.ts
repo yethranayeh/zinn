@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 
 import { lastMentionExcerpt } from "./scan.ts";
 
-const ctxWith = (messages: unknown[]): Ctx =>
+const ctxWith = (messages: Array<unknown>): Ctx =>
   ({ data: { session: { message: { list: () => messages } } } }) as unknown as Ctx;
 
 const user = (text: string) => ({ id: text.slice(0, 8), type: "user", text });
@@ -26,7 +26,7 @@ const plan = (content: string, field: "name" | "tool" = "name") => ({
     },
   ],
 });
-const plans = (...contents: string[]) => ({
+const plans = (...contents: Array<string>) => ({
   id: "plans",
   type: "assistant",
   time: { completed: 1 },

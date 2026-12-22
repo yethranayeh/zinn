@@ -9,16 +9,16 @@ function formatTime(seconds: number) {
   const secondLabel = String(secondCount).padStart(2, "0");
 
   if (hourCount > 0) {
-    return String(hourCount).padStart(2, "0") + ":" + minuteLabel + ":" + secondLabel;
+    return `${String(hourCount).padStart(2, "0")}:${minuteLabel}:${secondLabel}`;
   }
 
-  return minuteLabel + ":" + secondLabel;
+  return `${minuteLabel}:${secondLabel}`;
 }
 
 // iPhone Safari has no element fullscreen and only shows the video itself full screen
-interface WebKitVideoElement extends HTMLVideoElement {
+type WebKitVideoElement = {
   webkitEnterFullscreen?: () => void;
-}
+} & HTMLVideoElement;
 
 // Draws the active cue in the player and the CC button turns it on and off.
 // The browser draws the captions itself where the player's own layer cannot show.
@@ -114,7 +114,7 @@ export function setupVideoPlayers(root: ParentNode) {
 
       // Seeking needs the duration, which is unknown until the metadata loads
       seekInput.disabled = duration <= 0;
-      seekInput.setAttribute("aria-valuetext", currentTimeLabel + " of " + durationLabel);
+      seekInput.setAttribute("aria-valuetext", `${currentTimeLabel} of ${durationLabel}`);
       // Leave the slider where the pointer holds it
       if (!draggingSeek) {
         updatingSeekFromMedia = true;
@@ -122,7 +122,7 @@ export function setupVideoPlayers(root: ParentNode) {
         seekInput.dispatchEvent(new Event("input", { bubbles: true }));
         updatingSeekFromMedia = false;
       }
-      timeOutput.textContent = currentTimeLabel + " / " + durationLabel;
+      timeOutput.textContent = `${currentTimeLabel} / ${durationLabel}`;
     }
 
     function updatePlayback() {
@@ -143,10 +143,10 @@ export function setupVideoPlayers(root: ParentNode) {
 
       updatingVolumeFromMedia = true;
       volumeInput.value = String(video.volume);
-      volumeInput.setAttribute("aria-valuetext", String(volumePercent) + " percent");
+      volumeInput.setAttribute("aria-valuetext", `${String(volumePercent)} percent`);
       volumeInput.dispatchEvent(new Event("input", { bubbles: true }));
       updatingVolumeFromMedia = false;
-      volumeLevelOutput.textContent = isMuted ? "Muted" : String(volumePercent) + "%";
+      volumeLevelOutput.textContent = isMuted ? "Muted" : `${String(volumePercent)}%`;
       muteButton.setAttribute("aria-label", isMuted ? "Unmute video" : "Mute video");
       muteButton.setAttribute("aria-pressed", String(isMuted));
       muteLabel.hidden = isMuted;

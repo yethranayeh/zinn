@@ -4,14 +4,14 @@ import type { ScreenshotAppearance } from "../screenshot-gallery";
 import ThemedImage from "../ThemedImage.astro";
 import Icon from "../ui/icon/Icon.astro";
 
-interface Props {
+type Props = {
   lightbox: string;
   images: Record<ScreenshotAppearance, string>;
   alt: string;
   title: string;
   width: number;
   height: number;
-}
+};
 
 const { lightbox, images, alt, title, width, height } = Astro.props;
 const sizes = "(min-width: 80rem) calc(50vw - 4.5rem), calc(100vw - 5rem)";

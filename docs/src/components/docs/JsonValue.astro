@@ -4,10 +4,10 @@ import type { JsonValueName } from "./json-value";
 import MarkdownCommands from "../MarkdownCommands.astro";
 import { jsonValue } from "./json-value";
 
-interface Props {
+type Props = {
   name: JsonValueName;
   title: string;
-}
+};
 
 const { name, title } = Astro.props;
 ---

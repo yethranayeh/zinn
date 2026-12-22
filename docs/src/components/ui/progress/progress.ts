@@ -1,9 +1,9 @@
 import { drawScatter, onResize, stepper } from "../texture-slider/canvas";
 import { drawFillMove } from "./draw";
 
-export interface ProgressHandle {
+export type ProgressHandle = {
   set(value: number): void;
-}
+};
 
 /** Draws the canvas at its data-value, then animates each new value */
 export function setupProgress(canvas: HTMLCanvasElement): ProgressHandle {

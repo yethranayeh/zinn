@@ -25,22 +25,16 @@
  *                       the same store. SQLite's temporary files are not sampled: it unlinks them as soon
  *                       as it opens them, so no directory listing shows them.
  */
-import type { Options, ScenarioResult } from "../harness.ts";
+import type { Options, ScenarioResult, RunDirectory } from "../harness.ts";
+import type { Random } from "../random.ts";
+import type { MigrationEvent } from "../stress-migration.ts";
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { readSchemaVersion } from "../../../packages/core/src/migrations/runner.ts";
 import { estimateRequiredFree, measureSpace } from "../../../packages/core/src/migrations/space.ts";
-import {
-  Child,
-  countBy,
-  createResult,
-  formatBytes,
-  RunDirectory,
-  runToCompletion,
-  sleep,
-} from "../harness.ts";
+import { Child, countBy, createResult, formatBytes, runToCompletion, sleep } from "../harness.ts";
 import {
   backupDirectoryOf,
   backupFileNames,
@@ -65,8 +59,8 @@ import {
   upgradeProblems,
   waitForEvent,
 } from "../migration-support.ts";
-import { createRandom, deriveSeed, type Random } from "../random.ts";
-import { MIGRATION_EVENTS, type MigrationEvent, STRESS_MIGRATION } from "../stress-migration.ts";
+import { createRandom, deriveSeed } from "../random.ts";
+import { MIGRATION_EVENTS, STRESS_MIGRATION } from "../stress-migration.ts";
 import { checkZinnInvariants, withDatabase } from "../zinn-checks.ts";
 
 const COMMAND_TIMEOUT_MS = 120_000;
@@ -256,11 +250,11 @@ export async function runMigrateOpenRace(
         );
         const strays = linesPerProcess.flat().filter((line) => !line.includes(backupPath));
         const noticeProblems =
-          printers.length !== 1
-            ? [`${printers.length} processes printed the upgrade notice, expected one`]
-            : printers[0]!.length !== 1
-              ? [`the process that printed the notice printed ${printers[0]!.length} lines`]
-              : checkUpgradeNotice(printers[0]![0]!, backupPath);
+          printers.length === 1
+            ? printers[0]!.length === 1
+              ? checkUpgradeNotice(printers[0]![0]!, backupPath)
+              : [`the process that printed the notice printed ${printers[0]!.length} lines`]
+            : [`${printers.length} processes printed the upgrade notice, expected one`];
         if (strays.length > 0) {
           fail(
             "unexpected output on stderr",

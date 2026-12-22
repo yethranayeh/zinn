@@ -38,13 +38,13 @@ export type ProjectsEntry = {
   /** Always PROJECTS_KEY: there is one list. */
   key: string;
   state: LoadState;
-  projects: ProjectRow[] | null;
+  projects: Array<ProjectRow> | null;
   error: string | null;
 };
 
 export type Entry = TaskEntry | BoardEntry | ProjectsEntry;
 
-export type PaneView = { stack: Entry[]; layout: Layout | null };
+export type PaneView = { stack: Array<Entry>; layout: Layout | null };
 
 export const EMPTY: PaneView = { stack: [], layout: null };
 export const MAX_STACK = 12;

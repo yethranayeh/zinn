@@ -1,9 +1,9 @@
 ---
 import { getTopicIndex } from "./topic-index";
 
-interface Props {
+type Props = {
   label?: string;
-}
+};
 
 const { label = "All topics" } = Astro.props;
 const topics = await getTopicIndex(Astro.url.pathname);

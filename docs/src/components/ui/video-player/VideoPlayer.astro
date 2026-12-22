@@ -4,14 +4,14 @@ import { twMerge } from "tailwind-merge";
 import Icon from "../icon/Icon.astro";
 import TextureSlider from "../texture-slider/TextureSlider.astro";
 
-interface Captions {
+type Captions = {
   /** URL of a WebVTT file. Served from the page's own origin, since the video loads without CORS. */
   src: string;
   /** Language tag of the captions. */
   language?: string;
-}
+};
 
-interface Props {
+type Props = {
   id: string;
   src: string;
   poster: string;
@@ -19,7 +19,7 @@ interface Props {
   description: string;
   captions?: Captions;
   class?: string;
-}
+};
 
 const { id, src, poster, title, description, captions, class: className } = Astro.props;
 const captionsLanguage = captions?.language ?? "en";
@@ -27,9 +27,9 @@ const captionsLanguage = captions?.language ?? "en";
 const captionsLabel = new Intl.DisplayNames([captionsLanguage], { type: "language" }).of(
   captionsLanguage,
 );
-const seekId = id + "-seek";
-const volumeId = id + "-volume";
-const descriptionId = id + "-description";
+const seekId = `${id}-seek`;
+const volumeId = `${id}-volume`;
+const descriptionId = `${id}-description`;
 ---
 
 <figure

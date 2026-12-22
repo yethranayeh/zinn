@@ -114,6 +114,6 @@ for (let index = 1; index <= taskCount; index++) {
 }
 console.log(
   `${taskCount} tasks, comments=${withComments}: db=${statSync(database).size} wal=${
-    existsSync(database + "-wal") ? statSync(database + "-wal").size : "none"
+    existsSync(`${database}-wal`) ? statSync(`${database}-wal`).size : "none"
   } (live process)`,
 );

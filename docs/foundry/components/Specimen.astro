@@ -1,10 +1,10 @@
 ---
-interface Props {
+type Props = {
   /** What the specimen shows, usually its props. */
   label: string;
   /** Lays the specimen out as a block instead of a row, for components that fill the width. */
   block?: boolean;
-}
+};
 
 const { label, block = false } = Astro.props;
 ---

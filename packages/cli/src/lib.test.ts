@@ -46,7 +46,7 @@ test("parser repairs stay complete through the message limit and become guidance
   expect(messageFor(belowLimitValue)).toHaveLength(1022);
   expect(messageFor(belowLimitValue)).toContain(`--description='${belowLimitValue}'`);
 
-  const aboveLimitMessage = messageFor(atLimitValue + "x");
+  const aboveLimitMessage = messageFor(`${atLimitValue}x`);
   expect(aboveLimitMessage.length).toBeLessThanOrEqual(1024);
   expect(aboveLimitMessage).toContain("--description");
   expect(aboveLimitMessage).toContain("=");

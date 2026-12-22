@@ -1,6 +1,7 @@
 import type { StoredActivity } from "../../../packages/core/src/db/activity-insert.ts";
 import type { RecentRead } from "../src/inspector/references";
 import type { InspectorRead } from "../src/inspector/selection";
+import type { Observation } from "../src/shared/feed";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -25,7 +26,7 @@ import { packageIntegration } from "../package";
 import { EVENTS } from "../src/hooks/observe";
 import { INSPECTOR_VERSION } from "../src/runtime";
 import { CODEX_CLIENT, MINIMUM_CLI_VERSION } from "../src/shared/cli";
-import { persist, sessionDirectory, type Observation } from "../src/shared/feed";
+import { persist, sessionDirectory } from "../src/shared/feed";
 import {
   actorEnvironmentNames,
   cliPath,
@@ -128,7 +129,7 @@ test("packaged inspector scopes claims by the CLI holder and the selected store"
   const chatOneSession = { CODEX_SESSION_ID: chatOne.thread_id };
   const chatTwoThread = { CODEX_THREAD_ID: chatTwo.threadId };
   const delegated = { ...chatOneSession, CODEX_THREAD_ID: delegatedThread };
-  const cliAs = (store: string, identity: NodeJS.ProcessEnv, args: string[]) => {
+  const cliAs = (store: string, identity: NodeJS.ProcessEnv, args: Array<string>) => {
     const result = Bun.spawnSync(["node", cliPath, ...args, "--json"], {
       env: { ...context.env, ZINN_DIR: store, ...identity },
     });
@@ -191,7 +192,7 @@ test("packaged inspector scopes claims by the CLI holder and the selected store"
   const recent = async (
     client: Client,
     metadata?: Record<string, string>,
-    watchedTaskIds?: string[],
+    watchedTaskIds?: Array<string>,
   ) => (await read(client, "recent_tasks", { watchedTaskIds }, metadata)) as RecentRead;
   const inspect = async (client: Client, metadata?: Record<string, string>) =>
     (await read(client, "inspect_task", { key: "OWN-1" }, metadata)) as InspectorRead;
@@ -343,7 +344,7 @@ test("the packaged PostToolUse hook records a tool turn for renewal", () => {
     });
     expect(hook.exitCode, hook.stderr.toString()).toBe(0);
     const directory = sessionDirectory(join(options.dataDirectory, "renewals"), session);
-    const marker = sessionDirectory(directory, JSON.stringify([session, turn])) + ".tool";
+    const marker = `${sessionDirectory(directory, JSON.stringify([session, turn]))}.tool`;
     expect(existsSync(marker)).toBe(true);
   } finally {
     renewal.cleanup();
@@ -557,11 +558,10 @@ test("artifact contains only portable bundled assets and dependency notices", ()
     packaged.sha256,
   );
   expect(basename(packaged.archive)).toBe(`zinn-codex-${INSPECTOR_VERSION}.tar.gz`);
-  expect(
-    readFileSync(packaged.archive + ".sha256", "utf8")
-      .trim()
-      .split(/\s+/),
-  ).toEqual([packaged.sha256, basename(packaged.archive)]);
+  expect(readFileSync(`${packaged.archive}.sha256`, "utf8").trim().split(/\s+/)).toEqual([
+    packaged.sha256,
+    basename(packaged.archive),
+  ]);
   const files = readdirSync(extracted, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(extracted, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
@@ -824,7 +824,7 @@ await import(${JSON.stringify(pathToFileURL(cliPath).href)});`,
   const chat = { thread_id: "reveal-chat", threadId: "reveal-chat" };
   const otherChat = { threadId: "another-reveal-chat" };
   const conflicting = { thread_id: "reveal-chat", threadId: "another-reveal-chat" };
-  const calls = (): string[][] =>
+  const calls = (): Array<Array<string>> =>
     readFileSync(log, "utf8")
       .split("\n")
       .filter(Boolean)
@@ -1020,7 +1020,7 @@ await import(${JSON.stringify(pathToFileURL(cliPath).href)});`,
     meta?: Record<string, unknown>,
   ) => clients[index]!.callTool({ name, arguments: args, _meta: meta });
   try {
-    const scopes: string[] = [];
+    const scopes: Array<string> = [];
     for (const index of [0, 1]) {
       const reveal = await call(index, "reveal_task", { key: "APP-1" }, chat);
       scopes.push(reveal._meta!.revealScope as string);
@@ -1792,7 +1792,7 @@ else { writeFileSync(${JSON.stringify(started)}, 'started'); setTimeout(() => im
     const panelState = inspectStore(store);
     const controlState = inspectStore(control);
     for (const { snapshot } of [panelState, controlState]) {
-      const activity = snapshot.rows.activity as StoredActivity[];
+      const activity = snapshot.rows.activity as Array<StoredActivity>;
       const upgrades = activity.filter((row) => row.action === "upgrade");
       expect(upgrades).toHaveLength(1);
       const upgrade = upgrades[0]!;
@@ -2086,7 +2086,7 @@ else { await import(${JSON.stringify(pathToFileURL(cliPath).href)}); }`,
         await client.close();
       }
     }
-    const calls: string[][] = readFileSync(log, "utf8")
+    const calls: Array<Array<string>> = readFileSync(log, "utf8")
       .trim()
       .split("\n")
       .map((line) => JSON.parse(line));
@@ -2116,7 +2116,7 @@ test("structured task and project misses avoid a second CLI read", async () => {
       script,
       `import {appendFileSync} from 'node:fs';
 const args = process.argv.slice(2); appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
-if (args[0] === '--version') { console.log(${JSON.stringify(MINIMUM_CLI_VERSION + "-dev")}); }
+if (args[0] === '--version') { console.log(${JSON.stringify(`${MINIMUM_CLI_VERSION}-dev`)}); }
 else if (args[0] === 'capabilities') { await import(${JSON.stringify(pathToFileURL(cliPath).href)}); }
 else { process.stderr.write(${JSON.stringify(value.code === "malformed" ? "invalid json" : error)}); process.exitCode = 1; }`,
     );
@@ -2147,7 +2147,7 @@ test("panel cancellation and shutdown stop the owned CLI even when SIGTERM is ig
     script,
     `import { renameSync, writeFileSync } from 'node:fs';
 if (process.argv[2] === '--version') {
-    console.log(${JSON.stringify(MINIMUM_CLI_VERSION + "-dev")});
+    console.log(${JSON.stringify(`${MINIMUM_CLI_VERSION}-dev`)});
 } else if (process.argv[2] === 'capabilities') {
     await import(${JSON.stringify(pathToFileURL(cliPath).href)});
 } else {

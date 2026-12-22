@@ -1,11 +1,11 @@
 ---
-interface Props {
+type Props = {
   id: string;
   headingId: string;
   title: string;
   surface: "limestone" | "bone";
   titleSide?: "left" | "right";
-}
+};
 
 const { id, headingId, title, surface, titleSide = "left" } = Astro.props;
 ---

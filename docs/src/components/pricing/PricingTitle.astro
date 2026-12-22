@@ -3,9 +3,9 @@ import type { HTMLAttributes } from "astro/types";
 
 import { twMerge } from "tailwind-merge";
 
-interface Props extends HTMLAttributes<"p"> {
+type Props = {
   as?: "p" | "h2";
-}
+} & HTMLAttributes<"p">;
 
 const { as: Tag = "p", class: className, ...attributes } = Astro.props;
 const base = "mt-2 text-[clamp(1.25rem,2.5vw,1.625rem)] leading-tight tracking-[-0.01em]";

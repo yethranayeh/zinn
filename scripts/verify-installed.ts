@@ -51,7 +51,7 @@ type Runtime = { name: string; executable: string; adapter: "node" | "bun"; path
 type CommandResult = { code: number; stdout: string; stderr: string };
 
 async function run(
-  command: string[],
+  command: Array<string>,
   cwd: string,
   env = TOOL_ENVIRONMENT,
   timeoutMs = COMMAND_TIMEOUT_MS,
@@ -77,7 +77,7 @@ async function run(
 }
 
 async function succeeds(
-  command: string[],
+  command: Array<string>,
   cwd: string,
   env = TOOL_ENVIRONMENT,
   timeoutMs = COMMAND_TIMEOUT_MS,
@@ -102,7 +102,7 @@ async function download(url: string) {
 async function prepareNodeRuntimes(
   directory: string,
   minimum: ReturnType<typeof readNodeMinimum>,
-): Promise<Runtime[]> {
+): Promise<Array<Runtime>> {
   assert.equal(process.platform, "darwin", "Installed-package verification requires macOS.");
   console.log(
     "Selecting Node versions to test: the package minimum and maintained release lines...",
@@ -114,7 +114,7 @@ async function prepareNodeRuntimes(
     ) as Promise<Record<string, { start: string; end: string }>>,
 
     download("https://nodejs.org/dist/index.json").then((response) => response.json()) as Promise<
-      Array<{ version: string; files: string[] }>
+      Array<{ version: string; files: Array<string> }>
     >,
   ]);
 
@@ -146,7 +146,7 @@ async function prepareNodeRuntimes(
     console.log(`Removed Node downloads these checks no longer use: ${unusedDownloads.join(", ")}`);
   }
 
-  const runtimes: Runtime[] = [];
+  const runtimes: Array<Runtime> = [];
   for (const version of versions) {
     const nodeDownloadName = nodeArchiveName(version);
 
@@ -290,7 +290,7 @@ async function checkRuntime(
   sourceContract: Capabilities,
 ) {
   const consumer = consumers.cli;
-  const directory = join(root, runtime.adapter + "-" + runtime.name.replaceAll(" ", "-"));
+  const directory = join(root, `${runtime.adapter}-${runtime.name.replaceAll(" ", "-")}`);
   const home = join(directory, "home");
   mkdirSync(home, { recursive: true });
 
@@ -314,7 +314,7 @@ async function checkRuntime(
     runtime.adapter === "node"
       ? [bin]
       : [runtime.executable, join(installedCli, manifest.bin.zinn)];
-  const cli = (args: string[]) => succeeds([...command, ...args], consumer, env);
+  const cli = (args: Array<string>) => succeeds([...command, ...args], consumer, env);
   const capabilities = await checkCapabilityDiscovery({
     runtime: runtime.executable,
     entryPoint: join(installedCli, manifest.bin.zinn),

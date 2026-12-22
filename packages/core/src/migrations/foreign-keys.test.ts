@@ -10,7 +10,7 @@ function step(apply: Migration["apply"], options: Partial<Migration> = {}): Migr
   return { version: 2, name: "verify foreign keys", rebuilds: [], apply, ...options };
 }
 
-function expectRollback(db: Database, migration: Migration, facts: string[]) {
+function expectRollback(db: Database, migration: Migration, facts: Array<string>) {
   const before = snapshot(db);
   let failure: unknown;
   try {

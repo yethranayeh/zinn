@@ -1,14 +1,14 @@
 declare module "@npmcli/arborist" {
-  export interface ArboristNode {
+  export type ArboristNode = {
     location: string;
     package?: {
       version?: string;
     };
-  }
+  };
 
-  export interface ArboristTree {
+  export type ArboristTree = {
     inventory: Map<string, ArboristNode>;
-  }
+  };
 
   export class Arborist {
     constructor(options: Record<string, unknown>);

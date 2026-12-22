@@ -9,7 +9,7 @@
  *  no rolled-back savepoint rows, readers never see a half-applied transaction, errors that got
  *  through the busy timeout, and transaction latency.
  */
-import type { Options, ScenarioResult } from "../harness.ts";
+import type { Options, ScenarioResult, RunDirectory } from "../harness.ts";
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,7 +20,6 @@ import {
   createResult,
   describeLatencies,
   NODE_COMMAND,
-  RunDirectory,
   WRAPPER_WORKER,
 } from "../harness.ts";
 import { deriveSeed } from "../random.ts";

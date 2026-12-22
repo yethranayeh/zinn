@@ -36,7 +36,7 @@ describe("moveTargets", () => {
 
 describe("createBoardWriter", () => {
   test("a successful write runs once with the directory and argv and is done", async () => {
-    const calls: Array<{ directory: string; argv: string[] }> = [];
+    const calls: Array<{ directory: string; argv: Array<string> }> = [];
     const run: DetailRunner = (directory, argv) => {
       calls.push({ directory, argv });
       return Promise.resolve({ ok: true, value: "" });
@@ -50,7 +50,7 @@ describe("createBoardWriter", () => {
   });
 
   test("a refused write carries the CLI's message and runs once", async () => {
-    const calls: Array<{ directory: string; argv: string[] }> = [];
+    const calls: Array<{ directory: string; argv: Array<string> }> = [];
     const run: DetailRunner = (directory, argv) => {
       calls.push({ directory, argv });
       return Promise.resolve({

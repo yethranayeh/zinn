@@ -441,7 +441,7 @@ export function Sidebar(props: {
   const knownRowCache = new Map<string, DisplayRow>();
   const unknownRowCache = new Map<string, DisplayRow>();
 
-  const knownRows = createMemo<DisplayRow[]>(() => {
+  const knownRows = createMemo<Array<DisplayRow>>(() => {
     const loaded = map();
     const created = createdKeys();
     const mineKeys = mineKeyMap();
@@ -491,7 +491,7 @@ export function Sidebar(props: {
       markTimer = undefined;
     }
   });
-  const unknownRows = createMemo<DisplayRow[]>(() => {
+  const unknownRows = createMemo<Array<DisplayRow>>(() => {
     const candidates = scan().unknown.map((mention): DisplayRow => ({
       key: mention.key,
       title: "",

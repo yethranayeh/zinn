@@ -5,12 +5,12 @@ import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 test("deadline CLI create, edit, clear, activity and shared task JSON preserve exact instants", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const run = async (...args: string[]) => {
+    const run = async (...args: Array<string>) => {
       const result = await runZinn(args, directory, { TZ: "America/New_York" });
       expect(result.code, result.stderr).toBe(0);
       return result.stdout;
     };
-    const json = async (...args: string[]) => JSON.parse(await run(...args, "--json"));
+    const json = async (...args: Array<string>) => JSON.parse(await run(...args, "--json"));
     await run("project", "create", "APP");
     const undated = await json("task", "create", "APP", "--title", "Undated", "--due", "NoNe");
     expect(undated.due_at).toBeNull();
@@ -84,12 +84,12 @@ test("deadline CLI create, edit, clear, activity and shared task JSON preserve e
 
 test("deadline CLI filters precede limits and key pinning, while due sorting preserves board ties", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const json = async (...args: string[]) => {
+    const json = async (...args: Array<string>) => {
       const result = await runZinn([...args, "--json"], directory);
       expect(result.code, result.stderr).toBe(0);
       return JSON.parse(result.stdout);
     };
-    const keys = async (...args: string[]) =>
+    const keys = async (...args: Array<string>) =>
       (await json(...args)).map((row: { key: string }) => row.key);
     await json("project", "create", "APP");
     await json("project", "create", "OTHER");

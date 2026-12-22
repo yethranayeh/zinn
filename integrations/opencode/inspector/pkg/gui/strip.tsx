@@ -134,7 +134,7 @@ const countInk = (category: string) => {
 
 type OpenCard = {
   /** The rows actually shown, pins first then newest claims. */
-  entries: SessionKey[];
+  entries: Array<SessionKey>;
   /** Older keys collapsed into a final "+N more" row. */
   hidden: number;
   /** True when more than one key is shown. */
@@ -151,7 +151,7 @@ export function BoardStrip(props: {
   ready: () => boolean;
   onOpenDocs: () => void;
   onRefresh: () => void;
-  keys: () => readonly SessionKey[];
+  keys: () => ReadonlyArray<SessionKey>;
   tasks: () => ReadonlyMap<string, TaskEntry>;
   onOpenTask: (key: string) => void;
 }) {

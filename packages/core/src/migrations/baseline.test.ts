@@ -177,9 +177,7 @@ test("core rejects values outside each vocabulary before SQL and writes nothing"
       const first = task.create({ project_id: app.id, title: "First" }, actor);
       const second = task.create({ project_id: app.id, title: "Second" }, actor);
       const rowCount = (table: string) =>
-        getDb()
-          .query<{ count: number }>("SELECT COUNT(*) AS count FROM " + table)
-          .get()!.count;
+        getDb().query<{ count: number }>(`SELECT COUNT(*) AS count FROM ${table}`).get()!.count;
       const activityBefore = rowCount("activity");
 
       assert.throws(() =>

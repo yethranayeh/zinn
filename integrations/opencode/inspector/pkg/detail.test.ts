@@ -175,14 +175,14 @@ test("takes the claim session label from the parsed description", () => {
     taskDetail: {
       ...cliViews.taskDetail,
       sections: cliViews.taskDetail.sections.map((section) =>
-        section.id !== "task"
-          ? section
-          : {
+        section.id === "task"
+          ? {
               ...section,
               items: section.items.map((item) =>
                 item.role === "claimSession" ? { ...item, label: "Opened session" } : item,
               ),
-            },
+            }
+          : section,
       ),
     },
   };
@@ -208,9 +208,9 @@ test("shows no claim session line without the item's role or a recorded session"
     taskDetail: {
       ...cliViews.taskDetail,
       sections: cliViews.taskDetail.sections.map((section) =>
-        section.id !== "task"
-          ? section
-          : { ...section, items: section.items.filter((item) => item.role !== "claimSession") },
+        section.id === "task"
+          ? { ...section, items: section.items.filter((item) => item.role !== "claimSession") }
+          : section,
       ),
     },
   };

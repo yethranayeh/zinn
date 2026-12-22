@@ -50,7 +50,7 @@ const views = (): Views => ({
   },
 });
 
-const columns = (...names: string[]): ColumnCount[] =>
+const columns = (...names: Array<string>): Array<ColumnCount> =>
   names.map((name) => ({ name, count: 0, category: "active" }));
 
 describe("boardColumns", () => {

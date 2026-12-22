@@ -4,13 +4,13 @@ import type { RexActionBlock, RexActionScreenshot } from "./content";
 import ActionContentBlocks from "./ActionContentBlocks.astro";
 import ActionScreenshot from "./ActionScreenshot.astro";
 
-interface Props {
+type Props = {
   title: string;
-  blocks: RexActionBlock[];
+  blocks: Array<RexActionBlock>;
   screenshot?: RexActionScreenshot;
   lightbox: string;
   first?: boolean;
-}
+};
 
 const { title, blocks, screenshot, lightbox, first = false } = Astro.props;
 ---

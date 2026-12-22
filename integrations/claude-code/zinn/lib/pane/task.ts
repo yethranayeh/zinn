@@ -1,7 +1,10 @@
+import type { Claim } from "../claims";
+import type { Category } from "../columns";
+
 // One task as `zinn task view KEY --json` prints it, reduced to what the pane draws. Pure: nothing here
 // imports the engine module.
-import { claimOf, type Claim } from "../claims";
-import { categoryOf, type Category } from "../columns";
+import { claimOf } from "../claims";
+import { categoryOf } from "../columns";
 
 export type RelationType = "related" | "dependency" | "duplicate" | "subtask";
 
@@ -39,14 +42,14 @@ export type TaskView = {
   isFirst: boolean;
   isLast: boolean;
   priority: string;
-  labels: string[];
-  relations: Relation[];
+  labels: Array<string>;
+  relations: Array<Relation>;
   /** The description, cut to DESCRIPTION_MAX. The layouts cut it further. */
   description: string;
   /** Every comment the task has. `comments` holds the newest COMMENTS_KEPT of them. */
   commentCount: number;
   /** Newest first. */
-  comments: Comment[];
+  comments: Array<Comment>;
   dueAt: number | null;
   createdAt: number | null;
   updatedAt: number | null;
@@ -62,10 +65,10 @@ export const DESCRIPTION_MAX = 20000;
 export const str = (v: unknown): string => (typeof v === "string" ? v : "");
 export const num = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
-export const strings = (v: unknown): string[] =>
-  Array.isArray(v) ? (v as unknown[]).filter((l): l is string => typeof l === "string") : [];
+export const strings = (v: unknown): Array<string> =>
+  Array.isArray(v) ? (v as Array<unknown>).filter((l): l is string => typeof l === "string") : [];
 const clip = (s: string, max: number): string =>
-  s.length <= max ? s : s.slice(0, max - 1).trimEnd() + "…";
+  s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`;
 
 /** The project half of a task key: `ABC-8` -> `ABC`. */
 export const projectOf = (key: string): string => key.slice(0, Math.max(0, key.lastIndexOf("-")));
@@ -80,9 +83,9 @@ export function parseTask(stdout: string): TaskView {
   if (typeof r["key"] !== "string") {
     throw new Error("no key in the answer");
   }
-  const relations: Relation[] = [];
+  const relations: Array<Relation> = [];
   if (Array.isArray(r["relations"])) {
-    for (const x of r["relations"] as unknown[]) {
+    for (const x of r["relations"] as Array<unknown>) {
       if (typeof x !== "object" || x === null) {
         continue;
       }
@@ -108,9 +111,9 @@ export function parseTask(stdout: string): TaskView {
       });
     }
   }
-  const all: Comment[] = [];
+  const all: Array<Comment> = [];
   if (Array.isArray(r["comments"])) {
-    for (const x of r["comments"] as unknown[]) {
+    for (const x of r["comments"] as Array<unknown>) {
       if (typeof x !== "object" || x === null) {
         continue;
       }
@@ -171,7 +174,7 @@ export function failureOf(r: {
   } catch {
     why = r.stderr.trim().split("\n")[0] ?? "";
   }
-  return { code, reason: `exit ${r.exitCode}${why ? ": " + why.slice(0, 120) : ""}` };
+  return { code, reason: `exit ${r.exitCode}${why ? `: ${why.slice(0, 120)}` : ""}` };
 }
 
 /** The one-line reason a `zinn` run gave no task. */
@@ -188,7 +191,7 @@ export const failureReason = (r: {
  */
 export function firstParagraph(description: string, max: number): { text: string; isCut: boolean } {
   const lines = description.replace(/\r\n?/g, "\n").split("\n");
-  const out: string[] = [];
+  const out: Array<string> = [];
   for (const raw of lines) {
     const line = raw.trim();
     if (line === "") {
@@ -201,7 +204,7 @@ export function firstParagraph(description: string, max: number): { text: string
   }
   const joined = out.join(" ").replace(/\s+/g, " ");
   if (max > 0 && joined.length > max) {
-    return { text: joined.slice(0, Math.max(0, max - 1)).trimEnd() + "…", isCut: true };
+    return { text: `${joined.slice(0, Math.max(0, max - 1)).trimEnd()}…`, isCut: true };
   }
   return { text: joined, isCut: false };
 }

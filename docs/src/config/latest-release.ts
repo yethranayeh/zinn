@@ -23,7 +23,7 @@ function releaseDirectory(line: string): string {
 }
 
 /** The highest version in a list, comparing each numeric part. */
-export function latestVersion(versions: readonly string[]): string | undefined {
+export function latestVersion(versions: ReadonlyArray<string>): string | undefined {
   return [...versions]
     .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }))
     .at(-1);

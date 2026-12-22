@@ -13,7 +13,7 @@ export type ViewSection = {
   rank: number;
   heading: string | null;
   onRequest: boolean;
-  items: ViewItem[];
+  items: Array<ViewItem>;
 };
 /** One word for a symmetric relation, or one per direction relative to the viewed task. */
 export type RelationWords = string | { outgoing: string; incoming: string };
@@ -28,7 +28,7 @@ export type ClaimGlyphs = {
 export type Views = {
   version: string;
   /** Task detail sections in the order every host follows. Rank 0 is kept longest. */
-  sections: ViewSection[];
+  sections: Array<ViewSection>;
   relations: Record<string, RelationWords>;
   priorities: Record<string, PriorityWords>;
   claimHolder: ClaimGlyphs;
@@ -47,8 +47,8 @@ const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 const rank = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
 
-function itemsOf(v: unknown): ViewItem[] {
-  const out: ViewItem[] = [];
+function itemsOf(v: unknown): Array<ViewItem> {
+  const out: Array<ViewItem> = [];
   for (const x of Array.isArray(v) ? v : []) {
     if (isObj(x) && str(x["role"]) !== null && rank(x["rank"]) !== null) {
       out.push({ role: x["role"] as string, rank: x["rank"] as number, label: str(x["label"]) });
@@ -57,8 +57,8 @@ function itemsOf(v: unknown): ViewItem[] {
   return out;
 }
 
-function sectionsOf(v: unknown): ViewSection[] {
-  const out: ViewSection[] = [];
+function sectionsOf(v: unknown): Array<ViewSection> {
+  const out: Array<ViewSection> = [];
   for (const x of Array.isArray(v) ? v : []) {
     if (isObj(x) && str(x["id"]) !== null && rank(x["rank"]) !== null) {
       out.push({
@@ -196,12 +196,16 @@ export function priorityInitial(v: Views, priority: string): string {
  * The task detail sections to draw, in order: those this plugin knows, no section shown only on request (the pane
  * never asks for history), and none ranked above `maxRank`.
  */
-export function sectionsFor(v: Views, known: readonly string[], maxRank: number): ViewSection[] {
+export function sectionsFor(
+  v: Views,
+  known: ReadonlyArray<string>,
+  maxRank: number,
+): Array<ViewSection> {
   return v.sections.filter((s) => known.includes(s.id) && !s.onRequest && s.rank <= maxRank);
 }
 
 /** The roles of one section's items, in the CLI's order, ranked at most `maxRank`. */
-export function rolesFor(v: Views, sectionId: string, maxRank: number): string[] {
+export function rolesFor(v: Views, sectionId: string, maxRank: number): Array<string> {
   return (v.sections.find((s) => s.id === sectionId)?.items ?? [])
     .filter((i) => i.rank <= maxRank)
     .map((i) => i.role);

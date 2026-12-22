@@ -14,7 +14,7 @@ export let scanCount = 0;
 export const ZINN_INVOCATION =
   /(?:^|[\s;&|("'`])(?:[^\s;&|("'`]*\/)?zinn(?:\.exe)?(?=$|[\s;&|)"'`])/;
 export type CachedMessage = {
-  tokens: string[];
+  tokens: Array<string>;
   textParts: number;
   streamingParts: number;
   plan: Array<{
@@ -42,7 +42,7 @@ export function isCacheableMessage(message: ScanMessage): boolean {
   return message.type === "assistant" && message.time?.completed !== undefined;
 }
 export function extractMessage(message: ScanMessage): CachedMessage {
-  const tokens: string[] = [];
+  const tokens: Array<string> = [];
   let textParts = 0;
   let streamingParts = 0;
   let plan: Array<{
@@ -130,7 +130,7 @@ export function scanSession(
   cache?: ScanCache,
 ): Scan {
   const started = Date.now();
-  const order: string[] = [];
+  const order: Array<string> = [];
   const counts = new Map<string, number>();
   const lastSeen = new Map<string, number>();
   const prefixes = new Set<string>();
@@ -161,8 +161,8 @@ export function scanSession(
   const messages = ctx.data.session.message.list(sessionID);
   scanCount += 1;
   const sampled = scanCount === 1 || scanCount % SCAN_LOG_EVERY === 0;
-  const facts: CachedMessage[] = [];
-  const ids: string[] = [];
+  const facts: Array<CachedMessage> = [];
+  const ids: Array<string> = [];
   let computes = 0;
 
   for (const message of messages) {
@@ -242,10 +242,10 @@ export function scanSession(
     });
   }
 
-  const byRecency = (keys: string[]): string[] =>
+  const byRecency = (keys: Array<string>): Array<string> =>
     [...keys].sort((a, b) => (lastSeen.get(b) ?? 0) - (lastSeen.get(a) ?? 0));
-  const known: Mention[] = [];
-  const unknown: Mention[] = [];
+  const known: Array<Mention> = [];
+  const unknown: Array<Mention> = [];
   for (const key of byRecency(order)) {
     const mention = { key, count: counts.get(key) ?? 1 };
     if (map.has(key)) {
@@ -334,7 +334,7 @@ export function turnEnded(
   return { id, ranTool: turnRanTool(messages, id) };
 }
 
-export function mentionCounts(mentions: readonly Mention[]): ReadonlyMap<string, number> {
+export function mentionCounts(mentions: ReadonlyArray<Mention>): ReadonlyMap<string, number> {
   return new Map(mentions.map((mention) => [mention.key, mention.count]));
 }
 /**
@@ -344,7 +344,7 @@ export function mentionCounts(mentions: readonly Mention[]): ReadonlyMap<string,
  * A key mentioned ten times still yields one row
  */
 export function lastMentionExcerpt(ctx: Ctx, sessionID: string, key: string): Excerpt | undefined {
-  const messages = ctx.data.session.message.list(sessionID) as unknown as ScanMessage[];
+  const messages = ctx.data.session.message.list(sessionID) as unknown as Array<ScanMessage>;
   let seenPlan = false;
 
   for (let i = messages.length - 1; i >= 0; i--) {

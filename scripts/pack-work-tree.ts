@@ -7,7 +7,7 @@ import { createPackageTestCopy, PACKAGE_NAMES } from "./package-fixture.ts";
 export type PackageName = (typeof PACKAGE_NAMES)[number];
 
 /** Runs a command in a folder and returns its stdout, or throws when it fails. */
-export type RunCommand = (command: string[], cwd: string) => Promise<string>;
+export type RunCommand = (command: Array<string>, cwd: string) => Promise<string>;
 
 export type PackedWorkTree = {
   /** The temporary copy of the work tree the packages were built in. */
@@ -73,7 +73,7 @@ export async function installPackedPackages(options: {
   consumer: string;
   tarballs: Record<PackageName, string>;
   run: RunCommand;
-  installArguments: string[];
+  installArguments: Array<string>;
 }): Promise<void> {
   writeFileSync(
     join(options.consumer, "package.json"),

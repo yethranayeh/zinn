@@ -137,13 +137,13 @@ export function Detail(props: {
   unknown: boolean;
   mentions?: ReadonlyMap<string, number>;
   sessionID?: string;
-  backStack?: readonly string[];
+  backStack?: ReadonlyArray<string>;
   onAfterWrite?: () => void;
 }): JSX.Element {
   const theme = () => inspectorTheme(props.ctx);
   const dimensions = useTerminalDimensions();
   const [key, setKey] = createSignal(props.taskKey);
-  const [history, setHistory] = createSignal<readonly string[]>(props.backStack ?? []);
+  const [history, setHistory] = createSignal<ReadonlyArray<string>>(props.backStack ?? []);
   const [state, setState] = createSignal<DetailState>({ kind: "loading" });
   const [excerpt, setExcerpt] = createSignal<Excerpt | undefined>();
   const [backHovered, setBackHovered] = createSignal(false);
@@ -270,7 +270,7 @@ export function Detail(props: {
   onCleanup(() => {
     disposed = true;
   });
-  type WriteCapture = { key: string; title: string; from: string; history: readonly string[] };
+  type WriteCapture = { key: string; title: string; from: string; history: ReadonlyArray<string> };
   const readyDetail = () => {
     const current = state();
     return current.kind === "ready" ? current.detail : undefined;
@@ -671,7 +671,7 @@ export function Detail(props: {
     }
   };
 
-  const shownSections = createMemo<readonly ViewSection[]>(() => {
+  const shownSections = createMemo<ReadonlyArray<ViewSection>>(() => {
     const current = state();
     if (current.kind !== "ready") {
       return [];
@@ -830,7 +830,7 @@ export function openDetail(
   unknown: boolean,
   mentions?: ReadonlyMap<string, number>,
   sessionID?: string,
-  backStack?: readonly string[],
+  backStack?: ReadonlyArray<string>,
   onAfterWrite?: () => void,
 ): void {
   log(ctx, "row clicked, opening dialog", { key, unknown });
@@ -853,7 +853,7 @@ export function openDetail(
 export function openPicker(
   ctx: Ctx,
   title: string,
-  keys: readonly string[],
+  keys: ReadonlyArray<string>,
   map: Map<string, TaskSummary> | undefined,
   includeUnknown: boolean,
   mentions?: ReadonlyMap<string, number>,

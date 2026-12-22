@@ -183,7 +183,11 @@ function expandsReference(node: ts.TypeReferenceNode, checker: ts.TypeChecker) {
   return Boolean(declaredOutsideRepository) && isPlainObject;
 }
 
-function printMembers(members: readonly ts.TypeElement[], checker: ts.TypeChecker, indent: string) {
+function printMembers(
+  members: ReadonlyArray<ts.TypeElement>,
+  checker: ts.TypeChecker,
+  indent: string,
+) {
   const inner = indent + indentUnit;
   const lines = members.map((member) => {
     if (ts.isPropertySignature(member) && member.type) {

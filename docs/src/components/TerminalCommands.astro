@@ -2,15 +2,15 @@
 import CopyButton from "./CopyButton.astro";
 import Code from "./ui/code/Code.astro";
 
-interface Props {
+type Props = {
   label: string;
-  commands: string[];
+  commands: Array<string>;
   class?: string;
   showsPrompt?: boolean;
   wraps?: boolean;
   /** Colors the commands as code in this language. */
   language?: string;
-}
+};
 const {
   label,
   commands,

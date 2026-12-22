@@ -81,8 +81,8 @@ export function lookOf(ref: ColumnRef): ColumnLook | null {
 
 /** True for a column whose tasks are finished: `done` or `cancelled`, or the last column when there is no category. */
 export const isClosed = (c: { category: Category | null } & ColumnPos): boolean =>
-  c.category !== null ? CLOSED.has(c.category) : c.isLast;
+  c.category === null ? c.isLast : CLOSED.has(c.category);
 
 /** True for a column of work not started yet: `backlog`, or the first column when there is no category. */
 export const isBacklog = (c: { category: Category | null } & ColumnPos): boolean =>
-  c.category !== null ? c.category === "backlog" : c.isFirst;
+  c.category === null ? c.isFirst : c.category === "backlog";

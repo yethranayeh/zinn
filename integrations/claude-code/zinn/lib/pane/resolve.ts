@@ -2,7 +2,7 @@
 
 export const LAYOUTS = ["card", "sectioned", "table"] as const;
 export type Layout = (typeof LAYOUTS)[number];
-export const isLayout = (s: string): s is Layout => (LAYOUTS as readonly string[]).includes(s);
+export const isLayout = (s: string): s is Layout => (LAYOUTS as ReadonlyArray<string>).includes(s);
 
 /** A project key as Zinn spells it: letters and digits, starts with a letter. Stored upper case. */
 const PROJECT_SOURCE = "[A-Z][A-Z0-9]{0,15}";
@@ -20,9 +20,11 @@ const KEY_IN_TEXT = new RegExp(
 export const MAX_TRIES = 4;
 
 /** Every key-shaped token of a text, in order, each once. */
-export function candidateKeys(text: string): string[] {
+export function candidateKeys(text: string): Array<string> {
   const seen = new Set<string>();
-  for (const m of text.matchAll(KEY_IN_TEXT)) seen.add(m[1]!);
+  for (const m of text.matchAll(KEY_IN_TEXT)) {
+    seen.add(m[1]!);
+  }
   return [...seen];
 }
 
@@ -61,7 +63,7 @@ export function parseArgs(args: string): ParsedArgs {
 
 export type Target =
   /** One task. From a selection there may be several candidates: the first one the store has is shown. */
-  | { kind: "task"; keys: string[]; from: "argument" | "selection" }
+  | { kind: "task"; keys: Array<string>; from: "argument" | "selection" }
   | { kind: "board"; project: string; from: "argument" | "selection" }
   /** Nothing named and nothing selected: the list of boards. */
   | { kind: "projects" }

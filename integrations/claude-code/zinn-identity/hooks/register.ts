@@ -1,3 +1,4 @@
+import type { Declared, Name } from "../lib/identity";
 // Declares Claude Code identity to Zinn through the environment of the shell a Bash (or Monitor) call
 // starts. Zero tokens: no $.tool.register, no prompt.compose, no command, no drawing. Environment only:
 // $.env.set around next(e), with the in-flight guard. The decision is lib/identity.ts.
@@ -19,17 +20,7 @@
 //                  guard allows, run next(e), unmark, write again
 import type { EngineInterface, Register } from "claude-code";
 
-import {
-  MAIN,
-  Tracker,
-  clean,
-  logDirFor,
-  logFileFor,
-  plan,
-  truthy,
-  type Declared,
-  type Name,
-} from "../lib/identity";
+import { MAIN, Tracker, clean, logDirFor, logFileFor, plan, truthy } from "../lib/identity";
 
 type Dollar = EngineInterface;
 
@@ -38,7 +29,7 @@ let last: Partial<Record<Name, string | undefined>> = {};
 let known = new Set<Name>();
 let writing: Promise<void> = Promise.resolve();
 let logPath: string | null = null;
-let logLines: string[] = [];
+let logLines: Array<string> = [];
 let logWriting: Promise<void> = Promise.resolve();
 let denied = 0;
 /** agentId -> the hold its start took, released at that agent's first turn.step */
@@ -113,10 +104,11 @@ function sync($: Dollar, why: string): Promise<void> {
 
 function shown(env: Declared): Record<string, string> {
   const o: Record<string, string> = {};
-  for (const [k, v] of Object.entries(env))
+  for (const [k, v] of Object.entries(env)) {
     if (v !== undefined) {
       o[k] = v;
     }
+  }
   return o;
 }
 
@@ -142,7 +134,7 @@ function log($: Dollar, rec: Record<string, unknown>): void {
   }
   const path = logPath;
   const run = async (): Promise<void> => {
-    await $.fs.write(path, logLines.join("\n") + "\n").catch(() => undefined);
+    await $.fs.write(path, `${logLines.join("\n")}\n`).catch(() => undefined);
   };
   logWriting = logWriting.then(run, run);
 }
@@ -232,7 +224,9 @@ export const register: Register = (on, options) => {
       // and its id now, so nothing between here and the next shell call carries the old one.
       tracker.resetLoops();
       tracker.session = undefined;
-      for (const h of starting.values()) tracker.end(h);
+      for (const h of starting.values()) {
+        tracker.end(h);
+      }
       starting.clear();
       log($, { ev: "clear", ended: e.sessionId });
       await sync($, "session.end clear");

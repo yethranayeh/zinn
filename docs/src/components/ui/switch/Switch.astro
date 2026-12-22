@@ -6,7 +6,7 @@ import { twMerge } from "tailwind-merge";
 
 import { switchVariants } from "./variants";
 
-interface Props extends HTMLAttributes<"span"> {
+type Props = {
   variant?: SwitchVariant;
   /** The label before the track: the off value when `after` is set too */
   before?: string;
@@ -16,7 +16,7 @@ interface Props extends HTMLAttributes<"span"> {
   disabled?: boolean;
   /** An accessible name instead of the visible label */
   label?: string;
-}
+} & HTMLAttributes<"span">;
 
 const {
   variant = switchVariants.defaultVariants.variant,
@@ -34,7 +34,7 @@ const isChoice = before !== undefined && after !== undefined;
 const styles = switchVariants.variants.variant[variant];
 const labelClass = (side: "before" | "after") =>
   twMerge(switchVariants.label, isChoice ? styles[side] : styles.label);
-const namedBy = after !== undefined ? `${id}-after` : `${id}-before`;
+const namedBy = after === undefined ? `${id}-before` : `${id}-after`;
 ---
 
 <span

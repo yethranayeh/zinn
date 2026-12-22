@@ -1,3 +1,5 @@
+import type { EnergyArguments, TimeArguments } from "./args.ts";
+
 import { expect, test } from "bun:test";
 
 import {
@@ -13,12 +15,10 @@ import {
   DEFAULT_SIZES,
   DEFAULT_WARMUP,
   parseArguments,
-  type EnergyArguments,
-  type TimeArguments,
 } from "./args.ts";
 import { COMMAND_NAMES } from "./commands.ts";
 
-function timeArguments(args: string[]): TimeArguments {
+function timeArguments(args: Array<string>): TimeArguments {
   const parsed = parseArguments(args);
   if (parsed.kind !== "time") {
     throw new Error(`Expected time arguments, got ${parsed.kind}`);
@@ -26,7 +26,7 @@ function timeArguments(args: string[]): TimeArguments {
   return parsed;
 }
 
-function errorArguments(args: string[]): string {
+function errorArguments(args: Array<string>): string {
   const parsed = parseArguments(args);
   if (parsed.kind !== "error") {
     throw new Error(`Expected an argument error, got ${parsed.kind}`);
@@ -34,7 +34,7 @@ function errorArguments(args: string[]): string {
   return parsed.message;
 }
 
-function energyArguments(args: string[]): EnergyArguments {
+function energyArguments(args: Array<string>): EnergyArguments {
   const parsed = parseArguments(args);
   if (parsed.kind !== "energy") {
     throw new Error(`Expected energy arguments, got ${parsed.kind}`);

@@ -6,6 +6,7 @@ import type {
   TaskRelation,
   TaskWithKey,
 } from "../core/src/types";
+import type { ResultSchemaName } from "./src/result-schemas";
 import type { ParsedRoute } from "./src/types";
 
 import { relationTypeSchema } from "@zinn-dev/core";
@@ -19,7 +20,7 @@ import { join } from "node:path";
 import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { createBaseline } from "../core/src/migrations/baseline";
 import { openDatabase } from "../core/src/sqlite/bun";
-import { generateResultSchemas, type ResultSchemaName } from "./src/result-schemas";
+import { generateResultSchemas } from "./src/result-schemas";
 import { selectResult as selectDeclaredResult } from "./src/results";
 import { parseRoutes } from "./src/routes/router";
 import { routes } from "./src/routes/routes";
@@ -36,7 +37,7 @@ let backupPath: string;
 let commentKey: string;
 let eventId: string;
 
-function invoke(directory: string, args: string[], extraEnv: Record<string, string> = {}) {
+function invoke(directory: string, args: Array<string>, extraEnv: Record<string, string> = {}) {
   return runCli([...args, "--json"], {
     cwd: root,
     env: {
@@ -50,7 +51,7 @@ function invoke(directory: string, args: string[], extraEnv: Record<string, stri
     },
   });
 }
-async function success(directory: string, args: string[]) {
+async function success(directory: string, args: Array<string>) {
   const result = await invoke(directory, args);
   expect(result.code, result.stderr).toBe(0);
   return JSON.parse(result.stdout);
@@ -59,7 +60,7 @@ async function success(directory: string, args: string[]) {
 const STREAM_PROBES = 10;
 const STREAM_PROBE_WAIT_MS = 2_500;
 /** The first document of a result that prints one document per line and runs until stopped */
-async function firstStreamedDocument(directory: string, args: string[]) {
+async function firstStreamedDocument(directory: string, args: Array<string>) {
   const proc = Bun.spawn(["bun", join(import.meta.dir, "index.ts"), ...args, "--json"], {
     cwd: root,
     env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, AI_AGENT: "contract-test", FORCE_COLOR: "0" },
@@ -105,7 +106,7 @@ function fitsObjectSchema(schema: JsonSchema, value: Record<string, unknown>) {
     return false;
   }
   const keys = Object.keys(value);
-  const required: string[] = resolved.required ?? [];
+  const required: Array<string> = resolved.required ?? [];
   const allowsOtherKeys = resolved.additionalProperties !== false;
   return (
     required.every((key) => keys.includes(key)) &&
@@ -113,9 +114,9 @@ function fitsObjectSchema(schema: JsonSchema, value: Record<string, unknown>) {
   );
 }
 /** Paths of produced objects whose keys are not in their schema's property order */
-function keyOrderMismatches(schema: JsonSchema, value: unknown, path = "$"): string[] {
+function keyOrderMismatches(schema: JsonSchema, value: unknown, path = "$"): Array<string> {
   const resolved = resolveSchema(schema);
-  const branches: JsonSchema[] | undefined = resolved.anyOf ?? resolved.oneOf;
+  const branches: Array<JsonSchema> | undefined = resolved.anyOf ?? resolved.oneOf;
   if (branches) {
     const isPlainObject = value !== null && typeof value === "object" && !Array.isArray(value);
     const branch = branches.find((candidate) =>
@@ -368,7 +369,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 type Fixture = {
   schema: ResultSchemaName;
-  args: string[];
+  args: Array<string>;
   empty?: boolean;
   prepare?: (directory: string) => void | Promise<void>;
   check?: (value: any) => void;
@@ -387,7 +388,7 @@ async function claimAsContractSession(directory: string) {
   expect(result.code, result.stderr).toBe(0);
 }
 
-const fixtures: Record<string, Fixture[]> = {
+const fixtures: Record<string, Array<Fixture>> = {
   capabilities: [{ schema: "Capabilities", args: [] }],
   whoami: [{ schema: "Actor", args: [] }],
   "skill install": [
@@ -838,7 +839,7 @@ const fixtures: Record<string, Fixture[]> = {
   ],
 };
 
-function selectResult(route: ParsedRoute, args: string[]) {
+function selectResult(route: ParsedRoute, args: Array<string>) {
   const selected = selectDeclaredResult(route, args);
   expect(selected).toBeDefined();
   return selected!;
@@ -1295,9 +1296,9 @@ test.serial("a declined text confirmation succeeds and preserves the task", asyn
 });
 
 /** The selected result schema restricted to the picked keys, keeping its array and nullable structure */
-function projectedSchema(schema: JsonSchema, names: string[]): JsonSchema {
+function projectedSchema(schema: JsonSchema, names: Array<string>): JsonSchema {
   const resolved = resolveSchema(schema);
-  const branches: JsonSchema[] | undefined = resolved.anyOf ?? resolved.oneOf;
+  const branches: Array<JsonSchema> | undefined = resolved.anyOf ?? resolved.oneOf;
   if (branches) {
     return { ...resolved, anyOf: branches.map((branch) => projectedSchema(branch, names)) };
   }
@@ -1315,7 +1316,7 @@ function projectedSchema(schema: JsonSchema, names: string[]): JsonSchema {
     required: (resolved.required ?? []).filter((key: string) => names.includes(key)),
   };
 }
-function expectNarrowed(schemaName: ResultSchemaName, value: unknown, names: string[]) {
+function expectNarrowed(schemaName: ResultSchemaName, value: unknown, names: Array<string>) {
   const schema = projectedSchema({ $ref: `#/definitions/${schemaName}` }, names);
   const validate = new Ajv({ strict: true, allowUnionTypes: true }).compile({
     ...schema,
@@ -1329,7 +1330,7 @@ function expectNarrowed(schemaName: ResultSchemaName, value: unknown, names: str
   }
 }
 /** Runs the words as written, for lines where `invoke` would put --json after -- */
-function invokeAsWritten(directory: string, args: string[]) {
+function invokeAsWritten(directory: string, args: Array<string>) {
   return runCli(args, {
     cwd: root,
     env: {

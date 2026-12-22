@@ -1,6 +1,6 @@
-interface Env {
+type Env = {
   ASSETS: { fetch(request: Request): Promise<Response> };
-}
+};
 
 const markdownNotFound = `# Page not found
 

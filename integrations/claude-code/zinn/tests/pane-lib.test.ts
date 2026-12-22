@@ -1,3 +1,6 @@
+import type { Views } from "../lib/cli-views";
+import type { Row } from "../lib/pane/layouts";
+
 // The pane's pure parts, run host-free through the same runner.
 import { test, expect } from "claude-code/testing";
 
@@ -7,11 +10,10 @@ import {
   priorityWord,
   relationLabel,
   VIEWS_MAJOR,
-  type Views,
 } from "../lib/cli-views";
 import { closedCount, openCount, parseBoard, parseProjects } from "../lib/pane/board";
 import { parseConfig } from "../lib/pane/config";
-import { layoutRows, rowText, type Row } from "../lib/pane/layouts";
+import { layoutRows, rowText } from "../lib/pane/layouts";
 import {
   back,
   EMPTY,
@@ -69,7 +71,7 @@ const views = (caps: unknown = CAPABILITIES): Views => {
 };
 const V = views();
 const board = () => parseBoard(JSON.stringify(PROJECT), JSON.stringify(BOARD_TASKS));
-const digits = (rows: readonly Row[]): Record<string, number> =>
+const digits = (rows: ReadonlyArray<Row>): Record<string, number> =>
   Object.fromEntries(
     rows.flatMap((r) => (r.kind === "rel" && r.item.n > 0 ? [[r.item.target.key, r.item.n]] : [])),
   );
@@ -258,8 +260,9 @@ test("every layout shows every field of rank 0 and 1; the card drops comments (r
         "ZCC-9",
         "ZCC-16",
         "OpenCode modal",
-      ])
+      ]) {
         expect(text).toContain(must);
+      }
       expect(text.includes("2 comments")).toBe(l !== "card");
       expect(text).not.toContain("meta.agent");
       expect(text).not.toContain("Due "); // an undated task
@@ -321,9 +324,12 @@ test("section order and words follow the CLI in every layout: Task, Description,
     if (l === "card") {
       // Rank 0 and 1 only: relations by key, no comments, no times, no due (rank 2).
       expect(lines.join("\n")).toContain("Relations ");
-      for (const [, key] of relLines) expect(lines.join("\n")).toContain(key);
-      for (const gone of ["Comments", "comments", "Task created at", "Due "])
+      for (const [, key] of relLines) {
+        expect(lines.join("\n")).toContain(key);
+      }
+      for (const gone of ["Comments", "comments", "Task created at", "Due "]) {
         expect(lines.join("\n")).not.toContain(gone);
+      }
       continue;
     }
     expect(lines.join("\n")).toContain("Due 2026-12-24");
@@ -333,8 +339,9 @@ test("section order and words follow the CLI in every layout: Task, Description,
       return i;
     });
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    for (const heading of ["Description", "Relations", "Comments"])
+    for (const heading of ["Description", "Relations", "Comments"]) {
       expect(lines.some((x) => x.startsWith(`${heading} `))).toBe(true);
+    }
     expect(at("Description ") < at("Relations ")).toBe(true);
     expect(at("Relations ") < at("Comments ")).toBe(true);
     expect(at("Comments ") < at("Task created at: 2026-10-12")).toBe(true);
@@ -404,10 +411,11 @@ test("views: an unknown major or a missing block names the side to update; unkno
 test("a due date shows in every layout; without a category, a column the name table does not name is marked by where it sits", async () => {
   const t = parseTask(JSON.stringify(DUE));
   // Due is rank 2: the card drops it.
-  for (const l of LAYOUTS)
+  for (const l of LAYOUTS) {
     expect(
       layoutRows(l, t, { width: 100, views: V }).map(rowText).join("\n").includes("2026-11-20"),
     ).toBe(l !== "card");
+  }
   expect(markOf("Doing", false, { isFirst: false, isLast: false }).s).toBe("◐");
   expect(markOf("Inbox", false, { isFirst: true, isLast: false }).s).toBe("○");
   expect(markOf("Shipped", false, { isFirst: false, isLast: true }).s).toBe("●");
@@ -439,10 +447,11 @@ test("layouts: an empty task still draws; no relations, no description, no label
       ],
     }),
   );
-  for (const r of layoutRows("table", wide, { width: 60, views: V }))
+  for (const r of layoutRows("table", wide, { width: 60, views: V })) {
     if (r.kind === "rel") {
-      expect((rowText(r) + "  ").length <= 64).toBe(true);
+      expect(`${rowText(r)}  `.length <= 64).toBe(true);
     }
+  }
 });
 
 test("long description is cut in each layout, to its own budget", async () => {
@@ -559,9 +568,11 @@ test("boardRows: a cut first and last column, in flight never cut; done newest f
   expect(all.filter((r) => r.kind === "rel")).toHaveLength(BOARD_TASKS.length);
   expect(all.map(rowText).join("\n")).not.toContain("more");
   // Nothing wraps: no row is wider than the pane, at any width.
-  for (const width of [30, 60, 100])
-    for (const r of boardRows(b, { width, showAll: true, views: V }))
+  for (const width of [30, 60, 100]) {
+    for (const r of boardRows(b, { width, showAll: true, views: V })) {
       expect(rowText(r).length <= Math.max(60, width)).toBe(true);
+    }
+  }
   expect(
     boardRows(
       { key: "X", name: "Empty", columns: [], archivedCount: 0 },

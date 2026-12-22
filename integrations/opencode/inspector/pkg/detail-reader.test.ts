@@ -35,7 +35,7 @@ const taskJson = JSON.stringify({
   updated_at: 5,
 });
 
-function recordingRunner(record: string[][]): DetailRunner {
+function recordingRunner(record: Array<Array<string>>): DetailRunner {
   return (_directory, argv) => {
     record.push(argv);
     return Promise.resolve({
@@ -57,7 +57,7 @@ test("returns the CLI's description and the task detail", async () => {
 });
 
 test("an older CLI is incompatible and the task is never read", async () => {
-  const calls: string[][] = [];
+  const calls: Array<Array<string>> = [];
   const run: DetailRunner = (_directory, argv) => {
     calls.push(argv);
     return Promise.resolve({
@@ -85,7 +85,7 @@ test("a missing key is missing, not an error", async () => {
 });
 
 test("reads the description once and the task on every open", async () => {
-  const calls: string[][] = [];
+  const calls: Array<Array<string>> = [];
   const reader = createDetailReader({ run: recordingRunner(calls) });
   await reader.detail("/store", "APP-1");
   await reader.detail("/store", "APP-1");
@@ -94,7 +94,7 @@ test("reads the description once and the task on every open", async () => {
 });
 
 test("a views read is kept for a later views read and detail open", async () => {
-  const calls: string[][] = [];
+  const calls: Array<Array<string>> = [];
   const reader = createDetailReader({ run: recordingRunner(calls) });
   const first = await reader.views("/store");
   expect(first.kind).toBe("ready");

@@ -8,12 +8,12 @@ import ComponentHeading from "../components/ComponentHeading.astro";
 import Specimen from "../components/Specimen.astro";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 
-const variants = Object.keys(buttonVariants.variants.variant) as ButtonVariant[];
-const sizes = Object.keys(buttonVariants.variants.size) as ButtonSize[];
+const variants = Object.keys(buttonVariants.variants.variant) as Array<ButtonVariant>;
+const sizes = Object.keys(buttonVariants.variants.size) as Array<ButtonSize>;
 // Variants made for Soot surfaces render on Soot.
-const sootVariants: ButtonVariant[] = ["ghost-inverted"];
+const sootVariants: Array<ButtonVariant> = ["ghost-inverted"];
 // Sizes made for a single icon show one instead of a text label.
-const iconSizes: ButtonSize[] = ["icon", "responsive-icon"];
+const iconSizes: Array<ButtonSize> = ["icon", "responsive-icon"];
 ---
 
 <FoundryLayout

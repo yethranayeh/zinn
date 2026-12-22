@@ -3,20 +3,20 @@ import { join } from "node:path";
 
 type Scheme = "light" | "dark";
 
-interface Texture {
+type Texture = {
   name: string;
   id: string;
   frames: Record<Scheme, string>;
   properties: Record<string, unknown>;
-}
+};
 
-interface ThemeSource {
+type ThemeSource = {
   version: string;
   description: string;
   minVersion: string;
   colors: Record<Scheme, Record<string, string>>;
   textures: Record<string, Texture>;
-}
+};
 
 const schemes: Array<Scheme> = ["light", "dark"];
 const root = import.meta.dir;

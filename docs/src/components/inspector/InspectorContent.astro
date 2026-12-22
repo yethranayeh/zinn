@@ -7,9 +7,9 @@ import AnnotatedFigure from "./AnnotatedFigure.astro";
 import { sectionId } from "./content";
 import ProseBlock from "./ProseBlock.astro";
 
-interface Props {
-  sections: InspectorSection[];
-}
+type Props = {
+  sections: Array<InspectorSection>;
+};
 
 const { sections } = Astro.props;
 

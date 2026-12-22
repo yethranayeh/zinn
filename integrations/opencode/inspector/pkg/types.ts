@@ -28,12 +28,12 @@ export type TaskDetail = {
   column: string;
   priority: string | null;
   dueAt: number | null;
-  labels: string[];
+  labels: Array<string>;
   claim: TaskClaim | null;
   /** Who holds the claim, as the CLI names them. */
   claimHolder: { name: string; kind: string | null } | null;
-  relations: Relation[];
-  comments: TaskComment[];
+  relations: Array<Relation>;
+  comments: Array<TaskComment>;
   description: string;
   createdAt: number | null;
   updatedAt: number | null;
@@ -59,8 +59,8 @@ export type Mention = {
   count: number;
 };
 export type Scan = {
-  known: Mention[];
-  unknown: Mention[];
+  known: Array<Mention>;
+  unknown: Array<Mention>;
   tokens: number;
   textParts: number;
   streamingParts: number;

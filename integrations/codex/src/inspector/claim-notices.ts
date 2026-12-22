@@ -22,7 +22,7 @@ export class ClaimNotices {
     this.tracked.clear();
   }
 
-  observe(scope: string, claims: ClaimedTask[], now: number) {
+  observe(scope: string, claims: Array<ClaimedTask>, now: number) {
     if (scope !== this.scope) {
       this.reset();
       this.scope = scope;
@@ -59,15 +59,15 @@ export class ClaimNotices {
     for (const task of this.tracked.values()) {
       const { claim } = task;
       if (claim.ownership === "chat" && task.notice !== "expired") {
-        if (!isLiveClaim(claim, now)) {
-          task.notice = "expired";
-        } else {
+        if (isLiveClaim(claim, now)) {
           const warningAt =
             claim.expiresAt - Math.min(MAX_WARNING_LEAD_MS, claim.leaseMs * WARNING_LEASE_SHARE);
           if (task.notice === undefined && now >= warningAt) {
             task.notice = "expiring";
           }
           nextAt = Math.min(nextAt, task.notice === "expiring" ? claim.expiresAt : warningAt);
+        } else {
+          task.notice = "expired";
         }
       }
       if (task.notice) {

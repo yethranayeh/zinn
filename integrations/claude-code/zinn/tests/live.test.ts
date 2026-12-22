@@ -24,10 +24,10 @@ const CORE = {
 
 type Run = { exitCode: number; stdout: string; stderr?: string };
 type Live = {
-  runs: string[][];
-  envs: (Record<string, string> | undefined)[];
-  toasts: string[];
-  toolsSeen: string[];
+  runs: Array<Array<string>>;
+  envs: Array<Record<string, string> | undefined>;
+  toasts: Array<string>;
+  toolsSeen: Array<string>;
   map: () => KeyMapState | undefined;
   clock: ReturnType<typeof mock.clock>;
   activity: { id: string };
@@ -36,7 +36,8 @@ type Live = {
 
 const listRuns = (w: Live): number =>
   w.runs.filter((a) => a[1] === "task" && a[2] === "list").length;
-const viewRuns = (w: Live): string[][] => w.runs.filter((a) => a[1] === "task" && a[2] === "view");
+const viewRuns = (w: Live): Array<Array<string>> =>
+  w.runs.filter((a) => a[1] === "task" && a[2] === "view");
 const activityRuns = (w: Live): number => w.runs.filter((a) => a[1] === "activity").length;
 const viewOf = (key: string, column: string): Run => ({
   exitCode: 0,
@@ -133,7 +134,9 @@ function world(on: On): Live {
 }
 
 async function settle(w: Live): Promise<void> {
-  for (let i = 0; i < 6; i++) await w.clock.advance(10);
+  for (let i = 0; i < 6; i++) {
+    await w.clock.advance(10);
+  }
 }
 
 const BASE = { options: { look: "under", pollSeconds: 30 } };
@@ -202,8 +205,9 @@ test("classify: whole-board writes, unknown verbs and unreadable commands are a 
     "zinn task move Done",
     "cat <<EOF\nzinn task view ZCC-7\nEOF",
     "zinn task view `echo ZCC-7`",
-  ])
+  ]) {
     expect(classify(c).kind, c).toBe("full");
+  }
 });
 
 test("classify: reads, help and other programs are nothing", () => {
@@ -241,8 +245,9 @@ test("classify: reads, help and other programs are nothing", () => {
     'echo "zinn is a tool"',
     "",
     "zinn task view ZCC-7 --json 2>/dev/null",
-  ])
+  ]) {
     expect(classify(c).kind, c).toBe("none");
+  }
 });
 
 test(

@@ -17,7 +17,7 @@ export type ObservedSource = Exclude<SidecarSource, "pinned">;
 export type SidecarEntry = {
   key: string;
   source: SidecarSource;
-  sources: ObservedSource[];
+  sources: Array<ObservedSource>;
   pinned: boolean;
   first_at: string;
   last_at: string;
@@ -36,7 +36,7 @@ export type SessionSidecar = {
   session_id: string;
   updated_at: string;
   current: SidecarCurrent | null;
-  touched: SidecarEntry[];
+  touched: Array<SidecarEntry>;
 };
 
 export type Observation = {
@@ -97,7 +97,7 @@ function isSidecarSource(value: string): value is SidecarSource {
 
 /** Removes code fences, block quotes, inline code, quoted spans and checkpoint sections. */
 export function stripScanNoise(text: string): string {
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   let fence: string | null = null;
   let checkpointHeading = 0;
   let checkpointPlain = false;
@@ -152,8 +152,8 @@ export function stripScanNoise(text: string): string {
 }
 
 /** `::KEY` mentions, upper-cased, first occurrence order. */
-export function explicitKeys(text: string): string[] {
-  const keys: string[] = [];
+export function explicitKeys(text: string): Array<string> {
+  const keys: Array<string> = [];
   for (const match of stripScanNoise(text).matchAll(EXPLICIT_KEY)) {
     const key = match[1]!.toUpperCase();
     if (!keys.includes(key)) {
@@ -164,8 +164,8 @@ export function explicitKeys(text: string): string[] {
 }
 
 /** Upper-case key-shaped tokens in prose, first occurrence order. */
-export function proseKeys(text: string): string[] {
-  const keys: string[] = [];
+export function proseKeys(text: string): Array<string> {
+  const keys: Array<string> = [];
   for (const match of stripScanNoise(text).matchAll(PROSE_KEY)) {
     if (!keys.includes(match[1]!)) {
       keys.push(match[1]!);
@@ -174,9 +174,9 @@ export function proseKeys(text: string): string[] {
   return keys;
 }
 
-function splitSegments(command: string): string[][] {
-  const segments: string[][] = [];
-  let words: string[] = [];
+function splitSegments(command: string): Array<Array<string>> {
+  const segments: Array<Array<string>> = [];
+  let words: Array<string> = [];
   let word = "";
   let inWord = false;
 
@@ -286,8 +286,8 @@ function zinnHead(word: string): boolean {
 }
 
 /** The argv after the command word for every simple `zinn` invocation in a shell command. */
-export function zinnInvocations(command: string): string[][] {
-  const invocations: string[][] = [];
+export function zinnInvocations(command: string): Array<Array<string>> {
+  const invocations: Array<Array<string>> = [];
 
   for (const segment of splitSegments(command)) {
     let index = 0;
@@ -433,9 +433,9 @@ function liveOnBoard(key: string, board: Board): boolean {
 }
 
 function foldObservations(
-  observations: readonly Observation[],
+  observations: ReadonlyArray<Observation>,
   board: Board | null,
-): Observation[] {
+): Array<Observation> {
   const folded = new Map<string, Observation>();
 
   for (const observation of observations) {
@@ -530,7 +530,7 @@ export function withoutStaleClaims(
   };
 
   if (liveClaimKeys !== null) {
-    const kept: SidecarEntry[] = [];
+    const kept: Array<SidecarEntry> = [];
     for (const entry of copy.touched) {
       if (liveClaimKeys.has(entry.key)) {
         kept.push(entry);
@@ -568,7 +568,7 @@ function limitTouched(sidecar: SessionSidecar): void {
 export function mergeSidecar(
   prev: SessionSidecar | null,
   sessionID: string,
-  observations: readonly Observation[],
+  observations: ReadonlyArray<Observation>,
   board: Board | null,
   now: string,
 ): SessionSidecar {
@@ -696,7 +696,7 @@ export function parseSidecar(raw: string, sessionID: string): SessionSidecar | n
       return null;
     }
 
-    const touched: SidecarEntry[] = [];
+    const touched: Array<SidecarEntry> = [];
     for (const item of parsed["touched"]) {
       if (!isRecord(item) || typeof item["key"] !== "string") {
         continue;
@@ -707,7 +707,7 @@ export function parseSidecar(raw: string, sessionID: string): SessionSidecar | n
         continue;
       }
 
-      const sources: ObservedSource[] = [];
+      const sources: Array<ObservedSource> = [];
       if (Array.isArray(item["sources"])) {
         for (const source of item["sources"]) {
           if (typeof source === "string" && isObservedSource(source) && !sources.includes(source)) {
@@ -787,7 +787,7 @@ export function readSidecarFile(path: string): SessionSidecar | null {
 }
 
 /** Touched task keys and the current key for one session. */
-export type SessionKeyView = { touched: SessionKey[]; current: SessionKey | null };
+export type SessionKeyView = { touched: Array<SessionKey>; current: SessionKey | null };
 
 export function sessionKeysOf(sidecar: SessionSidecar | null): SessionKeyView {
   if (sidecar === null) {

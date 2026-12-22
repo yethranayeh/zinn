@@ -1,35 +1,35 @@
 // The parts of Pagefind's browser API that search uses. The npm package only types its build API.
 /** An element with an id, at the word position where its text starts in the page content */
-interface PagefindAnchor {
+type PagefindAnchor = {
   element: string;
   id: string;
   text: string;
   location: number;
-}
+};
 
-interface PagefindSection {
+type PagefindSection = {
   title: string;
   url: string;
   excerpt: string;
-  locations: number[];
+  locations: Array<number>;
   anchor?: PagefindAnchor;
-}
+};
 
-export interface PagefindResult {
+export type PagefindResult = {
   url: string;
   content: string;
   excerpt: string;
   meta: { title: string };
-  anchors: PagefindAnchor[];
-  sub_results: PagefindSection[];
-}
+  anchors: Array<PagefindAnchor>;
+  sub_results: Array<PagefindSection>;
+};
 
-interface Pagefind {
+type Pagefind = {
   init(): Promise<void>;
   debouncedSearch(
     query: string,
-  ): Promise<{ results: { data(): Promise<PagefindResult> }[] } | null>;
-}
+  ): Promise<{ results: Array<{ data(): Promise<PagefindResult> }> } | null>;
+};
 
 declare global {
   interface Window {
@@ -94,10 +94,10 @@ function titleTier(title: string, query: ReadonlySet<string>) {
 }
 
 /** The fields title ranking reads: the page title and its section titles */
-interface RankablePage {
+type RankablePage = {
   meta: { title: string };
   sub_results: Array<{ title: string }>;
-}
+};
 
 /**
  * - 3: names the query in the page title,

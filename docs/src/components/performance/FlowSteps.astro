@@ -3,10 +3,10 @@ import type { Flow } from "./performance-data";
 
 import Icon from "../ui/icon/Icon.astro";
 
-interface Props {
+type Props = {
   flow: Flow;
   hidden?: boolean;
-}
+};
 
 const { flow, hidden = false } = Astro.props;
 

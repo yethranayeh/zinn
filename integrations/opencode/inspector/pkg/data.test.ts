@@ -42,7 +42,7 @@ async function whoamiClient(): Promise<string> {
 beforeAll(() => {
   mkdirSync(store);
   const mock = spyOn(Bun, "spawn").mockImplementation(((
-    cmd: string[],
+    cmd: Array<string>,
     options: Parameters<typeof Bun.spawn>[1],
   ) => {
     const runsZinn = cmd[0] === "zinn";

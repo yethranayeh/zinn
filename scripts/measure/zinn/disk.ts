@@ -13,7 +13,7 @@ export type DiskFixtureSpec = {
   comments: boolean;
 };
 
-export const DISK_FIXTURES: readonly DiskFixtureSpec[] = [
+export const DISK_FIXTURES: ReadonlyArray<DiskFixtureSpec> = [
   { name: `t${PER_TASK_FROM}-c0`, tasks: PER_TASK_FROM, comments: false },
   { name: `t${PER_TASK_TO}-c0`, tasks: PER_TASK_TO, comments: false },
   { name: `t${PER_COMMENT_TASKS}-c1`, tasks: PER_COMMENT_TASKS, comments: true },

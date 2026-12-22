@@ -8,7 +8,7 @@ import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 test("activity time flags select exact instants across timezones and combine before limit", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const run = async (...args: string[]) => {
+    const run = async (...args: Array<string>) => {
       const result = await runZinn(args, directory, {
         ZINN_SESSION_ID: "Session",
         ZINN_THREAD_ID: "Thread",
@@ -21,7 +21,7 @@ test("activity time flags select exact instants across timezones and combine bef
       }
       return result.stdout;
     };
-    const list = async (...flags: string[]) =>
+    const list = async (...flags: Array<string>) =>
       resultSchemas.ActivityList.parse(
         JSON.parse(await run("activity", "list", ...flags, "--json")),
       );

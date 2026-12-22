@@ -28,7 +28,7 @@ export function fromTranscript(transcript: string, execution: Execution): Effort
 
   let identity: unknown;
   let hasHeader = false;
-  const contexts: Record<string, unknown>[] = [];
+  const contexts: Array<Record<string, unknown>> = [];
   for (const line of transcript.split("\n")) {
     if (!line.trim()) {
       continue;

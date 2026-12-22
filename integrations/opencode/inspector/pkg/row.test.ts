@@ -176,7 +176,7 @@ test("retains unchanged row identity and prunes removed keys", () => {
 test("detects changes to every field defined by a row", () => {
   const base = row();
   const keys = Object.keys(base) as Array<keyof Row>;
-  let missed: string[] = [];
+  const missed: Array<string> = [];
   for (const key of keys) {
     const mutated: Row = { ...base };
     const value = base[key];

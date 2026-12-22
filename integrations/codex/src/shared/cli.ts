@@ -16,7 +16,7 @@ export type CliResult<Value = unknown> =
       code?: string;
       entity?: string;
       reason?: string;
-      changedFields?: string[];
+      changedFields?: Array<string>;
     };
 type CliInvocation = { env?: NodeJS.ProcessEnv; expiresAt?: number };
 export type CliVersionCheck = { verifiedVersion?: string };
@@ -102,8 +102,8 @@ export function createCliReader(
     let failure: string | undefined;
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const stdout: Buffer[] = [];
-    const stderr: Buffer[] = [];
+    const stdout: Array<Buffer> = [];
+    const stderr: Array<Buffer> = [];
     let stdoutBytes = 0;
     let stderrBytes = 0;
     const stop = () => {

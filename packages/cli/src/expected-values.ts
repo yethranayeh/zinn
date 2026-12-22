@@ -73,7 +73,7 @@ export function expectedValueFlags<const G extends Guards>(guards: G) {
 
   return {
     options: options as ExpectOptions<G>,
-    constraints: textFlags.map(textSourceConstraint) satisfies InputConstraint[],
+    constraints: textFlags.map(textSourceConstraint) satisfies Array<InputConstraint>,
     textFlags,
     help,
     /** Parses every flag that needs no file or stdin, and refuses inline text together with its file flag. */

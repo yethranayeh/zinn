@@ -1,7 +1,7 @@
 ---
 import Icon from "../../../src/components/ui/icon/Icon.astro";
 
-interface Props {
+type Props = {
   /** Heading id, referenced by the section's aria-labelledby. */
   id: string;
   /** Section heading. */
@@ -9,8 +9,8 @@ interface Props {
   /** One-line description under the heading. */
   note?: string;
   /** The links the section lists. */
-  items: { name: string; href: string }[];
-}
+  items: Array<{ name: string; href: string }>;
+};
 
 const { id, title, note, items } = Astro.props;
 
@@ -87,11 +87,15 @@ const count = Math.min(items.length, 5);
   // across breakpoints.
   function drawMarks(grid: HTMLElement) {
     const layer = grid.parentElement?.querySelector<HTMLElement>("[data-marks]");
-    if (!template || !layer) return;
+    if (!template || !layer) {
+      return;
+    }
     const bounds = grid.getBoundingClientRect();
-    if (bounds.width === 0) return;
+    if (bounds.width === 0) {
+      return;
+    }
 
-    const cells = [...grid.children] as HTMLElement[];
+    const cells = [...grid.children] as Array<HTMLElement>;
     const rects = cells.map((cell) => cell.getBoundingClientRect());
     const rowTops = [...new Set(rects.map((rect) => Math.round(rect.top)))].sort((a, b) => a - b);
     const colLefts = [...new Set(rects.map((rect) => Math.round(rect.left)))].sort((a, b) => a - b);
@@ -124,7 +128,7 @@ const count = Math.min(items.length, 5);
       const column = colLefts.indexOf(Math.round(rects[index].left));
       rectByCell.set(`${row},${column}`, rects[index]);
     });
-    const marks: HTMLElement[] = [];
+    const marks: Array<HTMLElement> = [];
     for (let row = 1; row < rowTops.length; row++) {
       for (let column = 1; column < colLefts.length; column++) {
         const belowLeft = rectByCell.get(`${row},${column - 1}`);
@@ -146,7 +150,9 @@ const count = Math.min(items.length, 5);
   }
 
   const observer = new ResizeObserver((entries) => {
-    for (const entry of entries) drawMarks(entry.target as HTMLElement);
+    for (const entry of entries) {
+      drawMarks(entry.target as HTMLElement);
+    }
   });
 
   for (const grid of document.querySelectorAll<HTMLElement>("[data-grid]")) {

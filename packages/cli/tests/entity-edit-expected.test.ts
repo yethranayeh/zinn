@@ -32,7 +32,7 @@ const stored = (dir: string): Stored =>
 
 const parseError = (stderr: string) => errorDocumentSchema.parse(JSON.parse(stderr)).error;
 
-function runZinnWithStdin(args: string[], dir: string, stdin: string) {
+function runZinnWithStdin(args: Array<string>, dir: string, stdin: string) {
   return runProcessAsync([process.execPath, CLI_PATH, ...args], {
     env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
     cwd: dir,
@@ -62,8 +62,8 @@ async function seedChanged(dir: string) {
 
 async function expectValueChanged(
   dir: string,
-  args: string[],
-  facts: { entity: string; key: string; changedFields: string[] },
+  args: Array<string>,
+  facts: { entity: string; key: string; changedFields: Array<string> },
 ) {
   const before = stored(dir);
   const result = await runZinn([...args, "--json"], dir);
@@ -77,18 +77,22 @@ async function expectValueChanged(
   expect(stored(dir)).toEqual(before);
 }
 
-async function expectEdited(dir: string, args: string[]) {
+async function expectEdited(dir: string, args: Array<string>) {
   const result = await runZinn([...args, "--json"], dir);
   expect(result.code, `${args.join(" ")}: ${result.stderr}`).toBe(0);
 }
 
 const commentConflict = { entity: "comment", key: "APP-1#1", changedFields: ["text"] };
-const projectConflict = (changedFields: string[]) => ({
+const projectConflict = (changedFields: Array<string>) => ({
   entity: "project",
   key: "APP",
   changedFields,
 });
-const labelConflict = (changedFields: string[]) => ({ entity: "label", key: "bug", changedFields });
+const labelConflict = (changedFields: Array<string>) => ({
+  entity: "label",
+  key: "bug",
+  changedFields,
+});
 
 test("task comment edit: a stale --expect-text refuses the edit, and a matching one lets it through", async () => {
   await withIsolatedZinnDir(async (dir) => {
@@ -379,7 +383,7 @@ test("expect flags without an edit flag fail as usage errors and read nothing", 
 test("expect flag usage errors come before any text is read or the database opens", async () => {
   await withIsolatedZinnDir(async (dir) => {
     const missing = join(dir, "missing.md");
-    const cases: Array<[string[], string]> = [
+    const cases: Array<[Array<string>, string]> = [
       [[...commentEdit, "--text-file", "-", "--expect-text-file", "-"], "--expect-text-file"],
       [
         [...commentEdit, "--text", "B", "--expect-text", "A", "--expect-text-file", missing],

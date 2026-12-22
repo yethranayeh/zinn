@@ -36,7 +36,11 @@ const PICKUP_BOUNDARIES = new Set([
 ]);
 const unchangedRow = /^(\S+) was (?:unchanged|already in the .+ column)$/;
 
-function completedOutcomes(response: string, action: Action, requestedKeys: string[]): Outcome[] {
+function completedOutcomes(
+  response: string,
+  action: Action,
+  requestedKeys: Array<string>,
+): Array<Outcome> {
   // Codex's Bash response combines stdout and stderr, including Zinn's unchanged notices.
   const unchanged = new Map<string, number>();
   const lines = stripVTControlCharacters(response)
@@ -50,7 +54,7 @@ function completedOutcomes(response: string, action: Action, requestedKeys: stri
       return key === undefined;
     });
 
-  const outcomes: Outcome[] = [];
+  const outcomes: Array<Outcome> = [];
   if (/^[\[{]/.test(lines[0] ?? "")) {
     const value = JSON.parse(lines.join("\n"));
     for (const entry of Array.isArray(value) ? value : [value]) {

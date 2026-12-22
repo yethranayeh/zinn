@@ -11,7 +11,7 @@
  * Two races from first use run alongside: many first commands on a new ZINN_DIR at once, and many
  *  `project create` commands for the same key.
  */
-import type { Options, ScenarioResult } from "../harness.ts";
+import type { Options, ScenarioResult, RunDirectory } from "../harness.ts";
 import type { Random } from "../random.ts";
 
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
@@ -22,7 +22,6 @@ import {
   countBy,
   createResult,
   describeLatencies,
-  RunDirectory,
   runToCompletion,
 } from "../harness.ts";
 import { createRandom, deriveSeed } from "../random.ts";

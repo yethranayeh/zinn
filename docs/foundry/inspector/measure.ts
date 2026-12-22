@@ -25,12 +25,12 @@ export function pseudoRect(el: Element, pseudo: string, origin: DOMRect): Rect |
     return null;
   }
 
-  const px = (v: string) => (v === "auto" ? 0 : parseFloat(v));
+  const px = (v: string) => (v === "auto" ? 0 : Number.parseFloat(v));
   return {
     x: r.left - origin.left + px(s.left),
     y: r.top - origin.top + px(s.top),
-    w: parseFloat(s.width),
-    h: parseFloat(s.height),
+    w: Number.parseFloat(s.width),
+    h: Number.parseFloat(s.height),
   };
 }
 
@@ -81,7 +81,9 @@ export function partsOf(root: HTMLElement, origin: DOMRect) {
   ];
 
   for (const el of marked) {
-    if (parts.some((part) => part.el === el)) continue;
+    if (parts.some((part) => part.el === el)) {
+      continue;
+    }
     const { name, source } = nameOf(el);
     const placement = el.dataset.placement;
     parts.push({

@@ -42,13 +42,13 @@ export const SAMPLE = [
 ].join("\n");
 
 /** What the sample's decorations must say with colour off, per key: [key, mark (shapes), mark (words)]. */
-export const SAMPLE_KNOWN: readonly [string, string, string][] = [
+export const SAMPLE_KNOWN: ReadonlyArray<[string, string, string]> = [
   ["ZCC-6", "◐", "in progress"],
   ["ZCC-8", "○", "todo"],
   ["ZCC-7", "⊘", "blocked"],
   ["ZCC-5", "◑", "review"],
 ];
-export const SAMPLE_UNKNOWN: readonly string[] = ["ZCC-99"];
+export const SAMPLE_UNKNOWN: ReadonlyArray<string> = ["ZCC-99"];
 
 export const PROMPT = "can you pick up ZCC-8 after ZCC-6? and what is ZCC-42";
 

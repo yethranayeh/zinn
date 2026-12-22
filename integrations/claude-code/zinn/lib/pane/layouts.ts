@@ -3,34 +3,29 @@
 // it spends the room: `card` drops the higher ranks and uses the short forms, `sectioned` and `table` keep every
 // section the pane draws.
 
+import type { ClaimCtx } from "../claims";
+import type { ViewSection, Views } from "../cli-views";
 import type { Layout } from "./resolve";
+import type { Span } from "./style";
 import type { Comment, Relation, TaskView } from "./task";
 
-import { claimLine, claimSessionOf, type ClaimCtx } from "../claims";
-import {
-  itemLabel,
-  priorityWord,
-  relationLabel,
-  rolesFor,
-  sectionsFor,
-  type ViewSection,
-  type Views,
-} from "../cli-views";
-import { bold, cut, dim, fmtDate, markOf, sp, type Span } from "./style";
+import { claimLine, claimSessionOf } from "../claims";
+import { itemLabel, priorityWord, relationLabel, rolesFor, sectionsFor } from "../cli-views";
+import { bold, cut, dim, fmtDate, markOf, sp } from "./style";
 import { firstParagraph } from "./task";
 
 /** What a press on an item opens: a task, or a project's board. */
 export type ItemTarget = { kind: "task" | "board"; key: string };
 /** A pressable row. `n` 1..9 is its digit key. 0 has none (pressed by a click, or Tab and Enter). */
-export type Item = { n: number; target: ItemTarget; spans: Span[] };
+export type Item = { n: number; target: ItemTarget; spans: Array<Span> };
 export type Row =
-  | { kind: "line"; spans: Span[]; wrap?: boolean }
+  | { kind: "line"; spans: Array<Span>; wrap?: boolean }
   | { kind: "blank" }
   /** Items in one wrapped row, after an optional lead. */
-  | { kind: "rels"; items: Item[]; lead?: Span[] }
-  | { kind: "rel"; item: Item; lead: Span[] }
+  | { kind: "rels"; items: Array<Item>; lead?: Array<Span> }
+  | { kind: "rel"; item: Item; lead: Array<Span> }
   /** The claim holder's session, pressable: a press opens it through Rex. `task` is the claimed task's key. */
-  | { kind: "resume"; lead: Span[]; spans: Span[]; task: string; session: string }
+  | { kind: "resume"; lead: Array<Span>; spans: Array<Span>; task: string; session: string }
   /** A block of Markdown (a description, a comment), drawn by the engine's own Markdown element. */
   | { kind: "md"; text: string };
 
@@ -66,7 +61,7 @@ const heading = (text: string, width: number): Row => ({
   spans: [dim(`${text} ${"─".repeat(Math.max(0, Math.min(width, RULE_MAX) - text.length - 1))}`)],
 });
 
-function claimRow(t: TaskView, ctx: Ctx, lead: Span[] = []): Row[] {
+function claimRow(t: TaskView, ctx: Ctx, lead: Array<Span> = []): Array<Row> {
   const spans =
     ctx.claims === undefined
       ? null
@@ -79,7 +74,7 @@ function claimRow(t: TaskView, ctx: Ctx, lead: Span[] = []): Row[] {
  * the views do not describe the item at this rank, or the claim records no session. Pressable when `canResume` and
  * the claim is not this session's.
  */
-function claimSessionRow(t: TaskView, ctx: Ctx, maxRank: number): Row[] {
+function claimSessionRow(t: TaskView, ctx: Ctx, maxRank: number): Array<Row> {
   const session = claimSessionOf(t.claim);
   if (
     session === null ||
@@ -105,8 +100,8 @@ function itemSpans(
   ctx: Ctx,
   maxRank: number,
   emptyPriority: boolean,
-): { role: string; spans: Span[] }[] {
-  const out: { role: string; spans: Span[] }[] = [];
+): Array<{ role: string; spans: Array<Span> }> {
+  const out: Array<{ role: string; spans: Array<Span> }> = [];
   for (const role of rolesFor(ctx.views, "task", maxRank)) {
     if (role === "key") {
       out.push({ role, spans: [taskMark(t), sp(" "), bold(t.key)] });
@@ -125,9 +120,9 @@ function itemSpans(
   return out;
 }
 
-const joined = (parts: Span[][], sep: Span): Span[] =>
+const joined = (parts: Array<Array<Span>>, sep: Span): Array<Span> =>
   parts.flatMap((p, i) => (i === 0 ? p : [sep, ...p]));
-const cells = (items: { spans: Span[] }[], sep: Span): Span[] =>
+const cells = (items: Array<{ spans: Array<Span> }>, sep: Span): Array<Span> =>
   joined(
     items.map((i) => i.spans),
     sep,
@@ -137,7 +132,7 @@ const isTail = (role: string): boolean => role === "due" || role === "labels";
 
 /** The relation's label as the CLI words it from this task's side: `Depends on`, `Subtask`, `Related to`. */
 const labelOf = (v: Views, r: Relation): string => relationLabel(v, r.type, r.direction);
-const relSpans = (r: Relation): Span[] => [
+const relSpans = (r: Relation): Array<Span> => [
   sp(r.key, { bold: true }),
   sp(" "),
   markOf(r.column, r.isArchived, r),
@@ -151,8 +146,8 @@ const relTarget = (r: Relation, i: number): Pick<Item, "n" | "target"> => ({
 const latest = (t: TaskView): Comment | undefined => t.comments[0];
 
 /** The times as the CLI labels them: `Task created at: 2026-11-30`. A time the task lacks is left out. */
-function timeSpans(t: TaskView, ctx: Ctx, maxRank: number): Span[] {
-  const parts: Span[][] = [];
+function timeSpans(t: TaskView, ctx: Ctx, maxRank: number): Array<Span> {
+  const parts: Array<Array<Span>> = [];
   for (const role of rolesFor(ctx.views, "times", maxRank)) {
     const at = role === "createdAt" ? t.createdAt : role === "updatedAt" ? t.updatedAt : null;
     const label = itemLabel(ctx.views, "times", role);
@@ -164,15 +159,15 @@ function timeSpans(t: TaskView, ctx: Ctx, maxRank: number): Span[] {
 }
 
 /** Each layout draws a section by id. A section with nothing in it is left out, as the CLI leaves it out. */
-type Drawers = Record<(typeof SECTIONS)[number], (s: ViewSection) => Row[]>;
+type Drawers = Record<(typeof SECTIONS)[number], (s: ViewSection) => Array<Row>>;
 
-function bySections(layout: Layout, ctx: Ctx, draw: Drawers): Row[] {
+function bySections(layout: Layout, ctx: Ctx, draw: Drawers): Array<Row> {
   return sectionsFor(ctx.views, SECTIONS, MAX_RANK[layout]).flatMap((s) =>
     draw[s.id as keyof Drawers](s),
   );
 }
 
-export function layoutRows(layout: Layout, t: TaskView, ctx: Ctx): Row[] {
+export function layoutRows(layout: Layout, t: TaskView, ctx: Ctx): Array<Row> {
   return layout === "card"
     ? card(t, ctx)
     : layout === "sectioned"
@@ -181,12 +176,12 @@ export function layoutRows(layout: Layout, t: TaskView, ctx: Ctx): Row[] {
 }
 
 /** A. compact card: rank 0 and 1 only, the description's first paragraph, relations as keys. No headings. */
-function card(t: TaskView, ctx: Ctx): Row[] {
+function card(t: TaskView, ctx: Ctx): Array<Row> {
   const max = MAX_RANK.card;
   return bySections("card", ctx, {
     task: () => {
-      const meta: Span[] = cells(itemSpans(t, ctx, max, false), dim(" · "));
-      const title: Row[] = rolesFor(ctx.views, "task", max).includes("title")
+      const meta: Array<Span> = cells(itemSpans(t, ctx, max, false), dim(" · "));
+      const title: Array<Row> = rolesFor(ctx.views, "task", max).includes("title")
         ? [{ kind: "line", spans: [bold(t.title)], wrap: true }]
         : [];
       return [
@@ -215,15 +210,15 @@ function card(t: TaskView, ctx: Ctx): Row[] {
 }
 
 /** B. sectioned detail: each section under its heading, relations with their titles, a longer description. */
-function sectioned(t: TaskView, ctx: Ctx): Row[] {
+function sectioned(t: TaskView, ctx: Ctx): Array<Row> {
   const max = MAX_RANK.sectioned;
   const w = Math.max(20, ctx.width);
-  const under = (s: ViewSection): Row[] => [{ kind: "blank" }, heading(s.heading ?? "", w)];
+  const under = (s: ViewSection): Array<Row> => [{ kind: "blank" }, heading(s.heading ?? "", w)];
   return bySections("sectioned", ctx, {
     task: () => {
       const items = itemSpans(t, ctx, max, true);
       const tail = items.filter((i) => isTail(i.role));
-      const rows: Row[] = [
+      const rows: Array<Row> = [
         {
           kind: "line",
           spans: cells(
@@ -282,12 +277,14 @@ function sectioned(t: TaskView, ctx: Ctx): Row[] {
 }
 
 /** C. dense table: cells split by a bar, headings in their line, nothing wraps but the description. */
-function table(t: TaskView, ctx: Ctx): Row[] {
+function table(t: TaskView, ctx: Ctx): Array<Row> {
   const max = MAX_RANK.table;
   const w = Math.max(20, ctx.width);
   return bySections("table", ctx, {
     task: () => {
-      const rows: Row[] = [{ kind: "line", spans: cells(itemSpans(t, ctx, max, true), dim(BAR)) }];
+      const rows: Array<Row> = [
+        { kind: "line", spans: cells(itemSpans(t, ctx, max, true), dim(BAR)) },
+      ];
       rows.push(...claimRow(t, ctx), ...claimSessionRow(t, ctx, max));
       rows.push({ kind: "line", spans: [bold(cut(t.title, w))] });
       return rows;

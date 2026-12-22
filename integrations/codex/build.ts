@@ -72,7 +72,7 @@ export async function build(output = join(root, "dist")) {
   }
 
   const json = (path: string, value: unknown) =>
-    writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
+    writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
   // The portable loader skips hooks: https://github.com/openai/codex/blob/rust-v0.166.0-alpha.5.1/codex-rs/core-plugins/src/loader.rs#L917-L929
   json(join(plugin, ".codex-plugin/plugin.json"), {
     name: "zinn",
@@ -135,7 +135,7 @@ export async function build(output = join(root, "dist")) {
   copyFileSync(join(root, "LICENSE"), join(plugin, "LICENSE"));
   copyFileSync(join(root, "README.md"), join(plugin, "README.md"));
 
-  const notices: string[] = [];
+  const notices: Array<string> = [];
   for (const directory of [...bundledPackages].sort()) {
     const manifest = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
     const files = readdirSync(directory).filter((file) => /^(licen[sc]e|notice)(\.|$)/i.test(file));
@@ -149,7 +149,7 @@ export async function build(output = join(root, "dist")) {
     );
   }
 
-  writeFileSync(join(plugin, "THIRD_PARTY_NOTICES.txt"), notices.join("\n\n---\n\n") + "\n");
+  writeFileSync(join(plugin, "THIRD_PARTY_NOTICES.txt"), `${notices.join("\n\n---\n\n")}\n`);
   return { output, plugin, version: INSPECTOR_VERSION };
 }
 

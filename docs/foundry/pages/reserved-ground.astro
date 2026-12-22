@@ -7,7 +7,9 @@ import ComponentHeading from "../components/ComponentHeading.astro";
 import Specimen from "../components/Specimen.astro";
 import FoundryLayout from "../layouts/FoundryLayout.astro";
 
-const textures = Object.keys(reservedGroundVariants.variants.texture) as ReservedGroundTexture[];
+const textures = Object.keys(
+  reservedGroundVariants.variants.texture,
+) as Array<ReservedGroundTexture>;
 ---
 
 <FoundryLayout

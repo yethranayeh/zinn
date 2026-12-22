@@ -1,3 +1,5 @@
+import type { KeyInfo, KeyMap } from "./keys";
+
 // Keeping the key map live. Pure: no engine import.
 //
 // Three small jobs, all plain data in and out:
@@ -10,27 +12,27 @@
 // FULL refresh. The cost of that rule is an occasional needless 260 ms CLI call. The cost of the opposite
 // is a legend that lies. The classifier never decides to ignore a command it cannot read, if the command
 // holds a zinn write.
-import { keyInfoOf, projectOf, type KeyInfo, type KeyMap } from "./keys";
+import { keyInfoOf, projectOf } from "./keys";
 
 export type Verdict =
   /** Not a zinn write (or no zinn at all): nothing to do. */
   | { kind: "none" }
   /** A zinn write that touches exactly these keys: refresh them with `zinn task view KEY --json`. */
-  | { kind: "keys"; keys: string[] }
+  | { kind: "keys"; keys: Array<string> }
   /** A zinn write that cannot be pinned to keys, or a command that cannot be read with certainty. */
   | { kind: "full"; why: string };
 
 const KEY_ARG = /^[A-Z][A-Z0-9]{0,15}-[0-9]{1,6}$/;
 
 /** Group (the word after `zinn`) -> verbs that only read. Anything else under a group is treated as a write. */
-const READ_VERBS: Record<string, readonly string[]> = {
+const READ_VERBS: Record<string, ReadonlyArray<string>> = {
   task: ["list", "ls", "search", "view", "show"],
   project: ["list", "ls", "view", "show"],
   label: ["list", "ls", "view", "show"],
   activity: ["list", "ls", "view", "show"],
 };
 /** Subgroups ("task comment create"): the verbs that only read. */
-const READ_SUB: Record<string, readonly string[]> = {
+const READ_SUB: Record<string, ReadonlyArray<string>> = {
   "task relation": ["list", "ls"],
   "task comment": ["list", "ls", "view", "show"],
   "project column": ["list", "ls"],
@@ -67,11 +69,11 @@ const KEYED_TASK_VERBS = new Set([
 ]);
 
 /** The shell, lexed just enough to split segments and see whether anything is uncertain. */
-type Lexed = { segments: string[][]; uncertain: string | null };
+type Lexed = { segments: Array<Array<string>>; uncertain: string | null };
 
 function lex(command: string): Lexed {
-  const segments: string[][] = [];
-  let cur: string[] = [];
+  const segments: Array<Array<string>> = [];
+  let cur: Array<string> = [];
   let tok = "";
   let has = false;
   let uncertain: string | null = null;
@@ -192,7 +194,9 @@ function lex(command: string): Lexed {
       continue;
     } // a redirect: its target is a word we then read as an argument. Harmless
     if (c === "#" && !has) {
-      while (i < command.length && command[i] !== "\n") i++;
+      while (i < command.length && command[i] !== "\n") {
+        i++;
+      }
       continue;
     }
     tok += c;
@@ -211,9 +215,11 @@ const EMBEDDED_WRITE =
 const HAS_ZINN = /(^|[^A-Za-z0-9_.\-/])zinn($|[^A-Za-z0-9_\-])/;
 
 /** Is this segment a call of `zinn`? Returns its arguments after the program, plus whether env assignments came first. */
-function zinnArgs(seg: string[]): { args: string[]; envPrefix: boolean } | null {
+function zinnArgs(seg: Array<string>): { args: Array<string>; envPrefix: boolean } | null {
   let i = 0;
-  while (i < seg.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(seg[i]!)) i++;
+  while (i < seg.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(seg[i]!)) {
+    i++;
+  }
   const prog = seg[i];
   if (prog === undefined) {
     return null;
@@ -238,7 +244,7 @@ export function classify(command: string): Verdict {
   if (uncertain !== null) {
     return { kind: "full", why: uncertain };
   }
-  const keys: string[] = [];
+  const keys: Array<string> = [];
   let full: string | null = null;
   for (const seg of segments) {
     const z = zinnArgs(seg);
@@ -248,7 +254,7 @@ export function classify(command: string): Verdict {
       }
       continue;
     }
-    const words: string[] = [];
+    const words: Array<string> = [];
     let flagsBeforeVerb = false;
     for (const a of z.args) {
       if (a === "--") {
@@ -451,8 +457,8 @@ export function applyViews(map: KeyMap, results: ReadonlyMap<string, ViewResult>
 export function changedColumns(
   prev: KeyMap,
   next: KeyMap,
-): { key: string; from: string; to: string }[] {
-  const out: { key: string; from: string; to: string }[] = [];
+): Array<{ key: string; from: string; to: string }> {
+  const out: Array<{ key: string; from: string; to: string }> = [];
   for (const [key, b] of next.keys) {
     const a = prev.keys.get(key);
     if (a !== undefined && a.column !== b.column) {
@@ -463,7 +469,7 @@ export function changedColumns(
 }
 
 /** `ABC-7 -> Review`, at most `max` of them, then `+N more`. */
-export function toastText(changes: readonly { key: string; to: string }[], max = 3): string {
+export function toastText(changes: ReadonlyArray<{ key: string; to: string }>, max = 3): string {
   const shown = changes.slice(0, max).map((c) => `${c.key} -> ${c.to}`);
   const more = changes.length - shown.length;
   return `zinn: ${shown.join(", ")}${more > 0 ? `, +${more} more` : ""}`;
@@ -497,7 +503,7 @@ export function parsePollSeconds(v: unknown): number {
       ? v
       : typeof v === "string" && /^\s*\d+(\.\d+)?\s*$/.test(v)
         ? Number(v)
-        : NaN;
+        : Number.NaN;
   if (!Number.isFinite(n) || n < 0) {
     return DEFAULT_POLL_SECONDS;
   }

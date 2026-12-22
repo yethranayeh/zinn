@@ -5,10 +5,10 @@ import { twMerge } from "tailwind-merge";
 
 import { buttonWipe } from "./variants";
 
-interface Props {
+type Props = {
   variant: ButtonVariant;
   animated: boolean;
-}
+};
 
 const { variant, animated } = Astro.props;
 const wipe = buttonWipe.variants[variant];

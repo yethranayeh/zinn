@@ -1,8 +1,10 @@
+import type { FailureFacts } from "./errors";
+
 import { expect, test } from "bun:test";
 
 import { comment, label, project, task } from "../index";
 import { getDb } from "./db";
-import { CoreError, InputValidationError, type FailureFacts } from "./errors";
+import { CoreError, InputValidationError } from "./errors";
 import { withTestStore } from "./testing";
 
 // ZINN-581: comment.edit, project.edit and label.edit refuse the whole edit when an expected value differs from the stored one.

@@ -86,7 +86,7 @@ export function wallTime(at: number, now: number): string {
 }
 
 /** What a claimed task's legend entry ends with: ` · yours until 14:30` (dim) or ` · held until 14:30`. Nothing for an expired claim. */
-export function legendClaim(c: Claim | null, me: string | null, now: number): Span[] {
+export function legendClaim(c: Claim | null, me: string | null, now: number): Array<Span> {
   const h = holderOf(c, me, now);
   if (h === null || h === "expired") {
     return [];
@@ -140,7 +140,7 @@ export function claimLine(
   me: string | null,
   now: number,
   glyphs: ClaimGlyphs,
-): Span[] | null {
+): Array<Span> | null {
   const h = holderOf(c, me, now);
   if (h === null) {
     return null;
@@ -153,7 +153,7 @@ export function claimLine(
   const g: ClaimGlyph | null = mark === null ? null : glyphs[mark];
   // Unknown ownership names the holder in its words: `? Claimed by NAME`.
   const byName = mark === "unknownOwnership" && who !== "";
-  const out: Span[] =
+  const out: Array<Span> =
     g === null
       ? [dim("expired claim")]
       : [{ s: `${g.glyph} ${g.words}${byName ? ` by ${who}` : ""}`, style: markStyle(mark!) }];
@@ -174,7 +174,7 @@ export function heldKeys(
   tasks: ReadonlyMap<string, { claim: Claim | null }>,
   me: string | null,
   now: number,
-): string[] {
+): Array<string> {
   const mine = [...tasks].filter(([, t]) => holderOf(t.claim, me, now) === "mine");
   mine.sort(
     ([a, x], [b, y]) => (y.claim!.claimedAt ?? 0) - (x.claim!.claimedAt ?? 0) || a.localeCompare(b),
@@ -183,7 +183,7 @@ export function heldKeys(
 }
 
 /** The colours a held key is painted in: the names `/color` takes. The order is part of the mapping. */
-export const HELD_COLORS: readonly string[] = [
+export const HELD_COLORS: ReadonlyArray<string> = [
   "red",
   "blue",
   "green",
@@ -209,13 +209,13 @@ export function heldColor(key: string): string {
  * `mark` is the CLI's glyph for this session's claim.
  */
 export function footerClaimSpans(
-  held: readonly string[],
+  held: ReadonlyArray<string>,
   mark: string,
-): { s: string; color?: string }[] {
+): Array<{ s: string; color?: string }> {
   if (held.length === 0) {
     return [];
   }
-  const out: { s: string; color?: string }[] = [
+  const out: Array<{ s: string; color?: string }> = [
     { s: ` ${mark} ${held[0]}`, color: heldColor(held[0]!) },
   ];
   if (held.length > 1) {
@@ -268,15 +268,15 @@ export function alertsFor(
   now: number,
   since: number,
   done: ReadonlySet<string>,
-): ClaimAlert[] {
-  const out: ClaimAlert[] = [];
+): Array<ClaimAlert> {
+  const out: Array<ClaimAlert> = [];
   for (const [key, t] of tasks) {
     const c = t.claim;
     if (me === null || c === null || c.sessionId !== me || c.expiresAt === null) {
       continue;
     }
     const ranOut = c.state === "expired" || c.expiresAt <= now;
-    const candidates: ClaimAlert[] = [];
+    const candidates: Array<ClaimAlert> = [];
     if (!ranOut) {
       candidates.push({
         kind: "expiring",
@@ -294,11 +294,11 @@ export function alertsFor(
 }
 
 /** The alerts already due at `now`. */
-export const dueAlerts = (alerts: readonly ClaimAlert[], now: number): ClaimAlert[] =>
+export const dueAlerts = (alerts: ReadonlyArray<ClaimAlert>, now: number): Array<ClaimAlert> =>
   alerts.filter((a) => a.at <= now);
 
 /** The moment the next alert not yet due falls due. Null when there is none. */
-export function nextAlertAt(alerts: readonly ClaimAlert[], now: number): number | null {
+export function nextAlertAt(alerts: ReadonlyArray<ClaimAlert>, now: number): number | null {
   const later = alerts.filter((a) => a.at > now);
   return later.length === 0 ? null : Math.min(...later.map((a) => a.at));
 }
@@ -313,7 +313,7 @@ export function alertText(a: ClaimAlert, now: number): string {
  * `holder` names whose claims they are: this session, the cleared conversation or an earlier session.
  */
 export function endNoticeText(
-  held: readonly string[],
+  held: ReadonlyArray<string>,
   tasks: ReadonlyMap<string, { claim: Claim | null }>,
   now: number,
   max = 3,
@@ -364,7 +364,7 @@ export function stillHeld(
   record: LeftHeld,
   tasks: ReadonlyMap<string, { claim: Claim | null }>,
   now: number,
-): string[] {
+): Array<string> {
   const recorded = new Map([...tasks].filter(([key]) => key in record.keys));
   return heldKeys(recorded, record.sessionId, now);
 }
@@ -387,8 +387,8 @@ export function renewalsDue(
   me: string | null,
   now: number,
   stopped: ReadonlySet<string>,
-): string[] {
-  const out: string[] = [];
+): Array<string> {
+  const out: Array<string> = [];
   for (const [key, t] of tasks) {
     const c = t.claim;
     if (
@@ -464,8 +464,8 @@ export function claimedAway(
   watched: Iterable<string>,
   me: string | null,
   now: number,
-): string[] {
-  const out: string[] = [];
+): Array<string> {
+  const out: Array<string> = [];
   for (const key of watched) {
     const b = next.get(key)?.claim ?? null;
     if (holderOf(b, me, now) !== "theirs") {
@@ -481,7 +481,7 @@ export function claimedAway(
 }
 
 /** `zinn: ABC-7 claimed by another session`, at most `max` keys, then `+N more`. */
-export function claimToastText(keys: readonly string[], max = 3): string {
+export function claimToastText(keys: ReadonlyArray<string>, max = 3): string {
   const shown = keys.slice(0, max);
   const more = keys.length - shown.length;
   return `zinn: ${shown.join(", ")}${more > 0 ? ` +${more} more` : ""} claimed by another session`;

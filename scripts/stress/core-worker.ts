@@ -15,6 +15,8 @@
  */
 import type { Actor } from "../../packages/core/index.ts";
 import type { Database } from "../../packages/core/src/sqlite/database.ts";
+import type { Random } from "./random.ts";
+import type { Expectation } from "./workload.ts";
 
 import { appendFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -22,13 +24,8 @@ import { parseArgs } from "node:util";
 import { comment, label, project, relation, task } from "../../packages/core/index.ts";
 import { getDb } from "../../packages/core/src/db.ts";
 import { SqliteError } from "../../packages/core/src/sqlite/database.ts";
-import { createRandom, type Random } from "./random.ts";
-import {
-  CONTEND_PROJECT_KEY,
-  CRASH_PROJECT_KEY,
-  SEED_PROJECT_KEY,
-  type Expectation,
-} from "./workload.ts";
+import { createRandom } from "./random.ts";
+import { CONTEND_PROJECT_KEY, CRASH_PROJECT_KEY, SEED_PROJECT_KEY } from "./workload.ts";
 import { maxActivityRowid, snapshotLabel, snapshotProject, snapshotTask } from "./zinn-checks.ts";
 
 const actor: Actor = { name: "stress-worker", email: null, kind: "agent" };
@@ -71,7 +68,7 @@ const mode = values.mode;
 const random = createRandom(Number(values.seed ?? 1));
 
 function appendLog(entry: unknown) {
-  appendFileSync(values.log!, JSON.stringify(entry) + "\n");
+  appendFileSync(values.log!, `${JSON.stringify(entry)}\n`);
 }
 
 function sqliteCode(error: unknown) {

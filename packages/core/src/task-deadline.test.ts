@@ -166,14 +166,14 @@ test("deadline schemas reuse the timestamp range and reject reversed bounds and 
   for (const value of [-8_640_000_000_000_000, -1, 0, 8_640_000_000_000_000]) {
     expect(activityTimestampSchema.parse(value)).toBe(timestampSchema.parse(value));
   }
-  for (const value of [NaN, Infinity, 0.1, 8_640_000_000_000_001]) {
+  for (const value of [Number.NaN, Infinity, 0.1, 8_640_000_000_000_001]) {
     expect(activityTimestampSchema.safeParse(value).success).toBe(false);
   }
   for (const due_at of [null, -8_640_000_000_000_000, -1, 0, 8_640_000_000_000_000]) {
     expect(taskCreateSchema.parse({ project_id: "id", title: "Task", due_at }).due_at).toBe(due_at);
     expect(taskEditSchema.parse({ taskKey: "APP-1", due_at }).due_at).toBe(due_at);
   }
-  for (const due_at of ["0", NaN, Infinity, 0.1, 8_640_000_000_000_001]) {
+  for (const due_at of ["0", Number.NaN, Infinity, 0.1, 8_640_000_000_000_001]) {
     expect(taskCreateSchema.safeParse({ project_id: "id", title: "Task", due_at }).success).toBe(
       false,
     );

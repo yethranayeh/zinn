@@ -17,6 +17,6 @@ export function shellQuote(word: string): string {
   return `'${word.replace(/'/g, `'\\''`)}'`;
 }
 
-export function commandLine(argv: readonly string[]): string {
+export function commandLine(argv: ReadonlyArray<string>): string {
   return argv.map(shellQuote).join(" ");
 }

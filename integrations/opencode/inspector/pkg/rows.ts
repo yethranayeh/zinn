@@ -74,7 +74,7 @@ export type DisplayRow = {
   claim: TaskClaim | null;
   holder: Holder | null;
   priority: string | null;
-  labels: string[];
+  labels: Array<string>;
   column: string;
   category: string | null;
 };
@@ -140,7 +140,7 @@ export function sameDisplayRow(a: DisplayRow, b: DisplayRow): boolean {
     sameLabels(a.labels, b.labels)
   );
 }
-export function sameLabels(a: readonly string[], b: readonly string[]): boolean {
+export function sameLabels(a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean {
   if (a === b) {
     return true;
   }
@@ -160,7 +160,7 @@ export function sameLabels(a: readonly string[], b: readonly string[]): boolean 
 // Solid keys rows by object identity. Retain unchanged row objects.
 export function stableRows(
   cache: Map<string, DisplayRow>,
-  candidates: readonly DisplayRow[],
+  candidates: ReadonlyArray<DisplayRow>,
 ): Array<DisplayRow> {
   const out: Array<DisplayRow> = [];
 

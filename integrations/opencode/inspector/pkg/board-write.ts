@@ -14,7 +14,7 @@ export type BoardWriter = {
   write(directory: string, write: BoardWrite): Promise<BoardWriteResult>;
 };
 
-export function boardWriteArgv(write: BoardWrite): string[] {
+export function boardWriteArgv(write: BoardWrite): Array<string> {
   if (write.kind === "move") {
     return ["task", "move", write.key, write.to, "--from", write.from, "--json"];
   }
@@ -31,8 +31,11 @@ export function boardWriteConfirmation(write: BoardWrite, title: string): BoardW
 }
 
 /** The board's other column names in board order, for a move from `current`. */
-export function moveTargets(columns: readonly { name: string }[], current: string): string[] {
-  const targets: string[] = [];
+export function moveTargets(
+  columns: ReadonlyArray<{ name: string }>,
+  current: string,
+): Array<string> {
+  const targets: Array<string> = [];
   for (const column of columns) {
     if (column.name === current) {
       continue;

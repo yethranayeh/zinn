@@ -257,7 +257,7 @@ test("task rows dim the separators and the empty priority marker, whether or not
     expect((await runZinn(["task", "list", "DIM"], dir, { NO_COLOR: "1" })).stdout).toBe(plainRows);
     expect(
       taskViewContent((await runZinn(["task", "view", "DIM-3"], dir, forceColor)).stdout),
-    ).toBe(dimmedRows.split("\n")[2] + "\n");
+    ).toBe(`${dimmedRows.split("\n")[2]}\n`);
     expect(taskViewContent((await runZinn(["task", "view", "DIM-3"], dir)).stdout)).toBe(
       "DIM-3 | Backlog | - | Labels only | bug\n",
     );
@@ -678,8 +678,8 @@ test("Unicode characters stay intact at comment, label and project preview cutof
 
 test("project list and write rows show truncated description previews, project view and JSON keep full text, and task rows leave descriptions out", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const run = (...args: string[]) => runZinn(args, dir);
-    const description = "  Context\n" + "x".repeat(200);
+    const run = (...args: Array<string>) => runZinn(args, dir);
+    const description = `  Context\n${"x".repeat(200)}`;
     const preview = `Context ${"x".repeat(71)}…`;
     expect(preview).toHaveLength(80);
     const taskProject = JSON.parse(

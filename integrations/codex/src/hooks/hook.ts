@@ -82,7 +82,7 @@ try {
 }
 
 if (output !== null) {
-  process.stdout.write(JSON.stringify(output) + "\n");
+  process.stdout.write(`${JSON.stringify(output)}\n`);
 } else if (payload?.hook_event_name === "Stop" || payload?.hook_event_name === "SubagentStop") {
   process.stdout.write("{}\n");
 }

@@ -29,8 +29,8 @@ export function shouldProbe(input: {
 
 // One read per round: the mark window's activity, matched to keys and sessions here.
 export async function readActivityMarks(
-  sessions: readonly string[],
-  keys: readonly string[],
+  sessions: ReadonlyArray<string>,
+  keys: ReadonlyArray<string>,
   now = Date.now(),
 ): Promise<Loaded<Map<string, number>>> {
   const result = await runZinn([
@@ -80,7 +80,7 @@ export async function readActivityMarks(
 }
 
 // Child-session writes belong to the same chat family.
-export function probeSessions(ctx: Ctx, sessionID: string): string[] {
+export function probeSessions(ctx: Ctx, sessionID: string): Array<string> {
   const ids = new Set<string>();
   if (sessionID !== "") {
     ids.add(sessionID);

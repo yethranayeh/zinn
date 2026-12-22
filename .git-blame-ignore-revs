@@ -2,3 +2,5 @@
 d705f378d95e625756a2137cee1de02bce65c8d1
 # Enable import sorting across the repository
 67916b24e2d9a1d507e81d258c9cc1734babe0d5
+# Enable Astro formatting with oxfmt
+ae32bdc6f4562e0b47743e147d22621218254690

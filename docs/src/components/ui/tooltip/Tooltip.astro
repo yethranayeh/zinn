@@ -5,11 +5,11 @@ import { twMerge } from "tailwind-merge";
 
 import { tooltipVariants } from "./variants";
 
-interface Props {
+type Props = {
   text: string;
   placement?: TooltipPlacement;
   class?: string;
-}
+};
 
 const {
   text,

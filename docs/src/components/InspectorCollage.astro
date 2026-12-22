@@ -3,14 +3,14 @@ import type { InspectorCollagePart } from "../config/opencode-inspector";
 
 import FigureCallout from "./FigureCallout.astro";
 
-interface Props {
+type Props = {
   base: string;
   width: number;
   height: number;
   caption: string;
-  parts: InspectorCollagePart[];
+  parts: Array<InspectorCollagePart>;
   class?: string;
-}
+};
 
 const { base, width, height, caption, parts, class: className } = Astro.props;
 const percent = (value: number, total: number) => `${((value / total) * 100).toFixed(3)}%`;
@@ -84,7 +84,7 @@ const percent = (value: number, total: number) => `${((value / total) * 100).toF
     const callouts = [...collage.querySelectorAll<HTMLElement>("[data-callout]")];
     const images = [...collage.querySelectorAll<HTMLImageElement>("[data-part-image]")];
     const backdrop = collage.querySelector<HTMLElement>("[data-collage-backdrop]");
-    const grouped = new Map<string, HTMLImageElement[]>();
+    const grouped = new Map<string, Array<HTMLImageElement>>();
     for (const image of images) {
       const part = image.dataset.partImage!;
       const partImages = grouped.get(part) ?? [];

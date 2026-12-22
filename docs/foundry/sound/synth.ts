@@ -1,7 +1,7 @@
 // Synthesized sounds: each strike is a few fading tones, like a small struck object.
 
 type Tone = { frequency: number; level: number; decay: number };
-type Strike = { at: number; level?: number; tones: Tone[] };
+type Strike = { at: number; level?: number; tones: Array<Tone> };
 
 // A tone is inaudible after this many decay times
 const DECAYS_TO_SILENCE = 7;
@@ -11,21 +11,21 @@ const PITCH_VARIATION = 0.015;
 const ATTACK_SECONDS = 0.001;
 
 // Uneven frequency ratios are what make a struck sheet sound like metal
-const tin = (frequency: number, decay: number): Tone[] => [
+const tin = (frequency: number, decay: number): Array<Tone> => [
   { frequency, level: 1, decay },
   { frequency: frequency * 2.32, level: 0.5, decay: decay * 0.6 },
   { frequency: frequency * 3.87, level: 0.25, decay: decay * 0.35 },
   { frequency: frequency * 5.6, level: 0.12, decay: decay * 0.2 },
 ];
 
-const knock: Tone[] = [
+const knock: Array<Tone> = [
   { frequency: 190, level: 1, decay: 0.05 },
   { frequency: 430, level: 0.6, decay: 0.03 },
   { frequency: 900, level: 0.3, decay: 0.012 },
 ];
 
 // Tin crackles when it is bent: many tiny strikes that swell and fade
-function tinCry(): Strike[] {
+function tinCry(): Array<Strike> {
   const grains = 70;
   const duration = 0.55;
   return Array.from({ length: grains }, () => {
@@ -61,11 +61,14 @@ export const synthesized = {
     { at: 0, tones: knock },
     { at: 0.16, tones: knock },
   ],
-} satisfies Record<string, () => Strike[]>;
+} satisfies Record<string, () => Array<Strike>>;
 
 export type SynthesizedName = keyof typeof synthesized;
 
-export function renderStrikes(strikes: Strike[], sampleRate: number): Float32Array<ArrayBuffer> {
+export function renderStrikes(
+  strikes: Array<Strike>,
+  sampleRate: number,
+): Float32Array<ArrayBuffer> {
   const endOf = ({ at, tones }: Strike) =>
     at + Math.max(...tones.map(({ decay }) => decay)) * DECAYS_TO_SILENCE;
   const samples = new Float32Array(Math.ceil(Math.max(...strikes.map(endOf)) * sampleRate));

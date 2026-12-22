@@ -12,7 +12,7 @@ import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 test("action flags select recorded actions and combine with field and identity filters", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const run = async (...args: string[]) => {
+    const run = async (...args: Array<string>) => {
       const result = await runZinn(args, directory);
       expect(result.code, result.stderr).toBe(0);
       if (args.includes("--limit")) {
@@ -22,7 +22,7 @@ test("action flags select recorded actions and combine with field and identity f
       }
       return result.stdout;
     };
-    const list = async (...flags: string[]): Promise<Activity[]> =>
+    const list = async (...flags: Array<string>): Promise<Array<Activity>> =>
       JSON.parse(await run("activity", "list", ...flags, "--json"));
     await run("project", "create", "APP");
     await run("task", "create", "APP", "--title", "Item");
@@ -70,7 +70,7 @@ test("invalid actions fail before opening storage", async () => {
 
 test("activity changed flags match new values and added labels with repeated and combined filters", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const run = async (...args: string[]) => {
+    const run = async (...args: Array<string>) => {
       const result = await runZinn(args, directory, {
         ZINN_SESSION_ID: "Session",
         ZINN_THREAD_ID: "Thread",
@@ -83,7 +83,7 @@ test("activity changed flags match new values and added labels with repeated and
       }
       return result.stdout;
     };
-    const list = async (...flags: string[]): Promise<Activity[]> => {
+    const list = async (...flags: Array<string>): Promise<Array<Activity>> => {
       const events = JSON.parse(await run("activity", "list", ...flags, "--json"));
       resultSchemas.ActivityList.parse(events);
       return events;
@@ -187,13 +187,13 @@ test("activity changed flags match new values and added labels with repeated and
 
 test("priority=none matches clearing and creation while column and label none remain names", async () => {
   await withIsolatedZinnDir(async (directory) => {
-    const run = async (...args: string[]) => {
+    const run = async (...args: Array<string>) => {
       const result = await runZinn(args, directory);
       expect(result.code, result.stderr).toBe(0);
       expect(result.stderr).toBe("");
       return result.stdout;
     };
-    const list = async (...flags: string[]): Promise<Activity[]> =>
+    const list = async (...flags: Array<string>): Promise<Array<Activity>> =>
       JSON.parse(await run("activity", "list", ...flags, "--json"));
     await run("project", "create", "APP");
     await run("project", "column", "create", "--category", "todo", "APP", "none");
@@ -314,10 +314,10 @@ test("the capabilities pattern and CLI agree on changed filter syntax", async ()
     expect(setup.code, setup.stderr).toBe(0);
     const inputs = activityChangedFieldSchema.options.flatMap((field) => [
       field,
-      field + "=value",
-      field + "=",
-      field + "=a=b",
-      field + "=a\nb",
+      `${field}=value`,
+      `${field}=`,
+      `${field}=a=b`,
+      `${field}=a\nb`,
     ]);
     inputs.push("", "=value", "unknown", "Column=Review", "priority=NoNe");
 

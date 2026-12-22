@@ -50,7 +50,7 @@ function deferred() {
   return { promise, release: () => release() };
 }
 
-function runCli(args: string[], cwd: string, env: Record<string, string | undefined>): string {
+function runCli(args: Array<string>, cwd: string, env: Record<string, string | undefined>): string {
   const result = Bun.spawnSync([process.execPath, CLI_ENTRY, ...args], { cwd, env });
   expect(result.exitCode).toBe(0);
   return result.stdout.toString();

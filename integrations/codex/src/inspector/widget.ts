@@ -1,5 +1,7 @@
 import type { PresentedTaskDetail } from "../../../../packages/cli/src/result-schemas.js";
 import type { TaskViews, ViewSection } from "./capabilities";
+import type { InspectorClaim } from "./claims";
+import type { ConflictChoices, EditField, EditValues } from "./edit-draft";
 import type { RecentRead } from "./references";
 import type { RexResumeResult, RexSession } from "./rex";
 import type { InspectorRead, SelectionSave } from "./selection";
@@ -16,16 +18,8 @@ import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextp
 import { INSPECTOR_VERSION, RECENT_POLL_MS } from "../runtime";
 import { argvKeys } from "../shared/keys";
 import { ClaimNotices } from "./claim-notices";
-import { claimSessionId, isLiveClaim, type InspectorClaim } from "./claims";
-import {
-  EDIT_FIELDS,
-  applyConflictChoices,
-  changedEdits,
-  editValues,
-  type ConflictChoices,
-  type EditField,
-  type EditValues,
-} from "./edit-draft";
+import { claimSessionId, isLiveClaim } from "./claims";
+import { EDIT_FIELDS, applyConflictChoices, changedEdits, editValues } from "./edit-draft";
 import { firstParagraph, priorityWord, relationWord, taskDetailLayout } from "./task-detail";
 
 const revealView = document.body.dataset.view === "reveal";
@@ -75,7 +69,7 @@ let moving = false;
 let polling: ReturnType<typeof setInterval> | undefined;
 let claimExpiry: ReturnType<typeof setTimeout> | undefined;
 let recentValue: RecentRead | undefined;
-let rexSessions: RexSession[] = [];
+let rexSessions: Array<RexSession> = [];
 let detailClaim:
   | {
       taskId: string;
@@ -207,7 +201,7 @@ const claimMarks = {
   unknown: { symbol: "◇", label: "Live claim" },
 };
 
-function renderTaskLinks(list: HTMLElement, rows: TaskLinkRow[]) {
+function renderTaskLinks(list: HTMLElement, rows: Array<TaskLinkRow>) {
   const existing = new Map(
     [...list.querySelectorAll<HTMLButtonElement>("button")].map((button) => [
       button.dataset.key!,
@@ -447,7 +441,7 @@ function text<Tag extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function section(title: string | undefined, nodes: HTMLElement[]) {
+function section(title: string | undefined, nodes: Array<HTMLElement>) {
   const block = text("section", "", "flex min-w-0 flex-col gap-2");
   if (title !== undefined) {
     block.append(text("h2", title, "text-xs font-semibold"));
@@ -743,7 +737,7 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
     const conflictFields = form.querySelector<HTMLElement>("[data-conflict-fields]")!;
     const applyChoices = form.querySelector<HTMLButtonElement>("[data-apply-conflicts]")!;
     let base = editValues(task);
-    let conflict: { fields: EditField[]; saved?: EditValues } | undefined;
+    let conflict: { fields: Array<EditField>; saved?: EditValues } | undefined;
     let readingConflict = false;
     let prioritiesReady = false;
     let prioritiesLoading = false;
@@ -797,7 +791,7 @@ function renderEdit(task: PresentedTaskDetail, article: HTMLElement) {
       }
     };
 
-    function keepConflict(fields: string[], fresh?: PresentedTaskDetail) {
+    function keepConflict(fields: Array<string>, fresh?: PresentedTaskDetail) {
       conflict = {
         fields: EDIT_FIELDS.filter((field) => fields.includes(field)),
         saved: fresh ? editValues(fresh) : undefined,
@@ -1007,7 +1001,7 @@ async function saveEdits(
   edits: TaskEdits,
   feedback: HTMLElement,
   updateSave: () => void,
-  keepConflict: (fields: string[], fresh?: PresentedTaskDetail) => void,
+  keepConflict: (fields: Array<string>, fresh?: PresentedTaskDetail) => void,
 ) {
   if (saving || disposed) {
     return;
@@ -1028,7 +1022,7 @@ async function saveEdits(
   let confirmed = false;
   let uncertain = false;
   let conflicted = false;
-  let changedFields: string[] = [];
+  let changedFields: Array<string> = [];
   let currentTask: PresentedTaskDetail | undefined;
   let readFailed = false;
   let message = "";
@@ -1147,7 +1141,7 @@ function sectionContents(
   view: ViewSection,
   task: NonNullable<TaskRead["task"]>,
   views: TaskViews,
-): HTMLElement[] {
+): Array<HTMLElement> {
   switch (view.id) {
     case "description": {
       if (task.description === null) {
