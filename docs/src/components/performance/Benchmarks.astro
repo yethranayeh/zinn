@@ -5,13 +5,12 @@ import Table from "../ui/table/Table.astro";
 import TableCell from "../ui/table/TableCell.astro";
 import TableHead from "../ui/table/TableHead.astro";
 import TableRow from "../ui/table/TableRow.astro";
-import { commands, memory, output } from "./flow-data";
-import { formatMs } from "./flow-ui";
+import { commands, copy, memory, milliseconds, output } from "./performance-data";
 
 const rows = commands.map((entry) => ({
   command: entry.command,
-  p50: formatMs(entry.p50 * 1000),
-  p95: formatMs(entry.p95 * 1000),
+  p50: milliseconds(entry.p50),
+  p95: milliseconds(entry.p95),
   memory: memory(entry.memoryBytes),
   output: output(entry.outputBytes),
 }));
@@ -19,11 +18,8 @@ const rows = commands.map((entry) => ({
 
 <Section id="perf-commands" label="Commands" title="What a command costs.">
   <div class="min-w-0">
-    <PricingBody>
-      The 100-task fixture, one comment per task. p50, p95, peak memory and output are measured for
-      all seven commands.
-    </PricingBody>
-    <Table class="[&_td]:text-[13px]">
+    <PricingBody>{copy.commands}</PricingBody>
+    <Table class="[&_td]:text-[13px] max-sm:[&_td]:px-2 max-sm:[&_th]:px-2 max-sm:[&_th]:whitespace-normal [&_td:last-child]:min-w-0!">
       <thead>
         <TableRow>
           <TableHead>Command</TableHead>
@@ -37,12 +33,14 @@ const rows = commands.map((entry) => ({
         {rows.map((row) => (
           <TableRow>
             <TableCell>
-              <span class="font-mono whitespace-nowrap">{row.command}</span>
+              <span class="block font-mono max-sm:w-28 max-sm:wrap-normal sm:whitespace-nowrap">
+                {row.command}
+              </span>
             </TableCell>
-            <TableCell class="font-mono tabular-nums">{row.p50}</TableCell>
-            <TableCell class="font-mono tabular-nums">{row.p95}</TableCell>
-            <TableCell class="font-mono tabular-nums">{row.memory}</TableCell>
-            <TableCell class="font-mono tabular-nums">{row.output}</TableCell>
+            <TableCell class="font-mono whitespace-nowrap tabular-nums">{row.p50}</TableCell>
+            <TableCell class="font-mono whitespace-nowrap tabular-nums">{row.p95}</TableCell>
+            <TableCell class="font-mono whitespace-nowrap tabular-nums">{row.memory}</TableCell>
+            <TableCell class="font-mono whitespace-nowrap tabular-nums">{row.output}</TableCell>
           </TableRow>
         ))}
       </tbody>

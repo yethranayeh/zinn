@@ -1,0 +1,39 @@
+---
+import type { FlowStep } from "./performance-data";
+
+import PricingLabel from "../pricing/PricingLabel.astro";
+import InspectorRow from "./InspectorRow.astro";
+
+interface Props {
+  step: FlowStep;
+  /** The step's place in the flow, such as "2 of 6" */
+  position: string;
+}
+
+const { step, position } = Astro.props;
+const [lead, ...others] = step.figures;
+---
+
+<div data-flow-panel={step.id} hidden>
+  <div class="mt-3 flex items-baseline justify-between gap-3">
+    <h3 class="text-lg/tight">{step.title}</h3>
+    <span class="font-mono text-xs text-soot-muted-foreground">{position}</span>
+  </div>
+
+  {lead && (
+    <div class="mt-4">
+      <PricingLabel class="text-bronze">{lead.label}</PricingLabel>
+      <p class="mt-1 font-mono text-[2rem] leading-none tabular-nums">{lead.value}</p>
+    </div>
+  )}
+
+  <p class="mt-4 text-sm/normal text-soot-muted-foreground">{step.note}</p>
+
+  <dl class="mt-4 grid gap-1.5 border-t border-limestone/15 pt-3">
+    {others.map((figure) => (
+      <InspectorRow label={figure.label} value={figure.value} />
+    ))}
+    <InspectorRow label="In" value={step.input} />
+    <InspectorRow label="Out" value={step.output} />
+  </dl>
+</div>

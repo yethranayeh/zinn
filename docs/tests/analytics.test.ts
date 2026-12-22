@@ -19,12 +19,7 @@ test("the event guard accepts every named event and rejects other names", () => 
 });
 
 test("the Tier B interaction events are in the named event list", () => {
-  for (const name of [
-    "gallery-scene",
-    "performance-flow",
-    "performance-trace",
-    "pricing-calculator",
-  ]) {
+  for (const name of ["gallery-scene", "performance-flow", "pricing-calculator"]) {
     expect(websiteEvents).toContain(name);
     expect(isWebsiteEvent(name)).toBe(true);
   }

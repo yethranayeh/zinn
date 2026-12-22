@@ -1,9 +1,11 @@
 ---
 import Benchmarks from "../components/performance/Benchmarks.astro";
+import Flow from "../components/performance/Flow.astro";
 import Method from "../components/performance/Method.astro";
-import PerformanceTool from "../components/performance/PerformanceTool.astro";
+import { copy } from "../components/performance/performance-data";
 import ProjectSize from "../components/performance/ProjectSize.astro";
 import Storage from "../components/performance/Storage.astro";
+import PricingLabel from "../components/pricing/PricingLabel.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
@@ -11,33 +13,20 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   title="Performance"
   description="Measured command times, memory, output and the path a Zinn command takes from an agent to SQLite and back."
 >
-  <PerformanceTool />
+  <div class="site-container flex-1 max-w-(--site-content-width) pt-10 pb-24">
+    <header>
+      <PricingLabel>Performance</PricingLabel>
+      <h1 class="mt-3 text-[clamp(2rem,6vw,3.5rem)] leading-none tracking-[-0.03em]">
+        {copy.title}
+      </h1>
+      <p class="mt-5 max-w-152 text-lg leading-[1.6]">{copy.intro}</p>
+      <p class="mt-3 font-mono text-xs/normal text-muted-foreground">{copy.fixture}</p>
+    </header>
 
-  <div class="site-container flex-1 max-w-(--site-content-width) pb-24">
+    <Flow />
     <Benchmarks />
     <ProjectSize />
     <Storage />
     <Method />
   </div>
 </BaseLayout>
-
-<style is:global>
-  :root {
-    /* Flow canvas palette. Canvas resolves these at mount because it cannot read custom properties. */
-    --perf-node-fill: #f1ead9;
-    --perf-kind-agent: var(--color-bronze);
-    --perf-kind-runtime: #7a6a52;
-    --perf-kind-cli: var(--color-clay);
-    --perf-kind-core: var(--color-cinnabar);
-    --perf-kind-sqlite: var(--color-pewter);
-    --perf-kind-disk: var(--color-muted-foreground);
-    --perf-kind-output: #a16a3a;
-    --perf-kind-context: #8a6a3f;
-    --perf-kind-registry: var(--color-clay);
-    --perf-kind-npm: var(--color-bronze);
-    --perf-kind-bin: var(--color-pewter);
-    --perf-kind-wal: var(--color-cinnabar);
-    --perf-kind-cache: #8a6a3f;
-    --perf-kind-module: #9b8b70;
-  }
-</style>

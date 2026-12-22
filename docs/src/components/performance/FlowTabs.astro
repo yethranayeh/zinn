@@ -1,5 +1,5 @@
 ---
-import type { Flow } from "./flow-data";
+import type { Flow } from "./performance-data";
 
 import Button from "../ui/button/Button.astro";
 
@@ -11,11 +11,11 @@ interface Props {
 const { flows, current } = Astro.props;
 ---
 
-<div class="flex flex-wrap gap-2" role="group" aria-label="Flow">
+<div class="flex gap-2" role="group" aria-label="Flow">
   {flows.map((flow) => (
     <Button
       variant="outline"
-      class="min-h-0 px-2.5 py-1.5 text-[10px]/[1.4] tracking-[0.14em] uppercase hover:bg-transparent hover:aria-[pressed=false]:bg-soot/8 aria-pressed:bg-soot aria-pressed:text-soot-foreground"
+      class="px-4 hover:aria-pressed:bg-soot aria-pressed:bg-soot aria-pressed:text-soot-foreground"
       data-flow={flow.id}
       data-site-event="performance-flow"
       data-site-event-flow={flow.id}

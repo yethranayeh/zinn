@@ -25,7 +25,6 @@ export const sectionGridScenarios: Array<SectionGridScenario> = [
       { name: "Alert", href: "/proposed/alert/" },
       { name: "CaptionTab", href: "/proposed/caption-tab/" },
       { name: "CaptureAnnotations", href: "/proposed/capture-annotations/" },
-      { name: "Frame", href: "/proposed/frame/" },
       { name: "HoverCard", href: "/proposed/hover-card/" },
       { name: "TextFrame", href: "/proposed/text-frame/" },
     ],

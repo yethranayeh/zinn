@@ -15,7 +15,6 @@ export const websiteEvents = [
   "search-empty",
   "gallery-scene",
   "performance-flow",
-  "performance-trace",
   "pricing-calculator",
 ] as const;
 

@@ -1,0 +1,42 @@
+---
+import type { Flow } from "./performance-data";
+
+import PricingLabel from "../pricing/PricingLabel.astro";
+import Button from "../ui/button/Button.astro";
+import FlowStepPanel from "./FlowStepPanel.astro";
+import FlowSummary from "./FlowSummary.astro";
+
+interface Props {
+  flows: Array<Flow>;
+  current: Flow["id"];
+}
+
+const { flows, current } = Astro.props;
+---
+
+<aside
+  id="perf-inspector"
+  class="min-h-116 scroll-mb-4 bg-soot p-4 text-limestone scheme-dark selection:bg-limestone selection:text-soot"
+  aria-label="Flow inspector"
+>
+  <div class="flex h-6 items-center justify-between gap-3">
+    <PricingLabel class="text-soot-muted-foreground">Inspector</PricingLabel>
+    <Button
+      variant="ghost-inverted"
+      class="-mr-2 min-h-0 px-2 py-1 text-bronze"
+      data-inspector-back
+      hidden
+    >
+      Back
+    </Button>
+  </div>
+
+  {flows.map((flow) => (
+    <div data-flow-state={flow.id} hidden={flow.id !== current}>
+      <FlowSummary flow={flow} />
+      {flow.steps.map((step, index) => (
+        <FlowStepPanel step={step} position={`${index + 1} of ${flow.steps.length}`} />
+      ))}
+    </div>
+  ))}
+</aside>

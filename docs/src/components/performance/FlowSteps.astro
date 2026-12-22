@@ -1,0 +1,75 @@
+---
+import type { Flow } from "./performance-data";
+
+import Icon from "../ui/icon/Icon.astro";
+
+interface Props {
+  flow: Flow;
+  hidden?: boolean;
+}
+
+const { flow, hidden = false } = Astro.props;
+
+// Steps stack on a phone. From sm up they run clockwise, back to the first step.
+const right =
+  "sm:top-1/2 sm:bottom-auto sm:left-auto sm:-right-6.5 sm:-translate-y-1/2 sm:translate-x-0 sm:rotate-0";
+const left =
+  "sm:top-1/2 sm:bottom-auto sm:-left-6.5 sm:-translate-y-1/2 sm:translate-x-0 sm:rotate-180";
+const layout = [
+  { cell: "sm:col-start-1 sm:row-start-1", arrow: right },
+  { cell: "sm:col-start-2 sm:row-start-1", arrow: right },
+  { cell: "sm:col-start-3 sm:row-start-1", arrow: "sm:-bottom-6.5" },
+  { cell: "sm:col-start-3 sm:row-start-2", arrow: left },
+  { cell: "sm:col-start-2 sm:row-start-2", arrow: left },
+  {
+    cell: "sm:col-start-1 sm:row-start-2",
+    arrow: "max-sm:hidden sm:-top-6.5 sm:bottom-auto sm:-rotate-90",
+  },
+];
+const accents: Record<string, string> = {
+  agent: "border-t-bronze",
+  node: "border-t-pewter",
+  cli: "border-t-clay",
+  core: "border-t-cinnabar",
+  sqlite: "border-t-verdigris",
+  output: "border-t-bronze",
+};
+---
+
+<ol
+  class="grid gap-6 sm:grid-cols-3 sm:gap-8"
+  aria-label={`Steps of ${flow.command}`}
+  data-flow-state={flow.id}
+  hidden={hidden}
+>
+  {flow.steps.map((step, index) => (
+    <li class:list={["relative", layout[index]?.cell]}>
+      <button
+        type="button"
+        class:list={[
+          "group/step flex size-full cursor-pointer items-center justify-between gap-3 border border-t-4 border-soot/30 bg-bone px-3 py-2.5 text-left",
+          "hover:border-x-soot hover:border-b-soot aria-pressed:border-x-soot aria-pressed:border-b-soot aria-pressed:bg-soot aria-pressed:text-soot-foreground",
+          "focus-visible:outline-offset-4 sm:min-h-32 sm:flex-col sm:items-start",
+          accents[step.id],
+        ]}
+        data-flow-step={step.id}
+        aria-pressed="false"
+        aria-controls="perf-inspector"
+      >
+        <span>
+          <span class="block text-lg/tight">{step.title}</span>
+          <span class="mt-0.5 block text-sm/snug text-muted-foreground group-aria-pressed/step:text-soot-muted-foreground">
+            {step.action}
+          </span>
+        </span>
+        {step.figures[0] && (
+          <span class="shrink-0 font-mono text-sm tabular-nums">{step.figures[0].value}</span>
+        )}
+      </button>
+      <Icon
+        name="arrow-right"
+        class={`absolute -bottom-5.5 left-1/2 size-5 -translate-x-1/2 rotate-90 text-muted-foreground ${layout[index]?.arrow}`}
+      />
+    </li>
+  ))}
+</ol>

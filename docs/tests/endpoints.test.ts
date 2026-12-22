@@ -905,7 +905,7 @@ test("docs pages tag successful command copies and Markdown opens", async () => 
 
 test("performance flow tabs carry the flow event name and fixed flow data", async () => {
   const html = await (await server.fetch("/performance")).text();
-  for (const flow of ["read", "write", "install"]) {
+  for (const flow of ["read", "write"]) {
     const tab = html.match(new RegExp(`<button\\b[^>]*data-flow="${flow}"[^>]*>`))?.[0];
     expect(tab).toBeDefined();
     expect(tab).toContain('data-site-event="performance-flow"');

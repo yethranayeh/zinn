@@ -1,0 +1,40 @@
+---
+import PricingLabel from "../pricing/PricingLabel.astro";
+import PricingTitle from "../pricing/PricingTitle.astro";
+import Frame from "../ui/frame/Frame.astro";
+import FlowInspector from "./FlowInspector.astro";
+import FlowSteps from "./FlowSteps.astro";
+import FlowTabs from "./FlowTabs.astro";
+import { copy, flows } from "./performance-data";
+
+const initial = flows[0];
+---
+
+<section class="mt-12" aria-labelledby="perf-flow" data-performance-flow>
+  <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <div>
+      <PricingLabel as="h2" id="perf-flow">
+        Flow
+      </PricingLabel>
+      <PricingTitle>{copy.flow}</PricingTitle>
+    </div>
+    <FlowTabs flows={flows} current={initial.id} />
+  </div>
+
+  <Frame class="mt-6 grid xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div class="grid content-center bg-[image:linear-gradient(to_right,var(--grid-ink)_1px,transparent_1px),linear-gradient(to_bottom,var(--grid-ink)_1px,transparent_1px)] bg-size-[24px_24px] p-6 [--grid-ink:color-mix(in_srgb,var(--color-soot)_8%,transparent)] sm:p-10">
+      {flows.map((flow) => (
+        <FlowSteps flow={flow} hidden={flow.id !== initial.id} />
+      ))}
+    </div>
+    <FlowInspector flows={flows} current={initial.id} />
+  </Frame>
+</section>
+
+<script>
+  import { mountFlow } from "./flow";
+
+  for (const root of document.querySelectorAll<HTMLElement>("[data-performance-flow]")) {
+    mountFlow(root);
+  }
+</script>

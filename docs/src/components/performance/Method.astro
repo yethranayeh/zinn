@@ -1,18 +1,14 @@
 ---
 import BenchdownCredit from "../benchdown/BenchdownCredit.astro";
-import { energyLabel, energyMethodNote, nodeEnergyLabel } from "../pricing/figures";
 import PricingBody from "../pricing/PricingBody.astro";
 import Section from "../pricing/Section.astro";
-import { performanceNote } from "./flow-data";
+import { copy } from "./performance-data";
 ---
 
-<Section id="perf-method" label="Method" title="What these figures are.">
+<Section id="perf-method" label="Method" title="How these were measured.">
   <div class="min-w-0">
-    <PricingBody>{performanceNote}</PricingBody>
-    <PricingBody>
-      Node timings and install timings are placeholders. {energyMethodNote} The read flow uses about
-      {energyLabel("zinn task list --json")} above idle, and Node accounts for {nodeEnergyLabel}.
-    </PricingBody>
+    <PricingBody>{copy.method}</PricingBody>
+    <PricingBody>{copy.energy}</PricingBody>
 
     <BenchdownCredit />
   </div>
