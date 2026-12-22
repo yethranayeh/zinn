@@ -92,6 +92,27 @@ For example, a failed `task list` run by an agent looks like this. A record is a
 
 Records never hold option values, positional words, task, project or column keys or names, messages, help text, diagnostics, paths, the working directory or the hostname. The one typed word a record can keep is `command.unmatchedWord`. Option names are kept as typed, and the actor facts are the values the environment declares. A one-word value that starts with a dash can't be told from a flag, so `--sk-abc123` written without a string option before it or `--` is recorded as an option name, and as `error.argument` when Zinn refuses it. A word without an option's shape, such as a quoted `--my search words`, gets no `options` entry, and `error.argument` keeps only the part before its first space or `=`.
 
+## Find frequent failures
+
+With `jq` installed and at least one telemetry record file, run this from the working directory where you use Zinn. `zinn info` reports the telemetry folder for the selected store.
+
+```sh title="Rank recorded failures"
+telemetry_dir=$(zinn info --json | jq -er '.telemetry.directory') &&
+jq -r '
+  select(.error)
+  | [(.command.route // (if .command.namespace == "" then "(root)" else .command.namespace end)),
+     (.error.reason // .error.code),
+     (.error.argument // "")]
+  | @tsv
+' "$telemetry_dir"/*.jsonl | sort | uniq -c | sort -rn | head
+```
+
+Failures are counted by canonical command route, error reason (or error code when the reason is absent), and recorded argument. When no command matched, the nearest namespace groups those failures together. `(root)` identifies the root namespace. Counts represent individual failed runs.
+
+To count only agent failures, change the first filter to `select(.error and .actor.kind == "agent")`. To exclude runs with declared calling programs, add `| select(.actor.client | contains(" ") | not)` immediately after that filter. This keeps only bare `zinn-cli/<version>` [client chains](/docs/cli/identity#client-chains).
+
+If your agents repeatedly get stuck on the same commands, share the pattern on the [GitHub issue tracker](https://github.com/yethranayeh/zinn/issues). Include the relevant counts, an example of what the agent tried and what it was trying to accomplish. See [Report a problem](/contact#report-a-problem) for version and reproduction details.
+
 ## Retention
 
 `telemetry.maxAgeDays` sets how many days records are kept and defaults to 90. `telemetry.maxMegabytes` limits the record files' total size and defaults to 100, with one megabyte being 1,048,576 bytes. See [Settings](/docs/settings#control-local-telemetry).
@@ -102,4 +123,4 @@ A record file takes records up to a tenth of the size limit, and the next run th
 
 Delete a record file or the whole `telemetry/` folder at any time. Zinn creates the folder again when it writes the next record. `zinn backup` copies only the database, and `zinn restore` replaces only the database, so both leave `telemetry/` alone.
 
-Setting `telemetry.mode` to `off` stops new records and keeps existing files. With no explicit mode, `ZINN_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` does the same. Only the exact value `1` counts for either variable. Use `ZINN_NO_TELEMETRY` to turn off records in Zinn alone. See [Settings](/docs/settings#control-local-telemetry) for precedence.
+Setting `telemetry.mode` to `off` stops new records and keeps existing files. With no explicit mode, `ZINN_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` does the same. Only the exact value `1` counts for either variable. This includes `DO_NOT_TRACK=1` exported in your shell startup file for another tool. Use `ZINN_NO_TELEMETRY` to turn off records in Zinn alone. `zinn info` reports the resolved telemetry mode and its source. See [Settings](/docs/settings#control-local-telemetry) for precedence.
