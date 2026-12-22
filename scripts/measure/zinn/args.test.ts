@@ -11,6 +11,8 @@ import {
   DEFAULT_ENERGY_ROUNDS,
   DEFAULT_ENERGY_SETTLE_SECONDS,
   DEFAULT_ENERGY_WORK_SECONDS,
+  DEFAULT_PROFILE_RUNS,
+  DEFAULT_PROFILE_SIZES,
   DEFAULT_RUNS,
   DEFAULT_SIZES,
   DEFAULT_WARMUP,
@@ -110,6 +112,23 @@ test("bad arguments are refused", () => {
   expect(errorArguments(["time", "0.44.0", "--warmup", "-1"])).toContain("--warmup");
   expect(errorArguments(["time", "0.44.0", "--commands", "explode"])).toContain("--commands");
   expect(errorArguments(["time", "0.44.0", "--unknown"])).toContain("--unknown");
+});
+
+test("profile takes the time options with its own defaults, without a compile cache mode", () => {
+  expect(parseArguments(["profile", "0.44.0"])).toEqual({
+    kind: "profile",
+    version: "0.44.0",
+    sizes: [...DEFAULT_PROFILE_SIZES],
+    runs: DEFAULT_PROFILE_RUNS,
+    warmup: DEFAULT_WARMUP,
+    commands: [...COMMAND_NAMES],
+  });
+  expect(
+    parseArguments(["profile", "local", "--sizes=1000", "--runs", "2", "--commands", "view,list"]),
+  ).toMatchObject({ version: "local", sizes: [1_000], runs: 2, commands: ["list", "view"] });
+  expect(errorArguments(["profile", "0.44.0", "--compile-cache", "warm"])).toContain(
+    "--compile-cache",
+  );
 });
 
 test("energy defaults to five full rounds and the fixed default workloads", () => {

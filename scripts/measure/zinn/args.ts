@@ -11,6 +11,10 @@ export const DEFAULT_SIZES: ReadonlyArray<number> = [100, 1_000, 10_000];
 export const DEFAULT_RUNS = 30;
 export const DEFAULT_WARMUP = 3;
 
+/** A profile is about 230 KB, so the defaults keep a record small. */
+export const DEFAULT_PROFILE_SIZES: ReadonlyArray<number> = [100];
+export const DEFAULT_PROFILE_RUNS = 10;
+
 /**
  * Whether measured commands run with a compile cache in the runs folder, and whether each run starts with it empty.
  * off leaves the choice to the build, disabled turns every compile cache off.
@@ -42,6 +46,8 @@ export type TimeArguments = {
   compileCache: CompileCacheMode;
 };
 
+export type ProfileArguments = Omit<TimeArguments, "kind" | "compileCache"> & { kind: "profile" };
+
 export type EnergyArguments = {
   kind: "energy";
   version: string;
@@ -57,6 +63,7 @@ export type EnergyArguments = {
 
 export type ParsedArguments =
   | TimeArguments
+  | ProfileArguments
   | EnergyArguments
   | { kind: "disk"; version: string }
   | { kind: "error"; message: string };
@@ -66,7 +73,7 @@ export function parseArguments(args: ReadonlyArray<string>): ParsedArguments {
   if (mode === undefined) {
     return { kind: "error", message: "pass a mode and a release version or local" };
   }
-  if (mode !== "time" && mode !== "disk" && mode !== "energy") {
+  if (mode !== "time" && mode !== "profile" && mode !== "disk" && mode !== "energy") {
     return { kind: "error", message: `unknown mode: ${mode}` };
   }
   const version = args[1];
@@ -86,8 +93,9 @@ export function parseArguments(args: ReadonlyArray<string>): ParsedArguments {
     return parseEnergyArguments(args, version);
   }
 
-  let sizes: Array<number> = [...DEFAULT_SIZES];
-  let runs = DEFAULT_RUNS;
+  const isProfile = mode === "profile";
+  let sizes: Array<number> = [...(isProfile ? DEFAULT_PROFILE_SIZES : DEFAULT_SIZES)];
+  let runs = isProfile ? DEFAULT_PROFILE_RUNS : DEFAULT_RUNS;
   let warmup = DEFAULT_WARMUP;
   let commands: Array<string> = [...COMMAND_NAMES];
   let compileCache: CompileCacheMode = "off";
@@ -143,7 +151,9 @@ export function parseArguments(args: ReadonlyArray<string>): ParsedArguments {
       index = option.index;
       continue;
     }
-    if (argument === "--compile-cache" || argument.startsWith("--compile-cache=")) {
+    const isCompileCacheOption =
+      argument === "--compile-cache" || argument.startsWith("--compile-cache=");
+    if (isCompileCacheOption && !isProfile) {
       const option = readOptionValue(argument, args, index);
       const parsed = COMPILE_CACHE_MODES.find((mode) => mode === option.value);
       if (parsed === undefined) {
@@ -157,6 +167,10 @@ export function parseArguments(args: ReadonlyArray<string>): ParsedArguments {
       continue;
     }
     return { kind: "error", message: `unknown option: ${argument}` };
+  }
+
+  if (isProfile) {
+    return { kind: "profile", version, sizes, runs, warmup, commands };
   }
 
   // A warm cache is filled by the warmup runs, so it needs at least one.
@@ -319,6 +333,7 @@ function parseNonNegativeInteger(text: string | undefined): number | undefined {
 export const USAGE = [
   "Usage:",
   "  bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...] [--compile-cache off|warm|cold|disabled]",
+  "  bun run measure profile <version|local> [--sizes 100] [--runs 10] [--warmup 3] [--commands list,view,...]",
   "  bun run measure energy <version|local> [--rounds 5] [--check] [--sizes 100,10000] [--commands list,view,...]",
   "  bun run measure disk <version|local>",
   "",

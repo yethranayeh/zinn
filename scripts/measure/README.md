@@ -1,6 +1,6 @@
 # Measurement harness
 
-Measures a published `@zinn-dev/cli` release, or a local build of the work tree: time, peak memory and output per command, database size on disk, and processor energy. Every run writes a dated record folder. Records are kept, never overwritten.
+Measures a published `@zinn-dev/cli` release, or a local build of the work tree: time, peak memory and output per command, where a command spends its time, database size on disk, and processor energy. Every run writes a dated record folder. Records are kept, never overwritten.
 
 Development only. Requires macOS, Node and [hyperfine](https://github.com/sharkdp/hyperfine) 2.x on `PATH`. Energy mode and quiet sessions also need [benchdown](https://github.com/yethranayeh/benchdown), at the version pinned in `zinn/energy.ts`. Energy mode needs `sudo` for `powermetrics`.
 
@@ -22,6 +22,7 @@ If a record for the same mode, version, sizes and commands exists and its load w
 
 ```sh
 bun run measure time <version|local> [--sizes 100,1000,10000] [--runs 30] [--warmup 3] [--commands list,view,...] [--compile-cache off|warm|cold|disabled]
+bun run measure profile <version|local> [--sizes 100] [--runs 10] [--warmup 3] [--commands list,view,...]
 bun run measure disk <version|local>
 bun run measure energy <version|local> [--rounds 5] [--check] [--sizes 100,10000] [--commands list,view,...]
 ```
@@ -32,12 +33,30 @@ Commands: `list`, `list-json`, `list-all-json`, `view`, `create`, `move`, `searc
 
 - **time** runs every selected command at every size through hyperfine. Each run starts from a fresh copy of the fixture. It also times commands that read no store: `node -e 0`, `zinn --version`, `zinn --help`, `zinn task list --help` and `zinn capabilities --json`. Records: `t<size>.json` (hyperfine exports with peak memory), `startup.json`, `outputs.json` (stdout bytes, exit code, database size and files left per command).
 - **time --compile-cache** runs every measured command with Node's compile cache (`NODE_COMPILE_CACHE`) in `runs/compile-cache/` of the build's cache folder. Without it, or with `off`, the harness sets no cache and the build decides: a build that keeps its own cache in the Zinn folder keeps it in the run's scratch folder. `disabled` sets `NODE_DISABLE_COMPILE_CACHE=1`, which turns every compile cache off, the build's own included. Compare `off` with `disabled` to time a build's own cache. `warm` empties the folder once before timing and lets the single output runs and the warmup runs fill it, so it needs `--warmup` of 1 or more. `cold` also removes the folder in hyperfine's prepare step before every run, so each run compiles every module and writes the cache, as the first call after an install or a Node update does. The folder is checked to lie inside the build's `runs/` folder before anything is removed. `meta.json` records the mode and the folder, and `outputs.json` the files the cache held at the end.
+- **profile** runs every selected command under Node's CPU profiler (`node --cpu-prof`, one sample every 0.1 ms) and sorts the samples into stages. Each profiled run follows a plain run of the same command, so the record shows what profiling adds. Records: `profile.json` (wall times, stage times per run and each stage's share) and `profiles/`, with one `.cpuprofile` of about 230 KB per run, which Chrome DevTools opens. See Profile stages.
 - **disk** builds fixtures with and without comments and writes the bytes an empty database, a task and a comment take (`disk.json`).
 - **energy** runs the selected commands through `benchdown run`, which alternates idle and work blocks while `powermetrics` samples processor power, and reports energy per command above idle. Each block starts from a fresh copy of the fixture. Without `--commands` or `--sizes` it measures the fixed set: `node -e 0`, `list`, `list-json`, `view` and `create` at 100 tasks, and `list` at 10,000. `--check` is a short smoke run (one round of 5-second blocks). Records: `benchdown/`, with benchdown's `power.plist` (raw samples, about 65 MB for a full run), `blocks.tsv`, `analysis.json` and `meta.json`.
 
 To analyze a saved run again, use `benchdown analyze <power.plist> <blocks.tsv> [samples.tsv]`. Energy records made before benchdown keep those files in the record folder itself. Their `analysis.json` is 2 to 6% low, so analyze them again before comparing.
 
 A full energy run takes about 25 minutes and a full time run about 6.
+
+## Profile stages
+
+| Stage | Time in |
+| --- | --- |
+| `node` | Node's own code before and around the command |
+| `modules` | loading files and running their setup code |
+| `cli`, `core`, `libraries` | the CLI, core and the packages they use |
+| `sqlite` | core's SQLite driver file: SQLite itself, disk access and turning rows into objects |
+| `subprocess` | starting another program, such as `git`, and waiting for it |
+| `gc` | garbage collection |
+| `idle` | waiting with nothing to run |
+| `native` | native code the profiler cannot attribute |
+
+Node and native calls count for the packaged code that made them, so printing counts for `cli`. In a bundled CLI, the bundler's comment above each module tells which package a line came from.
+
+The shares cover the profile, which starts after the Node process does and ends before it exits. The time outside it is in the wall times only. Profiling slows the command down, so use the shares and take milliseconds from **time** mode. Measured commands run without agent variables, so the CLI asks `git` who runs it.
 
 ## Installs and fixtures
 

@@ -29,6 +29,7 @@ import {
 import { LOCAL_BUILD, packLocalBuild, saveLocalBuild } from "./local-build.ts";
 import { buildMeta } from "./meta.ts";
 import { canonicalPath, isInside, removeRunDirectory, resolveScratchDirectory } from "./paths.ts";
+import { runProfile } from "./profile.ts";
 import { formatTimingTable } from "./report.ts";
 import { ensureFixture, ensureInstall, fixtureDatabasePath, fixtureSpec } from "./setup.ts";
 import { readLoadAverages, readNodeVersion } from "./system.ts";
@@ -109,6 +110,8 @@ async function main(): Promise<number> {
   };
   if (parsed.kind === "time") {
     await runTime({ ...common, parsed });
+  } else if (parsed.kind === "profile") {
+    await runProfile({ ...common, parsed });
   } else if (parsed.kind === "disk") {
     await runDisk(common);
   } else {
