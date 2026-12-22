@@ -10,9 +10,21 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 
 import { CONTEXT_SEPARATOR, LABEL_SEPARATOR, labelColors } from "./data.ts";
 import { CLAIM_GLYPH, RAIL_COLUMNS, SESSION_GLYPH } from "./options.ts";
-import { CHIP_PAD, isRestingColumn, taskPriorityCell, taskPriorityMeta } from "./presentation.ts";
+import {
+  CHIP_PAD,
+  columnTone,
+  isRestingColumn,
+  taskPriorityCell,
+  taskPriorityMeta,
+} from "./presentation.ts";
 import { isDoneColumn, truncate } from "./rows.ts";
-import { TINT_ALPHA_STRONG, TINT_ALPHA_SUBTLE, inspectorTheme, toneColor } from "./theme.ts";
+import {
+  TINT_ALPHA_STRONG,
+  TINT_ALPHA_SUBTLE,
+  columnToneColor,
+  inspectorTheme,
+  toneColor,
+} from "./theme.ts";
 
 export function Overflow(props: {
   ctx: Ctx;
@@ -68,7 +80,7 @@ export function RailLine(props: {
 
 type MetaPart = {
   text: string;
-  color: string | null;
+  color: string | RGBA | null;
   chip: boolean;
   sep: boolean;
 };
@@ -204,7 +216,12 @@ export function Row(props: {
     const parts: Array<MetaPart> = [];
     const contexts: Array<MetaPart> = [];
     if (props.row.column.length > 0) {
-      contexts.push({ text: props.row.column, color: null, chip: false, sep: false });
+      contexts.push({
+        text: props.row.column,
+        color: columnToneColor(theme(), columnTone(props.row.category)),
+        chip: false,
+        sep: false,
+      });
     }
     const priority = taskPriorityMeta(props.row.priority);
     if (priority !== null) {

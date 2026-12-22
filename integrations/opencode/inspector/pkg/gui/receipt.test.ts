@@ -144,7 +144,9 @@ describe("receiptGroups", () => {
     expect(result.groups).toHaveLength(2);
     expect(result.groups.map((group) => group.key)).toEqual(["APP-1", "APP-1"]);
     expect(result.groups[0]?.title).toBe("One");
+    expect(result.groups[0]?.columnCategory).toBe("in_progress");
     expect(result.groups[1]?.title).toBe(NOT_ON_BOARD);
+    expect(result.groups[1]?.columnCategory).toBeNull();
   });
 
   test("reads a change without a key or board row as not on the board", () => {

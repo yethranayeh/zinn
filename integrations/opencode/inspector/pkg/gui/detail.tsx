@@ -11,6 +11,7 @@ import { For, createSignal, onCleanup, onMount } from "solid-js";
 import { META_SEPARATOR, claimText, detailRows } from "../detail.ts";
 import { ZinnSnapshot } from "../rpc.ts";
 import { MONO } from "./card.tsx";
+import { columnInk } from "./column-ink.ts";
 
 const HEADING: JSX.CSSProperties = {
   margin: 0,
@@ -37,7 +38,18 @@ function DetailRowView(props: { row: DetailRow }): JSX.Element {
     case "meta":
       return (
         <div style={{ display: "flex", "flex-direction": "column", gap: "2px" }}>
-          <div style={TEXT}>{row.cells.map((cell) => cell.text).join(META_SEPARATOR)}</div>
+          <div style={TEXT}>
+            <For each={row.cells}>
+              {(cell, index) => (
+                <>
+                  {index() > 0 ? META_SEPARATOR : ""}
+                  <span style={cell.role === "column" ? columnInk(row.columnCategory) : undefined}>
+                    {cell.text}
+                  </span>
+                </>
+              )}
+            </For>
+          </div>
           {row.claimSession !== undefined && (
             <div style={MONO_TEXT}>
               {row.claimSession.label === undefined
@@ -70,7 +82,9 @@ function DetailRowView(props: { row: DetailRow }): JSX.Element {
               >
                 <span style={MUTED}>{entry.word}</span>
                 <span style={MONO_TEXT}>{entry.relation.task.key}</span>
-                <span style={MUTED}>{entry.relation.task.column}</span>
+                <span style={{ ...MUTED, ...columnInk(entry.relation.task.columnCategory) }}>
+                  {entry.relation.task.column}
+                </span>
                 <span style={{ flex: 1, "min-width": 0 }}>{entry.relation.task.title}</span>
                 {entry.relation.task.status === "Archived" && (
                   <span style={MUTED}>{`${META_SEPARATOR}Archived`}</span>

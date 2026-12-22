@@ -6,6 +6,7 @@ import type { Accessor } from "solid-js";
 import { For, Show } from "solid-js";
 
 import { cardRowKey, cardRows } from "./card-rows.ts";
+import { columnInk } from "./column-ink.ts";
 import { ageOf, SOURCE_WORD } from "./keys.ts";
 
 /** One mono stack for the strip, the header and the card, so they cannot drift. */
@@ -159,7 +160,11 @@ export function CardBody(props: CardBodyProps) {
           {(priority: Accessor<string>) => <span data-zinn-card-prio="">{priority()}</span>}
         </Show>
         <Show when={props.task?.column}>
-          {(column: Accessor<string>) => <span data-zinn-card-col="">{column()}</span>}
+          {(column: Accessor<string>) => (
+            <span data-zinn-card-col="" style={columnInk(props.task?.columnCategory ?? null)}>
+              {column()}
+            </span>
+          )}
         </Show>
         <span data-zinn-card-gap="" aria-hidden="true"></span>
         <Show when={props.entry?.at}>
@@ -235,7 +240,11 @@ export function CardList(props: CardListProps) {
               <span data-zinn-card-key="">{entry.key}</span>
               <span data-zinn-card-title="">{task()?.title ?? "not on the board"}</span>
               <Show when={task()?.column}>
-                {(column: Accessor<string>) => <span data-zinn-card-col="">{column()}</span>}
+                {(column: Accessor<string>) => (
+                  <span data-zinn-card-col="" style={columnInk(task()?.columnCategory ?? null)}>
+                    {column()}
+                  </span>
+                )}
               </Show>
               <span data-zinn-card-age="">{ageOf(entry.at)}</span>
             </div>

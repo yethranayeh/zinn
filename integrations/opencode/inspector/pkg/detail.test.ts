@@ -225,7 +225,7 @@ test("shows no claim session line without the item's role or a recorded session"
 const relatedRelation: Relation = {
   type: "related",
   direction: null,
-  task: { key: "APP-2", title: "Other", status: "Active", column: "Doing" },
+  task: { key: "APP-2", title: "Other", status: "Active", column: "Doing", columnCategory: null },
 };
 const taskComment = { key: "APP-1#1", text: "First comment", createdAt: now };
 
@@ -245,6 +245,7 @@ const fullDetail = (overrides: Partial<TaskDetail> = {}): TaskDetail => ({
   title: "A full task",
   status: "Archived",
   column: "Done",
+  columnCategory: "done",
   priority: "high",
   dueAt: now + 3_600_000,
   labels: ["backend", "urgent"],
@@ -279,6 +280,7 @@ test("composes the dialog rows in the CLI's order", () => {
     .map((item) => item.role)
     .filter((role) => role !== "title" && role !== "claimSession");
   expect(meta.cells.map((cell) => cell.role)).toEqual(roles);
+  expect(meta.columnCategory).toBe("done");
 
   const labels = meta.cells.find((cell) => cell.role === "labels")!;
   expect(labels.text).toBe("backend, urgent");

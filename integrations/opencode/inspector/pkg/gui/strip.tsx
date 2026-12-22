@@ -20,6 +20,7 @@ import {
   MONO,
   cardShadow,
 } from "./card.tsx";
+import { columnInk } from "./column-ink.ts";
 import {
   closeOnViewportChange,
   isTransparent,
@@ -121,16 +122,6 @@ const STRIP_CSS = `
  * `<style>` compiles to a `<!>` marker in raw CSS text, which throws on mount.
  */
 const STYLES = `${HATCH_CSS}${CARD_CSS}${STRIP_CSS}`;
-
-const countInk = (category: string) => {
-  if (category === "done") {
-    return { color: "#22c55e", opacity: 1 };
-  }
-  if (category === "backlog" || category === "cancelled") {
-    return { opacity: 0.55 };
-  }
-  return { opacity: 1 };
-};
 
 type OpenCard = {
   /** The rows actually shown, pins first then newest claims. */
@@ -383,14 +374,16 @@ export function BoardStrip(props: {
       <For each={columns()}>
         {(column) => (
           <div style={STRIP_CELL}>
-            <i style={{ ...STRIP_LABEL, "font-style": "normal" }}>{column.name}</i>
+            <i style={{ ...STRIP_LABEL, "font-style": "normal", ...columnInk(column.category) }}>
+              {column.name}
+            </i>
             <b
               style={{
                 "font-family": MONO,
                 "font-size": "12px",
                 "font-weight": 500,
                 "font-variant-numeric": "tabular-nums",
-                ...countInk(column.category),
+                ...columnInk(column.category),
               }}
             >
               {column.count}

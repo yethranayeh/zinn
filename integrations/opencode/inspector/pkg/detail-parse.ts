@@ -36,6 +36,7 @@ export function parseRelations(value: unknown): Array<Relation> {
         title: asString(task["title"]) ?? "",
         status: asString(task["status"]) ?? "",
         column: asString(task["column"]) ?? "",
+        columnCategory: asString(task["column_category"]) ?? null,
       },
     });
   }
@@ -86,6 +87,7 @@ export function parseTaskDetail(raw: string): Loaded<TaskDetail> {
       title,
       status: asString(data["status"]) ?? "",
       column: asString(data["column"]) ?? "",
+      columnCategory: asString(data["column_category"]) ?? null,
       // The CLI shows an empty stored priority like a missing one.
       priority: asString(data["priority"]) || null,
       dueAt: asFiniteNumber(data["due_at"]),

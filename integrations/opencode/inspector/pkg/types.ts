@@ -14,6 +14,7 @@ export type Relation = {
     title: string;
     status: string;
     column: string;
+    columnCategory: string | null;
   };
 };
 export type TaskComment = {
@@ -26,6 +27,7 @@ export type TaskDetail = {
   title: string;
   status: string;
   column: string;
+  columnCategory: string | null;
   priority: string | null;
   dueAt: number | null;
   labels: Array<string>;

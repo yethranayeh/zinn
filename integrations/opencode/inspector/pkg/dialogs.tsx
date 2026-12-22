@@ -40,11 +40,11 @@ import {
   wrappedRows,
 } from "./detail.ts";
 import { pickerOptions } from "./picker.ts";
-import { taskPriorityCell } from "./presentation.ts";
+import { columnTone, taskPriorityCell } from "./presentation.ts";
 import { truncate } from "./rows.ts";
 import { lastMentionExcerpt, newestIdleID, turnEnded } from "./scan.ts";
 import { probeSessions } from "./session.ts";
-import { inspectorTheme } from "./theme.ts";
+import { columnToneColor, inspectorTheme } from "./theme.ts";
 import { loadViews } from "./views.ts";
 
 const LARGE_DIALOG_COLUMNS = 86;
@@ -98,8 +98,15 @@ export function RelationLine(props: {
         {`${props.word} `}
         <span style={{ fg: navigable() ? theme().accent : theme().textMuted }}>
           {props.relation.task.key}
+        </span>{" "}
+        <span
+          style={{
+            fg: columnToneColor(theme(), columnTone(props.relation.task.columnCategory)),
+          }}
+        >
+          {props.relation.task.column}
         </span>
-        {` ${props.relation.task.column} ${truncate(props.relation.task.title, 40)}`}
+        {` ${truncate(props.relation.task.title, 40)}`}
         {archived() ? `${META_SEPARATOR}Archived` : ""}
       </text>
     </box>
@@ -537,6 +544,12 @@ export function Detail(props: {
           return <span style={{ fg: theme().text }}>{detail.key}</span>;
         case "priority":
           return <span style={{ fg: priority?.color ?? theme().textMuted }}>{item.text}</span>;
+        case "column":
+          return (
+            <span style={{ fg: columnToneColor(theme(), columnTone(detail.columnCategory)) }}>
+              {item.text}
+            </span>
+          );
         case "labels":
           return (
             <For each={detail.labels}>

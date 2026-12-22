@@ -1,9 +1,13 @@
+import type { ColumnTone } from "./presentation.ts";
+
 import { expect, test } from "bun:test";
 
 import {
   CATEGORY_GLYPH,
+  CATEGORY_TONE,
   NAME_GLYPH,
   columnGlyph,
+  columnTone,
   isRestingColumn,
   taskPriorityCell,
   taskPriorityMeta,
@@ -34,6 +38,32 @@ test("maps every column category to its state glyph", () => {
     expect(columnGlyph("Any", category)).toBe(glyph!);
     expect(glyph).toBe(expected[category]);
   }
+});
+test("maps every column category to the CLI's column tone", () => {
+  const expected: Record<string, ColumnTone> = {
+    backlog: "muted",
+    todo: "normal",
+    in_progress: "info",
+    review: "warning",
+    done: "success",
+    cancelled: "muted",
+  };
+  const categories = Object.entries(CATEGORY_TONE);
+  expect(categories).toHaveLength(Object.keys(expected).length);
+  for (const [category, tone] of categories) {
+    expect(typeof tone).toBe("string");
+    expect(columnTone(category)).toBe(tone!);
+    expect(tone).toBe(expected[category]);
+  }
+  expect(columnTone("Shipped")).toBeNull();
+  expect(columnTone(null)).toBeNull();
+  expect(columnTone(undefined)).toBeNull();
+});
+test("a missing or unknown category stays uncolored and the glyph falls back by name", () => {
+  expect(columnTone(null)).toBeNull();
+  expect(columnTone("Shipped")).toBeNull();
+  expect(columnGlyph("Done", null)).toBe("●");
+  expect(columnGlyph("Shipped", null)).toBe("·");
 });
 test("reads a null category from the column name", () => {
   for (const [column, glyph] of Object.entries(NAME_GLYPH)) {

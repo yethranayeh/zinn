@@ -8,6 +8,23 @@ export const CATEGORY_GLYPH: Record<string, string | undefined> = {
   done: "●",
   cancelled: "✕",
 };
+/** Semantic colors for column names and counts, by column category. */
+export type ColumnTone = "normal" | "muted" | "info" | "warning" | "success";
+export const CATEGORY_TONE: Record<string, ColumnTone | undefined> = {
+  backlog: "muted",
+  todo: "normal",
+  in_progress: "info",
+  review: "warning",
+  done: "success",
+  cancelled: "muted",
+};
+/** The column's tone from its category, or null when the category is missing or unknown. */
+export function columnTone(category: string | null | undefined): ColumnTone | null {
+  if (category === null || category === undefined) {
+    return null;
+  }
+  return CATEGORY_TONE[category] ?? null;
+}
 export const NAME_GLYPH: Record<string, string | undefined> = {
   Backlog: "○",
   TODO: "○",

@@ -1,3 +1,4 @@
+import type { ColumnTone } from "./presentation.ts";
 import type { RowTone } from "./rows.ts";
 import type { Ctx } from "./types.ts";
 import type { RGBA } from "@opentui/core";
@@ -31,6 +32,23 @@ export function inspectorTheme(ctx: Ctx): InspectorTheme {
     backgroundElement: t.background.raised.high,
     accent: t.text.action.primary.base,
   };
+}
+
+/** Resolves a column tone to the host's text tokens; a missing tone is normal text. */
+export function columnToneColor(theme: InspectorTheme, tone: ColumnTone | null): RGBA {
+  if (tone === "info") {
+    return theme.info;
+  }
+  if (tone === "warning") {
+    return theme.warning;
+  }
+  if (tone === "success") {
+    return theme.success;
+  }
+  if (tone === "muted") {
+    return theme.textMuted;
+  }
+  return theme.text;
 }
 
 export function toneColor(ctx: Ctx, tone: () => RowTone): () => RGBA {

@@ -200,7 +200,37 @@ test("task detail reads an empty stored priority as none and keeps each relation
   expect(parsed.value.priority).toBeNull();
   expect(parsed.value.relations[0]).toMatchObject({
     direction: null,
-    task: { column: "Done", status: "Archived" },
+    task: { column: "Done", columnCategory: null, status: "Archived" },
   });
   expect(parsed.value.comments.map((comment) => comment.key)).toEqual(["APP-1#1"]);
+});
+
+test("task detail keeps the column category for the task and its relations", () => {
+  const parsed = parseTaskDetail(
+    JSON.stringify({
+      key: "APP-1",
+      title: "Detail",
+      column: "Shipped",
+      column_category: "done",
+      relations: [
+        {
+          type: "related",
+          direction: null,
+          task: {
+            key: "APP-2",
+            title: "Other",
+            status: "Active",
+            column: "Doing",
+            column_category: "in_progress",
+          },
+        },
+      ],
+    }),
+  );
+  expect(parsed.ok).toBe(true);
+  if (!parsed.ok) {
+    return;
+  }
+  expect(parsed.value.columnCategory).toBe("done");
+  expect(parsed.value.relations[0]?.task.columnCategory).toBe("in_progress");
 });

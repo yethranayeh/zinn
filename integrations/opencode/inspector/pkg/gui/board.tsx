@@ -19,6 +19,7 @@ import {
   toggleCollapsed,
 } from "./board.ts";
 import { MONO } from "./card.tsx";
+import { columnInk } from "./column-ink.ts";
 import { ZINN_WORDMARK } from "./wordmark.ts";
 
 const PANEL_CSS = `
@@ -348,8 +349,10 @@ export function BoardPanel(props: BoardPanelProps) {
                 <span aria-hidden="true" style={GLYPH}>
                   {collapsed().has(column.name) ? "▸" : "▾"}
                 </span>
-                <span style={LABEL}>{column.name}</span>
-                <span style={COUNT}>{column.tasks.length}</span>
+                <span style={{ ...LABEL, ...columnInk(column.category) }}>{column.name}</span>
+                <span style={{ ...COUNT, ...columnInk(column.category) }}>
+                  {column.tasks.length}
+                </span>
               </button>
               <Show when={!collapsed().has(column.name)}>
                 <div style={{ display: "flex", "flex-direction": "column", gap: "2px" }}>

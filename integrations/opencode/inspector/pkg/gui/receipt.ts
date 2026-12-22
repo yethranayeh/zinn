@@ -9,7 +9,7 @@ export const RECEIPT_POLL_MS = 60_000;
 /** Why a change has no title: the board read does not hold its stored ID. */
 export const NOT_ON_BOARD = "not on the board";
 
-export type ReceiptTask = Pick<TaskEntry, "id" | "key" | "title" | "column">;
+export type ReceiptTask = Pick<TaskEntry, "id" | "key" | "title" | "column" | "columnCategory">;
 
 /**
  * The board row for one stored task ID. Return undefined when the board does not
@@ -22,6 +22,7 @@ export type ReceiptGroup = {
   key: string;
   title: string;
   column: string;
+  columnCategory: string | null;
   events: Array<SessionActivityEvent>;
 };
 
@@ -130,6 +131,7 @@ export function receiptGroups(
         key: task?.key ?? event.taskKey ?? "",
         title: task?.title ?? NOT_ON_BOARD,
         column: task?.column ?? "",
+        columnCategory: task?.columnCategory ?? null,
         events: [],
       };
       groups.push(group);

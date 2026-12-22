@@ -181,7 +181,12 @@ export function listedSections(views: Views): Array<ViewSection> {
 
 /** The dialog rows for one task, in the description's order. Composes the builders above. */
 export type DetailRow =
-  | { kind: "meta"; cells: Array<MetaCell>; claimSession?: ClaimSessionLine }
+  | {
+      kind: "meta";
+      cells: Array<MetaCell>;
+      columnCategory: string | null;
+      claimSession?: ClaimSessionLine;
+    }
   | { kind: "description"; heading?: string; text: string }
   | { kind: "relations"; heading?: string; rows: Array<{ word: string; relation: Relation }> }
   | { kind: "comments"; heading?: string; lines: Array<string> }
@@ -203,8 +208,8 @@ export function detailRows(
         const cells = metaCells(detail, views, claim);
         rows.push(
           claimSession === undefined
-            ? { kind: "meta", cells }
-            : { kind: "meta", cells, claimSession },
+            ? { kind: "meta", cells, columnCategory: detail.columnCategory }
+            : { kind: "meta", cells, columnCategory: detail.columnCategory, claimSession },
         );
         break;
       }

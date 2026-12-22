@@ -11,6 +11,7 @@ import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid
 import { errorText } from "../parse.ts";
 import { ZinnSnapshot, taskMapById } from "../rpc.ts";
 import { MONO } from "./card.tsx";
+import { columnInk } from "./column-ink.ts";
 import { ageOf } from "./keys.ts";
 import {
   EMPTY_RECEIPT,
@@ -247,7 +248,9 @@ export function ReceiptPanel(props: {
                   {group.title}
                 </span>
                 <Show when={group.column !== ""}>
-                  <span style={LABEL}>{group.column}</span>
+                  <span style={{ ...LABEL, ...columnInk(group.columnCategory) }}>
+                    {group.column}
+                  </span>
                 </Show>
               </div>
               <div
