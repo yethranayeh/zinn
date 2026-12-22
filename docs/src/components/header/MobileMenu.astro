@@ -2,6 +2,7 @@
 import NavLink from "../NavLink.astro";
 import Button from "../ui/button/Button.astro";
 import Dialog from "../ui/dialog/Dialog.astro";
+import Icon from "../ui/icon/Icon.astro";
 import { headerLinks } from "./links";
 ---
 
@@ -15,11 +16,7 @@ import { headerLinks } from "./links";
   aria-haspopup="dialog"
   data-menu-open
 >
-  <span class="flex w-4 flex-col gap-0.75" aria-hidden="true">
-    <span class="h-px w-full bg-soot"></span>
-    <span class="h-px w-full bg-soot"></span>
-    <span class="h-px w-full bg-soot"></span>
-  </span>
+  <Icon name="menu" />
 </Button>
 
 <Dialog

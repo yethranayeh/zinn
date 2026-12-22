@@ -1,5 +1,8 @@
 ---
 import "../styles/foundry.css";
+import Button from "../../src/components/ui/button/Button.astro";
+import Dialog from "../../src/components/ui/dialog/Dialog.astro";
+import Icon from "../../src/components/ui/icon/Icon.astro";
 import Switch from "../../src/components/ui/switch/Switch.astro";
 
 type Props = {
@@ -10,6 +13,8 @@ type Props = {
 
 const { title, description } = Astro.props;
 const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
+const drawerLink =
+  "flex min-h-16 items-center border-t border-limestone/20 px-6 font-mono text-[13px] tracking-wide no-underline first:border-t-0 hover:bg-limestone/10 hover:no-underline focus-visible:outline-2 focus-visible:-outline-offset-2";
 ---
 
 <!doctype html>
@@ -33,20 +38,82 @@ const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
   <body class="flex min-h-svh flex-col overflow-x-clip selection:bg-soot selection:text-limestone">
     <header class="border-b border-soot">
       <nav
-        class="site-container flex h-(--site-brand-height) items-center gap-2 sm:gap-5"
+        class="site-container flex h-(--site-brand-height) items-center gap-2 pr-0 md:gap-5 md:pr-(--site-gutter)"
         aria-label="Foundry"
       >
         <a href="/" class="font-mono text-xs whitespace-nowrap no-underline hover:underline">
           Zinn Foundry
         </a>
-        <a
-          href="/inspector/"
-          class="font-mono text-xs whitespace-nowrap no-underline hover:underline"
-        >
-          Inspector
-        </a>
-        <Switch class="ml-auto" before="Light" after="Dark" data-theme-switch />
+        <div class="ml-auto flex h-full items-center gap-2 md:gap-5">
+          <a
+            href="/inspector/"
+            class="hidden font-mono text-xs whitespace-nowrap no-underline hover:underline md:inline"
+          >
+            Inspector
+          </a>
+          <Switch class="hidden md:inline-flex" before="Light" after="Dark" data-theme-switch />
+          <Button
+            variant="ghost"
+            size="icon"
+            class="h-11 w-11 shrink-0 border-l border-soot/22 bg-limestone p-0 text-soot hover:bg-bone focus-visible:outline-2 focus-visible:-outline-offset-3 md:hidden noscript:hidden"
+            aria-label="Open menu"
+            aria-controls="foundry-menu"
+            aria-expanded="false"
+            aria-haspopup="dialog"
+            data-menu-open
+          >
+            <Icon name="menu" />
+          </Button>
+        </div>
       </nav>
+
+      <Dialog
+        id="foundry-menu"
+        title="MENU"
+        class="m-0 ml-auto h-dvh max-h-none w-[min(20rem,85vw)] max-w-none border-0 border-l border-soot bg-soot p-0 text-limestone backdrop:bg-soot/60 dark:backdrop:bg-limestone/60 md:hidden"
+      >
+        <div class="flex h-full flex-col">
+          <nav class="flex flex-col" aria-label="Foundry">
+            <a class={drawerLink} href="/inspector/">
+              Inspector
+            </a>
+          </nav>
+
+          <div class="flex min-h-16 items-center justify-between gap-4 border-t border-limestone/20 px-6 font-mono text-[13px] tracking-wide">
+            <span>Theme</span>
+            <Switch
+              class="tracking-normal"
+              variant="inverted"
+              before="Light"
+              after="Dark"
+              data-theme-switch
+            />
+          </div>
+
+          <div class="mt-auto border-t border-limestone/20 px-6 py-4 font-mono text-[10px] tracking-wide text-soot-muted-foreground">
+            Foundry
+          </div>
+        </div>
+      </Dialog>
+
+      <noscript>
+        <style>
+          /* Brand row plus the no-JS fallback row: 1.5rem padding, 1.5rem link and the top rule. */
+          @media (width < 48rem) {
+            :root {
+              --site-header-height: calc(var(--site-brand-height) + 1px + 3.0625rem);
+            }
+          }
+        </style>
+        <nav
+          class="flex flex-wrap gap-x-6 gap-y-3 border-t border-soot/22 px-6 py-3 font-mono text-xs md:hidden"
+          aria-label="Foundry"
+        >
+          <a class="inline-flex min-h-6 items-center" href="/inspector/">
+            Inspector
+          </a>
+        </nav>
+      </noscript>
     </header>
 
     <main class="site-container flex min-w-0 flex-1 flex-col gap-12 py-12">
@@ -57,8 +124,10 @@ const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
 
 <script>
   const root = document.documentElement;
-  const themeSwitch = document.querySelector<HTMLElement>("[data-theme-switch]")!;
-  const themeTrack = themeSwitch.querySelector<HTMLButtonElement>("[role=switch]")!;
+  const themeSwitches = [...document.querySelectorAll<HTMLElement>("[data-theme-switch]")];
+  const themeTracks = themeSwitches.map((themeSwitch) =>
+    themeSwitch.querySelector<HTMLButtonElement>("[role=switch]")!,
+  );
   const themeColor = document.querySelector<HTMLMetaElement>("[data-foundry-theme-color]")!;
 
   const applyTheme = (isDark: boolean) => {
@@ -68,15 +137,42 @@ const documentTitle = title ? `${title} | Zinn Foundry` : "Zinn Foundry";
       delete root.dataset.theme;
     }
 
-    themeTrack.setAttribute("aria-checked", String(isDark));
+    for (const track of themeTracks) {
+      track.setAttribute("aria-checked", String(isDark));
+    }
     themeColor.content = getComputedStyle(root).getPropertyValue("--color-limestone").trim();
   };
 
   applyTheme(root.dataset.theme === "dark");
 
-  themeSwitch.addEventListener("switch-change", (event) => {
-    const isDark = (event as CustomEvent<boolean>).detail;
-    applyTheme(isDark);
-    localStorage.setItem("zinn-foundry-theme", isDark ? "dark" : "light");
+  for (const themeSwitch of themeSwitches) {
+    themeSwitch.addEventListener("switch-change", (event) => {
+      const isDark = (event as CustomEvent<boolean>).detail;
+      applyTheme(isDark);
+      localStorage.setItem("zinn-foundry-theme", isDark ? "dark" : "light");
+    });
+  }
+
+  const menuTrigger = document.querySelector<HTMLButtonElement>("[data-menu-open]")!;
+  const menuDialog = document.querySelector<HTMLDialogElement>("#foundry-menu")!;
+
+  menuTrigger.addEventListener("click", () => {
+    menuDialog.showModal();
+    menuTrigger.setAttribute("aria-expanded", "true");
+  });
+
+  menuDialog.addEventListener("close", () => {
+    menuTrigger.setAttribute("aria-expanded", "false");
+  });
+
+  for (const link of menuDialog.querySelectorAll("a")) {
+    link.addEventListener("click", () => menuDialog.close());
+  }
+
+  // Tailwind's md breakpoint, where the drawer and its trigger hide.
+  window.matchMedia("(min-width: 48rem)").addEventListener("change", (event) => {
+    if (event.matches && menuDialog.open) {
+      menuDialog.close();
+    }
   });
 </script>

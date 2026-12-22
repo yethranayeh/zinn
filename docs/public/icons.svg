@@ -29,6 +29,9 @@
   <symbol id="search" viewBox="0 0 24 24">
     <path d="M22 22h-2v-2h2v2Zm-2-2h-2v-2h2v2Zm-6-2H6v-2h8v2Zm4 0h-2v-2h2v2ZM6 16H4v-2h2v2Zm10 0h-2v-2h2v2ZM4 14H2V6h2v8Zm14 0h-2V6h2v8ZM6 6H4V4h2v2Zm10 0h-2V4h2v2Zm-2-2H6V2h8v2Z"/>
   </symbol>
+  <symbol id="menu" viewBox="0 0 24 24">
+    <path d="M20 18H4v-2h16v2Zm0-5H4v-2h16v2Zm0-5H4V6h16v2Z"/>
+  </symbol>
   <!-- Pixelarticons by Gerrit Halfmann, MIT. See pixelarticons-LICENSE.txt. -->
   <symbol id="play" viewBox="0 0 24 24">
     <path d="M15 11h-2V9h2zm0 4h-2v-2h2zm-2 2h-2v-2h2zm0-8h-2V7h2zm-2-2H9V5h2zM9 21H7V3h2v18zm6-8h2v-2h-2zm-6 4h2v2H9z"/>
