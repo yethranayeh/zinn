@@ -30,6 +30,21 @@ configureDatabase({
   release: "source",
   actor,
 });
+configureDatabase({
+  client: "consumer",
+  version: "1.0.0",
+  executable: "consumer.mts",
+  release: "source",
+  actor: () => actor,
+});
+configureDatabase({
+  client: "consumer",
+  version: "1.0.0",
+  executable: "consumer.mts",
+  release: "source",
+  // @ts-expect-error the function returns the actor itself, not a promise.
+  actor: async () => actor,
+});
 const createdProject = project.create({ key: "TYPES" }, actor);
 const createdTask: TaskWithKey = task.create(
   { project_id: createdProject.id, title: "Declarations", priority: "high" },

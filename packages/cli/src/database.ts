@@ -31,7 +31,8 @@ export function getCliOpenPolicy(): OpenPolicy {
     // The script the CLI runs from; the runtime itself when there is none.
     executable: process.argv[1] ?? process.execPath,
     release: RELEASE_MODE,
-    actor: currentActor(),
+    // Looked up only for an upgrade, since finding a person starts git.
+    actor: currentActor,
     onWait: reportLockWait,
     onUpgrade: (result) => {
       noteCommittedUpgrade(result);

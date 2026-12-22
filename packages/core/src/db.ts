@@ -70,7 +70,17 @@ export function configureDatabase(openPolicy: OpenPolicy) {
     );
   }
 
-  policy = { ...openPolicy, actor: validateTaskInput(actorSchema, openPolicy.actor) };
+  const { actor } = openPolicy;
+  policy = {
+    ...openPolicy,
+    actor: typeof actor === "function" ? actor : validateTaskInput(actorSchema, actor),
+  };
+}
+
+/** Who an automatic upgrade records, `undefined` without a configured client. */
+function readPolicyActor() {
+  const { actor } = policy;
+  return typeof actor === "function" ? validateTaskInput(actorSchema, actor()) : actor;
 }
 
 /** How an ordinary open by the configured client would handle this database */
@@ -209,6 +219,9 @@ function settle(connection: Database, prepared: Prepared, storage: Storage): typ
         return settle(connection, reclassified, storage);
       }
     case "upgrade": {
+      // Before the upgrade takes the write lock: a slow lookup must not block other writers,
+      //  and a failed one must not leave a backup that pauses later upgrades.
+      const actor = readPolicyActor();
       const result = upgradeDatabase(connection, {
         backup: {
           directory: () => getBackupStorage(storage).backupDirectory,
@@ -218,7 +231,7 @@ function settle(connection: Database, prepared: Prepared, storage: Storage): typ
         migrations: MIGRATIONS,
         onWait: policy.onWait,
         automatic: true,
-        actor: policy.actor,
+        actor,
       });
 
       // Another process may have upgraded it beyond this build while this one waited.

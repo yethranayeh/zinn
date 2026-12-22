@@ -17,7 +17,7 @@ test("the CLI opens the database as the cli client of its own release mode", () 
       version: packageJson.version,
       executable: process.argv[1] ?? process.execPath,
       release: "source",
-      actor: currentActor(),
+      actor: currentActor,
       onUpgrade: expect.any(Function),
     });
     expect(onWait).toBe(reportLockWait);

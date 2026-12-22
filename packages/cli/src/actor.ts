@@ -107,19 +107,27 @@ export function detectAgent(env: Env): Actor | null {
   return null;
 }
 
-function readGitConfig(key: string, env: Env) {
-  try {
-    const value = execFileSync("git", ["config", key], {
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "ignore"],
-      env,
-    }).trim();
+/** Reads both values in one git call. Like git, the last value set for a key wins. */
+function readGitIdentity(env: Env) {
+  const values = new Map<string, string>();
 
-    return value.length > 0 ? value : null;
+  try {
+    const output = execFileSync(
+      "git",
+      ["config", "--null", "--get-regexp", "^user\\.(name|email)$"],
+      { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"], env },
+    );
+
+    // Each entry is the key, a line break and the value. A key set without a value has no line break.
+    for (const entry of output.split("\0")) {
+      const [key = "", ...valueLines] = entry.split("\n");
+      values.set(key, valueLines.join("\n").trim());
+    }
   } catch {
-    // git is missing or the key is unset
-    return null;
+    // git is missing, its configuration is unreadable or neither key is set
   }
+
+  return { name: values.get("user.name") || null, email: values.get("user.email") || null };
 }
 
 export function resolveActor(env: Env, directory = process.cwd()): Actor {
@@ -133,11 +141,10 @@ function resolveIdentity(env: Env): Actor {
   }
 
   const identity = readExecutionIdentity(env);
-  const gitName = readGitConfig("user.name", env);
-  if (gitName != null) {
+  const gitIdentity = readGitIdentity(env);
+  if (gitIdentity.name != null) {
     return {
-      name: gitName,
-      email: readGitConfig("user.email", env),
+      ...gitIdentity,
       kind: "human",
       source: "git-config",
       ...identity,

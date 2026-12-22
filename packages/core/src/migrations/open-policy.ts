@@ -28,8 +28,12 @@ export type OpenPolicy = {
   executable: string;
   /** The client's own release mode, independent of core's identity. */
   release: ReleaseMode;
-  /** Who runs the client, recorded on the activity event of an automatic upgrade. */
-  actor: Actor;
+  /**
+   * Who runs the client, recorded on the activity event of an automatic upgrade.
+   * A function is called only when an upgrade is about to start, before anything is locked or written.
+   * It must return the actor directly, not a promise, and must not call core.
+   */
+  actor: Actor | (() => Actor);
   /** Called once when an automatic upgrade starts waiting for another writer. */
   onWait?: (wait: LockWait) => void;
   /** Called after this open commits an automatic upgrade and finishes connection cleanup. */
@@ -37,7 +41,7 @@ export type OpenPolicy = {
 };
 
 /** The policy core opens with. Only a configured one knows an actor. */
-export type EffectiveOpenPolicy = Omit<OpenPolicy, "actor"> & { actor?: Actor };
+export type EffectiveOpenPolicy = Omit<OpenPolicy, "actor"> & Partial<Pick<OpenPolicy, "actor">>;
 
 /**
  * Used until a client calls configureDatabase, as in tests and scripts.

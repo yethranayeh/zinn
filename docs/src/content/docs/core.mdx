@@ -48,6 +48,8 @@ console.log(task.getAll({ projectKey: app.key }));
 
 The `actor` in the configuration is recorded on the activity event of a [database upgrade](/docs/cli/activity#database-upgrades) that opening the database runs. `migrate.run` takes the actor as its second argument for the same event.
 
+When finding the actor is slow, pass a function that returns it. Core calls the function only when an upgrade is about to start, so an invalid actor from a function is reported then, and the database stays unchanged. The function must return the actor directly, not a promise, and must not call core.
+
 Save the example as `example.ts` and run it with a separate Zinn directory:
 
 ```sh title="Run the example in an isolated store"
