@@ -39,6 +39,7 @@ const tui = Plugin.define({
           rows: next.rows,
           current: next.current,
           renewClaims: next.renewClaims,
+          toastOnChange: next.toastOnChange,
         });
       },
       async reset() {
@@ -50,6 +51,7 @@ const tui = Plugin.define({
           rows: next.rows,
           current: next.current,
           renewClaims: next.renewClaims,
+          toastOnChange: next.toastOnChange,
         });
       },
     };

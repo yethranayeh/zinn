@@ -8,6 +8,7 @@ export const SETTINGS_TITLE = "Zinn | settings";
 export const SETTING_ROWS = "rows";
 export const SETTING_CURRENT = "current";
 export const SETTING_RENEW_CLAIMS = "renewClaims";
+export const SETTING_TOAST_ON_CHANGE = "toastOnChange";
 export const RESET_CHOICE = "reset";
 const ROWS_ONE = "rows:1";
 const ROWS_TWO = "rows:2";
@@ -15,10 +16,13 @@ const CURRENT_OFF = "current:off";
 const CURRENT_GLYPH = "current:glyph";
 const RENEW_ON = "renewClaims:on";
 const RENEW_OFF = "renewClaims:off";
+const TOAST_ON = "toastOnChange:on";
+const TOAST_OFF = "toastOnChange:off";
 export type StoredSettings = {
   rows?: 1 | 2;
   current?: CurrentMark;
   renewClaims?: boolean;
+  toastOnChange?: boolean;
 };
 export type SettingChoice = {
   title: string;
@@ -57,6 +61,9 @@ export function cleanStoredSettings(stored: StoredSettings): StoredSettings {
   if (typeof stored.renewClaims === "boolean") {
     clean.renewClaims = stored.renewClaims;
   }
+  if (typeof stored.toastOnChange === "boolean") {
+    clean.toastOnChange = stored.toastOnChange;
+  }
   return clean;
 }
 /** Stored choices win over the same keys in `cli.json`. Untouched keys still follow the file. */
@@ -87,6 +94,11 @@ export function settingsOptions(
       value: SETTING_RENEW_CLAIMS,
       description: options.renewClaims ? "on" : "off",
     },
+    {
+      title: "Change notices",
+      value: SETTING_TOAST_ON_CHANGE,
+      description: options.toastOnChange ? "on" : "off",
+    },
   ];
   if (overridden) {
     choices.push({
@@ -106,6 +118,8 @@ export function nextChoice(setting: string, current: InspectorOptions): string |
       return current.current === "off" ? CURRENT_GLYPH : CURRENT_OFF;
     case SETTING_RENEW_CLAIMS:
       return current.renewClaims ? RENEW_OFF : RENEW_ON;
+    case SETTING_TOAST_ON_CHANGE:
+      return current.toastOnChange ? TOAST_OFF : TOAST_ON;
     default:
       return undefined;
   }
@@ -130,6 +144,12 @@ export function applySetting(stored: StoredSettings, choice: string): void {
     case RENEW_OFF:
       stored.renewClaims = false;
       break;
+    case TOAST_ON:
+      stored.toastOnChange = true;
+      break;
+    case TOAST_OFF:
+      stored.toastOnChange = false;
+      break;
     default:
       break;
   }
@@ -138,6 +158,7 @@ export function resetStoredSettings(stored: StoredSettings): void {
   delete stored.rows;
   delete stored.current;
   delete stored.renewClaims;
+  delete stored.toastOnChange;
 }
 /** Changes one setting per visit and reopens with the new value shown. */
 export async function runSettingsMenu(

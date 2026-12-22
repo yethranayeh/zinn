@@ -8,6 +8,7 @@ import {
   SETTING_CURRENT,
   SETTING_RENEW_CLAIMS,
   SETTING_ROWS,
+  SETTING_TOAST_ON_CHANGE,
   applySetting,
   effectiveOptions,
   hasStoredSettings,
@@ -17,7 +18,12 @@ import {
   settingsOptions,
 } from "./settings.ts";
 
-const defaults: InspectorOptions = { rows: 1, current: "off", renewClaims: true };
+const defaults: InspectorOptions = {
+  rows: 1,
+  current: "off",
+  renewClaims: true,
+  toastOnChange: true,
+};
 
 function controller(over: Partial<SettingsController> = {}): SettingsController {
   return {
@@ -47,23 +53,35 @@ test("follows the config file when the store is empty", () => {
     rows: 2,
     current: "glyph",
     renewClaims: false,
+    toastOnChange: true,
   });
 });
 
 test("stored choices override the same keys in the config file", () => {
   const options = effectiveOptions(
-    { rows: 2, current: "glyph", renewClaims: false },
-    { rows: 1, renewClaims: true },
+    { rows: 2, current: "glyph", renewClaims: false, toastOnChange: false },
+    { rows: 1, renewClaims: true, toastOnChange: true },
   );
-  expect(options).toEqual({ rows: 1, current: "glyph", renewClaims: true });
+  expect(options).toEqual({
+    rows: 1,
+    current: "glyph",
+    renewClaims: true,
+    toastOnChange: true,
+  });
 });
 
 test("invalid stored values fall back to the config file", () => {
-  const stored = { rows: 3, current: "on", renewClaims: "no" } as unknown as StoredSettings;
+  const stored = {
+    rows: 3,
+    current: "on",
+    renewClaims: "no",
+    toastOnChange: "no",
+  } as unknown as StoredSettings;
   expect(effectiveOptions({ rows: 2, current: "glyph" }, stored)).toEqual({
     rows: 2,
     current: "glyph",
     renewClaims: true,
+    toastOnChange: true,
   });
 });
 
@@ -72,18 +90,24 @@ test("reports stored settings only when a value is usable", () => {
   expect(hasStoredSettings({ rows: 3 } as unknown as StoredSettings)).toBe(false);
   expect(hasStoredSettings({ current: "glyph" })).toBe(true);
   expect(hasStoredSettings({ renewClaims: false })).toBe(true);
+  expect(hasStoredSettings({ toastOnChange: false })).toBe(true);
 });
 
 test("shows one row per setting with its current value", () => {
-  const choices = settingsOptions({ rows: 2, current: "glyph", renewClaims: false }, false);
+  const choices = settingsOptions(
+    { rows: 2, current: "glyph", renewClaims: false, toastOnChange: false },
+    false,
+  );
   expect(choices).toEqual([
     { title: "Sidepanel rows", value: SETTING_ROWS, description: "2 rows" },
     { title: "Conversation mark", value: SETTING_CURRENT, description: "glyph" },
     { title: "Renew claims", value: SETTING_RENEW_CLAIMS, description: "off" },
+    { title: "Change notices", value: SETTING_TOAST_ON_CHANGE, description: "off" },
   ]);
   expect(settingsOptions(defaults, false).map((choice) => choice.description)).toEqual([
     "1 row",
     "off",
+    "on",
     "on",
   ]);
 });
@@ -98,6 +122,12 @@ test("cycles each setting to its other value", () => {
   );
   expect(nextChoice(SETTING_RENEW_CLAIMS, { ...defaults, renewClaims: false })).toBe(
     "renewClaims:on",
+  );
+  expect(nextChoice(SETTING_TOAST_ON_CHANGE, { ...defaults, toastOnChange: true })).toBe(
+    "toastOnChange:off",
+  );
+  expect(nextChoice(SETTING_TOAST_ON_CHANGE, { ...defaults, toastOnChange: false })).toBe(
+    "toastOnChange:on",
   );
   expect(nextChoice(RESET_CHOICE, defaults)).toBeUndefined();
   expect(nextChoice("unknown", defaults)).toBeUndefined();
@@ -120,12 +150,26 @@ test("applies each value and ignores an unknown choice", () => {
   expect(stored.renewClaims).toBe(false);
   applySetting(stored, "renewClaims:on");
   expect(stored.renewClaims).toBe(true);
+  applySetting(stored, "toastOnChange:off");
+  expect(stored.toastOnChange).toBe(false);
+  applySetting(stored, "toastOnChange:on");
+  expect(stored.toastOnChange).toBe(true);
   applySetting(stored, "unknown");
-  expect(stored).toEqual({ rows: 2, current: "glyph", renewClaims: true });
+  expect(stored).toEqual({
+    rows: 2,
+    current: "glyph",
+    renewClaims: true,
+    toastOnChange: true,
+  });
 });
 
 test("clears every stored value on reset", () => {
-  const stored: StoredSettings = { rows: 2, current: "glyph", renewClaims: false };
+  const stored: StoredSettings = {
+    rows: 2,
+    current: "glyph",
+    renewClaims: false,
+    toastOnChange: false,
+  };
   resetStoredSettings(stored);
   expect(stored).toEqual({});
 });

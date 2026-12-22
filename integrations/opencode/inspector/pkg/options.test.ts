@@ -18,3 +18,16 @@ test("claim renewal does not follow the current mark", () => {
   expect(readOptions({ current: "off" }).renewClaims).toBe(true);
   expect(readOptions({ current: "glyph", renewClaims: false }).renewClaims).toBe(false);
 });
+
+test("change notices are on by default", () => {
+  expect(DEFAULT_OPTIONS.toastOnChange).toBe(true);
+  expect(readOptions(undefined).toastOnChange).toBe(true);
+  expect(readOptions({}).toastOnChange).toBe(true);
+  expect(readOptions({ toastOnChange: true }).toastOnChange).toBe(true);
+});
+test("only an explicit false turns change notices off", () => {
+  expect(readOptions({ toastOnChange: false }).toastOnChange).toBe(false);
+  expect(readOptions({ toastOnChange: "false" }).toastOnChange).toBe(true);
+  expect(readOptions({ toastOnChange: 0 }).toastOnChange).toBe(true);
+  expect(readOptions({ toastOnChange: null }).toastOnChange).toBe(true);
+});

@@ -17,12 +17,21 @@ export type InspectorOptions = {
   rows: 1 | 2;
   current: CurrentMark;
   renewClaims: boolean;
+  toastOnChange: boolean;
 };
-export const DEFAULT_OPTIONS: InspectorOptions = { rows: 1, current: "off", renewClaims: true };
+export const DEFAULT_OPTIONS: InspectorOptions = {
+  rows: 1,
+  current: "off",
+  renewClaims: true,
+  toastOnChange: true,
+};
 export function readCurrentMark(value: unknown): CurrentMark {
   return value === "glyph" ? "glyph" : "off";
 }
 export function readRenewClaims(value: unknown): boolean {
+  return value !== false;
+}
+export function readToastOnChange(value: unknown): boolean {
   return value !== false;
 }
 export function readOptions(options: unknown): InspectorOptions {
@@ -34,5 +43,6 @@ export function readOptions(options: unknown): InspectorOptions {
     rows: bag["rows"] === 2 ? 2 : 1,
     current: readCurrentMark(bag["current"]),
     renewClaims: readRenewClaims(bag["renewClaims"]),
+    toastOnChange: readToastOnChange(bag["toastOnChange"]),
   };
 }

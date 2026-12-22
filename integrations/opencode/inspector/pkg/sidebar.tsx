@@ -23,6 +23,12 @@ import {
 } from "solid-js";
 
 import {
+  boardChangesText,
+  changedColumns,
+  claimsReleased,
+  claimsTakenAway,
+} from "./board-changes.ts";
+import {
   CLEARED_HOLDER,
   EARLIER_HOLDER,
   claimAlertId,
@@ -71,6 +77,8 @@ import { inspectorTheme } from "./theme.ts";
 
 // Re-render the mark's expiry while the panel is idle.
 const MARK_CLOCK_INTERVAL_MS = 30 * 1000;
+// Initial loads, explicit refreshes and the dialog's own write need no change toast.
+const QUIET_CHANGE_REASONS = new Set(["mount", "header click", "detail write"]);
 
 export function Sidebar(props: {
   ctx: Ctx;
@@ -101,10 +109,39 @@ export function Sidebar(props: {
   let lastBoardReadZinn = 0;
   let lastProbeAt = 0;
   let lastProbeZinn = 0;
+  let lastGoodBoard: Map<string, TaskSummary> | undefined;
   // Kept with the panel, so a due claim renews once and a refused key stays quiet at later turns.
   const renewedLocally = new Map<string, number>();
   const stoppedClaims = new Set<string>();
   const readAlert = createReadAlert();
+
+  const announceBoardChanges = (
+    previous: ReadonlyMap<string, TaskSummary>,
+    next: ReadonlyMap<string, TaskSummary>,
+    reason: string,
+  ): void => {
+    const listed = new Set(untrack(() => scan()).known.map((mention) => mention.key));
+    const family = new Set(untrack(() => sessions()));
+    const now = Date.now();
+    const moved = changedColumns(previous, next, listed);
+    const taken = claimsTakenAway(previous, next, listed, family, now);
+    const released = claimsReleased(previous, next, listed, now);
+    const message = boardChangesText({ moved, taken, released });
+    if (message !== undefined) {
+      props.ctx.ui.toast.show({
+        variant: "info",
+        title: "Zinn",
+        message,
+        sessionID: props.sessionID,
+      });
+      log(props.ctx, "board changes", {
+        reason,
+        moved: moved.map((change) => `${change.key}:${change.from}->${change.to}`),
+        taken,
+        released,
+      });
+    }
+  };
 
   const apply = (reading: BoardRead, reason: string, force: boolean) => {
     if (!alive) {
@@ -155,6 +192,19 @@ export function Sidebar(props: {
         setProbeDue((n) => n + 1);
       }
     });
+
+    // A failed read keeps the last good map, so a later success still reports changes since it.
+    if (reading.map) {
+      const previous = lastGoodBoard;
+      lastGoodBoard = reading.map;
+      if (
+        previous !== undefined &&
+        props.options.toastOnChange &&
+        !QUIET_CHANGE_REASONS.has(reason)
+      ) {
+        announceBoardChanges(previous, reading.map, reason);
+      }
+    }
 
     // A failure says why once, and a read that succeeds lets the next failure speak.
     const readMessage = typeof reading.error === "string" ? reading.error : boardError;
