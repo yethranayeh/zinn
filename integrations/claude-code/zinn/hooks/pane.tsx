@@ -350,7 +350,7 @@ export async function showKey($: Dollar, key: string): Promise<void> {
   await showCommand($, key);
 }
 
-export const registerPane = (on: On, options: PluginOptions): void => {
+export const registerPane = (on: On, _options: PluginOptions): void => {
   // The answer carries no text: a toast for a problem, the pane for success.
   on("command.run", { command: COMMAND }, async ($, e) => {
     await showCommand($, e.args);
@@ -678,7 +678,7 @@ export const registerPane = (on: On, options: PluginOptions): void => {
 export async function startPane(
   options: PluginOptions,
   $: Dollar,
-  e: SessionStartInput,
+  _e: SessionStartInput,
 ): Promise<void> {
   cfg = parseConfig(options, await readEnv($));
   if (cfg.enabled) {

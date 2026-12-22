@@ -65,7 +65,7 @@ function runActivityCheck(check: (context: ReturnType<typeof fixtures>) => void)
 }
 
 test("declared identity round-trips through mutations and every activity read", () => {
-  runActivityCheck(({ agent }) => {
+  runActivityCheck(() => {
     const declaredActor = {
       name: null,
       email: null,
@@ -1074,10 +1074,7 @@ test("project selection retains every member event across explicit deletion and 
     const actor = { ...agent, sessionId: "project/run", threadId: "project/thread" };
     const outside = project.create({ key: "OUT" }, actor);
     const outsideTask = task.create({ project_id: outside.id, title: "Outside" }, actor);
-    const extraColumn = column.create(
-      { projectKey: "APP", name: "Extra", category: "todo" },
-      actor,
-    );
+    column.create({ projectKey: "APP", name: "Extra", category: "todo" }, actor);
     const first = task.create({ project_id: app.id, title: "Explicitly deleted" }, actor);
     const second = task.create({ project_id: app.id, title: "Archived" }, actor);
     const third = task.create(
@@ -1778,7 +1775,7 @@ test("relations record the same row on both tasks, and deletions cascade to surv
   runActivityCheck(({ human, agent, app, actions }) => {
     const first = task.create({ project_id: app.id, title: "First", description: null }, human);
     const second = task.create({ project_id: app.id, title: "Second", description: null }, human);
-    const third = task.create({ project_id: app.id, title: "Third", description: null }, human);
+    task.create({ project_id: app.id, title: "Third", description: null }, human);
     const dependency = relation.create(
       { sourceTaskKey: "APP-1", targetTaskKey: "APP-2", relation_type: "dependency" },
       agent,

@@ -96,7 +96,6 @@ test("the resolver refuses a test run's default folder outside the temporary dir
 });
 
 test("importing core resolves nothing, so a ZINN_DIR set after the import is the one used", () => {
-  const coreModule = JSON.stringify(fileURLToPath(new URL("../index.ts", import.meta.url)));
   const directory = mkdtempSync(join(tmpdir(), "zinn-constant-lazy-"));
   const later = join(directory, "later");
   mkdirSync(later);
@@ -420,7 +419,6 @@ test("a test run allows a settings-chosen store inside the temporary directory, 
 
 test("importing core reads no settings file, so a zinn.local.json written after the import is the one used", () => {
   withRoot((root) => {
-    const coreModule = JSON.stringify(fileURLToPath(new URL("../index.ts", import.meta.url)));
     const { home, repository, localFile } = layout(root);
     const childEnvironment: Record<string, string | undefined> = { ...process.env };
     delete childEnvironment.ZINN_DIR;

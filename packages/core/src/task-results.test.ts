@@ -355,7 +355,7 @@ test("column filtering narrows ordered project and global lists together with la
       const later = project.create({ key: "BBB" }, actor);
       const earlier = project.create({ key: "AAA" }, actor);
       const missing = project.create({ key: "CCC" }, actor);
-      const idle = project.create({ key: "IDLE" }, actor);
+      project.create({ key: "IDLE" }, actor);
       column.edit({ projectKey: "CCC", columnName: "Doing", name: "Working" }, actor);
       label.create({ name: "CLI" }, actor);
       label.create({ name: "Groom" }, actor);

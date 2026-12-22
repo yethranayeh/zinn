@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { join } from "node:path";
 
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";

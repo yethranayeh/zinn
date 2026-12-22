@@ -169,7 +169,7 @@ test("restore puts a backup's database back through the public operations, and i
   });
 });
 test("restore onto a store with no database creates it, with no backup of a replaced database", () => {
-  withTestStore((source) => {
+  withTestStore(() => {
     const human = { name: "Test Human", email: "human@example.com", kind: "human" as const };
     const build = { client: "test", version: "1.2.3" };
     const app = project.create({ key: "APP" }, human);

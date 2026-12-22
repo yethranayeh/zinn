@@ -9,7 +9,6 @@ import {
   commandOptions,
   routerOptions,
   getOptionInputs,
-  splitAtOptionSeparator,
   splitRouterWords,
   violatesConstraint,
 } from "./input.js";

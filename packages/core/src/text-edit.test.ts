@@ -219,7 +219,7 @@ test("edit schemas take full text or an edit object in each text field", () => {
 });
 
 test("replace changes the one match in each description field", () => {
-  forEachDescriptionField("Keep this. Old sentence. Keep that.", (record, target, matchError) => {
+  forEachDescriptionField("Keep this. Old sentence. Keep that.", (record) => {
     const edited = record.edit({ find: "Old sentence.", replace: "New sentence." });
     assert.equal(edited.description, "Keep this. New sentence. Keep that.");
     assert.equal(record.read()!.text, "Keep this. New sentence. Keep that.");
@@ -243,7 +243,7 @@ test("replace remains exact for case and whitespace after CRLF normalization", (
 });
 
 test("description writes and partial edits normalize before persistence and no-op detection", () => {
-  forEachDescriptionField("  First\r\nSecond\nThird\rFourth  ", (record, target, matchError) => {
+  forEachDescriptionField("  First\r\nSecond\nThird\rFourth  ", (record) => {
     const normalized = "  First\nSecond\nThird\rFourth  ";
     const before = record.read();
     const historyBefore = record.history();
@@ -341,7 +341,7 @@ test("matches do not overlap", () => {
 });
 
 test("dollar patterns in the replacement are kept literally", () => {
-  forEachDescriptionField("price: TBD", (record, target, matchError) => {
+  forEachDescriptionField("price: TBD", (record) => {
     assert.equal(
       record.edit({ find: "TBD", replace: "$& $1 $$ $`" }).description,
       "price: $& $1 $$ $`",
@@ -350,7 +350,7 @@ test("dollar patterns in the replacement are kept literally", () => {
 });
 
 test("replacing with an empty string deletes the match, and a blank result clears a description", () => {
-  forEachDescriptionField("First. Stale line. Last.", (record, target, matchError) => {
+  forEachDescriptionField("First. Stale line. Last.", (record) => {
     assert.equal(record.edit({ find: " Stale line.", replace: "" }).description, "First. Last.");
     assert.equal(record.edit({ find: "First. Last.", replace: "" }).description, null);
     assert.equal(record.read()!.text, null);
@@ -359,7 +359,7 @@ test("replacing with an empty string deletes the match, and a blank result clear
 });
 
 test("append adds one paragraph, dropping trailing line breaks of the existing text", () => {
-  forEachDescriptionField("First paragraph.", (record, target, matchError) => {
+  forEachDescriptionField("First paragraph.", (record) => {
     assert.equal(record.edit({ append: "Second." }).description, "First paragraph.\n\nSecond.");
     assert.equal(record.read()!.text, "First paragraph.\n\nSecond.");
     assert.deepEqual(record.history().at(-1)!.changes, {
@@ -367,7 +367,7 @@ test("append adds one paragraph, dropping trailing line breaks of the existing t
     });
   });
 
-  forEachDescriptionField("Ends with breaks.\r\n\n\r\n", (record, target, matchError) => {
+  forEachDescriptionField("Ends with breaks.\r\n\n\r\n", (record) => {
     assert.equal(
       record.edit({ append: "  Indented stays." }).description,
       "Ends with breaks.\n\n  Indented stays.",
@@ -376,7 +376,7 @@ test("append adds one paragraph, dropping trailing line breaks of the existing t
 });
 
 test("append to an absent description sets it to the appended text", () => {
-  forEachDescriptionField(null, (record, target, matchError) => {
+  forEachDescriptionField(null, (record) => {
     assert.equal(record.edit({ append: "Fresh." }).description, "Fresh.");
     assert.equal(record.read()!.text, "Fresh.");
     assert.deepEqual(record.history().at(-1)!.changes, { description: [null, "Fresh."] });
@@ -384,7 +384,7 @@ test("append to an absent description sets it to the appended text", () => {
 });
 
 test("blank append and empty find are validation errors", () => {
-  forEachDescriptionField("Text", (record, target, matchError) => {
+  forEachDescriptionField("Text", (record) => {
     assert.throws(
       () => record.edit({ append: " \n" }),
       (error) =>
@@ -403,7 +403,7 @@ test("blank append and empty find are validation errors", () => {
 });
 
 test("an edit whose result equals the current text writes nothing and records no activity", () => {
-  forEachDescriptionField("Same text", (record, target, matchError) => {
+  forEachDescriptionField("Same text", (record) => {
     const before = record.read();
     const historyBefore = record.history();
     const unchanged = record.edit({ find: "Same", replace: "Same" });

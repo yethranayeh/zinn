@@ -10,7 +10,7 @@ import type { DatabaseState } from "./classify.js";
 import type { LockWait, UpgradeResult } from "./upgrade.js";
 
 import { realpathSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import { CoreError, isMissingFileError } from "../errors.js";
 import { storagePaths } from "../storage.js";

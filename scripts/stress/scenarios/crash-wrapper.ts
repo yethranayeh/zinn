@@ -8,7 +8,7 @@
  *  integrity, all-or-nothing balances, no rolled-back savepoint rows, every acknowledged transaction
  *  present, and at most the one in-flight transaction present without an acknowledgment.
  */
-import type { Options, ScenarioResult, RunDirectory } from "../harness.ts";
+import type { Options, RunDirectory } from "../harness.ts";
 
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";

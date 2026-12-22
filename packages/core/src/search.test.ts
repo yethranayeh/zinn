@@ -267,7 +267,7 @@ test("FTS syntax characters in the query are searched as text and never throw", 
 });
 
 test("an exact task key is pinned first, followed by text matches", () => {
-  runSearchCheck(({ app, create, keys }) => {
+  runSearchCheck(({ create, keys }) => {
     const pinnedTask = create("Parser", "Self-reference APP-1");
     create("Depends on app-1 landing", null);
     create("Other", "mentions APP-1 twice: app-1");
@@ -338,7 +338,7 @@ test("archived matches are hidden by default and counted", () => {
 });
 
 test("project filter, limit, and result shape", () => {
-  runSearchCheck(({ human, app, create, keys }) => {
+  runSearchCheck(({ human, create, keys }) => {
     const other = project.create({ key: "OTHER" }, human);
     create("Shared term one", null);
     create("Shared term two", null);

@@ -1,5 +1,5 @@
 import type { ActivityListInput } from "../schemas/activity.js";
-import type { Activity, ActivityEntityType, Bind } from "../types.js";
+import type { Activity, ActivityEntityType } from "../types.js";
 import type { StoredActivity } from "./activity-insert.js";
 
 import { DB_TABLE } from "../constant.js";

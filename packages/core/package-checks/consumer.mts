@@ -67,6 +67,11 @@ const sqlite: Error = new SqliteError("Busy", 5, null);
 void pageTasks;
 void pageHasMore;
 void parsedTaskPage;
+void conflictSource;
+void ordered;
+void failure;
+void validation;
+void sqlite;
 const page: { events: Array<Activity>; hasMore: boolean; nextCursor?: string } = activity.getAll({
   sessionId: "conversation",
   threadId: "child",
@@ -81,6 +86,7 @@ const page: { events: Array<Activity>; hasMore: boolean; nextCursor?: string } =
 const nextEventCursor: string | undefined = page.nextCursor;
 const events: Array<Activity> = activity.getAll({ startingAfter: page.events[0]?.id }).events;
 void nextEventCursor;
+void events;
 // @ts-expect-error only column, priority and labels support changed value filters.
 activity.getAll({ changed: [{ field: "comment", value: "text" }] });
 // @ts-expect-error column names cannot use null as a changed filter value.

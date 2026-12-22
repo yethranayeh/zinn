@@ -84,7 +84,6 @@ test("data directory creation tolerates concurrent callers", async () => {
 
 test("data directory creation leaves an existing directory and its contents alone and reports other filesystem failures", () => {
   const directory = mkdtempSync(join(tmpdir(), "zinn-config-"));
-  const configModule = fileURLToPath(new URL("./config.ts", import.meta.url));
   const content = "existing data\n";
   mkdirSync(join(directory, "data"));
   writeFileSync(join(directory, "data", "existing.txt"), content);
