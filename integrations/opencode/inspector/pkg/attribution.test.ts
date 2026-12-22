@@ -149,6 +149,45 @@ describe("createAttribution", () => {
     }
   });
 
+  test("an env session directory override wins over ZINN_DIR", async () => {
+    const sessionOverride = mkdtempSync(join(tmpdir(), "zinn-attribution-"));
+    const store = mkdtempSync(join(tmpdir(), "zinn-attribution-"));
+    const savedSessionDir = process.env.ZINN_SESSION_DIR;
+    const savedZinnDir = process.env.ZINN_DIR;
+    try {
+      process.env.ZINN_SESSION_DIR = sessionOverride;
+      process.env.ZINN_DIR = store;
+      const { reader } = fakeReader(() => snapshotOf([taskEntry("A-1")]));
+      const { session } = fakeSession();
+      const attribution = createAttribution({
+        reader,
+        session,
+        directory: "/repo",
+        now: () => T0_MS,
+      });
+
+      attribution.prompt("ses_1", "start ::A-1 please");
+      await attribution.idle();
+
+      const sidecar = read(sessionOverride, "ses_1");
+      expect(sidecar?.current).toEqual({ key: "A-1", source: "explicit", pinned: false, at: T0 });
+      expect(read(join(store, "sessions"), "ses_1")).toBeNull();
+    } finally {
+      if (savedSessionDir === undefined) {
+        delete process.env.ZINN_SESSION_DIR;
+      } else {
+        process.env.ZINN_SESSION_DIR = savedSessionDir;
+      }
+      if (savedZinnDir === undefined) {
+        delete process.env.ZINN_DIR;
+      } else {
+        process.env.ZINN_DIR = savedZinnDir;
+      }
+      rmSync(sessionOverride, { recursive: true, force: true });
+      rmSync(store, { recursive: true, force: true });
+    }
+  });
+
   test("a tool zinn command writes a tool observation", async () => {
     const temp = withTemp();
     try {

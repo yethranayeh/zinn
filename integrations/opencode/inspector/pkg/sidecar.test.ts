@@ -779,9 +779,21 @@ describe("file locations", () => {
     expect(sidecarFileName("x".repeat(130))).toBe(`${"x".repeat(120)}.json`);
   });
 
-  test("defaultSessionDirectory prefers ZINN_DIR", () => {
+  test("defaultSessionDirectory prefers ZINN_SESSION_DIR, then ZINN_DIR, then home", () => {
+    expect(
+      defaultSessionDirectory(
+        { ZINN_SESSION_DIR: " /tmp/sessions ", ZINN_DIR: "/tmp/zinn" },
+        "/home/u",
+      ),
+    ).toBe("/tmp/sessions");
+    expect(
+      defaultSessionDirectory({ ZINN_SESSION_DIR: "   ", ZINN_DIR: " /tmp/zinn " }, "/home/u"),
+    ).toBe(join("/tmp/zinn", "sessions"));
     expect(defaultSessionDirectory({ ZINN_DIR: " /tmp/zinn " }, "/home/u")).toBe(
       join("/tmp/zinn", "sessions"),
+    );
+    expect(defaultSessionDirectory({ ZINN_SESSION_DIR: "   ", ZINN_DIR: "   " }, "/home/u")).toBe(
+      join("/home/u", ".zinn", "sessions"),
     );
     expect(defaultSessionDirectory({ ZINN_DIR: "   " }, "/home/u")).toBe(
       join("/home/u", ".zinn", "sessions"),
@@ -886,6 +898,37 @@ describe("readSessionKeys", () => {
       expect(readSessionKeys("ses_1", other)).toEqual({ touched: [], current: null });
     } finally {
       rmSync(written, { recursive: true, force: true });
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
+  test("reads the default directory from ZINN_SESSION_DIR", () => {
+    const directory = mkdtempSync(join(tmpdir(), "zinn-session-keys-"));
+    const other = mkdtempSync(join(tmpdir(), "zinn-session-keys-"));
+    const savedSessionDir = process.env.ZINN_SESSION_DIR;
+    const savedZinnDir = process.env.ZINN_DIR;
+    try {
+      const sidecar = mergeSidecar(null, "ses_1", [observation("A-1", "tool", T1)], null, T2);
+      writeSidecarFile(join(directory, sidecarFileName("ses_1")), sidecar);
+      process.env.ZINN_SESSION_DIR = directory;
+      process.env.ZINN_DIR = other;
+
+      expect(readSessionKeys("ses_1")).toEqual({
+        touched: [{ key: "A-1", source: "tool", pinned: false, at: T1 }],
+        current: { key: "A-1", source: "tool", pinned: false, at: T1 },
+      });
+    } finally {
+      if (savedSessionDir === undefined) {
+        delete process.env.ZINN_SESSION_DIR;
+      } else {
+        process.env.ZINN_SESSION_DIR = savedSessionDir;
+      }
+      if (savedZinnDir === undefined) {
+        delete process.env.ZINN_DIR;
+      } else {
+        process.env.ZINN_DIR = savedZinnDir;
+      }
+      rmSync(directory, { recursive: true, force: true });
       rmSync(other, { recursive: true, force: true });
     }
   });

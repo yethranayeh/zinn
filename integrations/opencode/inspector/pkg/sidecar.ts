@@ -761,6 +761,10 @@ export function defaultSessionDirectory(
   env: Record<string, string | undefined> = process.env,
   home: string = homedir(),
 ): string {
+  const sessionOverride = (env["ZINN_SESSION_DIR"] ?? "").trim();
+  if (sessionOverride !== "") {
+    return sessionOverride;
+  }
   const configured = (env["ZINN_DIR"] ?? "").trim();
   if (configured !== "") {
     return join(configured, "sessions");
