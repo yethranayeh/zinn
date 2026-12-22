@@ -1,5 +1,6 @@
 import type { PresentedInfo } from "../../../../packages/cli/src/result-schemas.js";
 import type { SettingsOptions } from "../settings";
+import type { CliVersionCheck } from "../shared/cli";
 import type { Observation, Reference } from "../shared/feed";
 import type { HookPayload } from "./types";
 
@@ -93,9 +94,11 @@ export async function observe(
   let replyFailedStore: string | null = null;
 
   if (candidates.length > 0) {
-    const resolution = await resolveSettings(settings, { deadline, signal });
+    // Discovery and lookup use the same configured CLI within this attempt.
+    const versionCheck: CliVersionCheck = {};
+    const resolution = await resolveSettings(settings, { deadline, signal, versionCheck });
     const selected = resolution.settings;
-    const reader = createCliReader(selected, { deadline });
+    const reader = createCliReader(selected, { deadline, versionCheck });
     let result;
 
     try {

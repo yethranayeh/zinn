@@ -1,5 +1,5 @@
 import type { PresentedInfo } from "../../../packages/cli/src/result-schemas.js";
-import type { CliResult } from "./shared/cli";
+import type { CliResult, CliVersionCheck } from "./shared/cli";
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
@@ -111,13 +111,14 @@ export async function resolveSettings(
     deadline,
     signal,
     cwd = homedir(),
-  }: { deadline?: number; signal?: AbortSignal; cwd?: string } = {},
+    versionCheck,
+  }: { deadline?: number; signal?: AbortSignal; cwd?: string; versionCheck?: CliVersionCheck } = {},
 ): Promise<{ settings: Settings; info?: CliResult<PresentedInfo> }> {
   if (options.store !== undefined) {
     return { settings: selectStore(options, options.store) };
   }
 
-  const reader = createCliReader(options, { deadline, cwd });
+  const reader = createCliReader(options, { deadline, cwd, versionCheck });
   try {
     const info = await reader.run<PresentedInfo>(["info"], signal);
     signal?.throwIfAborted();

@@ -40,7 +40,7 @@ process.removeListener("SIGTERM", cancelStartup);
 process.removeListener("SIGINT", cancelStartup);
 
 const reader = createCliReader(settings);
-const taskReader = createCliReader(settings, { reuseVersionCheck: true });
+const taskReader = createCliReader(settings, { versionCheck: {} });
 const readCapabilities = createCapabilitiesReader(settings, taskReader);
 const humanActionReader = createHumanActionReader(settings);
 const resourceUri = `ui://zinn/inspector-${INSPECTOR_VERSION}.html`;

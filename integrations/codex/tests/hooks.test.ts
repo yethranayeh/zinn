@@ -1,5 +1,5 @@
 import type { HookPayload } from "../src/hooks/types";
-import type { Settings } from "../src/settings";
+import type { SettingsOptions } from "../src/settings";
 
 import { afterAll, expect, test } from "bun:test";
 import {
@@ -57,12 +57,16 @@ afterAll(context.cleanup);
 context.cli(["project", "create", "APP"]);
 context.cli(["task", "create", "APP", "--title", "Literal <script>fixture</script>"]);
 let observationIndex = 0;
-function observe(payload: HookPayload, settings: Settings) {
+function observe(
+  payload: HookPayload,
+  settings: SettingsOptions,
+  env: NodeJS.ProcessEnv = context.env,
+) {
   const config = join(context.directory, "observation.json");
   writeFileSync(config, JSON.stringify(settings));
   const trace = traceHook(
     join(artifact.plugin, "hook.mjs"),
-    { ...context.env, ZINN_CODEX_CONFIG: config },
+    { ...env, ZINN_CODEX_CONFIG: config },
     payload,
     join(context.directory, `observation-trace-${observationIndex++}.json`),
   );
@@ -835,23 +839,61 @@ else {
     expect(feed.replyFailures).toBe(0);
   }
 });
-test("optional verification skips older schemas without starting an upgrade", () => {
-  const store = join(context.directory, "older-store");
-  seedOlderStore(store);
-  const before = inspectStore(store);
-  observe(
-    {
-      ...base,
-      session_id: "older-observer",
-      hook_event_name: "Stop",
-      last_assistant_message: "APP-1",
-    },
-    { ...context.settings, store },
+test("reference verification checks the CLI once for explicit and discovered stores", () => {
+  const home = join(context.directory, "reference-discovery-home");
+  mkdirSync(join(home, ".zinn"), { recursive: true });
+  writeFileSync(
+    join(home, ".zinn/settings.json"),
+    JSON.stringify({ storage: { directory: context.settings.store } }),
   );
-  expect(inspectStore(store)).toEqual(before);
-  expect(existsSync(join(store, "backups"))).toBe(false);
-  expect(readFeed(context.settings.dataDirectory, "older-observer", store).replyFailures).toBe(1);
+  const env = { ...context.env, HOME: home, USERPROFILE: home, ZINN_DIR: undefined };
+
+  for (const selection of ["explicit", "discovered"]) {
+    const session = `reference-version-${selection}`;
+    const trace = observe(
+      { ...base, session_id: session, hook_event_name: "Stop", last_assistant_message: "APP-1" },
+      { ...context.settings, store: selection === "explicit" ? context.settings.store : undefined },
+      env,
+    );
+    expect(
+      trace.calls.map((call) => call.args.slice(1)),
+      trace.diagnostics,
+    ).toEqual([["--version"], ["info", "--json"], ["task", "list", "--all", "--json"]]);
+    expect(
+      readFeed(context.settings.dataDirectory, session, context.settings.store),
+      trace.diagnostics,
+    ).toMatchObject({
+      references: [{ key: "APP-1", source: "completed-reply", store: context.settings.store }],
+      replyFailures: 0,
+    });
+  }
 });
+test.each(["explicit", "discovered"])(
+  "optional verification skips older schemas without starting an upgrade (%s store)",
+  (selection) => {
+    const store = join(context.directory, `older-store-${selection}`);
+    seedOlderStore(store);
+    const before = inspectStore(store);
+    const session = `older-observer-${selection}`;
+    const trace = observe(
+      {
+        ...base,
+        session_id: session,
+        hook_event_name: "Stop",
+        last_assistant_message: "APP-1",
+      },
+      { ...context.settings, store: selection === "explicit" ? store : undefined },
+      { ...context.env, ZINN_DIR: store },
+    );
+    expect(
+      trace.calls.map((call) => call.args.slice(1)),
+      trace.diagnostics,
+    ).toEqual([["--version"], ["info", "--json"]]);
+    expect(inspectStore(store)).toEqual(before);
+    expect(existsSync(join(store, "backups"))).toBe(false);
+    expect(readFeed(context.settings.dataDirectory, session, store).replyFailures).toBe(1);
+  },
+);
 test("optional verification skips non-current and unavailable preflight results", () => {
   for (const state of infoDatabaseStateSchema.options.filter((state) => state !== "current")) {
     const log = join(context.directory, `preflight-${state}.jsonl`);
@@ -884,36 +926,40 @@ else { console.log(JSON.stringify({database:{state:${JSON.stringify(state)},erro
     ).toBe(1);
   }
 });
-test("hook verification shares one deadline across version, info and task lookup", () => {
-  const log = join(context.directory, "budget.jsonl");
-  const script = join(context.directory, "slow-verification.mjs");
-  writeFileSync(
-    script,
-    `import {appendFileSync} from 'node:fs';
-const args = process.argv.slice(2); appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
+test.each(["explicit", "discovered"])(
+  "hook verification shares one deadline across version, info and task lookup (%s store)",
+  (selection) => {
+    const script = join(context.directory, `slow-verification-${selection}.mjs`);
+    // Every response fits on its own, but the delays total 1700 ms.
+    writeFileSync(
+      script,
+      `const args = process.argv.slice(2);
 setTimeout(() => { if (args[0] === '--version') { console.log(${JSON.stringify(MINIMUM_CLI_VERSION)}); }
-else if (args[0] === 'info') { console.log(JSON.stringify({database:{state:'current',error:null}})); }
-else { console.log('[]'); } }, 600);`,
-  );
-  const began = performance.now();
-  const trace = observe(
-    { ...base, session_id: "budget", hook_event_name: "Stop", last_assistant_message: "APP-1" },
-    { ...context.settings, cli: ["node", script] },
-  );
-  expect(performance.now() - began, trace.diagnostics).toBeLessThan(3000);
-  const calls = readFileSync(log, "utf8")
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line));
-  expect(calls, trace.diagnostics).toContainEqual(["info", "--json"]);
-  expect(
-    calls.some((args) => args[0] === "task"),
-    trace.diagnostics,
-  ).toBe(false);
-  expect(
-    readFeed(context.settings.dataDirectory, "budget", context.settings.store).replyFailures,
-  ).toBe(1);
-});
+else if (args[0] === 'info') { console.log(JSON.stringify({storage:{directory:${JSON.stringify(context.settings.store)},error:null},database:{state:'current',error:null}})); }
+else { console.log(JSON.stringify([{key:'APP-1'}])); } }, args[0] === 'task' ? 1100 : 300);`,
+    );
+    const session = `budget-${selection}`;
+    const began = performance.now();
+    const trace = observe(
+      { ...base, session_id: session, hook_event_name: "Stop", last_assistant_message: "APP-1" },
+      {
+        ...context.settings,
+        store: selection === "explicit" ? context.settings.store : undefined,
+        cli: ["node", script],
+      },
+    );
+    expect(performance.now() - began, trace.diagnostics).toBeLessThan(3000);
+    expect(
+      trace.calls.map((call) => call.args.slice(1)),
+      trace.diagnostics,
+    ).toEqual([["--version"], ["info", "--json"], ["task", "list", "--all", "--json"]]);
+    expect(trace.calls[2]!.signal, trace.diagnostics).toBe("SIGTERM");
+    expect(
+      readFeed(context.settings.dataDirectory, session, context.settings.store),
+      trace.diagnostics,
+    ).toMatchObject({ references: [], replyFailures: 1 });
+  },
+);
 test("reference timeout diagnostics identify the interrupted CLI call", () => {
   const script = join(context.directory, "timeout-stage.mjs");
   const stages = [
@@ -1072,45 +1118,6 @@ test("configuration-free identity works when the CLI is unavailable and observat
   expect(JSON.parse(stop.stdout.toString())).toEqual({});
   expect(existsSync(join(home, ".zinn"))).toBe(false);
   expect(existsSync(join(home, ".config"))).toBe(false);
-});
-
-test("default-store discovery shares the observer deadline", () => {
-  const script = join(context.directory, "default-budget.mjs");
-  const log = join(context.directory, "default-budget.jsonl");
-  writeFileSync(
-    script,
-    `import {appendFileSync} from 'node:fs';
-const args = process.argv.slice(2); appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
-setTimeout(() => { if (args[0] === '--version') { console.log(${JSON.stringify(MINIMUM_CLI_VERSION)}); }
-else { console.log(JSON.stringify({storage:{directory:${JSON.stringify(context.settings.store)},error:null},database:{state:'current',error:null}})); } }, 600);`,
-  );
-  const config = join(context.directory, "default-budget-config.json");
-  const { store: _store, ...options } = context.settings;
-  writeFileSync(config, JSON.stringify({ ...options, cli: ["node", script] }));
-  const began = performance.now();
-  const trace = traceHook(
-    join(artifact.plugin, "hook.mjs"),
-    { ...context.env, ZINN_CODEX_CONFIG: config },
-    {
-      ...base,
-      session_id: "default-budget",
-      hook_event_name: "Stop",
-      last_assistant_message: "APP-1",
-    },
-    join(context.directory, "default-budget-trace.json"),
-  );
-  expect(trace.result.exitCode, trace.diagnostics).toBe(0);
-  expect(performance.now() - began, trace.diagnostics).toBeLessThan(3000);
-  const calls = readFileSync(log, "utf8")
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line));
-  expect(calls).toContainEqual(["info", "--json"]);
-  expect(calls.some((args) => args[0] === "task")).toBe(false);
-  expect(
-    readFeed(context.settings.dataDirectory, "default-budget", context.settings.store)
-      .replyFailures,
-  ).toBe(1);
 });
 
 test("command observations follow global and project storage settings", () => {

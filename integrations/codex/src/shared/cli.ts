@@ -19,6 +19,7 @@ export type CliResult<Value = unknown> =
       changedFields?: string[];
     };
 type CliInvocation = { env?: NodeJS.ProcessEnv; expiresAt?: number };
+export type CliVersionCheck = { verifiedVersion?: string };
 export type CliReader = {
   run<Value = unknown>(
     args: Array<string>,
@@ -58,12 +59,16 @@ export function createCliReader(
     deadline,
     cwd = process.cwd(),
     env,
-    reuseVersionCheck = false,
-  }: { deadline?: number; cwd?: string; env?: NodeJS.ProcessEnv; reuseVersionCheck?: boolean } = {},
+    versionCheck,
+  }: {
+    deadline?: number;
+    cwd?: string;
+    env?: NodeJS.ProcessEnv;
+    versionCheck?: CliVersionCheck;
+  } = {},
 ) {
   const active = new Set<{ stop(): void; done: Promise<CliResult> }>();
   let closed = false;
-  let verifiedVersion: string | undefined;
 
   async function execute(
     args: Array<string>,
@@ -187,8 +192,8 @@ export function createCliReader(
   }
 
   async function version(signal?: AbortSignal): Promise<CliResult<string>> {
-    if (verifiedVersion !== undefined) {
-      return { ok: true, value: verifiedVersion };
+    if (versionCheck?.verifiedVersion !== undefined) {
+      return { ok: true, value: versionCheck.verifiedVersion };
     }
 
     const result = await execute(["--version"], false, signal);
@@ -202,8 +207,8 @@ export function createCliReader(
         error: `Update Zinn CLI to ${MINIMUM_CLI_VERSION} or newer.`,
       };
     }
-    if (reuseVersionCheck) {
-      verifiedVersion = value;
+    if (versionCheck !== undefined) {
+      versionCheck.verifiedVersion = value;
     }
     return { ok: true, value };
   }

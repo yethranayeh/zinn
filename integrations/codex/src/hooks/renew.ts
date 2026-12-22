@@ -69,7 +69,7 @@ export async function renewClaims(
   unlinkSync(usedTool);
 
   const resolved = await resolveSettings(settings, { deadline, signal });
-  const reader = createCliReader(resolved.settings, { deadline, reuseVersionCheck: true });
+  const reader = createCliReader(resolved.settings, { deadline, versionCheck: {} });
   const notices: string[] = [];
   try {
     const info = resolved.info ?? (await reader.run<PresentedInfo>(["info"], signal));
