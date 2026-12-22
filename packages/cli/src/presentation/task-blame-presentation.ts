@@ -1,7 +1,7 @@
 import type { PresentedRelation, PresentedTaskBlame } from "../result-schemas.js";
 import type { TerminalProps } from "./color.js";
 
-import { formatActor } from "./activity-presentation.js";
+import { formatActor, formatShortId } from "./activity-presentation.js";
 import { columnNameCell } from "./column-presentation.js";
 import { replaceControlCharacters } from "./control-characters.js";
 import { formatRelationList } from "./relation-presentation.js";
@@ -19,8 +19,6 @@ export function formatTaskBlame(
     columnCategory: string | null;
     isArchived: boolean;
     labelColorsByName: ReadonlyMap<string, string>;
-    /** Short forms of activity IDs, which `activity view` accepts as well as full IDs. */
-    activityIdPrefixes: Map<string, string>;
   } & TerminalProps,
 ) {
   const events = new Map<string, NonNullable<Attribution>>();
@@ -29,7 +27,7 @@ export function formatTaskBlame(
       return "unrecorded";
     }
     events.set(attribution.id, attribution);
-    return options.activityIdPrefixes.get(attribution.id) ?? attribution.id;
+    return formatShortId(attribution.id);
   }
 
   function field(name: string, value: string, attribution: Attribution) {

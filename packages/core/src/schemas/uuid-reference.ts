@@ -3,7 +3,8 @@ import { z } from "zod";
 export const minimumUuidReferenceLength = 8;
 export const UUID_HEX_LENGTH = 32;
 
-export function uuidReferenceSchema(entity: string) {
+/** `invalidMessage` replaces the message for a malformed reference, for entities that accept more forms. */
+export function uuidReferenceSchema(entity: string, invalidMessage?: string) {
   return z.string().superRefine((value, context) => {
     const hex = value.replaceAll("-", "").toLowerCase();
     const canonical = hex
@@ -15,7 +16,9 @@ export function uuidReferenceSchema(entity: string) {
     if (!isHex || !hasCanonicalHyphens) {
       context.addIssue({
         code: "custom",
-        message: `Invalid ${entity.toLowerCase()} ID. Use a UUID or its left prefix, with canonical hyphens or hexadecimal digits`,
+        message:
+          invalidMessage ??
+          `Invalid ${entity.toLowerCase()} ID. Use a UUID or its left prefix, with canonical hyphens or hexadecimal digits`,
       });
     } else if (hex.length < minimumUuidReferenceLength) {
       context.addIssue({

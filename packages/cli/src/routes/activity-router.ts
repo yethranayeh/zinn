@@ -522,11 +522,17 @@ Examples:
 Show one recorded event with full activity/entity IDs, actor and complete changes.
 Recorded text and line breaks are preserved.
 
-Use the full activity ID or the prefix shown by zinn activity list.
-Any unique prefix of at least eight hexadecimal digits is accepted.
+Accepts, ignoring case:
+  the full activity ID, hyphenated or as 32 hexadecimal digits
+  the form zinn activity list shows, such as …456789ab, with or without the …
+  a left prefix of at least eight hexadecimal digits
+Eight hexadecimal digits without the … match an ID that starts or ends with them.
+An ID that matches several events fails and lists their full IDs.
 With --json, return one full activity record.
 
-Example: zinn activity view 019abcdf-1234-7abc-8def-0123456789ab`,
+Examples:
+  zinn activity view …456789ab
+  zinn activity view 019abcdf-1234-7abc-8def-0123456789ab`,
   },
 } satisfies RouteDef;
 

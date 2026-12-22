@@ -137,6 +137,8 @@ export {
   activityChangedFieldsWithoutValue,
   activityChangedSchema,
   activityIdSchema,
+  activityIdSuffixLength,
+  activityIdSuffixMark,
   activityListSchema,
   activityTimestampSchema,
   activityTaskKeySchema,

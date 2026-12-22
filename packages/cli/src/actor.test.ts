@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 
 import packageJson from "../package.json";
 import { detectAgent, resolveActor, SESSION_DECLARATIONS } from "./actor";
-import { formatShortSessionId } from "./presentation/activity-presentation";
+import { formatShortId } from "./presentation/activity-presentation";
 
 type Env = Record<string, string | undefined>;
 
@@ -303,6 +303,6 @@ test("ZINN-748: two IDs a host starts in the same second keep different short fo
     const samples = SAME_SECOND_SAMPLES[variable];
     expect(samples, `${variable} needs two sample IDs in its host's format`).toBeDefined();
     const [first, second] = samples!;
-    expect(formatShortSessionId(first), variable).not.toBe(formatShortSessionId(second));
+    expect(formatShortId(first), variable).not.toBe(formatShortId(second));
   }
 });

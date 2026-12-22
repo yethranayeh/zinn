@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { formatShortId } from "../src/presentation/activity-presentation";
 import { runProcessAsync, runZinn, withIsolatedZinnDir } from "../test-helpers";
 
 // ZINN-461: pins how activity text navigation identifies tasks, projects and columns
@@ -89,7 +90,7 @@ async function withNavigationFixture(
       return blocks.map((block, index) => {
         const [first, ...continuation] = block.split("\n");
         const event = events[index]!;
-        expect(event.id.startsWith(first!.split(" ")[0]!)).toBe(true);
+        expect(first!.split(" ")[0]).toBe(formatShortId(event.id));
         // The fifth cell is the identity. Fixture names and actors hold no cell separator.
         return { event, identity: first!.split(" | ")[4]!, continuation };
       });

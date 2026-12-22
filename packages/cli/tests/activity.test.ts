@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
+import { formatShortId } from "../src/presentation/activity-presentation";
 import { routes } from "../src/routes/routes";
 import {
   CLI_PATH,
@@ -415,14 +416,9 @@ test("project activity filters retain original member events and project lifetim
     const text = await run("activity", "list", "--project", "APP");
     const displayedIds = text
       .split("\n")
-      .map((line) => line.match(/^([0-9a-f-]{8,})\s/)?.[1])
+      .map((line) => line.match(/^(…[0-9a-f]{8})\s/)?.[1])
       .filter(Boolean);
-    expect(displayedIds).toHaveLength(beforeDeletion.length);
-    expect(
-      displayedIds.map(
-        (prefix) => beforeDeletion.find((event) => event.id.startsWith(prefix!))?.id,
-      ),
-    ).toEqual(beforeDeletion.map((event) => event.id));
+    expect(displayedIds).toEqual(beforeDeletion.map((event) => formatShortId(event.id)));
     await run("project", "delete", "APP", "--yes");
     const firstLifetime = (await list()).filter((event) => memberIds.has(event.entity_id));
     expect(await list("--project", "APP", "--show-deleted")).toEqual(firstLifetime);
@@ -799,7 +795,7 @@ test("activity continuation shares lookup errors and accepts compact and prefix 
   });
 });
 
-test("activity task-filtered prefixes remain globally unique even outside the filter and limit", async () => {
+test("activity view reports a prefix as ambiguous across all activity, outside the filter and limit", async () => {
   await withIsolatedZinnDir(async (directory) => {
     expect((await runZinn(["project", "create", "APP"], directory)).code).toBe(0);
     expect(
@@ -820,7 +816,7 @@ test("activity task-filtered prefixes remain globally unique even outside the fi
       directory,
     );
     expect(filtered.code).toBe(0);
-    expect(filtered.stdout.split(" | ")[0]).toBe(first);
+    expect(filtered.stdout.split(" | ")[0]).toBe(formatShortId(first));
     expect(filtered.stdout).toContain("APP-1 | edited");
     expect(filtered.stdout).not.toContain("[current]");
     expect(filtered.stdout).not.toContain(second);
@@ -838,6 +834,35 @@ test("activity task-filtered prefixes remain globally unique even outside the fi
     });
     expect(failure.message).toContain(first);
     expect(failure.message).toContain(second);
+  });
+});
+
+test("ZINN-749: activity view finds an event by the shown form and lists both events that share it", async () => {
+  await withIsolatedZinnDir(async (directory) => {
+    expect((await runZinn(["project", "create", "APP"], directory)).code).toBe(0);
+    const first = "11111111-1234-7000-8000-0000abcdef12";
+    const second = "22222222-1234-7000-8000-1111abcdef12";
+    const single = "33333333-1234-7000-8000-000012345678";
+    await seedRecordedActivity(directory, [
+      { id: first, created_at: Date.now() + 1000, entity_type: "label" },
+      { id: second, created_at: Date.now() + 2000, entity_type: "label" },
+      { id: single, created_at: Date.now() + 3000, entity_type: "label" },
+    ]);
+    const listed = await runZinn(["activity", "list", "--limit", "1"], directory);
+    const shown = listed.stdout.split(" | ")[0]!;
+    expect(shown).toBe("…12345678");
+    for (const reference of [shown, shown.slice(1), "33333333", single]) {
+      const viewed = await runZinn(["activity", "view", reference, "--json"], directory);
+      expect(viewed.code, viewed.stderr).toBe(0);
+      expect(JSON.parse(viewed.stdout).id).toBe(single);
+    }
+    const ambiguous = await runZinn(["activity", "view", "…abcdef12", "--json"], directory);
+    expect(ambiguous.code).toBe(1);
+    const failure = errorDocumentSchema.parse(JSON.parse(ambiguous.stderr)).error;
+    expect(failure).toMatchObject({
+      code: "conflict",
+      details: { reason: "ambiguous_reference", matchCount: 2, candidateIds: [first, second] },
+    });
   });
 });
 

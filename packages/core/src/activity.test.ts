@@ -299,6 +299,55 @@ test("activity reads use global UUID prefix matching and distinct lookup errors"
   });
 });
 
+test("ZINN-749: activity reads accept the shown suffix form and report shared suffixes as ambiguous", () => {
+  runActivityCheck(({ insertEvent }) => {
+    const first = "22222222-1111-7111-8111-0000abcdef12";
+    const second = "33333333-1111-7111-8111-1111abcdef12";
+    const third = "44444444-1111-7111-8111-111155555555";
+    const fourth = "55555555-1111-7111-8111-111100000000";
+    for (const [index, id] of [first, second, third, fourth].entries()) {
+      insertEvent({ id, created_at: index + 1 });
+    }
+    assert.equal(activity.getById("…55555555").id, third);
+    assert.equal(activity.getById("…55555555".toUpperCase()).id, third);
+    assert.equal(activity.getById("…00000000").id, fourth);
+    // A bare reference of the shown length matches as a prefix and as a suffix.
+    assert.equal(activity.getById("22222222").id, first);
+    assert.equal(activity.getById("00000000").id, fourth);
+    assert.deepEqual(
+      activity.getAll({ startingAfter: "…00000000" }).events.map((event) => event.id),
+      [third, second, first],
+    );
+    for (const reference of ["…abcdef12", "abcdef12", "55555555"]) {
+      assert.throws(
+        () => activity.getById(reference),
+        (error) => {
+          assert.ok(error instanceof CoreError);
+          assert.equal(error.kind, "conflict");
+          assert.equal(error.facts.reason, "ambiguous_reference");
+          assert.equal(error.facts.matchCount, 2);
+          if (reference.endsWith("abcdef12")) {
+            assert.deepEqual(error.facts.candidateIds, [first, second]);
+          }
+          return true;
+        },
+        reference,
+      );
+    }
+    for (const reference of ["…abcdef1", "…0abcdef12", "…abcd-f12", "…", "…abcdefgh"]) {
+      assert.throws(
+        () => activity.getById(reference),
+        (error) => error instanceof CoreError && error.kind === "input",
+        reference,
+      );
+    }
+    assert.throws(
+      () => activity.getById("…ffffffff"),
+      (error) => error instanceof CoreError && error.kind === "missing",
+    );
+  });
+});
+
 test("activity lists order by time then ID and apply limits after task filtering", () => {
   runActivityCheck(({ human, app, insertEvent }) => {
     const item = task.create({ project_id: app.id, title: "Item" }, human);

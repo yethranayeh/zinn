@@ -26,7 +26,7 @@ zinn activity list --limit 10
 
 ### Continue toward older events
 
-Use `--starting-after <activity-id>` to continue toward older events, while excluding the cursor event. It accepts the same full IDs and unique prefixes as `activity view`. The cursor event need not match the filters. Keep the same filters when continuing. Without `--limit`, the command returns every remaining match. With `--follow`, the flag continues toward newer events instead, as [Follow new activity](#follow-new-activity) describes.
+Use `--starting-after <activity-id>` to continue toward older events, while excluding the cursor event. It accepts the same ID forms as `activity view`. The cursor event need not match the filters. Keep the same filters when continuing. Without `--limit`, the command returns every remaining match. With `--follow`, the flag continues toward newer events instead, as [Follow new activity](#follow-new-activity) describes.
 
 When another matching event exists after a capped page, stderr gives a command to continue with the last returned event's full ID. The command retains the filters and output mode. This hint also appears with `--json`, whose stdout remains an array of full activity records. Scripts can continue with the last event's ID whenever a page contains exactly the requested limit. An empty array marks exhaustion.
 
@@ -168,12 +168,18 @@ Its `task_key` is `null`. `activity list` without a project or task selection in
 ## View records and JSON
 
 ```sh title="View one activity record"
-zinn activity view 019abcdf-1234-7
+zinn activity view …56abcdef
 ```
 
-Activity text uses local dates and times with a UTC offset. `activity list` uses the shortest globally unique left prefixes of at least eight hexadecimal digits for event IDs. After the actor, rows show its session ID, or its thread ID when no session is recorded, shortened to the last eight characters. `activity view` and `--json` give the full ID.
+Activity text uses local dates and times with a UTC offset. `activity list`, `activity wait`, `task view --history` and `task blame` show an event ID as `…` followed by its last eight characters, such as `…56abcdef`. An event keeps that form as more activity is recorded. After the actor, rows show its session ID, or its thread ID when no session is recorded, shortened to the last eight characters. `activity view` and `--json` give the full ID.
 
-`activity view` accepts a full UUID or a unique prefix of at least eight hexadecimal digits for convenience. The match ignores case and accepts both the full hyphenated or compact forms. Prefixes must be unique across all activity. An ambiguous prefix lists candidate IDs and requires more characters. Use a full ID for reliable reference results. Using prefixes may result in unreliable results over time as history grows.
+`activity view` and `--starting-after` accept an event ID in these forms, ignoring case:
+
+- the full UUID, hyphenated or as 32 hexadecimal digits
+- the form text output shows, `…56abcdef`, with or without the `…`
+- a left prefix of at least eight hexadecimal digits, such as `019abcdf-1234-7`
+
+Eight hexadecimal digits without the `…` match an ID that starts or ends with them. A form that matches several events fails and lists their full IDs. Use a full ID for references that must stay unambiguous as history grows.
 
 `activity view` preserves full recorded text and line breaks, including unknown change fields.
 

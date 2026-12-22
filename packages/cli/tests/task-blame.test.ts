@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { abbreviateActivityIds } from "../src/presentation/activity-presentation";
+import { formatShortId } from "../src/presentation/activity-presentation";
 import { formatLocalTime } from "../src/presentation/time";
 import { taskAttributionSchema, resultSchemas } from "../src/result-schemas";
 import { runZinn, withIsolatedZinnDir, withTestDb } from "../test-helpers";
@@ -124,12 +124,9 @@ test("task blame exposes fields, line provenance, full identity and the read-onl
     ]) {
       expect(text).toContain(fact);
     }
-    const prefixes = abbreviateActivityIds(
-      snapshot().activity.map((event) => (event as { id: string }).id),
-    );
     const rows = text.split("\n");
     for (const line of result.description) {
-      const reference = prefixes.get(line.attribution!.id)!;
+      const reference = formatShortId(line.attribution!.id);
       expect(
         rows.some(
           (row) =>
@@ -181,13 +178,7 @@ test("blame text renders priorities and relations through the same components as
       JSON.parse(await run(["task", "blame", "APP-1", "--json"])),
     );
     const eventId = relations[0]!.attribution!.id;
-    const allIds = withTestDb(directory, (db) =>
-      db
-        .query<{ id: string }, []>("SELECT id FROM activity")
-        .all()
-        .map((event) => event.id),
-    );
-    expect(blamedRow).toContain(abbreviateActivityIds(allIds).get(eventId)!);
+    expect(blamedRow).toContain(formatShortId(eventId));
     expect(text).toContain(eventId);
     expect(text).toContain("High");
   });

@@ -78,10 +78,37 @@ export const activityTaskKeySchema = z
   .refine((value) => parseTaskKey(value) != null, "Invalid task key. Expected format PROJECT-1")
   .transform(standardizeProjectKey);
 
-const activityReferenceSchema = uuidReferenceSchema("Activity");
+/** Text output shows an activity ID as this mark followed by the ID's last hexadecimal digits */
+export const activityIdSuffixMark = "…";
+/** How many of the last digits text output shows. Lookup also reads a bare reference this long as a suffix. */
+export const activityIdSuffixLength = 8;
+const activityIdSuffixPattern = new RegExp(`^[\\da-f]{${activityIdSuffixLength}}$`, "i");
 
-/** Normalizes full UUIDs and canonical left prefixes to lowercase hex. */
-export const activityIdSchema = activityReferenceSchema.transform(normalizeUuidReference);
+const uuidReference = uuidReferenceSchema(
+  "Activity",
+  `Invalid activity ID. Use a UUID or its left prefix, with canonical hyphens or hexadecimal digits, or ${activityIdSuffixMark} followed by its last ${activityIdSuffixLength} hexadecimal digits`,
+);
+/** A full ID, a canonical left prefix, or the suffix mark followed by the last digits */
+const activityReferenceSchema = z.string().superRefine((value, context) => {
+  if (!value.startsWith(activityIdSuffixMark)) {
+    for (const issue of uuidReference.safeParse(value).error?.issues ?? []) {
+      context.addIssue({ code: "custom", message: issue.message });
+    }
+    return;
+  }
+
+  if (!activityIdSuffixPattern.test(value.slice(activityIdSuffixMark.length))) {
+    context.addIssue({
+      code: "custom",
+      message: `Activity ID suffixes after ${activityIdSuffixMark} need exactly ${activityIdSuffixLength} hexadecimal digits`,
+    });
+  }
+});
+
+/** Normalizes full UUIDs and canonical left prefixes to lowercase hex, and suffixes to the mark plus lowercase hex. */
+export const activityIdSchema = activityReferenceSchema.transform((value) =>
+  value.startsWith(activityIdSuffixMark) ? value.toLowerCase() : normalizeUuidReference(value),
+);
 
 /** Accepts the full UUID spellings used by activity lookup, without any prefixes */
 function fullActivityEntityIdSchema(entity: string) {

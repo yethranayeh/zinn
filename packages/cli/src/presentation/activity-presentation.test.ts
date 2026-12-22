@@ -2,23 +2,11 @@ import type { Activity } from "@zinn-dev/core";
 
 import { expect, test } from "bun:test";
 
-import {
-  abbreviateActivityIds,
-  formatActivityList,
-  formatShortSessionId,
-} from "./activity-presentation";
+import { formatActivityList, formatShortId } from "./activity-presentation";
 
-test("activity abbreviations are shortest unique canonical prefixes across all supplied IDs", () => {
-  const first = "019abcdf-1234-7000-8000-123456abcde1";
-  const second = "019abcdf-1234-7000-8000-123456abcde2";
-  const earlier = "019abcdf-0234-7000-8000-123456abcde1";
-  const separate = "019abcda-1234-7000-8000-123456abcde1";
-  const prefixes = abbreviateActivityIds([second, separate, first, earlier]);
-  expect(prefixes.get(first)).toBe(first);
-  expect(prefixes.get(second)).toBe(second);
-  expect(prefixes.get(earlier)).toBe("019abcdf-0");
-  expect(prefixes.get(separate)).toBe("019abcda");
-  expect(abbreviateActivityIds([first]).get(first)).toBe("019abcdf");
+test("ZINN-749: activity IDs show as the ellipsis and their last 8 characters, independent of other IDs", () => {
+  expect(formatShortId("019abcdf-1234-7000-8000-123456abcde1")).toBe("…56abcde1");
+  expect(formatShortId("019abcdf-1234-7000-8000-123456abcde2")).toBe("…56abcde2");
 });
 
 test("activity text keeps full task identities when a long reused key needs disambiguation", () => {
@@ -281,6 +269,6 @@ test("ZINN-748: activity rows follow the actor with the last 8 characters of its
   expect(row({})).toContain("worker (agent) …9b0d47a2 | ");
   expect(row({ actor_session_id: null })).toContain("worker (agent) …d-thread | ");
   expect(row({ actor_session_id: null, actor_thread_id: null })).toContain("worker (agent) | ");
-  expect(formatShortSessionId("12345678")).toBe("12345678");
-  expect(formatShortSessionId("session-🧪1234567")).toBe("…🧪1234567");
+  expect(formatShortId("12345678")).toBe("12345678");
+  expect(formatShortId("session-🧪1234567")).toBe("…🧪1234567");
 });

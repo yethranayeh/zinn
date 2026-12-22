@@ -10,11 +10,12 @@ import type {
 
 import {
   activity,
+  activityIdSuffixLength,
+  activityIdSuffixMark,
   activityTaskIdSchema,
   activityTaskKeySchema,
   column,
   label,
-  minimumActivityIdLength,
   project,
   timestampSchema,
 } from "@zinn-dev/core";
@@ -88,7 +89,6 @@ const RECORDED_TIME_FIELDS = new Set(["due_at", "previous_expires_at", "claimed_
 const CLAIM_SPAN_FIELDS = new Set(["claimed_at", "expires_at"]);
 
 const ENTITY_PREVIEW_LENGTH = 24;
-const SESSION_ID_SUFFIX_LENGTH = 8;
 const UNKNOWN_ACTOR_NAME = "unknown";
 const ACTOR_DETAIL_FIELDS = [
   { key: "actor_kind", label: "Kind" },
@@ -124,50 +124,6 @@ const ACTION_LABELS: Record<ActivityAction, string> = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value);
-}
-
-function commonPrefixLength(left: string, right: string) {
-  let length = 0;
-  while (length < left.length && length < right.length && left[length] === right[length]) {
-    length++;
-  }
-
-  return length;
-}
-
-function canonicalPrefix(id: string, hexLength: number) {
-  let digits = 0;
-
-  for (let index = 0; index < id.length; index++) {
-    if (id[index] !== "-") {
-      digits++;
-    }
-    if (digits === hexLength) {
-      return id.slice(0, index + 1);
-    }
-  }
-  return id;
-}
-
-/** Neighbors in sorted UUID order determine the shortest globally unique left prefix. */
-export function abbreviateActivityIds(ids: Array<string>) {
-  const sorted = ids
-    .map((id) => ({ id, hex: id.replaceAll("-", "").toLowerCase() }))
-    .sort((left, right) => left.hex.localeCompare(right.hex));
-  const prefixes = new Map<string, string>();
-
-  for (const [index, entry] of sorted.entries()) {
-    const previous = sorted[index - 1]?.hex ?? "";
-    const next = sorted[index + 1]?.hex ?? "";
-    const length = Math.max(
-      minimumActivityIdLength,
-      commonPrefixLength(entry.hex, previous) + 1,
-      commonPrefixLength(entry.hex, next) + 1,
-    );
-    prefixes.set(entry.id, canonicalPrefix(entry.id, length));
-  }
-
-  return prefixes;
 }
 
 function getTaskNavigation(
@@ -353,9 +309,6 @@ export function presentActivities(
     return [];
   }
 
-  const prefixes = options.showsFullIds
-    ? new Map<string, string>()
-    : abbreviateActivityIds(activity.getIds());
   const hasProjectSelector = options.projectKey !== undefined || options.projectId !== undefined;
   // Recorded names and deleted task keys come only from create and delete snapshots
   const navigationEvents = hasProjectSelector
@@ -480,7 +433,7 @@ export function presentActivities(
 
     return {
       event,
-      displayId: options.showsFullIds ? event.id : prefixes.get(event.id)!,
+      displayId: options.showsFullIds ? event.id : formatShortId(event.id),
       navigation,
       removedTasks:
         !hasProjectSelector && options.taskKey === undefined && options.taskId === undefined
@@ -816,12 +769,15 @@ export function formatActorLabel(actor: Pick<PresentedActor, "actor_name" | "act
   return `${actor.actor_name ?? UNKNOWN_ACTOR_NAME} (${actor.actor_kind})`;
 }
 
-/** The last characters of a session or thread ID after an ellipsis, or the whole ID when it is that short */
-export function formatShortSessionId(id: string) {
+/**
+ * The last characters of an activity, session or thread ID after an ellipsis, or the whole ID when it is that short.
+ * Activity lookup accepts this form, so it keeps core's suffix length and mark.
+ */
+export function formatShortId(id: string) {
   const characters = [...id];
-  return characters.length <= SESSION_ID_SUFFIX_LENGTH
+  return characters.length <= activityIdSuffixLength
     ? id
-    : `…${characters.slice(-SESSION_ID_SUFFIX_LENGTH).join("")}`;
+    : `${activityIdSuffixMark}${characters.slice(-activityIdSuffixLength).join("")}`;
 }
 
 /** The actor label, followed by the short session ID, or thread ID when no session is recorded */
@@ -829,9 +785,7 @@ export function formatActorWithSession(
   actor: Pick<PresentedActor, "actor_name" | "actor_kind" | "actor_session_id" | "actor_thread_id">,
 ) {
   const id = actor.actor_session_id ?? actor.actor_thread_id;
-  return id === null
-    ? formatActorLabel(actor)
-    : `${formatActorLabel(actor)} ${formatShortSessionId(id)}`;
+  return id === null ? formatActorLabel(actor) : `${formatActorLabel(actor)} ${formatShortId(id)}`;
 }
 
 export function formatActivityList(

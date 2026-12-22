@@ -277,7 +277,7 @@ export function resolveLabels(names: Array<string>) {
   return [...matches.values()];
 }
 
-/** Returns the one record a UUID prefix matched, or throws the missing or ambiguous reference error. */
+/** Returns the one record a UUID reference matched, or throws the missing or ambiguous reference error. */
 export function requireSingleIdMatch<T extends { id: string }>(
   entity: "activity" | "task",
   reference: string,

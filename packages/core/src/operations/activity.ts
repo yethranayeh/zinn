@@ -17,6 +17,8 @@ import { CoreError } from "../errors.js";
 import { standardizeName } from "../lib.js";
 import {
   activityIdSchema,
+  activityIdSuffixLength,
+  activityIdSuffixMark,
   activityFollowSchema,
   activityListSchema,
   activityTaskIdentitiesSchema,
@@ -534,9 +536,26 @@ export const activity = {
       },
     };
   },
+  /**
+   * Finds one event by its full ID, a left prefix, or the suffix mark followed by its last digits.
+   * A bare reference as long as that suffix could be either, so it matches both ways.
+   */
   getById: (id: string) => {
-    const hexPrefix = validateTaskInput(activityIdSchema, id);
-    return requireSingleIdMatch("activity", id, dbActivity.getByIdPrefix(hexPrefix));
+    const reference = validateTaskInput(activityIdSchema, id);
+    const isSuffix = reference.startsWith(activityIdSuffixMark);
+    const readsBothWays = !isSuffix && reference.length === activityIdSuffixLength;
+    const matches = readSnapshot(() => {
+      const prefixMatches = isSuffix ? [] : dbActivity.getByIdPrefix(reference);
+      const suffixMatches =
+        isSuffix || readsBothWays
+          ? dbActivity.getByIdSuffix(
+              isSuffix ? reference.slice(activityIdSuffixMark.length) : reference,
+            )
+          : [];
+      const byId = new Map([...prefixMatches, ...suffixMatches].map((event) => [event.id, event]));
+      return [...byId.values()].sort((left, right) => (left.id < right.id ? -1 : 1));
+    });
+    return requireSingleIdMatch("activity", id, matches);
   },
   getIds: dbActivity.getIds,
   /** The events with the key of the task each one is about, as hooks receive them */

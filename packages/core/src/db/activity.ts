@@ -265,6 +265,18 @@ export function getByIdPrefix(hexPrefix: string): Array<Activity> {
     .map(parseActivity);
 }
 
+/** Returns events whose ID ends with the lowercase hex suffix, which lies within the ID's last hyphen-free group */
+export function getByIdSuffix(hexSuffix: string): Array<Activity> {
+  return getDb()
+    .query<StoredActivity, { $suffix: string }>(
+      `SELECT * FROM ${DB_TABLE.activity}
+    WHERE substr(id, -length($suffix)) = $suffix
+    ORDER BY id ASC`,
+    )
+    .all({ $suffix: hexSuffix })
+    .map(parseActivity);
+}
+
 /**
  * Returns task deletions, and project deletions with a task snapshot that recorded one of the
  *  task IDs or one of the task keys in any ASCII case, with newest being served first

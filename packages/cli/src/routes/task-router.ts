@@ -54,7 +54,7 @@ import {
 } from "../lib.js";
 import { formatListContinuation } from "../list-continuation.js";
 import { listLimitOption, listLimitDescription, parseListLimit } from "../list-limit.js";
-import { abbreviateActivityIds, presentActivities } from "../presentation/activity-presentation.js";
+import { presentActivities } from "../presentation/activity-presentation.js";
 import { readTerminalProps } from "../presentation/color.js";
 import { createColumnBoard } from "../presentation/column-presentation.js";
 import { presentComments } from "../presentation/comment-presentation.js";
@@ -1001,7 +1001,6 @@ Examples:
             isArchived: taskMatch.archived_at != null,
             labelColorsByName:
               blame.fields.labels.value.length === 0 ? new Map() : getLabelColorsByName(),
-            activityIdPrefixes: abbreviateActivityIds(activity.getIds()),
           },
         };
       });

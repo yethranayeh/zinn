@@ -23,6 +23,15 @@ test("activity IDs normalize full, compact and canonical left-prefix spellings",
   }
 });
 
+test("ZINN-749: activity IDs normalize the shown suffix form and reject other suffix lengths", () => {
+  expect(activityIdSchema.parse("…ABCDEF12")).toBe("…abcdef12");
+  for (const input of ["…", "…abcdef1", "…abcdef123", "…abcd-ef1", "…abcdefgh", "abcdef12…"]) {
+    expect(activityIdSchema.safeParse(input).error?.issues).toMatchObject([
+      { code: "custom", path: [] },
+    ]);
+  }
+});
+
 test("activity IDs reject too-short prefixes and malformed spelling", () => {
   for (const input of ["a", "019abcd"]) {
     expect(activityIdSchema.safeParse(input).error?.issues).toMatchObject([
