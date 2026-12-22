@@ -3,6 +3,9 @@ import { join } from "node:path";
 const CLI_PATH = join(import.meta.dir, "index.ts");
 // task view draws its section separators across the terminal width, so exact-output tests need a fixed one.
 const DEFAULT_TERMINAL_COLUMNS = 200;
+// POSIX OPOST bit in c_oflag. PTY output processing turns LF into CRLF, and macOS duplicates the CR
+// when a newline crosses its 1024-byte buffer boundary, so raw output keeps LF line endings by itself.
+const OUTPUT_POST_PROCESSING = 0x1;
 
 type TerminalRunOptions = {
   env: Record<string, string | undefined>;
@@ -105,38 +108,44 @@ export async function runCliInTerminal(args: Array<string>, options: TerminalRun
           options.stderrPath,
           ...command,
         ];
+  const terminal = new Bun.Terminal({
+    cols: options.columns ?? DEFAULT_TERMINAL_COLUMNS,
+    data: (terminal, data) => {
+      output += decoder.decode(data, { stream: true });
+      const shouldSendInput =
+        options.input !== undefined &&
+        options.inputWhen !== undefined &&
+        !inputSent &&
+        output.includes(options.inputWhen);
+      if (shouldSendInput) {
+        inputSent = true;
+        pendingInput = Promise.resolve().then(async () => {
+          await options.beforeInput?.();
+          terminal.write(options.input!);
+        });
+        void pendingInput.catch(() => proc.kill());
+      }
+    },
+    exit: () => terminalClosed.resolve(),
+  });
+  const outputFlags = terminal.outputFlags;
+  if (outputFlags !== 0) {
+    terminal.outputFlags = outputFlags & ~OUTPUT_POST_PROCESSING;
+  }
+
   const proc = Bun.spawn(terminalCommand, {
     cwd: options.cwd,
     env: options.env,
-    terminal: {
-      cols: options.columns ?? DEFAULT_TERMINAL_COLUMNS,
-      data: (terminal, data) => {
-        output += decoder.decode(data, { stream: true });
-        const shouldSendInput =
-          options.input !== undefined &&
-          options.inputWhen !== undefined &&
-          !inputSent &&
-          output.includes(options.inputWhen);
-        if (shouldSendInput) {
-          inputSent = true;
-          pendingInput = Promise.resolve().then(async () => {
-            await options.beforeInput?.();
-            terminal.write(options.input!);
-          });
-          void pendingInput.catch(() => proc.kill());
-        }
-      },
-      exit: () => terminalClosed.resolve(),
-    },
+    terminal,
   });
 
   if (options.input !== undefined && options.inputWhen === undefined) {
-    proc.terminal!.write(options.input);
+    terminal.write(options.input);
   }
 
   const code = await proc.exited;
+  terminal.close();
   await terminalClosed.promise;
-  proc.terminal!.close();
   await pendingInput;
 
   return { output: output.replaceAll("\r\n", "\n"), code };

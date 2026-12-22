@@ -4,9 +4,12 @@ import { join } from "node:path";
 
 import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { withIsolatedZinnDir } from "./test-helpers";
-import { runCli, runProcessAsync } from "./testing";
+import { runCli, runCliInTerminal, runProcessAsync } from "./testing";
 
 const LARGER_THAN_PIPE_BUFFER = 200_000;
+// A line one byte short of the PTY buffer boundary puts its newline across that boundary.
+const PTY_BUFFER_SIZE = 1024;
+const LINE_BEFORE_PTY_BOUNDARY = "x".repeat(PTY_BUFFER_SIZE - 1);
 const CHILD_EXIT_CODE = 7;
 const HANDSHAKE_TIMEOUT_MS = 3_000;
 // Leaves a fresh runtime room to print its first line while other test files load the machine.
@@ -58,6 +61,28 @@ test.each([
     });
   },
 );
+
+test("a terminal run keeps LF output when a newline crosses the PTY buffer boundary", async () => {
+  await withIsolatedZinnDir(async (directory) => {
+    const cliPath = join(directory, "fixture.mjs");
+    writeFileSync(
+      cliPath,
+      `process.stdout.write(("x".repeat(${PTY_BUFFER_SIZE - 1}) + "\\n").repeat(Number(process.argv[2])));\n`,
+    );
+
+    for (const repetitions of [1, 2, 3]) {
+      const result = await runCliInTerminal([String(repetitions)], {
+        runtime: process.execPath,
+        cliPath,
+        cwd: directory,
+        env: TEST_ENVIRONMENT,
+        columns: 20,
+      });
+      expect(result.code).toBe(0);
+      expect(result.output).toBe(`${LINE_BEFORE_PTY_BOUNDARY}\n`.repeat(repetitions));
+    }
+  });
+});
 
 test("a CLI child can wait for the parent to release it without blocking the parent", async () => {
   await withIsolatedZinnDir(async (directory) => {
