@@ -32,7 +32,7 @@ const rendered = await Promise.all(
     </p>
   </ChangelogIntro>
 
-  <div class="relative">
+  <div class="relative border-b border-soot">
     {rendered.map(({ release, Content }, index) => (
       <Release {...release} first={index === 0}>
         <Content components={noteComponents} />

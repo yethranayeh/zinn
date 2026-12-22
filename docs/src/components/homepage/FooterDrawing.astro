@@ -1,0 +1,59 @@
+---
+import { latestReleaseVersion } from "../../config/latest-release";
+import Illustration from "../ui/illustration/Illustration.astro";
+import ReservedGround from "../ui/reserved-ground/ReservedGround.astro";
+import Sprite from "../ui/sprite/Sprite.astro";
+import { bell, signpostArm } from "./drawings";
+
+const version = latestReleaseVersion("");
+---
+
+{/* Below lg, the hand reaches up from behind the footer's base */}
+<div class="relative isolate h-98 border-t border-soot md:h-95 lg:h-180" data-footer-drawing>
+  <div class="absolute inset-0 -z-10 mask-t-from-60% mask-t-to-100%">
+    <ReservedGround texture="grit" class="h-full" />
+  </div>
+
+  <a
+    class="absolute -bottom-1 left-[max(var(--site-gutter),calc(50%-var(--site-content-width)/2+var(--site-gutter)))] flex flex-col-reverse items-start gap-2 text-[15px] leading-tight font-bold md:flex-row md:items-center md:gap-3.5 md:text-lg lg:text-[21px]"
+    href="/changelog"
+  >
+    <Sprite {...bell} class="w-12.5 md:w-18.5 lg:w-30" />
+    <span class="w-22 bg-limestone underline decoration-[1.5px] shadow-[0_0_14px_8px_var(--color-limestone)] md:w-auto">
+      Zinn {version} is out
+    </span>
+  </a>
+
+  <div class="absolute -bottom-21 left-25 w-122.5 sm:-right-50 sm:left-auto md:-right-21 lg:-right-29 lg:-bottom-1 lg:w-170 xl:right-0">
+    <Illustration {...signpostArm} alt="" sizes="(width >= 64rem) 680px, 490px" />
+  </div>
+
+  <a
+    class="group absolute inset-x-3 bottom-47.5 isolate grid content-center gap-0.5 py-6 pr-13 pl-10 text-soot-foreground no-underline focus-visible:outline-soot focus-visible:outline-offset-4 [--sign-notch:18px] [--sign-tip:42px] before:absolute before:inset-0 before:-z-10 before:bg-soot before:rough-edge before:[--rough-shift:-44px] before:[clip-path:polygon(0_0,calc(100%-var(--sign-tip))_0,100%_50%,calc(100%-var(--sign-tip))_100%,0_100%,var(--sign-notch)_50%)] hover:no-underline md:right-29 md:left-auto md:min-h-28 md:w-125 md:py-5 md:pr-16 md:pl-12 lg:right-34.5 lg:bottom-88.5 lg:min-h-49 lg:w-140 lg:gap-2 lg:pr-25 lg:pl-15.5 lg:[--sign-notch:26px] lg:[--sign-tip:70px] xl:right-63.5"
+    href="/docs/quick-start"
+  >
+    <strong class="text-[28px] leading-[1.05] font-[850] decoration-3 underline-offset-4 group-hover:underline lg:text-[40px] lg:decoration-4">
+      Quick start
+    </strong>
+    <span class="text-[17px] leading-[1.35] font-[550] text-balance lg:text-[21px]">
+      Install Zinn and give your agents their first task
+    </span>
+  </a>
+</div>
+
+<script>
+  // Fetches the other theme's arm before the switch needs it, so the change shows no gap
+  const images = document.querySelectorAll<HTMLImageElement>("[data-footer-drawing] img");
+  const themeControl = document.querySelector("[data-theme-control]")!;
+  for (const event of ["pointerenter", "focusin"]) {
+    themeControl.addEventListener(
+      event,
+      () => {
+        for (const image of images) {
+          image.loading = "eager";
+        }
+      },
+      { once: true },
+    );
+  }
+</script>

@@ -21,6 +21,11 @@
   mask-composite: subtract, add, add, add, add;
 }
 
+/* The grains of a road's shadow, dense at the top. Flip the element to let them thicken toward the ground below */
+@utility road-shade {
+  mask: url("./tiles/shade.png?no-inline") 0 0 / 613px 58px repeat-x;
+}
+
 /* The kerb of a road and the grains of its shadow */
 @utility road-foot {
   mask:

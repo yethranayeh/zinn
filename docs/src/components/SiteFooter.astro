@@ -1,67 +1,90 @@
 ---
 import NavLink from "./NavLink.astro";
+import ReservedGround from "./ui/reserved-ground/ReservedGround.astro";
 import Separator from "./ui/separator/Separator.astro";
 
 type Props = {
   links?: boolean;
+  /** The page fills the `drawing` slot, which stands on the base in place of the grit */
+  drawn?: boolean;
 };
 
-const { links = true } = Astro.props;
+const { links = true, drawn = false } = Astro.props;
 // A CLI flag with checkbox notation: the chosen theme carries an x between muted brackets
 const themes = ["light", "dark"] as const;
 const bracketClass = "text-[color-mix(in_srgb,currentColor_55%,transparent)]";
 ---
 
-<footer class="border-t border-soot font-mono text-xs">
-  <div
-    class:list={[
-      "site-container py-6 md:py-8",
-      links &&
-        "flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between",
-    ]}
-  >
-    <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
-      <span class="shrink-0 tracking-widest">zinn.sh</span>
-      {links && (
-        <>
-          <Separator orientation="vertical" class="hidden sm:block" />
+{/* The 404 page is dark to its end, so its short footer continues that ground */}
+<footer class:list={["relative overflow-x-clip", !links && "scheme-dark"]}>
+  {drawn && <slot name="drawing" />}
+  {links && !drawn && (
+    /* Grit that thickens toward the base, so the page runs into it without a line */
+    <div class="relative h-30" aria-hidden="true">
+      <div class="h-full mask-t-from-20% mask-t-to-100%">
+        <ReservedGround texture="grit" class="h-full" />
+      </div>
+      <div class="absolute inset-x-0 -bottom-1 h-14.5 -scale-y-100 bg-soot road-shade" />
+    </div>
+  )}
 
-          <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Zinn project information">
-            <NavLink href="/about">About</NavLink>
-            <NavLink href="/contact">Contact</NavLink>
-            <NavLink href="/privacy">Privacy</NavLink>
+  <div class="relative isolate font-mono text-xs text-soot-foreground selection:bg-limestone selection:text-soot">
+    <div
+      class:list={[
+        "absolute inset-0 -z-10 bg-soot",
+        links && "rough-edge [--rough-bottom:none] [--rough-left:none] [--rough-right:none]",
+      ]}
+    ></div>
+    <div
+      class:list={[
+        "site-container py-6 md:py-8",
+        links &&
+          "flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between",
+      ]}
+    >
+      <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
+        <span class="shrink-0 tracking-widest">zinn.sh</span>
+        {links && (
+          <>
             <Separator orientation="vertical" class="hidden sm:block" />
-            <NavLink href="/pricing">Pricing</NavLink>
-            <NavLink href="/performance">Performance</NavLink>
-          </nav>
-        </>
-      )}
-      <div class="flex items-center gap-5" data-theme-control hidden>
-        <Separator orientation="vertical" class="hidden sm:block" />
-        <div class="flex items-center gap-4" role="group" aria-label="Theme">
-          <span class="text-muted-foreground" aria-hidden="true">
-            --theme
-          </span>
-          {themes.map((theme) => (
-            <button
-              type="button"
-              class="group/theme flex cursor-pointer items-center gap-1.5 text-muted-foreground hover:text-soot focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-soot aria-pressed:text-soot"
-              aria-pressed={theme === "light" ? "true" : "false"}
-              data-theme-option={theme}
-            >
-              <span aria-hidden="true">
-                <span class={bracketClass}>[</span>
-                <span class="invisible group-aria-pressed/theme:visible">x</span>
-                <span class={bracketClass}>]</span>
-              </span>
-              {theme}
-            </button>
-          ))}
+
+            <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Zinn project information">
+              <NavLink href="/about">About</NavLink>
+              <NavLink href="/contact">Contact</NavLink>
+              <NavLink href="/privacy">Privacy</NavLink>
+              <Separator orientation="vertical" class="hidden sm:block" />
+              <NavLink href="/pricing">Pricing</NavLink>
+              <NavLink href="/performance">Performance</NavLink>
+            </nav>
+          </>
+        )}
+        <div class="flex items-center gap-5" data-theme-control hidden>
+          <Separator orientation="vertical" class="hidden sm:block" />
+          <div class="flex items-center gap-4" role="group" aria-label="Theme">
+            <span class="whitespace-nowrap text-soot-muted-foreground" aria-hidden="true">
+              --theme
+            </span>
+            {themes.map((theme) => (
+              <button
+                type="button"
+                class="group/theme flex cursor-pointer items-center gap-1.5 text-soot-muted-foreground hover:text-soot-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current aria-pressed:text-soot-foreground"
+                aria-pressed={theme === "light" ? "true" : "false"}
+                data-theme-option={theme}
+              >
+                <span aria-hidden="true">
+                  <span class={bracketClass}>[</span>
+                  <span class="invisible group-aria-pressed/theme:visible">x</span>
+                  <span class={bracketClass}>]</span>
+                </span>
+                {theme}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-    </div>
 
-    <slot />
+      <slot />
+    </div>
   </div>
 </footer>
 

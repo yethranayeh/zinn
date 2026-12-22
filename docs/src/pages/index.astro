@@ -12,6 +12,7 @@ import {
   storageSection,
   workflowCommands,
 } from "../components/homepage/content";
+import FooterDrawing from "../components/homepage/FooterDrawing.astro";
 import HeroText from "../components/homepage/HeroText.astro";
 import Paragraphs from "../components/homepage/Paragraphs.astro";
 import InstallCommand from "../components/InstallCommand.astro";
@@ -121,6 +122,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <Paragraphs paragraphs={startSection.paragraphs} />
     </Prose>
   </ReadingSection>
+
+  <FooterDrawing slot="footer-drawing" />
 
   <nav slot="footer" class="flex gap-5 sm:ml-auto" aria-label="Zinn social profiles">
     <a href={projectLinks.twitter} data-site-event="twitter-click">
