@@ -36,13 +36,30 @@ export const buttonWipe = {
   // The button is the hover and focus group for its overlay. Links are never :disabled, so they still wipe.
   base: "group/wipe relative isolate overflow-hidden [--button-wipe-cell:8px]",
   // The stair clip and corner cells live in ButtonContent's style block. The wipe steps once per cell of the stair, 240ms in total.
-  overlay: `button-wipe absolute inset-0 flex select-none items-center justify-center gap-2 bg-(--wipe-ink) text-(--wipe-paper) transition-[--button-wipe] duration-240 ease-[steps(6)] ${wipeOpenOnHover} ${wipeOpenOnFocus} motion-reduce:transition-none`,
+  overlay: `button-wipe absolute inset-0 flex select-none items-center justify-center gap-2 bg-(--wipe-ink) text-(--wipe-paper) transition-[--button-wipe] duration-240 ease-[steps(6)] ${wipeOpenOnHover} ${wipeOpenOnFocus} motion-reduce:transition-none illustrated:hidden`,
   // `trigger` keeps the resting fill under the uncovered part of the button, so the variant's hover tint stays out of the wipe.
   variants: {
     ghost: { trigger: "hover:bg-transparent", pair: sootInk },
     "ghost-inverted": { trigger: "hover:bg-transparent", pair: limestoneInk },
     solid: { trigger: "hover:bg-soot", pair: limestoneInk },
     outline: { trigger: "hover:bg-transparent", pair: sootInk },
+  },
+} as const;
+
+// The illustrated look: the surface moves from the button to a worn layer behind its label, so the focus outline stays whole.
+// The bites take about 4px, so the layer reaches that far past the button and the label keeps its room.
+// Hover swaps the colors at once and shifts the edge, like the next frame of a drawing.
+export const buttonIllustrated = {
+  base: "illustrated:relative illustrated:isolate illustrated:overflow-visible illustrated:border-transparent illustrated:bg-transparent illustrated:hover:bg-transparent illustrated:focus-visible:outline-offset-6 illustrated:before:absolute illustrated:before:-inset-1 illustrated:before:-z-10 illustrated:before:rough-edge illustrated:not-disabled:hover:before:[--rough-shift:-120px]",
+  variants: {
+    ghost:
+      "illustrated:not-disabled:hover:text-soot-foreground illustrated:not-disabled:hover:before:bg-soot",
+    "ghost-inverted":
+      "illustrated:not-disabled:hover:text-soot illustrated:not-disabled:hover:before:bg-limestone",
+    solid:
+      "illustrated:before:border-4 illustrated:before:border-soot illustrated:before:bg-soot illustrated:not-disabled:hover:text-soot illustrated:not-disabled:hover:before:bg-transparent",
+    outline:
+      "illustrated:before:border-4 illustrated:before:border-soot illustrated:not-disabled:hover:text-soot-foreground illustrated:not-disabled:hover:before:bg-soot",
   },
 } as const;
 

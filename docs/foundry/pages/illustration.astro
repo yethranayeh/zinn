@@ -1,0 +1,51 @@
+---
+import Illustration from "../../src/components/ui/illustration/Illustration.astro";
+import ComponentHeading from "../components/ComponentHeading.astro";
+import Specimen from "../components/Specimen.astro";
+import { drawingSize, lampDrawing, stepCount } from "../figures";
+import FoundryLayout from "../layouts/FoundryLayout.astro";
+
+const light = lampDrawing("#1c1815", "#c8963c");
+const dark = lampDrawing("#e8e0cc", "#cca15e");
+---
+
+<FoundryLayout
+  title="Illustration"
+  description="Illustration is a large drawing for each theme, with parts that move in whole steps."
+>
+  <ComponentHeading folder="illustration">
+    <p>
+      A large drawing with one version for each theme, of which only the current one loads. It fills
+      the width of its parent and keeps its proportions.
+    </p>
+    <p>
+      Parts that move are strips with one step beside the other, laid over the still drawing. They
+      take two steps each second and show their first step with reduced motion. Use{" "}
+      <code>Sprite</code> for a single small figure in the text color.
+    </p>
+    <p>
+      Describe the drawing in <code>alt</code>, or leave it empty when the text beside it already
+      says the same.
+    </p>
+  </ComponentHeading>
+
+  <div class="grid gap-4">
+    <Specimen label="<Illustration light dark steps={4} />" block>
+      <Illustration
+        light={light}
+        dark={dark}
+        alt="Three oil lamps burn on a line of ground."
+        steps={stepCount}
+        {...drawingSize}
+      />
+    </Specimen>
+    <Specimen label="<Illustration light dark /> without figures" block>
+      <Illustration
+        light={{ src: light.src }}
+        dark={{ src: dark.src }}
+        alt="Three oil lamps without flames on a line of ground."
+        {...drawingSize}
+      />
+    </Specimen>
+  </div>
+</FoundryLayout>

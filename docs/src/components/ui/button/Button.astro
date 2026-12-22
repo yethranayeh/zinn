@@ -5,7 +5,7 @@ import type { HTMLAttributes } from "astro/types";
 import { twMerge } from "tailwind-merge";
 
 import ButtonContent from "./ButtonContent.astro";
-import { buttonVariants, buttonWipe } from "./variants";
+import { buttonIllustrated, buttonVariants, buttonWipe } from "./variants";
 
 type ButtonProps = HTMLAttributes<"button"> & { href?: undefined };
 type LinkProps = HTMLAttributes<"a"> & { href: string };
@@ -14,7 +14,7 @@ type LinkProps = HTMLAttributes<"a"> & { href: string };
 type Props = (ButtonProps | LinkProps) & {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Swaps to the inverse colors through a stepped wipe on hover or keyboard focus */
+  /** Swaps to the inverse colors through a stepped wipe on hover or keyboard focus. The illustrated look swaps every button at once instead */
   animated?: boolean;
 };
 
@@ -32,6 +32,8 @@ const classes = twMerge(
   buttonVariants.variants.size[size],
   animated && buttonWipe.base,
   animated && buttonWipe.variants[variant].trigger,
+  buttonIllustrated.base,
+  buttonIllustrated.variants[variant],
   className,
 );
 ---

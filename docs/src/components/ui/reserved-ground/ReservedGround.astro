@@ -18,3 +18,12 @@ const { texture = reservedGroundVariants.defaultVariants.texture, class: classNa
   data-texture={texture}
   class={twMerge(reservedGroundVariants.variants.texture[texture], className)}
 ></div>
+
+<style>
+  /* Two tiles of different sizes, so the grit does not visibly repeat */
+  .ground-grit {
+    mask:
+      url("./tiles/grit-a.png?no-inline") 0 0 / 509px,
+      url("./tiles/grit-b.png?no-inline") 90px 40px / 373px;
+  }
+</style>

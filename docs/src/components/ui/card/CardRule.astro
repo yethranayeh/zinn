@@ -1,0 +1,16 @@
+---
+import { twMerge } from "tailwind-merge";
+
+type Props = { class?: string };
+
+const { class: className } = Astro.props;
+---
+
+{/* The uneven line above a part of an illustrated card */}
+<span
+  aria-hidden="true"
+  class={twMerge(
+    "absolute inset-x-0 -top-1 hidden h-2.5 bg-soot rough-edge illustrated:block",
+    className,
+  )}
+></span>

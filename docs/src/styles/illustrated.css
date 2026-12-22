@@ -1,0 +1,29 @@
+/* The second look of the components, for pages and sections built around drawings. Set data-look="illustrated" on an element and everything inside follows. */
+@custom-variant illustrated (&:where([data-look="illustrated"], [data-look="illustrated"] *));
+
+/*
+	Wears away the edges of a surface like an old print.
+	The mask also cuts focus outlines and children, so put it on a layer of its own.
+	Give neighbors a different --rough-shift. Set --rough-top, --rough-right, --rough-bottom or --rough-left to none to keep that edge straight.
+*/
+@utility rough-edge {
+  /* The tiles hold the bites, which are taken out of a full mask. Their lengths differ, so corners do not repeat. */
+  mask:
+    linear-gradient(#000, #000),
+    var(--rough-top, url("./tiles/edge-print-top.png?no-inline")) var(--rough-shift, 0px) 0 / 509px
+      14px repeat-x,
+    var(--rough-bottom, url("./tiles/edge-print-bottom.png?no-inline"))
+      calc(var(--rough-shift, 0px) * -2) 100% / 463px 14px repeat-x,
+    var(--rough-left, url("./tiles/edge-print-left.png?no-inline")) 0 var(--rough-shift, 0px) / 14px
+      421px repeat-y,
+    var(--rough-right, url("./tiles/edge-print-right.png?no-inline")) 100%
+      calc(var(--rough-shift, 0px) * -2) / 14px 389px repeat-y;
+  mask-composite: subtract, add, add, add, add;
+}
+
+/* The kerb of a road and the grains of its shadow */
+@utility road-foot {
+  mask:
+    url("./tiles/kerb.png?no-inline") 0 0 / 640px 40px repeat-x,
+    url("./tiles/shade.png?no-inline") 0 38px / 613px 58px repeat-x;
+}

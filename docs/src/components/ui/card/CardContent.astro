@@ -3,14 +3,20 @@ import type { HTMLAttributes } from "astro/types";
 
 import { twMerge } from "tailwind-merge";
 
+import CardRule from "./CardRule.astro";
+
 type Props = HTMLAttributes<"div">;
 
 const { class: className, ...attributes } = Astro.props;
 ---
 
 <div
-  class={twMerge("flex flex-col gap-3 border-y border-soot bg-limestone p-3", className)}
+  class={twMerge(
+    "flex flex-col gap-3 border-y border-soot bg-limestone p-3 illustrated:relative illustrated:border-y-0 illustrated:bg-transparent",
+    className,
+  )}
   {...attributes}
 >
+  <CardRule class="[:first-child>&]:hidden" />
   <slot />
 </div>

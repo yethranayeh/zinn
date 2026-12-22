@@ -1,6 +1,7 @@
 @import "tailwindcss" source("../");
 @import "./colors.css";
 @import "./dark.css";
+@import "./illustrated.css";
 @import "../components/ReadingSection.css";
 @import "../components/CornerSun.css";
 

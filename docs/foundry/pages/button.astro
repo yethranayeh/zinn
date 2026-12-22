@@ -20,7 +20,7 @@ const iconSizes: Array<ButtonSize> = ["icon", "responsive-icon"];
   title="Button"
   description="Button renders every action on zinn.sh, as a button or as a link."
 >
-  <ComponentHeading folder="button">
+  <ComponentHeading folder="button" illustrated>
     <p>
       Use Button for every action on zinn.sh. Given <code>href</code>, it renders a link. Otherwise
       it renders a button whose <code>type</code> defaults to <code>button</code>.
@@ -34,6 +34,10 @@ const iconSizes: Array<ButtonSize> = ["icon", "responsive-icon"];
       <code>animated</code> swaps the button to its inverse colors through a stepped wipe on hover
       or keyboard focus. Use it for an action that should draw the eye. With reduced motion, the
       colors swap instantly.
+    </p>
+    <p>
+      In the illustrated look, a button has worn edges. On hover its colors swap at once and the
+      edge shifts, like the next frame of a drawing. <code>animated</code> has no effect there.
     </p>
   </ComponentHeading>
 

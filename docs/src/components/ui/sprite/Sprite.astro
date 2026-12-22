@@ -1,0 +1,77 @@
+---
+import { twMerge } from "tailwind-merge";
+
+type Props = {
+  /** A strip that holds the figure once per step, side by side. Its opaque parts take the text color */
+  ink: string;
+  /** A strip of the same size for the parts in a second color */
+  accent?: string;
+  /** The background class that colors the accent */
+  accentClass?: string;
+  /** How many steps the strip holds. A figure with one step stands still */
+  steps?: number;
+  /** The size of one step in pixels */
+  width: number;
+  height: number;
+  /** Names the figure for screen readers. Without it, the figure is decoration */
+  label?: string;
+  class?: string;
+};
+
+const {
+  ink,
+  accent,
+  accentClass = "bg-cinnabar",
+  steps = 1,
+  width,
+  height,
+  label,
+  class: className,
+} = Astro.props;
+
+const stepsPerSecond = 2;
+const layerClass = twMerge(
+  "sprite-layer absolute inset-0",
+  steps > 1 &&
+    "animate-[sprite-walk_var(--sprite-cycle)_steps(var(--sprite-steps),jump-none)_infinite] motion-reduce:animate-none",
+);
+---
+
+<span
+  role={label ? "img" : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : "true"}
+  class={twMerge(
+    "relative block aspect-(--sprite-ratio) w-(--sprite-width) shrink-0 [content-visibility:auto]",
+    className,
+  )}
+  style={{
+    "--sprite-width": `${width}px`,
+    "--sprite-ratio": `${width} / ${height}`,
+    "--sprite-steps": steps,
+    "--sprite-cycle": `${steps / stepsPerSecond}s`,
+  }}
+>
+  <span
+    class={twMerge(layerClass, "bg-current")}
+    style={{ "--sprite-strip": `url("${ink}")` }}
+  ></span>
+  {accent && (
+    <span
+      class={twMerge(layerClass, accentClass)}
+      style={{ "--sprite-strip": `url("${accent}")` }}
+    />
+  )}
+</span>
+
+<style>
+  .sprite-layer {
+    mask: var(--sprite-strip) 0 0 / calc(var(--sprite-steps) * 100%) 100% no-repeat;
+  }
+
+  @keyframes sprite-walk {
+    to {
+      mask-position: 100% 0;
+    }
+  }
+</style>

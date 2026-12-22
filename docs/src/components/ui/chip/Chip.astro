@@ -33,7 +33,10 @@ const markSize = "size-5";
 ---
 
 {icon || image ? (
-  <span class={twMerge(chipVariants.marked, parts.root, className)} {...attributes}>
+  <span
+    class={twMerge(chipVariants.marked, parts.root, chipVariants.illustrated, className)}
+    {...attributes}
+  >
     <span class={parts.mark}>
       {icon ? (
         <Icon name={icon} class={markSize} />
@@ -46,7 +49,7 @@ const markSize = "size-5";
     </span>
   </span>
 ) : (
-  <span class={twMerge(chipVariants.base, className)} {...attributes}>
+  <span class={twMerge(chipVariants.base, chipVariants.illustrated, className)} {...attributes}>
     <slot />
   </span>
 )}

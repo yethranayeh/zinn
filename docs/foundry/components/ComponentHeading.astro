@@ -1,13 +1,16 @@
 ---
 import Chip from "../../src/components/ui/chip/Chip.astro";
+import Switch from "../../src/components/ui/switch/Switch.astro";
 import { proposedComponents, uiComponents } from "../ui";
 
 type Props = {
   /** The component's folder in src/components/ui or foundry/proposed. */
   folder: string;
+  /** Adds a switch that shows the page in the illustrated look. */
+  illustrated?: boolean;
 };
 
-const { folder } = Astro.props;
+const { folder, illustrated = false } = Astro.props;
 const uiComponent = uiComponents.find((entry) => entry.folder === folder);
 const proposedComponent = proposedComponents.find((entry) => entry.folder === folder);
 if (uiComponent && proposedComponent) {
@@ -23,9 +26,23 @@ if (!component) {
   <div class="flex flex-wrap items-center gap-3">
     <h1 class="text-3xl font-semibold md:text-4xl">{component.name}</h1>
     {proposedComponent && <Chip data-status="proposed">Proposed</Chip>}
+    {illustrated && <Switch class="ml-auto" before="Web" after="Illustrated" data-look-switch />}
   </div>
   <p class="font-mono text-xs wrap-anywhere text-muted-foreground">{component.source}</p>
   <div class="flex max-w-[65ch] flex-col gap-3 [&_code]:bg-[color-mix(in_srgb,currentColor_8%,transparent)] [&_code]:px-[0.22em] [&_code]:py-[0.05em] [&_code]:text-[0.85em]">
     <slot />
   </div>
 </header>
+
+<script>
+  const lookSwitch = document.querySelector<HTMLElement>("[data-look-switch]");
+  const main = document.querySelector("main")!;
+
+  lookSwitch?.addEventListener("switch-change", (event) => {
+    if ((event as CustomEvent<boolean>).detail) {
+      main.dataset.look = "illustrated";
+    } else {
+      delete main.dataset.look;
+    }
+  });
+</script>

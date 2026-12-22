@@ -17,19 +17,20 @@ import FoundryLayout from "../layouts/FoundryLayout.astro";
   title="Card"
   description="Card composes a linked entry with media, content and an action."
 >
-  <ComponentHeading folder="card">
+  <ComponentHeading folder="card" illustrated>
     <p>
-      Card is a bordered box for a linked entry, and it lays <code>ReservedGround</code> behind its
-      parts. Pages compose the parts: <code>CardMedia</code> holds a full-bleed image,{" "}
-      <code>CardContent</code> holds <code>CardHeader</code> with
+      Card is a bordered box for a linked entry. Pages compose the parts: <code>CardMedia</code>{" "}
+      holds a full-bleed image, <code>CardContent</code> holds <code>CardHeader</code> with{" "}
       <code>CardTitle</code>, and <code>CardFooter</code> holds the mono <code>CardAction</code>.
     </p>
     <p>
       Use Card to list entries that link onward, as the integrations page does. Wrap the card in an
-      anchor with the
-      <code>group</code> class. The action underlines on hover. The ground shows in a band under the
-      media and between the content and the footer. Cards in a row share their height. Every card
-      ends its action at the floor.
+      anchor with the <code>group</code> class. The action underlines on hover. Cards in a row share
+      their height. Every card ends its action at the floor.
+    </p>
+    <p>
+      In the illustrated look, the card is a worn sheet in an ink band, with an uneven line and grit
+      in its footer. The footer's start stays clear for the action.
     </p>
   </ComponentHeading>
 

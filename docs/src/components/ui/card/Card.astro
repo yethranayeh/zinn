@@ -9,7 +9,14 @@ const { class: className, ...attributes } = Astro.props;
 ---
 
 <div
-  class={twMerge("relative isolate flex flex-col border border-soot bg-limestone", className)}
+  class={twMerge(
+    "relative isolate flex flex-col border border-soot bg-limestone",
+    // A worn ink band around a worn sheet
+    "illustrated:border-0 illustrated:bg-transparent illustrated:p-2.5",
+    "illustrated:before:absolute illustrated:before:inset-0 illustrated:before:-z-10 illustrated:before:bg-soot illustrated:before:rough-edge",
+    "illustrated:after:absolute illustrated:after:inset-2 illustrated:after:-z-10 illustrated:after:bg-limestone illustrated:after:rough-edge illustrated:after:[--rough-shift:-90px]",
+    className,
+  )}
   {...attributes}
 >
   <slot />

@@ -1,4 +1,4 @@
-import { longRoad } from "./drawings";
+import { longRoadOriginal } from "./drawings";
 
 export const title = "How agents share the road";
 
@@ -10,7 +10,7 @@ export const introduction =
 
 /** A crop of the long road as a 1200 by 630 PNG */
 export const socialImage = {
-  url: longRoad.images.light.replace(
+  url: longRoadOriginal.replace(
     "/image/upload/",
     "/image/upload/c_crop,x_0,y_20,w_1720,h_903/c_scale,w_1200,h_630/f_png/",
   ),

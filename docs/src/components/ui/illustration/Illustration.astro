@@ -1,0 +1,107 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+import { twMerge } from "tailwind-merge";
+
+type Figure = {
+  /** A strip that holds this part of the drawing once per step, side by side */
+  strip: string;
+  /** Where the part lies, in pixels of the drawing */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
+type Drawing = {
+  src: string;
+  srcset?: string;
+  /** The parts that move, laid over the still drawing */
+  figures?: Array<Figure>;
+};
+
+type Props = {
+  light: Drawing;
+  dark: Drawing;
+  alt: string;
+  /** The size of the drawing in pixels */
+  width: number;
+  height: number;
+  /** How many steps each strip holds */
+  steps?: number;
+  class?: string;
+} & Pick<HTMLAttributes<"img">, "sizes" | "loading" | "fetchpriority">;
+
+const {
+  light,
+  dark,
+  alt,
+  width,
+  height,
+  steps = 4,
+  // A hidden image is only left unfetched when it is lazy
+  loading = "lazy",
+  sizes,
+  fetchpriority,
+  class: className,
+} = Astro.props;
+
+const stepsPerSecond = 2;
+const drawings = [
+  { ...light, themeClass: "dark:hidden" },
+  { ...dark, themeClass: "hidden dark:block" },
+];
+// Stops the steps while the drawing is off screen. It also delays lazy images, so a still drawing goes without.
+const pausesOffscreen = drawings.some(({ figures = [] }) => figures.length > 0);
+const percent = (part: number, whole: number) => `${(part / whole) * 100}%`;
+---
+
+<div
+  class={twMerge(
+    "relative aspect-(--drawing-ratio) w-full",
+    pausesOffscreen && "[content-visibility:auto]",
+    className,
+  )}
+  style={{
+    "--drawing-ratio": `${width} / ${height}`,
+    "--figure-steps": steps,
+    "--figure-cycle": `${steps / stepsPerSecond}s`,
+  }}
+>
+  {drawings.map(({ src, srcset, figures = [], themeClass }) => (
+    <div class={`absolute inset-0 ${themeClass}`}>
+      <img
+        class="block h-full w-full object-cover"
+        {src}
+        {srcset}
+        {sizes}
+        {alt}
+        {width}
+        {height}
+        {loading}
+        {fetchpriority}
+      />
+      {figures.map((figure) => (
+        <span
+          aria-hidden="true"
+          class="absolute animate-[illustration-walk_var(--figure-cycle)_steps(var(--figure-steps),jump-none)_infinite] bg-size-[calc(var(--figure-steps)*100%)_100%] bg-no-repeat motion-reduce:animate-none"
+          style={{
+            left: percent(figure.left, width),
+            top: percent(figure.top, height),
+            width: percent(figure.width, width),
+            height: percent(figure.height, height),
+            backgroundImage: `url("${figure.strip}")`,
+          }}
+        />
+      ))}
+    </div>
+  ))}
+</div>
+
+<style>
+  @keyframes illustration-walk {
+    to {
+      background-position: 100% 0;
+    }
+  }
+</style>

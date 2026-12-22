@@ -3,11 +3,28 @@ import type { HTMLAttributes } from "astro/types";
 
 import { twMerge } from "tailwind-merge";
 
+import ReservedGround from "../reserved-ground/ReservedGround.astro";
+import CardRule from "./CardRule.astro";
+
 type Props = HTMLAttributes<"div">;
 
 const { class: className, ...attributes } = Astro.props;
 ---
 
-<div class={twMerge("mt-auto bg-bone px-3 border-t", className)} {...attributes}>
+<div
+  class={twMerge(
+    "mt-auto bg-bone px-3 border-t",
+    "illustrated:relative illustrated:isolate illustrated:border-t-0 illustrated:bg-transparent",
+    className,
+  )}
+  {...attributes}
+>
+  <div class="absolute inset-0 -z-10 hidden bg-bone rough-edge illustrated:block [--rough-top:none]">
+    {/* The grit fades out toward the action, so the text stays clear */}
+    <div class="h-full mask-l-from-40% mask-l-to-75%">
+      <ReservedGround texture="grit" class="h-full" />
+    </div>
+  </div>
+  <CardRule />
   <slot />
 </div>

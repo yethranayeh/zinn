@@ -1,7 +1,7 @@
 ---
 import type { StretchName } from "./drawings";
 
-import ThemedImage from "../ThemedImage.astro";
+import Illustration from "../ui/illustration/Illustration.astro";
 import { getStretch, pass } from "./drawings";
 
 type Props = {
@@ -68,15 +68,13 @@ const road = "road bg-(--road-ink) data-[side=left]:-scale-x-100";
         class="absolute inset-0"
         style={{ clipPath: `polygon(${[...cutTop(), ...cutBottom()].join(", ")})` }}
       >
-        <ThemedImage
-          images={pass.images}
-          alt={alt}
-          matchTheme
-          width={pass.width}
-          height={pass.height}
-          class="absolute inset-x-0 h-auto w-full max-w-none"
-          style={{ top: percent(-top, height) }}
-        />
+        <div class="absolute inset-x-0" style={{ top: percent(-top, height) }}>
+          <Illustration
+            {...pass}
+            alt={alt}
+            sizes="(width >= 80rem) 28rem, (width >= 64rem) 20rem, 100vw"
+          />
+        </div>
       </div>
     </div>
     {exit && (

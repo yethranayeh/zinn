@@ -1,0 +1,46 @@
+---
+import Sprite from "../../src/components/ui/sprite/Sprite.astro";
+import ComponentHeading from "../components/ComponentHeading.astro";
+import Specimen from "../components/Specimen.astro";
+import { lampFlameStrip, lampSize, lampStrip, stepCount, stillLamp } from "../figures";
+import FoundryLayout from "../layouts/FoundryLayout.astro";
+---
+
+<FoundryLayout
+  title="Sprite"
+  description="Sprite is a small figure in the text color that moves in whole steps."
+>
+  <ComponentHeading folder="sprite">
+    <p>
+      A small figure in the text color that moves in whole steps, two each second. Its pictures come
+      as a strip with one step beside the other. An optional second strip of the same size holds the
+      parts in an accent color.
+    </p>
+    <p>
+      Without <code>label</code> the figure is decoration and hidden from assistive technology. With
+      reduced motion it shows its first step. A strip from another site needs that site to allow
+      cross-origin requests.
+    </p>
+  </ComponentHeading>
+
+  <div class="grid gap-4 md:grid-cols-2">
+    <Specimen label="<Sprite steps={4} ink accent />">
+      <Sprite ink={lampStrip} accent={lampFlameStrip} steps={stepCount} {...lampSize} />
+    </Specimen>
+    <Specimen label='<Sprite steps={4} ink accent accentClass="bg-bronze" />'>
+      <Sprite
+        ink={lampStrip}
+        accent={lampFlameStrip}
+        accentClass="bg-bronze"
+        steps={stepCount}
+        {...lampSize}
+      />
+    </Specimen>
+    <Specimen label='<Sprite ink label="An oil lamp" />'>
+      <Sprite ink={stillLamp} label="An oil lamp" {...lampSize} />
+    </Specimen>
+    <Specimen label='<Sprite class="w-12 text-cinnabar" />'>
+      <Sprite ink={stillLamp} class="w-12 text-cinnabar" {...lampSize} />
+    </Specimen>
+  </div>
+</FoundryLayout>
