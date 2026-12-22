@@ -146,6 +146,26 @@ test("a refused heartbeat carries its reason on the result", async () => {
   }
 });
 
+test("a refused expected edit carries its changed fields", async () => {
+  expect((await runZinn(["project", "create", "STALE"])).ok).toBe(true);
+  expect((await runZinn(["task", "create", "STALE", "--title", "Before"])).ok).toBe(true);
+  expect((await runZinn(["task", "edit", "STALE-1", "--title", "Current"])).ok).toBe(true);
+  const result = await runZinn([
+    "task",
+    "edit",
+    "STALE-1",
+    "--title=After",
+    "--expect-title=Before",
+    "--json",
+  ]);
+  expect(result.ok).toBe(false);
+  if (!result.ok) {
+    expect(result.code).toBe("conflict");
+    expect(result.reason).toBe("value_changed");
+    expect(result.changedFields).toEqual(["title"]);
+  }
+});
+
 test("a board read retries while the plugin RPC is still starting", async () => {
   const unavailable = { type: "rpc.unavailable", message: "RPC is unavailable: zinn.snapshot" };
   const snapshot = { tasks: [], active: [], total: 0, columns: [], readAt: 1, error: "" };

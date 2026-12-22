@@ -44,6 +44,7 @@ const views = (): Views => ({
   sections: [],
   relations: {},
   priorities: { high: { word: "High", initial: "H" } },
+  editPriorities: [],
   claimHolder: {
     thisSession: { glyph: "●", words: "claimed here" },
     otherHolder: { glyph: "○", words: "claimed elsewhere" },

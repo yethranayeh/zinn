@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 
 import { views as cliViews } from "../../../../packages/cli/src/views.ts";
-import { FIRST_VIEWS_CLI_VERSION, parseViews, priorityWord, relationWord } from "./views.ts";
+import {
+  CLEAR_PRIORITY_LABEL,
+  FIRST_VIEWS_CLI_VERSION,
+  parseViews,
+  priorityWord,
+  relationWord,
+} from "./views.ts";
 
 const manifest = (views: unknown, version = "0.47.0") =>
   JSON.stringify({ manifestVersion: 1, cli: { version }, views });
@@ -72,4 +78,43 @@ test("an unknown major version is incompatible", () => {
 
 test("output that is not JSON is an error, not an incompatible CLI", () => {
   expect(parseViews("not json").kind).toBe("error");
+});
+
+test("reads the task edit priority choices from the same capabilities output", () => {
+  const raw = JSON.stringify({
+    manifestVersion: 1,
+    cli: { version: "0.47.0" },
+    commands: [
+      {
+        path: ["task", "edit"],
+        input: {
+          options: {
+            priority: {
+              type: "string",
+              value: {
+                kind: "enum",
+                name: "priority",
+                choices: ["low", "high", "none"],
+              },
+            },
+          },
+        },
+      },
+    ],
+    views: cliViews,
+  });
+  const state = parseViews(raw);
+  expect(state.kind).toBe("ready");
+  if (state.kind !== "ready") {
+    return;
+  }
+  expect(state.views.editPriorities).toEqual([
+    { value: "low", label: "Low", clears: false },
+    { value: "high", label: "High", clears: false },
+    { value: "none", label: CLEAR_PRIORITY_LABEL, clears: true },
+  ]);
+});
+
+test("views without a task edit command have no priority choices", () => {
+  expect(readyViews().editPriorities).toEqual([]);
 });

@@ -1,6 +1,6 @@
 /** @jsxImportSource solid-js */
 
-import type { BoardWrite, BoardWriteResult } from "../board-write.ts";
+import type { BoardWrite, BoardWriteResult, ConfirmableBoardWrite } from "../board-write.ts";
 import type { BoardSummary, TaskEntry } from "../rpc.ts";
 import type { Views } from "../views-parse.ts";
 import type { BoardFilter, BoardRow } from "./board.ts";
@@ -209,7 +209,7 @@ export function BoardPanel(props: BoardPanelProps) {
     return summary === undefined ? "" : `${total()} ${total() === 1 ? "task" : "tasks"}`;
   };
 
-  const writeWithConfirmation = async (task: TaskEntry, write: BoardWrite) => {
+  const writeWithConfirmation = async (task: TaskEntry, write: ConfirmableBoardWrite) => {
     const confirmed = await props.ctx.dialogs.confirm(boardWriteConfirmation(write, task.title));
     if (!confirmed) {
       return;

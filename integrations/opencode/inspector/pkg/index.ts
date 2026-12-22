@@ -38,6 +38,14 @@ export default Plugin.define({
           to: input.to,
         }),
       archive: (input) => writer.write(input.directory, { kind: "archive", key: input.key }),
+      edit: (input) =>
+        writer.write(input.directory, {
+          kind: "edit",
+          key: input.key,
+          ...(input.title === undefined ? {} : { title: input.title }),
+          ...(input.description === undefined ? {} : { description: input.description }),
+          ...(input.priority === undefined ? {} : { priority: input.priority }),
+        }),
       columns: (input) => columnReader.columns(input.directory, input.key),
     });
 

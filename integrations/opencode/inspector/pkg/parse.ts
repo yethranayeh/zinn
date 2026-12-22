@@ -127,6 +127,24 @@ export function zinnErrorReason(stderr: string): string | undefined {
     return undefined;
   }
 }
+export function zinnErrorChangedFields(stderr: string): Array<string> | undefined {
+  const trimmed = stderr.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    const body = isRecord(parsed) ? parsed["error"] : undefined;
+    const details = isRecord(body) ? body["details"] : undefined;
+    const fields = isRecord(details) ? details["changedFields"] : undefined;
+    if (!Array.isArray(fields) || !fields.every((field) => typeof field === "string")) {
+      return undefined;
+    }
+    return fields;
+  } catch {
+    return undefined;
+  }
+}
 export function zinnErrorMessage(stderr: string): string | undefined {
   const trimmed = stderr.trim();
   if (!trimmed) {

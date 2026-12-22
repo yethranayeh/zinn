@@ -111,9 +111,29 @@ export const BoardArchiveInputSchema = Schema.Struct({
   key: Schema.String,
 });
 
+export const BoardTextEditSchema = Schema.Struct({
+  value: Schema.String,
+  expected: Schema.String,
+});
+
+export const BoardPriorityEditSchema = Schema.Struct({
+  value: Schema.NullOr(Schema.String),
+  expected: Schema.NullOr(Schema.String),
+});
+
+export const BoardEditInputSchema = Schema.Struct({
+  directory: Schema.String,
+  key: Schema.String,
+  title: Schema.optional(BoardTextEditSchema),
+  description: Schema.optional(BoardTextEditSchema),
+  priority: Schema.optional(BoardPriorityEditSchema),
+});
+
 export const BoardWriteResultSchema = Schema.Struct({
   kind: Schema.Literals(["done", "failed"]),
   error: Schema.String,
+  changedFields: Schema.optional(Schema.Array(Schema.String)),
+  reason: Schema.optional(Schema.String),
 });
 
 export const ColumnsInputSchema = Schema.Struct({ directory: Schema.String, key: Schema.String });
@@ -170,6 +190,10 @@ export const ZinnSnapshot = Rpc.define({
     },
     archive: {
       input: Schema.toStandardSchemaV1(BoardArchiveInputSchema),
+      output: Schema.toStandardSchemaV1(BoardWriteResultSchema),
+    },
+    edit: {
+      input: Schema.toStandardSchemaV1(BoardEditInputSchema),
       output: Schema.toStandardSchemaV1(BoardWriteResultSchema),
     },
     columns: {

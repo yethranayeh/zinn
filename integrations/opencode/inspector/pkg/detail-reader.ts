@@ -2,7 +2,13 @@ import type { DetailRead, Loaded, ViewsRead } from "./types.ts";
 import type { Views } from "./views-parse.ts";
 
 import { parseTaskDetail } from "./detail-parse.ts";
-import { errorText, zinnErrorCode, zinnErrorReason, zinnErrorMessage } from "./parse.ts";
+import {
+  errorText,
+  zinnErrorChangedFields,
+  zinnErrorCode,
+  zinnErrorReason,
+  zinnErrorMessage,
+} from "./parse.ts";
 import { resolveZinn, runZinn, ZinnRunError } from "./snapshot.ts";
 import { parseViews } from "./views-parse.ts";
 
@@ -28,6 +34,7 @@ export const runWithCli: DetailRunner = (directory, argv) =>
         error: zinnErrorMessage(stderr) ?? errorText(error),
         code: zinnErrorCode(stderr),
         reason: zinnErrorReason(stderr),
+        changedFields: zinnErrorChangedFields(stderr),
       };
     },
   );

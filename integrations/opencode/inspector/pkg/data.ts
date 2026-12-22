@@ -12,6 +12,7 @@ import {
   errorJson,
   errorText,
   isRecord,
+  zinnErrorChangedFields,
   zinnErrorCode,
   zinnErrorMessage,
   zinnErrorReason,
@@ -26,7 +27,12 @@ export {
   isRecord,
   parseClaim,
 } from "./parse.ts";
-export { zinnErrorCode, zinnErrorMessage, zinnErrorReason } from "./parse.ts";
+export {
+  zinnErrorChangedFields,
+  zinnErrorCode,
+  zinnErrorMessage,
+  zinnErrorReason,
+} from "./parse.ts";
 export { parseComments, parseRelations, parseTaskDetail } from "./detail-parse.ts";
 
 type BunProc = Bun.Subprocess<"ignore", "pipe", "pipe">;
@@ -121,6 +127,7 @@ export async function runZinn(
         error: zinnErrorMessage(stderr) ?? `zinn exited with code ${exitCode}`,
         code: zinnErrorCode(stderr),
         reason: zinnErrorReason(stderr),
+        changedFields: zinnErrorChangedFields(stderr),
       };
     }
     return { ok: true, value: stdout };
@@ -310,7 +317,7 @@ export async function loadColumns(
   }
 }
 
-/** Runs one move or archive through the plugin server, reporting whether it took. */
+/** Runs one board write through the plugin server, reporting whether it took. */
 export async function writeTask(
   ctx: Ctx,
   sessionID: string | undefined,
@@ -323,10 +330,21 @@ export async function writeTask(
   try {
     const { ZinnSnapshot } = await import("./rpc.js");
     const board = ctx.client.rpc(ZinnSnapshot);
-    const call = () =>
-      write.kind === "move"
-        ? board.move({ directory, key: write.key, from: write.from, to: write.to })
-        : board.archive({ directory, key: write.key });
+    const call = () => {
+      if (write.kind === "move") {
+        return board.move({ directory, key: write.key, from: write.from, to: write.to });
+      }
+      if (write.kind === "archive") {
+        return board.archive({ directory, key: write.key });
+      }
+      return board.edit({
+        directory,
+        key: write.key,
+        ...(write.title === undefined ? {} : { title: write.title }),
+        ...(write.description === undefined ? {} : { description: write.description }),
+        ...(write.priority === undefined ? {} : { priority: write.priority }),
+      });
+    };
     return await retryRpcUnavailable(call);
   } catch (error) {
     log(ctx, "board write failed", { directory, key: write.key, error: errorJson(error) });

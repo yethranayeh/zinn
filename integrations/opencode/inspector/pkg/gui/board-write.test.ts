@@ -1,11 +1,11 @@
-import type { BoardWrite, BoardWriteResult } from "../board-write.ts";
+import type { BoardWriteResult, ConfirmableBoardWrite } from "../board-write.ts";
 
 import { describe, expect, test } from "bun:test";
 
 import { applyBoardWrite, boardWriteConfirmation } from "./board-write.ts";
 
-const move: BoardWrite = { kind: "move", key: "APP-1", from: "Backlog", to: "Doing" };
-const archive: BoardWrite = { kind: "archive", key: "APP-2" };
+const move: ConfirmableBoardWrite = { kind: "move", key: "APP-1", from: "Backlog", to: "Doing" };
+const archive: ConfirmableBoardWrite = { kind: "archive", key: "APP-2" };
 
 describe("boardWriteConfirmation", () => {
   test("a move names the key, the task title and the destination", () => {

@@ -1,9 +1,12 @@
 import type { DetailRunner } from "./detail-reader.ts";
 
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { views as cliViews } from "../../../../packages/cli/src/views.ts";
-import { createDetailReader } from "./detail-reader.ts";
+import { createDetailReader, runWithCli } from "./detail-reader.ts";
 import { FIRST_VIEWS_CLI_VERSION } from "./views-parse.ts";
 
 const capabilities = (views: unknown = cliViews, version = "0.47.0") =>
@@ -128,4 +131,42 @@ test("a task read that fails for another reason is an error", async () => {
   const read = await createDetailReader({ run }).detail("/store", "APP-1");
   expect(read.kind).toBe("error");
   expect(read.error).toContain("claimed");
+});
+
+describe("runWithCli", () => {
+  test("a failed edit keeps the CLI's changed fields and reason", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "zinn-detail-reader-"));
+    const script = join(directory, "zinn");
+    const envelope = JSON.stringify({
+      error: {
+        code: "conflict",
+        details: { reason: "value_changed", changedFields: ["title"] },
+        message: "Expected values no longer match APP-1: title",
+      },
+    });
+    writeFileSync(
+      script,
+      "#!/bin/sh\nprintf '%s' " + `'${envelope.replaceAll("'", "'\\''")}' >&2\nexit 1\n`,
+    );
+    chmodSync(script, 0o755);
+    const saved = process.env.ZINN_BIN;
+    try {
+      process.env.ZINN_BIN = script;
+      const result = await runWithCli(directory, ["task", "edit", "APP-1", "--json"]);
+      expect(result).toEqual({
+        ok: false,
+        error: "Expected values no longer match APP-1: title",
+        code: "conflict",
+        reason: "value_changed",
+        changedFields: ["title"],
+      });
+    } finally {
+      if (saved === undefined) {
+        delete process.env.ZINN_BIN;
+      } else {
+        process.env.ZINN_BIN = saved;
+      }
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
 });

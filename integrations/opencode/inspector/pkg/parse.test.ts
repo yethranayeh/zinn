@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { errorJson, errorText } from "./parse.ts";
+import { errorJson, errorText, zinnErrorChangedFields } from "./parse.ts";
 
 function expectFallback(text: string) {
   expect(text.trim().length).toBeGreaterThan(0);
@@ -42,4 +42,27 @@ test("survives a self-referencing object", () => {
 test("renders a log field as one-line JSON", () => {
   expect(errorJson({ code: "board", reason: "nope" })).toBe('{"code":"board","reason":"nope"}');
   expect(errorJson(new Error("boom"))).toContain('"message":"boom"');
+});
+
+test("reads changed fields from a CLI error envelope and rejects other shapes", () => {
+  const envelope = JSON.stringify({
+    error: {
+      code: "conflict",
+      details: { reason: "value_changed", changedFields: ["title", "priority"] },
+      message: "Expected values no longer match APP-1: title, priority",
+    },
+  });
+  expect(zinnErrorChangedFields(envelope)).toEqual(["title", "priority"]);
+  expect(
+    zinnErrorChangedFields(
+      JSON.stringify({ error: { code: "conflict", details: { reason: "claimed" } } }),
+    ),
+  ).toBeUndefined();
+  expect(
+    zinnErrorChangedFields(
+      JSON.stringify({ error: { code: "conflict", details: { changedFields: ["title", 2] } } }),
+    ),
+  ).toBeUndefined();
+  expect(zinnErrorChangedFields("not json")).toBeUndefined();
+  expect(zinnErrorChangedFields("")).toBeUndefined();
 });

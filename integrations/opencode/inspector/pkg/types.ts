@@ -55,6 +55,7 @@ export type Loaded<T> =
       error: string;
       code?: string;
       reason?: string;
+      changedFields?: Array<string>;
     };
 export type Mention = {
   key: string;

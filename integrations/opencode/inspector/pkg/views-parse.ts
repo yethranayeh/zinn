@@ -1,4 +1,5 @@
 import { asString, isRecord } from "./parse.ts";
+import { PRIORITY_CLEAR_VALUE } from "./task-edit.ts";
 
 /** The first CLI release that publishes the task detail description. */
 export const FIRST_VIEWS_CLI_VERSION = "0.47.0";
@@ -15,11 +16,21 @@ export type ViewSection = {
 };
 export type RelationWords = string | { outgoing: string; incoming: string };
 export type ClaimMark = { glyph: string; words: string };
+export type EditPriorityChoice = {
+  /** The priority value the CLI accepts. */
+  value: string;
+  /** The CLI's word for the priority, or the label for clearing priority. */
+  label: string;
+  /** Whether the choice clears priority. */
+  clears: boolean;
+};
+export const CLEAR_PRIORITY_LABEL = "No priority";
 export type Views = {
   cliVersion: string;
   sections: Array<ViewSection>;
   relations: Record<string, RelationWords>;
   priorities: Record<string, { word: string; initial: string }>;
+  editPriorities: Array<EditPriorityChoice>;
   claimHolder: {
     thisSession?: ClaimMark;
     otherHolder?: ClaimMark;
@@ -125,6 +136,67 @@ function parseClaimMark(value: unknown): ClaimMark | undefined {
   return glyph === undefined || words === undefined ? undefined : { glyph, words };
 }
 
+function editCommandChoices(capabilities: unknown): Array<string> {
+  const commands =
+    isRecord(capabilities) && Array.isArray(capabilities["commands"])
+      ? capabilities["commands"]
+      : [];
+  for (const command of commands) {
+    if (!isRecord(command) || !Array.isArray(command["path"])) {
+      continue;
+    }
+    const path = command["path"];
+    if (path.length !== 2 || path[0] !== "task" || path[1] !== "edit") {
+      continue;
+    }
+    const input = isRecord(command["input"]) ? command["input"] : undefined;
+    const options = isRecord(input?.["options"]) ? input["options"] : undefined;
+    const priority = isRecord(options?.["priority"]) ? options["priority"] : undefined;
+    const value = isRecord(priority?.["value"]) ? priority["value"] : undefined;
+    const choices = value?.["choices"];
+    if (!Array.isArray(choices)) {
+      return [];
+    }
+    const strings: Array<string> = [];
+    for (const choice of choices) {
+      const text = asString(choice);
+      if (text !== undefined) {
+        strings.push(text);
+      }
+    }
+    return strings;
+  }
+  return [];
+}
+
+/**
+ * The priority choices `zinn task edit` accepts, in CLI order, worded from the CLI's views.
+ * Returns an empty list when the capabilities list no priority choices.
+ */
+export function parseEditPriorities(capabilities: unknown): Array<EditPriorityChoice> {
+  const choices = editCommandChoices(capabilities);
+  if (choices.length === 0) {
+    return [];
+  }
+  const views =
+    isRecord(capabilities) && isRecord(capabilities["views"]) ? capabilities["views"] : {};
+  const words = isRecord(views["words"]) ? views["words"] : {};
+  const priorities = parsePriorities(words["priorities"]);
+  const out: Array<EditPriorityChoice> = [];
+  for (const choice of choices) {
+    if (choice.toLowerCase() === PRIORITY_CLEAR_VALUE) {
+      out.push({ value: choice, label: CLEAR_PRIORITY_LABEL, clears: true });
+      continue;
+    }
+    out.push({
+      value: choice,
+      label: priorities[choice.toLowerCase()]?.word ?? choice,
+      clears: false,
+    });
+  }
+  return out;
+}
+
 /** Reads the `views` block of `zinn capabilities --json`. Unknown fields, sections and roles are ignored. */
 export function parseViews(raw: string): ViewsState {
   let data: unknown;
@@ -161,6 +233,7 @@ export function parseViews(raw: string): ViewsState {
       sections: parseSections(detail["sections"]),
       relations: parseRelationWords(words["relations"]),
       priorities: parsePriorities(words["priorities"]),
+      editPriorities: parseEditPriorities(data),
       claimHolder: {
         thisSession: parseClaimMark(holder["thisSession"]),
         otherHolder: parseClaimMark(holder["otherHolder"]),

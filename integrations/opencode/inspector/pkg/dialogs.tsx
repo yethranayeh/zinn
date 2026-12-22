@@ -4,12 +4,21 @@ import type { BoardWrite } from "./board-write.ts";
 import type { ClaimSessionLine, MetaCell } from "./detail.ts";
 import type { Ctx, DetailState, Excerpt, Relation, TaskDetail, TaskSummary } from "./types.ts";
 import type { ViewSection, Views } from "./views.ts";
-import type { ScrollBoxRenderable } from "@opentui/core";
+import type { ScrollBoxRenderable, TextareaRenderable } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import type { Accessor } from "solid-js";
 
 import { useTerminalDimensions } from "@opentui/solid";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  untrack,
+} from "solid-js";
 
 import { moveTargets } from "./board-write.ts";
 import {
@@ -44,6 +53,7 @@ import { columnTone, taskPriorityCell } from "./presentation.ts";
 import { truncate } from "./rows.ts";
 import { lastMentionExcerpt, newestIdleID, turnEnded } from "./scan.ts";
 import { probeSessions } from "./session.ts";
+import { detailActions, runTaskEditFlow } from "./task-edit-flow.ts";
 import { columnToneColor, inspectorTheme } from "./theme.ts";
 import { loadViews } from "./views.ts";
 
@@ -138,6 +148,128 @@ function sectionRows(detail: TaskDetail, section: ViewSection, columns: number):
   }
 }
 
+function DescriptionEditor(props: {
+  ctx: Ctx;
+  keyLabel: string;
+  initialValue: string;
+  onFinish: (value: string | undefined) => void;
+}): JSX.Element {
+  const theme = () => inspectorTheme(props.ctx);
+  let textarea: TextareaRenderable | undefined;
+  const submit = () => {
+    props.onFinish(textarea?.plainText ?? props.initialValue);
+  };
+  const cancel = () => {
+    props.onFinish(undefined);
+  };
+  onMount(() => {
+    textarea?.focus();
+  });
+  props.ctx.keymap.layer(() => ({
+    mode: "modal",
+    priority: 10,
+    commands: [
+      {
+        bind: "return,enter,kpenter,linefeed",
+        title: "Insert line",
+        group: "Dialog",
+        run: () => {
+          textarea?.insertText("\n");
+        },
+      },
+      {
+        bind: "ctrl+return,meta+return,super+return,ctrl+enter,meta+enter,super+enter,ctrl+s,meta+s,super+s",
+        title: "Save description",
+        group: "Dialog",
+        run: submit,
+      },
+      {
+        bind: "escape",
+        title: "Cancel description",
+        group: "Dialog",
+        run: cancel,
+      },
+    ],
+  }));
+
+  return (
+    <box flexDirection="column" paddingLeft={2} paddingRight={2} gap={1}>
+      <text fg={theme().text}>
+        <b>{`Edit description · ${props.keyLabel}`}</b>
+      </text>
+      <text fg={theme().textMuted}>
+        Enter adds a line. Ctrl+Enter or Ctrl+S saves (Cmd+Enter or Cmd+S on Mac). Esc cancels.
+      </text>
+      <box width="100%" height={12} borderStyle="single" borderColor={theme().borderSubtle}>
+        <textarea
+          ref={(element: TextareaRenderable | undefined) => {
+            textarea = element;
+          }}
+          width="100%"
+          height="100%"
+          focused
+          wrapMode="word"
+          initialValue={props.initialValue}
+          textColor={theme().text}
+          backgroundColor={theme().backgroundElement}
+          focusedBackgroundColor={theme().backgroundElement}
+          focusedTextColor={theme().text}
+        />
+      </box>
+      <box flexDirection="row" gap={2}>
+        <box onMouseUp={submit}>
+          <text fg={theme().accent}>Save</text>
+        </box>
+        <box onMouseUp={cancel}>
+          <text fg={theme().accent}>Cancel</text>
+        </box>
+      </box>
+    </box>
+  );
+}
+
+function openDescriptionEditor(
+  ctx: Ctx,
+  options: { key: string; value: string },
+): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: string | undefined) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      ctx.ui.dialog.clear();
+      resolve(value);
+    };
+    ctx.ui.dialog.show(
+      () => (
+        <DescriptionEditor
+          ctx={ctx}
+          keyLabel={options.key}
+          initialValue={options.value}
+          onFinish={finish}
+        />
+      ),
+      () => {
+        if (!settled) {
+          settled = true;
+          resolve(undefined);
+        }
+      },
+    );
+    ctx.ui.dialog.set({ size: "large" });
+  });
+}
+
+function actionRowCount(detail: TaskDetail | undefined): number {
+  const visibility = detailActions(detail);
+  if (!visibility.edit && !visibility.board) {
+    return 0;
+  }
+  return 1 + (visibility.edit ? 1 : 0) + (visibility.board ? 2 : 0);
+}
+
 export function Detail(props: {
   ctx: Ctx;
   taskKey: string;
@@ -156,6 +288,7 @@ export function Detail(props: {
   const [backHovered, setBackHovered] = createSignal(false);
   const [closeHovered, setCloseHovered] = createSignal(false);
   const [holderHovered, setHolderHovered] = createSignal(false);
+  const [editHovered, setEditHovered] = createSignal(false);
   const [moveHovered, setMoveHovered] = createSignal(false);
   const [archiveHovered, setArchiveHovered] = createSignal(false);
 
@@ -282,16 +415,20 @@ export function Detail(props: {
     const current = state();
     return current.kind === "ready" ? current.detail : undefined;
   };
-  const canWrite = () => {
+  const actions = () => detailActions(readyDetail());
+  const canWrite = () => actions().board;
+  const captureDetail = (): WriteCapture | undefined => {
     const detail = readyDetail();
-    return detail !== undefined && detail.status !== "Archived" && detail.column !== "";
-  };
-  const captureWrite = (): WriteCapture | undefined => {
-    const detail = readyDetail();
-    if (detail === undefined || !canWrite()) {
+    if (detail === undefined) {
       return undefined;
     }
     return { key: detail.key, title: detail.title, from: detail.column, history: history() };
+  };
+  const captureWrite = (): WriteCapture | undefined => {
+    if (!canWrite()) {
+      return undefined;
+    }
+    return captureDetail();
   };
   const reopenDetail = (capture: WriteCapture) => {
     log(props.ctx, "detail reopened", { key: capture.key });
@@ -431,6 +568,50 @@ export function Detail(props: {
       writeBusy = false;
     }
   };
+  let editBusy = false;
+  const startEdit = async () => {
+    if (editBusy) {
+      return;
+    }
+    const current = state();
+    if (current.kind !== "ready") {
+      return;
+    }
+    const capture = captureDetail();
+    if (capture === undefined) {
+      return;
+    }
+    editBusy = true;
+    try {
+      await runTaskEditFlow({
+        key: capture.key,
+        detail: current.detail,
+        views: current.views,
+        host: {
+          select: (options) => props.ctx.ui.dialog.select(options),
+          prompt: (options) => props.ctx.ui.dialog.prompt(options),
+          editDescription: (options) => openDescriptionEditor(props.ctx, options),
+          confirm: (options) => props.ctx.ui.dialog.confirm(options),
+          alert: (options) => props.ctx.ui.dialog.alert(options),
+          write: (write) => writeTask(props.ctx, props.sessionID, write),
+          refreshBoard: refreshAfterWrite,
+          readDetail: (target) => loadTaskView(target),
+          reopenDetail: () => reopenDetail(capture),
+          toast: (options) =>
+            props.ctx.ui.toast.show({
+              ...options,
+              sessionID: props.sessionID,
+            }),
+          log: (message, extra) => log(props.ctx, message, extra),
+        },
+      });
+    } catch (error) {
+      log(props.ctx, "detail edit failed", { key: capture.key, error: errorText(error) });
+      reopenDetail(capture);
+    } finally {
+      editBusy = false;
+    }
+  };
   props.ctx.keymap.layer(() => ({
     mode: "modal",
     commands: [
@@ -459,6 +640,15 @@ export function Detail(props: {
         title: "Scroll to bottom",
         group: "Dialog",
         run: () => bodyScroll?.scrollTo(Number.POSITIVE_INFINITY),
+      },
+      {
+        bind: "e",
+        title: "Edit task…",
+        group: "Dialog",
+        enabled: () => actions().edit,
+        run: () => {
+          void startEdit();
+        },
       },
       {
         bind: "m",
@@ -711,8 +901,7 @@ export function Detail(props: {
       (mentionLine() === undefined ? 0 : 2) +
       (excerpt() === undefined ? 0 : 2) +
       holderRows +
-      // The actions heading and its two rows.
-      (canWrite() ? 3 : 0);
+      actionRowCount(detail);
     const contentRows =
       shownSections().reduce(
         (rows, viewSection) => rows + sectionRows(detail, viewSection, columns()),
@@ -762,31 +951,48 @@ export function Detail(props: {
             </Show>
           </box>
         </Show>
-        <Show when={canWrite()}>
+        <Show when={actions().edit || actions().board}>
           <box flexDirection="column" gap={1} width="100%">
             {heading("Actions")}
-            <box
-              width="100%"
-              backgroundColor={moveHovered() ? theme().backgroundElement : undefined}
-              onMouseOver={() => setMoveHovered(true)}
-              onMouseOut={() => setMoveHovered(false)}
-              onMouseUp={() => {
-                void startMove();
-              }}
-            >
-              <text fg={theme().accent}>Move…</text>
-            </box>
-            <box
-              width="100%"
-              backgroundColor={archiveHovered() ? theme().backgroundElement : undefined}
-              onMouseOver={() => setArchiveHovered(true)}
-              onMouseOut={() => setArchiveHovered(false)}
-              onMouseUp={() => {
-                void startArchive();
-              }}
-            >
-              <text fg={theme().accent}>Archive</text>
-            </box>
+            <Show when={actions().edit}>
+              <box
+                width="100%"
+                backgroundColor={editHovered() ? theme().backgroundElement : undefined}
+                onMouseOver={() => setEditHovered(true)}
+                onMouseOut={() => setEditHovered(false)}
+                onMouseUp={() => {
+                  void startEdit();
+                }}
+              >
+                <text fg={theme().accent}>Edit…</text>
+              </box>
+            </Show>
+            <Show when={actions().board}>
+              <box
+                width="100%"
+                backgroundColor={moveHovered() ? theme().backgroundElement : undefined}
+                onMouseOver={() => setMoveHovered(true)}
+                onMouseOut={() => setMoveHovered(false)}
+                onMouseUp={() => {
+                  void startMove();
+                }}
+              >
+                <text fg={theme().accent}>Move…</text>
+              </box>
+            </Show>
+            <Show when={actions().board}>
+              <box
+                width="100%"
+                backgroundColor={archiveHovered() ? theme().backgroundElement : undefined}
+                onMouseOver={() => setArchiveHovered(true)}
+                onMouseOut={() => setArchiveHovered(false)}
+                onMouseUp={() => {
+                  void startArchive();
+                }}
+              >
+                <text fg={theme().accent}>Archive</text>
+              </box>
+            </Show>
           </box>
         </Show>
       </box>
@@ -831,7 +1037,8 @@ export function Detail(props: {
       </scrollbox>
       <text fg={theme().textMuted}>
         {scrolls() ? "↑↓ scroll  " : ""}
-        {canWrite() ? "m move · a archive  " : ""}[esc] to close
+        {actions().edit ? "e edit  " : ""}
+        {actions().board ? "m move · a archive  " : ""}[esc] to close
       </text>
     </box>
   );
