@@ -1,6 +1,6 @@
 {
   "name": "zinn-dev",
-  "description": "Experimental Claude Code plugins for Zinn, the local task tracker.",
+  "description": "Experimental Claude Code plugins for Zinn, task management for coding agents.",
   "owner": {
     "name": "Zinn"
   },
