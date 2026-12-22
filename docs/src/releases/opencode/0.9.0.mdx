@@ -1,0 +1,28 @@
+---
+version: 0.9.0
+date: "2026-12-22"
+---
+
+Targets OpenCode 2.3.x, verified on 2.3.2, and Zinn CLI 0.47.0 or newer.
+
+### Added
+
+- **Zinn board** in OpenCode Desktop's side panel lists active tasks, with filters and collapsible columns. A row's menu offers **Move to…** and **Archive** with confirmation. See [Desktop board](/integrations/opencode/inspector#desktop-board).
+- **Zinn: open a task's detail**, or `/detail`, shows a task in a desktop dialog, and a key card or the composer pill can open it directly. See [Desktop task detail](/integrations/opencode/inspector#desktop-task-detail).
+- The TUI task detail can move a task to another column or archive it. Picking a column moves it at once; archiving asks for confirmation. See [Find and inspect tasks](/integrations/opencode/inspector#find-and-inspect-tasks).
+- A failed board read says its reason once in a toast in the TUI inspector and on OpenCode Desktop, and later failures stay quiet until a read succeeds.
+
+### Changed
+
+- Task detail comments in the TUI render as blocks beside a one-column rail, with each comment's key and time above its text.
+
+### Removed
+
+- The TUI sidebar no longer shows the `+ created this session (N)` line. Tasks created this session keep their `+` mark in the rail.
+
+### Fixed
+
+- A board read that fails shows its reason on the panel's `ZINN` line instead of `[object Object]`, and names the reason the same way in failed details and actions.
+- The TUI task detail scrolls its full description, relations and comments inside the terminal with the arrow keys, Page Up, Page Down, Home and End.
+- A board read in the TUI inspector and on OpenCode Desktop retries for two seconds while the plugin's RPC starts, so a new session no longer shows a failure before the board loads.
+- The TUI inspector's current-session mark reads recent activity with one `zinn activity list` call per check instead of two per visible task per session, so conversations with many subagents start fewer CLI processes.
