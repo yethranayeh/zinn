@@ -67,9 +67,10 @@ const percent = (part: number, whole: number) => `${(part / whole) * 100}%`;
     "--figure-steps": steps,
     "--figure-cycle": `${steps / stepsPerSecond}s`,
   }}
+  data-drawing
 >
   {drawings.map(({ src, srcset, figures = [], themeClass }) => (
-    <div class={`absolute inset-0 ${themeClass}`}>
+    <div class={`absolute inset-0 data-[state=waiting]:invisible ${themeClass}`}>
       <img
         class="block h-full w-full object-cover"
         {src}
@@ -98,7 +99,49 @@ const percent = (part: number, whole: number) => `${(part / whole) * 100}%`;
   ))}
 </div>
 
+<script>
+  // Until the new theme's version has loaded, the old one stands in for it with inverted colors
+  function changeVersion(drawing: HTMLElement) {
+    const [light, dark] = drawing.querySelectorAll<HTMLElement>(":scope > div");
+    const isDark = document.documentElement.dataset.theme === "dark";
+    const [next, previous] = isDark ? [dark!, light!] : [light!, dark!];
+    const image = next.querySelector("img")!;
+    const isLoaded = image.naturalWidth > 0;
+    const canStandIn = previous.querySelector("img")!.naturalWidth > 0;
+
+    delete next.dataset.state;
+    delete previous.dataset.state;
+    if (isLoaded || !canStandIn) {
+      return;
+    }
+
+    next.dataset.state = "waiting";
+    previous.dataset.state = "stand-in";
+    image.addEventListener(
+      "load",
+      () => {
+        if (next.dataset.state === "waiting") {
+          delete next.dataset.state;
+          delete previous.dataset.state;
+        }
+      },
+      { once: true },
+    );
+  }
+
+  const drawings = document.querySelectorAll<HTMLElement>("[data-drawing]");
+  new MutationObserver(() => drawings.forEach(changeVersion)).observe(document.documentElement, {
+    attributeFilter: ["data-theme"],
+  });
+</script>
+
 <style>
+  [data-state="stand-in"] {
+    display: block !important;
+    /* Inverts the drawing and tints it like the page, so a solid ground does not stand out */
+    filter: grayscale(1) invert(1) contrast(1.25) brightness(0.714) sepia(0.5);
+  }
+
   @keyframes illustration-walk {
     to {
       background-position: 100% 0;

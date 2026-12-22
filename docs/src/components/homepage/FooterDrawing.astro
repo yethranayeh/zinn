@@ -9,7 +9,7 @@ const version = latestReleaseVersion("");
 ---
 
 {/* Below lg, the hand reaches up from behind the footer's base */}
-<div class="relative isolate h-98 border-t border-soot md:h-95 lg:h-180" data-footer-drawing>
+<div class="relative isolate h-98 border-t border-soot md:h-95 lg:h-180">
   <div class="absolute inset-0 -z-10 mask-t-from-60% mask-t-to-100%">
     <ReservedGround texture="grit" class="h-full" />
   </div>
@@ -40,20 +40,3 @@ const version = latestReleaseVersion("");
     </span>
   </a>
 </div>
-
-<script>
-  // Fetches the other theme's arm before the switch needs it, so the change shows no gap
-  const images = document.querySelectorAll<HTMLImageElement>("[data-footer-drawing] img");
-  const themeControl = document.querySelector("[data-theme-control]")!;
-  for (const event of ["pointerenter", "focusin"]) {
-    themeControl.addEventListener(
-      event,
-      () => {
-        for (const image of images) {
-          image.loading = "eager";
-        }
-      },
-      { once: true },
-    );
-  }
-</script>
