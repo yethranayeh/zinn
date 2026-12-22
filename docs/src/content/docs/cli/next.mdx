@@ -22,7 +22,9 @@ A task is ready when it is active, in a **todo or backlog** column, has no live 
 
 Ready tasks in todo columns come before those in backlog columns, so a low-priority todo task comes before an urgent backlog task. Within each, tasks are ordered by priority, urgent first and unset last. Equal priorities go by the earliest deadline, with undated tasks last, and then by the oldest task. Deadlines only order tasks.
 
-An omitted project key uses [defaultProject](/docs/settings), or every project when none is configured. `--all-projects` overrides the default. `--column <name>` takes ready tasks from one column instead, with the same matching as `task list --column`. It can name a column of any category but done and cancelled, such as Review.
+Supply the project key positionally or as [`--project <key>`](/docs/cli/help#option-aliases). An omitted key uses [defaultProject](/docs/settings), or every project when none is configured. `--all-projects` overrides the default and cannot be combined with either spelling of the project key.
+
+`--column <name>` takes ready tasks from one column instead, with the same matching as `task list --column`. It can name a column of any category but done and cancelled, such as Review.
 
 When no task is ready, the command still exits `0`. With `--json`, it prints the task object, or `null` when no task is ready.
 

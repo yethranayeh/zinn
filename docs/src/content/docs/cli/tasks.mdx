@@ -15,7 +15,7 @@ zinn task create MDR --title 'Refine 75% of the numbers'
 zinn task create MDR --title 'Review the employee handbook' --description 'Prepare for a 75% Dance Experience'
 ```
 
-The project key can be omitted when [defaultProject](/docs/settings) is configured. `--description-file` reads the description from a file or stdin (see [Text values](/docs/cli/conventions#text-values)).
+Supply the project key as a positional argument or as [`--project <key>`](/docs/cli/help#option-aliases). It can be omitted when [defaultProject](/docs/settings) is configured. `--description-file` reads the description from a file or stdin (see [Text values](/docs/cli/conventions#text-values)).
 
 `--column <name>` starts the task at the bottom of a specific column. The column name matching is case insensitive:
 
@@ -32,6 +32,8 @@ zinn task list
 zinn task list MDR
 zinn task list --all-projects
 ```
+
+An explicit project key, supplied positionally or with `--project <key>`, takes precedence over [defaultProject](/docs/settings). Omit the key to use the default, or every project when none is configured. `--all-projects` overrides the default and cannot be combined with either spelling of the project key.
 
 ```sh title="Filter tasks"
 zinn task list MDR --label CLI --label Groom
@@ -100,8 +102,6 @@ Task lists are previews, so they _omit_ descriptions, but `task view` prints the
 
 `task view` includes the task's creation and update times in local time with a UTC offset. Full task JSON objects include `created_at` and `updated_at` as stored integer epoch milliseconds across list, search, view, creation, updates and deletion, including bulk results. Edits, label attachment changes, moves, reorders, archiving and unarchiving advance the update time when they change the task. Comments, relations, column renames, global label-definition edits and operations that lead to no changes leave it untouched.
 
-An omitted project key uses [defaultProject](/docs/settings), or every project when none is configured. `--all-projects` overrides the default.
-
 `task view --history` includes the inspected task's recorded activity, newest first by time, then event ID. Reorders and comment changes are included. Use `activity view <activity-id>` for full recorded changes. See [Activity](/docs/cli/activity#activity) for timestamps, event IDs, and record fields.
 
 With `--history --json`, the task gains an `activity` array of [full activity records](/docs/cli/activity#view-records-and-json), each with `task_key`. It returns `[]` when no events are recorded. Without `--history`, this field is _omitted_.
@@ -144,13 +144,13 @@ Search reads the current text of tasks. To find text that tasks held earlier, su
 
 Search shows an excerpt around the first hit in each matching source. Excerpts collapse whitespace and fit within 120 Unicode code points, including any ellipses. Use a matching comment's key with `zinn task comment view '<comment-key>'` to read the full comment.
 
-The query comes first, then the optional project key. An omitted key uses [defaultProject](/docs/settings), or every project when none is configured. `--all-projects` overrides the default.
+The query is required. With positional arguments, the query comes first, then the optional project key. You can also supply the key as `--project <key>` among the command's options. An omitted key uses [defaultProject](/docs/settings), or every project when none is configured. `--all-projects` overrides the default and cannot be combined with either spelling of the project key.
 
 If the project key does not exist, the error includes the search usage line to clarify the argument order. With `--json`, this guidance is in `error.help`.
 
 If the whole query is an existing task key, such as `mdr-1`, that task comes first. Other results follow by relevance, with title matches weighted highest. Equally relevant tasks are ordered by project key, then task number.
 
-An exact task-key query overrides the configured default project. A project key supplied after the query still filters the search.
+An exact task-key query overrides the configured default project. An explicit project key in either form still filters the search.
 
 Search defaults to active tasks. `--archived` searches archived tasks and `--all` searches both. A note on stderr reports hidden archived matches. `--limit <n>` caps the results.
 

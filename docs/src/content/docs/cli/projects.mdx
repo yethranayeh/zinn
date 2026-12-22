@@ -40,6 +40,8 @@ zinn project column list MDR
 
 `project view` and `project column list` accept an omitted project key when [defaultProject](/docs/settings) is configured.
 
+`project column list` also accepts [`--project <key>`](/docs/cli/help#option-aliases) as an alternative to its positional project key.
+
 `project column list` counts unarchived tasks. With `--json`, it returns `[{ "id": "<column-id>", "name": "Backlog", "is_first": true, "is_last": false, "category": "backlog", "taskCount": 3 }, ...]`.
 
 ### Edit a project

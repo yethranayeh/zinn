@@ -22,6 +22,8 @@ The JSON object contains `manifestVersion` (currently `1`), `cli` (package name 
 
 An option's optional `aliases` array lists alternative long names without the leading `--`. For example, `task comment create` declares `input.options.text.aliases` as `["body"]`. Aliases use the same input and constraints as the canonical name.
 
+A final optional positional in a single-form command can declare `optionAlias`, a long option name without the leading `--`. For example, `task list` declares `input.forms[0].positionals[0].optionAlias` as `"project"`. Clients can supply the positional value as `--project=APP` before `--`, or as the positional word `APP`. Both forms refer to `positional:project-key` when evaluating constraints and occurrence counts. Supply the value once using either form.
+
 Task command descriptors expose `due` timestamp options on create and edit, `due-since` and `due-until` on list and search, the `due` choice for task-list sorting, and the `starting-after` option on task list, whose kind is `task-cursor` and name is `cursor`. Read option descriptions and constraints from the installed manifest.
 
 A `requiresAny` constraint means that supplying its `input` requires at least one of its `members`. For example, `--show-deleted` requires either `--project` or `--task` on `activity list`.

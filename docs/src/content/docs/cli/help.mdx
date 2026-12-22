@@ -113,6 +113,8 @@ A command's help names its full alias command. Root and namespace help use prima
 
 `--body` is an alias for `--description` on `task create` and `task edit`, and for `--text` on `task comment create` and `task comment edit`. Use either spelling for the same input. Each command's help lists its option aliases and uses the canonical names in its usage line.
 
+`task create`, `task list`, `task search`, `task next` and `project column list` also accept the project key as `--project <key>` or `--project=<key>`. For example, `zinn task list --project MDR` has the same scope as `zinn task list MDR`. Supply the project key once. Combining the positional argument with `--project`, even for the same key, fails. Help lists this argument alias alongside the canonical usage.
+
 ## Help
 
 Use root help to discover commands and namespace help to find what each command does, including nested commands. Open a command's help for its arguments and behavior:

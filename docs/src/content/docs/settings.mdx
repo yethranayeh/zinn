@@ -63,7 +63,11 @@ The `$schema` field is optional and gives editors a schema for autocomplete and 
 
 ### Commands that use the default
 
-The default applies to `task create`, `task list`, `task search`, `project view`, `project column list`, `project edit`, and `project delete` when their project key is omitted. A `null` value is not accepted. Without a default, `task list` and `task search` cover every project; the other commands require a key. A configured default that names a missing project causes a command that uses it to fail and identify the key and settings file. `--all-projects` makes `task list` and `task search` cover every project even when a default is configured; it works with `--all` or `--archived` and cannot be combined with a typed project key.
+The default applies to `task create`, `task list`, `task search`, `task next`, `project view`, `project column list`, `project edit`, and `project delete` when their project key is omitted. A `null` value is not accepted. Without a default, `task list`, `task search` and `task next` cover every project. The other commands require a key. A configured default that names a missing project causes a command that uses it to fail and identify the key and settings file.
+
+On `task create`, `task list`, `task search`, `task next` and `project column list`, an explicit key in either the positional or [`--project <key>`](/docs/cli/help#option-aliases) form overrides the default. An exact task-key search also overrides the default, subject to any explicitly supplied project key.
+
+`--all-projects` makes `task list`, `task search` and `task next` cover every project even when a default is configured. On list and search it works with `--all` or `--archived`. It cannot be combined with an explicit project key.
 
 The `defaultProject` setting applies only to commands that support an omitted key. For example, task-key commands use the project in the task key, and column creation, editing, and ordering require an explicit project key. See the [CLI reference](/docs/cli/projects#start-a-project) for command details.
 
