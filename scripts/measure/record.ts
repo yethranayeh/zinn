@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { formatSessionId } from "./quiet-session/format.ts";
+import { formatSessionId } from "./format.ts";
 
 /** The folder name for a run, stamped in local time. */
 export function recordFolderPath(root: string, label: string, startedAt: Date): string {

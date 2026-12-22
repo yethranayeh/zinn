@@ -1,6 +1,6 @@
 /** Reads machine, repository and tool facts for one run's meta.json. */
 
-import type { Runner } from "../quiet-session/runner.ts";
+import type { Runner } from "../runner.ts";
 
 export type RepositoryState = {
   commit: string;

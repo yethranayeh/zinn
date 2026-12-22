@@ -1,4 +1,4 @@
-import type { Runner } from "../quiet-session/runner.ts";
+import type { Runner } from "../runner.ts";
 
 import { expect, test } from "bun:test";
 import {

@@ -1,6 +1,6 @@
 /** Packs the work tree as a local build and names it by a checksum of its two packed files. */
 
-import type { Runner } from "../quiet-session/runner.ts";
+import type { Runner } from "../runner.ts";
 
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";

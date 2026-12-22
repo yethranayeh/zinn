@@ -6,8 +6,8 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { createRunner, type Runner } from "../quiet-session/runner.ts";
 import { createRecordFolder, writeJson, writeMeta } from "../record.ts";
+import { createRunner, type Runner } from "../runner.ts";
 import { parseArguments, USAGE, type TimeArguments } from "./args.ts";
 import { selectCommands, STARTUP_COMMANDS } from "./commands.ts";
 import { computeDiskSlopes, DISK_FIXTURES } from "./disk.ts";

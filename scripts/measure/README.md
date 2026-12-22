@@ -2,7 +2,7 @@
 
 Measures a published `@zinn-dev/cli` release, or a local build of the work tree: time, peak memory and output per command, database size on disk, and processor energy. Every run writes a dated record folder. Records are kept, never overwritten.
 
-Development only. Requires macOS, Node and [hyperfine](https://github.com/sharkdp/hyperfine) 2.x on `PATH`. Energy mode also needs `sudo` for `powermetrics` and [benchdown](https://github.com/yethranayeh/benchdown), at the version pinned in `zinn/energy.ts`:
+Development only. Requires macOS, Node and [hyperfine](https://github.com/sharkdp/hyperfine) 2.x on `PATH`. Energy mode and quiet sessions also need [benchdown](https://github.com/yethranayeh/benchdown), at the version pinned in `zinn/energy.ts`. Energy mode needs `sudo` for `powermetrics`.
 
 ```sh
 cargo install benchdown --version 0.1.1 --locked
@@ -65,7 +65,7 @@ A new benchdown version can change the figures. Change the pinned version on pur
 
 ## Quiet sessions
 
-Long runs belong in one unattended quiet session, not a busy desktop:
+Long runs belong in one unattended quiet session, not a busy desktop. `measure:quiet` runs `benchdown session --out .measure`:
 
 ```sh
 bun run measure:quiet --spotlight-off --wifi-off --jobs jobs.json
@@ -89,7 +89,7 @@ Each session writes `.measure/sessions/<id>/`: `session.log`, `status.txt` (one-
 
 ## Layout
 
-- `quiet-session/`: the session wrapper and its root restore guard. Knows nothing about Zinn.
+- `runner.ts`, `format.ts`: running commands and quoting them.
 - `record.ts`: record folders and `meta.json` writing.
 - `zinn/`: everything Zinn-specific. Installs, local builds, fixtures, command sets, modes and the entry point.
 

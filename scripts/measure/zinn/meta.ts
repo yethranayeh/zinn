@@ -1,6 +1,6 @@
 /** Builds the meta.json payload shared by every measurement mode. */
 
-import type { Runner } from "../quiet-session/runner.ts";
+import type { Runner } from "../runner.ts";
 import type { InstallInfo } from "./setup.ts";
 
 import { readHyperfineVersion, readRepositoryState, readSystemInfo } from "./system.ts";

@@ -13,7 +13,7 @@
     "settings-schema": "bun scripts/settings-schema.ts",
     "stats-export": "bun scripts/stats-export.ts",
     "measure": "bun scripts/measure/zinn/index.ts",
-    "measure:quiet": "bun scripts/measure/quiet-session/index.ts",
+    "measure:quiet": "benchdown session --out .measure",
     "test": "bun scripts/test.ts",
     "test:timings": "bun scripts/test.ts --timings=scripts/test-timings.json --update-timings",
     "test:release": "bun scripts/test.ts --release",

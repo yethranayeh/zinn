@@ -1,6 +1,6 @@
 /** Installs a published CLI release or a packed local build, and builds its fixture databases. */
 
-import type { Runner } from "../quiet-session/runner.ts";
+import type { Runner } from "../runner.ts";
 
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { mkdir, stat, writeFile } from "node:fs/promises";

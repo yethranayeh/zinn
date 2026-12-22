@@ -4,7 +4,7 @@ import type { FixedEnvironment } from "./exec.ts";
 
 import { readFile } from "node:fs/promises";
 
-import { shellQuote } from "../quiet-session/format.ts";
+import { shellQuote } from "../format.ts";
 import { median, p95 } from "./stats.ts";
 
 export type HyperfineEntry = {

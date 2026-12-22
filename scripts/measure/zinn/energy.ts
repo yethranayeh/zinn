@@ -1,12 +1,12 @@
 /** The energy mode: Zinn's workloads and fixtures, measured by benchdown. */
 
-import type { Runner } from "../quiet-session/runner.ts";
+import type { Runner } from "../runner.ts";
 import type { EnergyArguments } from "./args.ts";
 
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
-import { commandLine } from "../quiet-session/format.ts";
+import { commandLine } from "../format.ts";
 import { createRecordFolder, writeMeta } from "../record.ts";
 import { DEFAULT_ENERGY_SIZES } from "./args.ts";
 import { COMMAND_NAMES, selectCommands } from "./commands.ts";

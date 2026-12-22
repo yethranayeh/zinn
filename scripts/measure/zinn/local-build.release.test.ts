@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 
-import { createRunner } from "../quiet-session/runner.ts";
+import { createRunner } from "../runner.ts";
 import { packLocalBuild } from "./local-build.ts";
 
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
