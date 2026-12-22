@@ -167,6 +167,24 @@ test.each(BAD_FUNCTIONS)(
   },
 );
 
+test("ZINN-747: a failed lookup reaches the client as the error its function threw", () => {
+  withTestStore(() => {
+    createOlderDatabase();
+    const failure = new Error("planned lookup failure");
+    configure(() => {
+      throw failure;
+    });
+
+    let caught: unknown;
+    try {
+      project.getAll();
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBe(failure);
+  });
+});
+
 test("ZINN-745: when another process upgrades during the lookup, only its upgrade is recorded", () => {
   withTestStore((directory) => {
     createOlderDatabase();

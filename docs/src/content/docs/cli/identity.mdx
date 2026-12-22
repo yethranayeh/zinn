@@ -23,6 +23,8 @@ Each mutation records the actor identity supplied by the CLI. Zinn checks `AI_AG
 
 With no agent marker, Zinn uses your git `user.name` and `user.email`. Without git or a git `user.name`, it uses your system username. `actor_source` records the deciding `env:<VARIABLE>`, `git-config` or `os-user`.
 
+A container that runs under a user ID without an account has no system username. When Zinn finds no name at all, `whoami` and every command that needs the actor stop with an error and leave the database unchanged. Set git `user.name`, or set `AI_AGENT` when an agent runs the command.
+
 Integrations can supply `ZINN_SESSION_ID` and `ZINN_THREAD_ID`. When either is set, Zinn uses that pair. Otherwise it uses the first available pair: `CLAUDE_CODE_SESSION_ID` with a `null` thread, `CODEX_SESSION_ID` with `CODEX_THREAD_ID`, or OpenCode's `OPENCODE_SESSION_ID` as the thread with a `null` session. If a member is missing, it stays `null`. Zinn does not combine values from different pairs.
 
 Every CLI write records `actor_directory`, the absolute path of the folder, in which the the command ran. Records from before schema version 8 have a `null` directory.

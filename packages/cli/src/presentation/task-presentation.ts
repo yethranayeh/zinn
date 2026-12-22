@@ -32,6 +32,14 @@ const CLAIM_MARKS = {
   unknown: claimHolderGlyphs.unknownOwnership.glyph,
 } satisfies Record<ClaimHolderMatch, string>;
 
+/** Without a known caller, nobody can tell whose claim it is */
+function matchCaller(
+  claim: Parameters<typeof matchClaimHolder>[0],
+  caller: Actor | null,
+): ClaimHolderMatch {
+  return caller === null ? "unknown" : matchClaimHolder(claim, caller);
+}
+
 export function taskPriorityCell(
   priority: PresentedTask["priority"],
   showsFullPriority: boolean,
@@ -294,7 +302,7 @@ export function formatTaskList(
     expiredClaimReadAt?: number;
     resumedExpiredClaim?: boolean;
     /** In a terminal, marks a live claim by whether this caller holds it. Called only then. */
-    claimCaller?: () => Actor;
+    claimCaller?: () => Actor | null;
   } & TerminalProps = {},
 ) {
   const labelColorsByName = options.labelColorsByName ?? getLabelColorsByName();
@@ -324,7 +332,7 @@ export function formatTaskList(
       const liveClaim = claim?.state === "live" ? claim : null;
       const claimMark =
         liveClaim !== null && claimCaller !== undefined
-          ? `${CLAIM_MARKS[matchClaimHolder(liveClaim, claimCaller())]} `
+          ? `${CLAIM_MARKS[matchCaller(liveClaim, claimCaller())]} `
           : "";
       const claimSessionId = claim?.actor_session_id ?? claim?.actor_thread_id ?? null;
       const holderAbbreviation =
@@ -382,7 +390,7 @@ export function formatTaskDetail(
   options: {
     history?: Array<PresentedActivity>;
     labelColorsByName?: ReadonlyMap<string, string>;
-    claimCaller?: () => Actor;
+    claimCaller?: () => Actor | null;
   } & TerminalProps = {},
 ) {
   const sections = views.taskDetail.sections.flatMap((section) => {

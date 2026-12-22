@@ -19,7 +19,9 @@ import { join, relative, sep } from "node:path";
 
 import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { TELEMETRY_FOLDER_NAME } from "../core/src/constant";
-import { createSchema } from "../core/src/migrations/runner";
+import { MIGRATIONS } from "../core/src/migrations/registry";
+import { createSchema, upgradeSchema } from "../core/src/migrations/runner";
+import { seedBaseline } from "../core/src/migrations/testing";
 import { openDatabase } from "../core/src/sqlite/bun";
 import { runCliInTerminal, runProcessAsync } from "./testing";
 
@@ -208,6 +210,18 @@ export function createEmptyDatabase(testDir: string) {
 
   try {
     createSchema(db);
+  } finally {
+    db.close();
+  }
+}
+
+/** Creates a seeded database one schema version behind, so the next open upgrades it. */
+export function createOlderDatabase(store: string) {
+  mkdirSync(join(store, "data"), { recursive: true });
+  const db = openDatabase(join(store, "data", "zinn.sqlite"));
+  try {
+    seedBaseline(db);
+    upgradeSchema(db, MIGRATIONS.slice(0, -1));
   } finally {
     db.close();
   }

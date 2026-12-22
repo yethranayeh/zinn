@@ -77,10 +77,21 @@ export function configureDatabase(openPolicy: OpenPolicy) {
   };
 }
 
+/** Carries a failed actor lookup out of the open, so the client gets its own error back unchanged. */
+class ActorLookupError extends Error {}
+
 /** Who an automatic upgrade records, `undefined` without a configured client. */
 function readPolicyActor() {
   const { actor } = policy;
-  return typeof actor === "function" ? validateTaskInput(actorSchema, actor()) : actor;
+  if (typeof actor !== "function") {
+    return actor;
+  }
+
+  try {
+    return validateTaskInput(actorSchema, actor());
+  } catch (error) {
+    throw new ActorLookupError("The actor lookup failed", { cause: error });
+  }
 }
 
 /** How an ordinary open by the configured client would handle this database */
@@ -281,6 +292,10 @@ export function getDb(access: DatabaseAccess = {}) {
         } catch (closeError) {
           attachSuppressed(err, closeError);
         }
+      }
+
+      if (err instanceof ActorLookupError) {
+        throw err.cause;
       }
 
       if (

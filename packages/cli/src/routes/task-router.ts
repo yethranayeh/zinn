@@ -26,7 +26,7 @@ import {
 } from "@zinn-dev/core";
 import { parseArgs } from "node:util";
 
-import { currentActor } from "../actor.js";
+import { currentActor, findCurrentActor } from "../actor.js";
 import { durationPattern, formatDurationInput, parseDurationInput } from "../duration-input.js";
 import { CliError } from "../errors.js";
 import { expectedValueFlags } from "../expected-values.js";
@@ -1433,7 +1433,7 @@ function parseClaimedTaskKey(args: Array<string>) {
 
 /** Task row terminal props, with the caller checked when marking live claims */
 function claimMarkProps() {
-  return { ...readTerminalProps(), claimCaller: currentActor };
+  return { ...readTerminalProps(), claimCaller: findCurrentActor };
 }
 
 /** Prints a claim command's task with its claim and when the lease ends */

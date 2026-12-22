@@ -264,6 +264,8 @@ test("ZINN-648: a terminal row marks a live claim by whether the caller holds it
     [threadClaim, { ...worker, threadId: "thread-b" }, otherHolder.glyph],
     [humanClaim, ada, thisSession.glyph],
     [humanClaim, { ...ada, name: "Bob" }, otherHolder.glyph],
+    [sessionClaim, null, unknownOwnership.glyph],
+    [humanClaim, null, unknownOwnership.glyph],
   ] as const;
 
   for (const [claim, caller, glyph] of cases) {

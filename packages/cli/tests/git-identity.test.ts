@@ -5,11 +5,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 
-import { MIGRATIONS } from "../../core/src/migrations/registry";
-import { upgradeSchema } from "../../core/src/migrations/runner";
-import { seedBaseline } from "../../core/src/migrations/testing";
-import { openDatabase } from "../../core/src/sqlite/bun";
-import { runZinn, runZinnAs, withIsolatedZinnDir, withTestDb } from "../test-helpers";
+import {
+  createOlderDatabase,
+  runZinn,
+  runZinnAs,
+  withIsolatedZinnDir,
+  withTestDb,
+} from "../test-helpers";
 
 const AGENT = { AI_AGENT: "setup-agent" };
 const OS_USER = { USER: userInfo().username, LOGNAME: userInfo().username };
@@ -38,17 +40,6 @@ function personWithoutGit(directory: string) {
 }
 
 const GIT_PERSON = "[user]\n\tname = Git Person\n\temail = git@example.com\n";
-
-function createOlderDatabase(store: string) {
-  mkdirSync(join(store, "data"), { recursive: true });
-  const db = openDatabase(join(store, "data", "zinn.sqlite"));
-  try {
-    seedBaseline(db);
-    upgradeSchema(db, MIGRATIONS.slice(0, -1));
-  } finally {
-    db.close();
-  }
-}
 
 function recordedActors(store: string, action: string) {
   return withTestDb(store, (db) =>

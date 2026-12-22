@@ -19,7 +19,14 @@ import { readNodeMinimum } from "../../scripts/package-fixture.ts";
 import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import packageJson from "./package.json";
 import { errorDocumentSchema } from "./src/errors";
-import { withIsolatedZinnDir, withoutTelemetry } from "./test-helpers";
+import { views } from "./src/views";
+import {
+  backupFiles,
+  createOlderDatabase,
+  databaseSnapshot,
+  withIsolatedZinnDir,
+  withoutTelemetry,
+} from "./test-helpers";
 import { runCli, runCliInTerminal } from "./testing";
 
 const packageDirectory = fileURLToPath(new URL(".", import.meta.url));
@@ -735,6 +742,136 @@ for (const runtime of ["node", "bun"]) {
     });
   });
 }
+
+/**
+ * Runs the built CLI under Node with no agent marker, no git and no system username.
+ * `os.userInfo` throws, as Node's does for a user ID with no account.
+ */
+function namelessRun(directory: string) {
+  const emptyFolder = join(directory, "no-programs");
+  mkdirSync(emptyFolder, { recursive: true });
+  const cliPath = join(directory, "nameless-entry.mjs");
+  writeFileSync(
+    cliPath,
+    `import os from "node:os";
+import { syncBuiltinESMExports } from "node:module";
+os.userInfo = () => {
+  throw Object.assign(new Error("uv_os_get_passwd returned ENOENT"), { code: "ERR_SYSTEM_ERROR" });
+};
+syncBuiltinESMExports();
+await import(${JSON.stringify(pathToFileURL(CLI_PATH).href)});
+`,
+  );
+  return {
+    // PATH holds no programs, so Node needs its full path
+    runtime: Bun.which("node")!,
+    cliPath,
+    cwd: directory,
+    env: { ...TEST_ENVIRONMENT, PATH: emptyFolder, ZINN_DIR: directory },
+  };
+}
+
+test("ZINN-747: without any name, commands that need the actor give one error and change nothing", async () => {
+  await withIsolatedZinnDir(async (directory) => {
+    createOlderDatabase(directory);
+    const nameless = namelessRun(directory);
+    const before = databaseSnapshot(directory);
+    const messages = new Set<string>();
+
+    for (const args of [
+      // Opening the older database for a read upgrades it
+      ["task", "list", "APP"],
+      ["task", "list", "APP", "--claimed-by", "@me"],
+      ["task", "move", "APP-1", "Done"],
+      ["project", "create", "NEW"],
+      ["migrate"],
+      ["whoami"],
+    ]) {
+      const refused = await runCli([...args, "--json"], nameless);
+      expect(refused.code, args.join(" ")).toBe(1);
+      expect(refused.stdout).toBe("");
+      const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
+      expect(error).toMatchObject({ code: "invalid_input", details: { field: ["name"] } });
+      messages.add(error.message);
+
+      const text = await runCli(args, nameless);
+      expect(text.code, args.join(" ")).toBe(1);
+      expect(text.stderr).toContain(error.message);
+    }
+
+    expect(messages.size).toBe(1);
+    const [message] = messages;
+    for (const remedy of ["user.name", "AI_AGENT"]) {
+      expect(message).toContain(remedy);
+    }
+    expect(message).not.toContain("uv_os_get_passwd");
+    expect(databaseSnapshot(directory)).toEqual(before);
+    expect(backupFiles(directory)).toEqual([]);
+
+    // The upgrade is not paused: the next command with a name runs it
+    const named = await runBuilt("node", ["task", "list", "APP"], directory, {
+      AI_AGENT: "setup-agent",
+    });
+    expect(named.code, named.stderr).toBe(0);
+    expect(databaseSnapshot(directory).version).not.toEqual(before.version);
+    expect(backupFiles(directory)).toHaveLength(1);
+  });
+});
+
+test("ZINN-747: without any name, project create leaves a new store without a database", async () => {
+  await withIsolatedZinnDir(async (directory) => {
+    const refused = await runCli(["project", "create", "NEW"], namelessRun(directory));
+    expect(refused.code).toBe(1);
+    expect(existsSync(join(directory, "data"))).toBe(false);
+  });
+});
+
+test("ZINN-747: without any name, a terminal shows a claimed task with the mark for unknown ownership", async () => {
+  await withIsolatedZinnDir(async (directory) => {
+    for (const args of [
+      ["project", "create", "APP"],
+      ["task", "create", "APP", "--title", "First"],
+      ["task", "claim", "APP-1", "--lease", "1h"],
+    ]) {
+      const prepared = await runBuilt("node", args, directory, {
+        AI_AGENT: "setup-agent",
+        ZINN_SESSION_ID: "session-a",
+      });
+      expect(prepared.code, prepared.stderr).toBe(0);
+    }
+
+    const nameless = namelessRun(directory);
+    for (const args of [
+      ["task", "list", "APP"],
+      ["task", "view", "APP-1"],
+    ]) {
+      const shown = await runCliInTerminal(args, nameless);
+      expect(shown.code, shown.output).toBe(0);
+      expect(Bun.stripANSI(shown.output)).toContain(
+        ` | ${views.glyphs.claimHolder.unknownOwnership.glyph} Claimed by setup-agent`,
+      );
+    }
+  });
+});
+
+test("ZINN-747: an agent marker or a git name is enough without a system username", async () => {
+  await withIsolatedZinnDir(async (directory) => {
+    const nameless = namelessRun(directory);
+    const gitConfig = join(directory, "gitconfig");
+    writeFileSync(gitConfig, "[user]\n\tname = Git Person\n");
+    for (const [env, name] of [
+      [{ AI_AGENT: "setup-agent" }, "setup-agent"],
+      [{ PATH: TEST_ENVIRONMENT.PATH, GIT_CONFIG_GLOBAL: gitConfig }, "Git Person"],
+    ] as const) {
+      const identity = await runCli(["whoami", "--json"], {
+        ...nameless,
+        env: { ...nameless.env, ...env },
+      });
+      expect(identity.code, identity.stderr).toBe(0);
+      expect(JSON.parse(identity.stdout).actor_name).toBe(name);
+    }
+  });
+});
 
 test("the emitted bin runs directly with its Node shebang", async () => {
   await withIsolatedZinnDir(async (directory) => {

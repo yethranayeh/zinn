@@ -225,7 +225,7 @@ test("empty or unrelated variables are not agents", () => {
 });
 
 test("human fallback keeps explicit null identity fields and accepts declared metadata", () => {
-  const fallback = resolveActor({});
+  const fallback = resolveActor({})!;
   expect(fallback.kind).toBe("human");
   expect(typeof fallback.name).toBe("string");
   expect(fallback.name?.length).toBeGreaterThan(0);
@@ -242,7 +242,7 @@ test("human fallback keeps explicit null identity fields and accepts declared me
     ZINN_AGENT: "general",
     ZINN_MODEL: "provider/model",
     ZINN_EFFORT: "medium",
-  });
+  })!;
   expect(declared.kind).toBe("human");
   expect(declared.source).toBe(fallback.source);
   expect(declared.sessionId).toBe("human-session");
@@ -261,7 +261,7 @@ test("every CLI actor supplies its version and preserves the trimmed client decl
       " \n\t ",
       "  rex/0.9  zinn-opencode:panel/0.3.0\t(custom ui)  ",
     ]) {
-      const client = resolveActor({ ...env, ZINN_CLIENT: declared }).client;
+      const client = resolveActor({ ...env, ZINN_CLIENT: declared })!.client;
       expect(client).toBe(declared?.trim() ? `${ownClient} ${declared.trim()}` : ownClient);
     }
   }
@@ -269,8 +269,8 @@ test("every CLI actor supplies its version and preserves the trimmed client decl
 
 test("every CLI actor records the process working directory", () => {
   for (const env of [{}, { OPENCODE: "1" }]) {
-    expect(resolveActor(env).directory).toBe(process.cwd());
-    expect(resolveActor(env, "/work/app").directory).toBe("/work/app");
+    expect(resolveActor(env)!.directory).toBe(process.cwd());
+    expect(resolveActor(env, "/work/app")!.directory).toBe("/work/app");
     expect(detectAgent(env)?.directory).toBeUndefined();
   }
 });

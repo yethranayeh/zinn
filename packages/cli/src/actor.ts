@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { userInfo } from "node:os";
 
 import packageJson from "../package.json" with { type: "json" };
+import { CliError } from "./errors.js";
 
 type Env = Record<string, string | undefined>;
 type AgentMarker = { variables: Array<string>; name: string | null };
@@ -130,11 +131,22 @@ function readGitIdentity(env: Env) {
   return { name: values.get("user.name") || null, email: values.get("user.email") || null };
 }
 
-export function resolveActor(env: Env, directory = process.cwd()): Actor {
-  return { ...resolveIdentity(env), directory };
+/** Null when the user ID has no account, where Node throws, as in a container run under any user ID */
+function readSystemUsername() {
+  try {
+    return userInfo().username.trim() || null;
+  } catch {
+    return null;
+  }
 }
 
-function resolveIdentity(env: Env): Actor {
+/** Null when nothing in the environment, git or the system names anyone. */
+export function resolveActor(env: Env, directory = process.cwd()): Actor | null {
+  const identity = resolveIdentity(env);
+  return identity === null ? null : { ...identity, directory };
+}
+
+function resolveIdentity(env: Env): Actor | null {
   const agent = detectAgent(env);
   if (agent != null) {
     return agent;
@@ -151,8 +163,13 @@ function resolveIdentity(env: Env): Actor {
     };
   }
 
+  const username = readSystemUsername();
+  if (username === null) {
+    return null;
+  }
+
   return {
-    name: userInfo().username,
+    name: username,
     email: null,
     kind: "human",
     source: "os-user",
@@ -160,12 +177,27 @@ function resolveIdentity(env: Env): Actor {
   };
 }
 
-let actor: Actor | null = null;
+/** `undefined` until the first lookup */
+let actor: Actor | null | undefined;
 
-export function currentActor(): Actor {
-  if (actor == null) {
+/** The caller, or null when no name is found. For output that can do without one. */
+export function findCurrentActor(): Actor | null {
+  if (actor === undefined) {
     actor = resolveActor(process.env);
   }
 
   return actor;
+}
+
+export function currentActor(): Actor {
+  const found = findCurrentActor();
+  if (found === null) {
+    throw new CliError(
+      "No name found for the actor: no agent variable, git user.name or system username. Set git user.name, or set AI_AGENT if an agent runs this command.",
+      "invalid_input",
+      { field: ["name"] },
+    );
+  }
+
+  return found;
 }
