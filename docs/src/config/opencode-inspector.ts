@@ -1,5 +1,6 @@
 import type { AnnotatedFigureData } from "../components/inspector/annotated-figure";
 
+import { cloudinaryUpload } from "../images/cloudinary";
 import { latestReleaseVersion } from "./latest-release";
 
 const packageName = "@zinn-dev/opencode";
@@ -83,23 +84,15 @@ export type InspectorCollagePart = {
 };
 
 const collageAssets = {
-  base: "https://res.cloudinary.com/drwbqceye/image/upload/v1795373606/base_rjvdw8_tgbgwt.png",
-  sidepanelRows2:
-    "https://res.cloudinary.com/drwbqceye/image/upload/v1795373607/sidepanel-rows-2_aszk0i_kyoxds.png",
-  sidepanelRows1:
-    "https://res.cloudinary.com/drwbqceye/image/upload/v1795373606/sidepanel-rows-1_tjtryl_nkhtju.png",
-  detailsZoc2:
-    "https://res.cloudinary.com/drwbqceye/image/upload/v1793456931/details-zoc-2_wajnpy.png",
-  detailsZoc9:
-    "https://res.cloudinary.com/drwbqceye/image/upload/v1793456931/details-zoc-9_dtekzb.png",
-  paletteCommands:
-    "https://res.cloudinary.com/drwbqceye/image/upload/v1793468909/palette-commands-zinn_vd9nvg.png",
-  paletteAllTasks:
-    "https://res.cloudinary.com/drwbqceye/image/upload/v1795360227/palette-all-tasks_yxkcul.png",
-  keysInChat:
-    "https://res.cloudinary.com/drwbqceye/image/upload/v1793468909/palette-keys-in-chat_h2mp95.png",
-  composer:
-    "https://res.cloudinary.com/drwbqceye/image/upload/v1793468908/composer-zinn_hxs8ok.png",
+  base: cloudinaryUpload("v1795373606/base_rjvdw8_tgbgwt.png"),
+  sidepanelRows2: cloudinaryUpload("v1795373607/sidepanel-rows-2_aszk0i_kyoxds.png"),
+  sidepanelRows1: cloudinaryUpload("v1795373606/sidepanel-rows-1_tjtryl_nkhtju.png"),
+  detailsZoc2: cloudinaryUpload("v1793456931/details-zoc-2_wajnpy.png"),
+  detailsZoc9: cloudinaryUpload("v1793456931/details-zoc-9_dtekzb.png"),
+  paletteCommands: cloudinaryUpload("v1793468909/palette-commands-zinn_vd9nvg.png"),
+  paletteAllTasks: cloudinaryUpload("v1795360227/palette-all-tasks_yxkcul.png"),
+  keysInChat: cloudinaryUpload("v1793468909/palette-keys-in-chat_h2mp95.png"),
+  composer: cloudinaryUpload("v1793468908/composer-zinn_hxs8ok.png"),
 };
 
 export const inspectorCollage = {
@@ -202,8 +195,7 @@ export const inspectorCollage = {
 };
 
 const desktopAssets = {
-  bottomSlot:
-    "https://res.cloudinary.com/drwbqceye/image/upload/v1795272929/desktop-bottom-slot_nrtl5n.png",
+  bottomSlot: cloudinaryUpload("v1795272929/desktop-bottom-slot_nrtl5n.png"),
 };
 
 export const desktopBottomSlot: AnnotatedFigureData = {

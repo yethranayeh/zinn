@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { cloudinaryUpload, cloudinaryVideo } from "../images/cloudinary";
+
 // The docs build and its tests run from docs/, while other tests run from the repository root.
 const actionRoots = ["../integrations/rex/zinn", "integrations/rex/zinn"];
 const versionLine = /^local version = "([^"]+)"$/m;
@@ -34,9 +36,7 @@ export const rexActions = {
   changelog: "/changelog",
   site: "https://www.superlogical.com/rex",
   insertTaskVideo: {
-    src: "https://res.cloudinary.com/drwbqceye/video/upload/vc_h264,q_auto/v1795888404/zinn-rex-insert_pylv2l.mp4",
-    poster:
-      "https://res.cloudinary.com/drwbqceye/video/upload/so_16,w_1280,f_auto,q_auto/v1795888404/zinn-rex-insert_pylv2l.jpg",
+    ...cloudinaryVideo("v1795888404/zinn-rex-insert_pylv2l", 16),
     title: "Zinn: Insert task in Rex",
     description:
       "Zinn: Insert task, bound to ⌘ + I, pastes a task into a diary in vim, then into the commit message.",
@@ -45,7 +45,7 @@ export const rexActions = {
   introduction:
     "Three palette actions for Rex. `Zinn: New task` files a task. `Zinn: Insert task` pastes one into the program in the pane. `Zinn: Resume session` opens the agent conversation that changed one.",
   cardPreview: {
-    src: "https://res.cloudinary.com/drwbqceye/image/upload/v1795975542/rex-actions-palette_f7uncp.png",
+    src: cloudinaryUpload("v1795975542/rex-actions-palette_f7uncp.png"),
     alt: "The Rex palette filtered to zinn, listing the New task, Insert task and Resume session actions",
     width: 1376,
     height: 860,
@@ -54,9 +54,8 @@ export const rexActions = {
   screenshots: {
     newTask: {
       images: {
-        dark: "https://res.cloudinary.com/drwbqceye/image/upload/v1796245790/rex-actions-new-task-dark_bhembv.png",
-        light:
-          "https://res.cloudinary.com/drwbqceye/image/upload/v1796245791/rex-actions-new-task-light_vyzrdp.png",
+        dark: cloudinaryUpload("v1796245790/rex-actions-new-task-dark_bhembv.png"),
+        light: cloudinaryUpload("v1796245791/rex-actions-new-task-light_vyzrdp.png"),
       },
       alt: "Zinn: New task in the Rex palette, asking for a task title over a shell pane",
       title: "Zinn: New task",
@@ -65,9 +64,8 @@ export const rexActions = {
     },
     insertTask: {
       images: {
-        dark: "https://res.cloudinary.com/drwbqceye/image/upload/v1796245789/rex-actions-insert-task-dark_r30pfh.png",
-        light:
-          "https://res.cloudinary.com/drwbqceye/image/upload/v1796245789/rex-actions-insert-task-light_haqyxa.png",
+        dark: cloudinaryUpload("v1796245789/rex-actions-insert-task-dark_r30pfh.png"),
+        light: cloudinaryUpload("v1796245789/rex-actions-insert-task-light_haqyxa.png"),
       },
       alt: "Zinn: Insert task in the Rex palette, listing open tasks over a vim pane",
       title: "Zinn: Insert task",
@@ -76,9 +74,8 @@ export const rexActions = {
     },
     resumeSession: {
       images: {
-        dark: "https://res.cloudinary.com/drwbqceye/image/upload/v1796245788/rex-actions-resume-session-dark_zxxs3f.png",
-        light:
-          "https://res.cloudinary.com/drwbqceye/image/upload/v1796245789/rex-actions-resume-session-light_fqdq8j.png",
+        dark: cloudinaryUpload("v1796245788/rex-actions-resume-session-dark_zxxs3f.png"),
+        light: cloudinaryUpload("v1796245789/rex-actions-resume-session-light_fqdq8j.png"),
       },
       alt: "Zinn: Resume session in the Rex palette, listing open tasks over a shell pane",
       title: "Zinn: Resume session",

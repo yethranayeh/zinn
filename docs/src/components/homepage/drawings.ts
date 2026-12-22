@@ -1,6 +1,4 @@
-import { cloudinaryImage } from "../../images/cloudinary";
-
-const upload = "https://res.cloudinary.com/drwbqceye/image/upload";
+import { cloudinaryImage, cloudinaryUpload } from "../../images/cloudinary";
 
 function arm(source: string) {
   return {
@@ -11,15 +9,15 @@ function arm(source: string) {
 
 /** The arm that holds the footer's signpost */
 export const signpostArm = {
-  light: arm(`${upload}/v1797977289/footer-arm-light_wehgqg.png`),
-  dark: arm(`${upload}/v1797977288/footer-arm-dark_ea6ox1.png`),
+  light: arm(cloudinaryUpload("v1797977289/footer-arm-light_wehgqg.png")),
+  dark: arm(cloudinaryUpload("v1797977288/footer-arm-dark_ea6ox1.png")),
   width: 680,
   height: 520,
 };
 
 /** A hanging bell that swings in four steps */
 export const bell = {
-  ink: cloudinaryImage(`${upload}/v1797977287/footer-bell_v4kcwb.png`, 960),
+  ink: cloudinaryImage(cloudinaryUpload("v1797977287/footer-bell_v4kcwb.png"), 960),
   steps: 4,
   width: 120,
   height: 300,

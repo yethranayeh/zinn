@@ -1,32 +1,30 @@
-import { cloudinaryImage, cloudinarySources } from "../../images/cloudinary";
-
-const upload = "https://res.cloudinary.com/drwbqceye/image/upload";
+import { cloudinaryImage, cloudinarySources, cloudinaryUpload } from "../../images/cloudinary";
 
 function drawing(source: string) {
   return { src: cloudinaryImage(source, 1280), srcset: cloudinarySources(source) };
 }
 
-export const longRoadOriginal = `${upload}/v1797964214/long-road-bone_xcgxrx.png`;
+export const longRoadOriginal = cloudinaryUpload("v1797964214/long-road-bone_xcgxrx.png");
 
 export const longRoad = {
   light: drawing(longRoadOriginal),
-  dark: drawing(`${upload}/v1797964215/long-road-black_vruzlo.png`),
+  dark: drawing(cloudinaryUpload("v1797964215/long-road-black_vruzlo.png")),
   width: 2400,
   height: 1000,
   alt: "A procession of skeletal figures carries jars along a road, past pillars, an oil lamp, a barred gate, a narrow bridge and a bell on a wire. One jar is red. At the end, a large hand turns a signpost.",
 };
 
 export const roadMap = {
-  light: drawing(`${upload}/v1797964215/map-bone_sbvkim.png`),
-  dark: drawing(`${upload}/v1797964215/map-black_fwjsdj.png`),
+  light: drawing(cloudinaryUpload("v1797964215/map-bone_sbvkim.png")),
+  dark: drawing(cloudinaryUpload("v1797964215/map-black_fwjsdj.png")),
   width: 1600,
   height: 1200,
   alt: "The whole road from above, winding across a thick clay tablet. Figures carry jars past pillars, a gate, a lamp and a bridge, and a hand turns the signpost at the end.",
 };
 
 export const pass = {
-  light: drawing(`${upload}/v1797964217/pass-bone_mcv8hr.png`),
-  dark: drawing(`${upload}/v1797964217/pass-black_rmrnbi.png`),
+  light: drawing(cloudinaryUpload("v1797964217/pass-bone_mcv8hr.png")),
+  dark: drawing(cloudinaryUpload("v1797964217/pass-black_rmrnbi.png")),
   width: 900,
   height: 3200,
 };

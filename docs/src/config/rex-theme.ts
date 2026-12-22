@@ -1,5 +1,7 @@
 import type { ScreenshotScene } from "../components/screenshot-gallery";
 
+import { cloudinaryUpload } from "../images/cloudinary";
+
 export const rexTheme = {
   title: "Zinn for Rex",
   description:
@@ -44,36 +46,32 @@ export const rexScenes: Array<ScreenshotScene> = [
     id: "shell",
     label: "Shell",
     images: {
-      dark: "https://res.cloudinary.com/drwbqceye/image/upload/v1793738548/Screenshot_2026-11-02_at_23.10.07_mstbjr.png",
-      light:
-        "https://res.cloudinary.com/drwbqceye/image/upload/v1793738547/Screenshot_2026-11-02_at_23.10.27_skpr4r.png",
+      dark: cloudinaryUpload("v1793738548/Screenshot_2026-11-02_at_23.10.07_mstbjr.png"),
+      light: cloudinaryUpload("v1793738547/Screenshot_2026-11-02_at_23.10.27_skpr4r.png"),
     },
   },
   {
     id: "editor",
     label: "Editor",
     images: {
-      dark: "https://res.cloudinary.com/drwbqceye/image/upload/v1793738547/Screenshot_2026-11-02_at_23.10.09_ujdyah.png",
-      light:
-        "https://res.cloudinary.com/drwbqceye/image/upload/v1793738546/Screenshot_2026-11-02_at_23.10.29_aszp7y.png",
+      dark: cloudinaryUpload("v1793738547/Screenshot_2026-11-02_at_23.10.09_ujdyah.png"),
+      light: cloudinaryUpload("v1793738546/Screenshot_2026-11-02_at_23.10.29_aszp7y.png"),
     },
   },
   {
     id: "agent",
     label: "Agent",
     images: {
-      dark: "https://res.cloudinary.com/drwbqceye/image/upload/v1793738547/Screenshot_2026-11-02_at_23.10.12_dltw4l.png",
-      light:
-        "https://res.cloudinary.com/drwbqceye/image/upload/v1793738546/Screenshot_2026-11-02_at_23.10.31_tldiia.png",
+      dark: cloudinaryUpload("v1793738547/Screenshot_2026-11-02_at_23.10.12_dltw4l.png"),
+      light: cloudinaryUpload("v1793738546/Screenshot_2026-11-02_at_23.10.31_tldiia.png"),
     },
   },
   {
     id: "diff",
     label: "Diff",
     images: {
-      dark: "https://res.cloudinary.com/drwbqceye/image/upload/v1793738547/Screenshot_2026-11-02_at_23.10.15_zwr8qq.png",
-      light:
-        "https://res.cloudinary.com/drwbqceye/image/upload/v1793738546/Screenshot_2026-11-02_at_23.10.33_ukllwx.png",
+      dark: cloudinaryUpload("v1793738547/Screenshot_2026-11-02_at_23.10.15_zwr8qq.png"),
+      light: cloudinaryUpload("v1793738546/Screenshot_2026-11-02_at_23.10.33_ukllwx.png"),
     },
   },
 ];
