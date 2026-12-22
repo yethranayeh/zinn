@@ -1,8 +1,10 @@
 /** @jsxImportSource @opentui/solid */
+import type { LeftHeldStore } from "./claim-notices.ts";
 import type { SettingsController, StoredSettings } from "./settings.ts";
 
 import { Plugin } from "@opencode/plugin/tui";
 
+import { LEFT_HELD_STORE_KEY } from "./claim-notices.ts";
 import { registerCommands } from "./commands.ts";
 import { errorText, log } from "./data.ts";
 import {
@@ -18,6 +20,9 @@ const tui = Plugin.define({
   id: "zinn.tasks",
   setup(ctx) {
     const [stored, updateStored] = ctx.storage.store<StoredSettings>(SETTINGS_STORE_KEY, {
+      initial: {},
+    });
+    const [leftHeld, updateLeftHeld] = ctx.storage.store<LeftHeldStore>(LEFT_HELD_STORE_KEY, {
       initial: {},
     });
     const options = () => effectiveOptions(ctx.options, stored);
@@ -61,7 +66,15 @@ const tui = Plugin.define({
     }
     const dispose = ctx.ui.slot({
       append: "sidebar.content",
-      render: (input) => <Sidebar ctx={ctx} sessionID={input.sessionID} options={options()} />,
+      render: (input) => (
+        <Sidebar
+          ctx={ctx}
+          sessionID={input.sessionID}
+          options={options()}
+          leftHeld={leftHeld}
+          updateLeftHeld={updateLeftHeld}
+        />
+      ),
     });
     return () => {
       dispose();

@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 
+import type { LeftHeldStore } from "./claim-notices.ts";
 import type { PanelSnapshot } from "./commands.ts";
 import type { BoardRead } from "./data.ts";
 import type { InspectorOptions } from "./options.ts";
@@ -7,6 +8,7 @@ import type { DisplayRow } from "./rows.ts";
 import type { ScanCache } from "./scan.ts";
 import type { Ctx, Loaded, Scan, TaskSummary } from "./types.ts";
 import type { JSX } from "@opentui/solid";
+import type { Store } from "solid-js/store";
 
 import {
   For,
@@ -20,9 +22,29 @@ import {
   untrack,
 } from "solid-js";
 
+import {
+  CLEARED_HOLDER,
+  EARLIER_HOLDER,
+  claimAlertId,
+  claimAlertText,
+  claimAlerts,
+  heldNoticeText,
+  isLeftHeldOver,
+  leftHeldRecordOf,
+  liveHeldClaims,
+  stillHeldClaims,
+} from "./claim-notices.ts";
 import { clearPanel, publishPanel } from "./commands.ts";
 import { Overflow, RailLine, Row } from "./components.tsx";
-import { errorText, flaggedFor, loadKeyMap, log, refreshKeyMap, shouldReadBoard } from "./data.ts";
+import {
+  errorText,
+  flaggedFor,
+  loadKeyMap,
+  log,
+  refreshKeyMap,
+  sessionDirectory,
+  shouldReadBoard,
+} from "./data.ts";
 import { openDetail, openPicker } from "./dialogs.tsx";
 import {
   PRIORITY_COLUMNS,
@@ -54,8 +76,12 @@ export function Sidebar(props: {
   ctx: Ctx;
   sessionID: string;
   options: InspectorOptions;
+  leftHeld: Store<LeftHeldStore>;
+  updateLeftHeld: (mutation: (draft: LeftHeldStore) => void) => Promise<void>;
 }): JSX.Element {
   const theme = () => inspectorTheme(props.ctx);
+  const startedAt = Date.now();
+  const alertsDone = new Set<string>();
   const [map, setMap] = createSignal<Loaded<Map<string, TaskSummary>>>({
     ok: false,
     error: "Zinn unavailable",
@@ -252,6 +278,7 @@ export function Sidebar(props: {
       alive = false;
       probeCycle += 1;
       clearPanel(published);
+      void endHeldClaims();
     });
     void (async () => {
       try {
@@ -384,6 +411,138 @@ export function Sidebar(props: {
 
   const sessions = createMemo(() => probeSessions(props.ctx, props.sessionID));
 
+  /** Names the claims this session still holds at cleanup, toasts after /clear, or stores for the next start. */
+  const endHeldClaims = async (): Promise<void> => {
+    try {
+      const loaded = map();
+      if (!loaded.ok) {
+        return;
+      }
+      const now = Date.now();
+      const held = liveHeldClaims(
+        loaded.value,
+        new Set(probeSessions(props.ctx, props.sessionID)),
+        now,
+        renewedLocally,
+      );
+      if (Object.keys(held).length === 0) {
+        if (props.leftHeld[props.sessionID] !== undefined) {
+          await props.updateLeftHeld((draft) => {
+            delete draft[props.sessionID];
+          });
+        }
+        return;
+      }
+      const route = props.ctx.ui.router.current();
+      if (route.type === "home") {
+        props.ctx.ui.toast.show({
+          variant: "warning",
+          title: "Zinn",
+          message: heldNoticeText(held, CLEARED_HOLDER),
+        });
+        if (props.leftHeld[props.sessionID] !== undefined) {
+          await props.updateLeftHeld((draft) => {
+            delete draft[props.sessionID];
+          });
+        }
+        return;
+      }
+      // Switching conversations has not ended this one.
+      if (route.type === "session" && route.sessionID !== props.sessionID) {
+        return;
+      }
+      await props.updateLeftHeld((draft) => {
+        draft[props.sessionID] = {
+          sessionId: props.sessionID,
+          database: sessionDirectory(props.ctx, props.sessionID),
+          keys: held,
+        };
+      });
+    } catch (error) {
+      log(props.ctx, "claim end notice failed", { error: errorText(error) });
+    }
+  };
+
+  /** Reports claims an ended conversation on this database still holds, then deletes those records. */
+  const reportLeftHeld = async (tasks: ReadonlyMap<string, TaskSummary>): Promise<void> => {
+    try {
+      const now = Date.now();
+      const database = sessionDirectory(props.ctx, props.sessionID);
+      const deletions: Array<string> = [];
+      for (const [storeKey, value] of Object.entries({ ...props.leftHeld })) {
+        const record = leftHeldRecordOf(value);
+        if (record === null) {
+          deletions.push(storeKey);
+          continue;
+        }
+        if (record.database !== database) {
+          if (isLeftHeldOver(record, now)) {
+            deletions.push(storeKey);
+          }
+          continue;
+        }
+        // A resumed session or a hot reload already holds its own claims again.
+        if (record.sessionId === props.sessionID) {
+          deletions.push(storeKey);
+          continue;
+        }
+        const held = stillHeldClaims(record, tasks, now);
+        if (Object.keys(held).length > 0) {
+          props.ctx.ui.toast.show({
+            variant: "warning",
+            title: "Zinn",
+            message: heldNoticeText(held, EARLIER_HOLDER),
+          });
+        }
+        deletions.push(storeKey);
+      }
+      if (deletions.length > 0) {
+        await props.updateLeftHeld((draft) => {
+          for (const storeKey of deletions) {
+            delete draft[storeKey];
+          }
+        });
+      }
+    } catch (error) {
+      log(props.ctx, "left-held report failed", { error: errorText(error) });
+    }
+  };
+
+  let leftHeldReported = false;
+  createEffect(() => {
+    const loaded = map();
+    if (!loaded.ok || leftHeldReported || !alive) {
+      return;
+    }
+    leftHeldReported = true;
+    void reportLeftHeld(loaded.value);
+  });
+
+  createEffect(() => {
+    const loaded = map();
+    const tick = clock();
+    if (!loaded.ok) {
+      return;
+    }
+    const now = Math.max(tick, Date.now());
+    const due = claimAlerts(
+      loaded.value,
+      new Set(sessions()),
+      now,
+      startedAt,
+      alertsDone,
+      renewedLocally,
+    );
+    for (const alert of due) {
+      alertsDone.add(claimAlertId(alert));
+      props.ctx.ui.toast.show({
+        variant: "warning",
+        title: "Zinn",
+        message: claimAlertText(alert),
+      });
+    }
+  });
+
   createEffect(() => {
     if (props.options.current === "off") {
       return;
@@ -475,7 +634,7 @@ export function Sidebar(props: {
     });
     return stableRows(knownRowCache, candidates);
   });
-  // Expire marks without waiting for a turn or a remount.
+  // Expire marks and claim deadlines without waiting for a turn or a remount.
   createEffect(() => {
     const marked = mineKeyMap();
     const now = clock();
@@ -483,7 +642,12 @@ export function Sidebar(props: {
     // A claim only draws a mark under the glyph option.
     const hasClaim =
       props.options.current === "glyph" && knownRows().some((row) => row.holder !== null);
-    const keepsClock = hasRecent || hasClaim;
+    const loaded = map();
+    const hasOwnClaim =
+      loaded.ok &&
+      Object.keys(liveHeldClaims(loaded.value, new Set(sessions()), Date.now(), renewedLocally))
+        .length > 0;
+    const keepsClock = hasRecent || hasClaim || hasOwnClaim;
     if (keepsClock && markTimer === undefined) {
       markTimer = setInterval(() => setClock(Date.now()), MARK_CLOCK_INTERVAL_MS);
     } else if (!keepsClock && markTimer !== undefined) {

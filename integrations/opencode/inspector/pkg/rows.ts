@@ -78,6 +78,26 @@ export type DisplayRow = {
   column: string;
   category: string | null;
 };
+/** The session or thread id of a claim in this family, ignoring its state and clock. Null for another holder. */
+export function claimOwnerId(
+  claim: TaskClaim | null,
+  sessions: ReadonlySet<string>,
+): string | null {
+  if (claim === null) {
+    return null;
+  }
+  if (claim.sessionId !== null && sessions.has(claim.sessionId)) {
+    return claim.sessionId;
+  }
+  if (claim.threadId !== null && sessions.has(claim.threadId)) {
+    return claim.threadId;
+  }
+  return null;
+}
+/** Whether a claim belongs to this session family, ignoring its state and clock. */
+export function claimOwnedBy(claim: TaskClaim | null, sessions: ReadonlySet<string>): boolean {
+  return claimOwnerId(claim, sessions) !== null;
+}
 // A claim expires without a store write, so the clock decides as well as the state.
 export function claimHolder(
   claim: TaskClaim | null,
@@ -92,10 +112,7 @@ export function claimHolder(
     return null;
   }
 
-  if (
-    (claim.sessionId !== null && sessions.has(claim.sessionId)) ||
-    (claim.threadId !== null && sessions.has(claim.threadId))
-  ) {
+  if (claimOwnedBy(claim, sessions)) {
     return "mine";
   }
 

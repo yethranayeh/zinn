@@ -18,6 +18,21 @@ export type ClaimRow = {
 };
 
 /**
+ * The claim's expiry, extended by a renewal this panel recorded when the row has not caught up yet.
+ */
+export function claimExpiresAt(claim: TaskClaim, localRenewal: number | undefined): number | null {
+  if (localRenewal === undefined) {
+    return claim.expiresAt;
+  }
+  if (claim.leaseMs === null) {
+    return claim.expiresAt;
+  }
+  const renewedAt = Math.max(claim.renewedAt ?? localRenewal, localRenewal);
+  const leaseExpiry = renewedAt + claim.leaseMs;
+  return claim.expiresAt === null ? leaseExpiry : Math.max(claim.expiresAt, leaseExpiry);
+}
+
+/**
  * Keys of this conversation's claims due a heartbeat at `now`.
  * A claim that expired is never due, because a heartbeat would revive it.
  * `localRenewals` holds the times this panel renewed a key, so a board read that has not caught up
@@ -40,9 +55,7 @@ export function renewalsDue(
     // The row's expiry is stale after this panel renewed. Its own lease extension decides until a read catches up.
     const local = localRenewals.get(key);
     const renewedAt = Math.max(claim.renewedAt, local ?? claim.renewedAt);
-    const leaseExpiry = renewedAt + claim.leaseMs;
-    const expiresAt =
-      local === undefined ? claim.expiresAt : Math.max(claim.expiresAt ?? leaseExpiry, leaseExpiry);
+    const expiresAt = claimExpiresAt(claim, local);
     if (expiresAt !== null && expiresAt <= now) {
       continue;
     }
