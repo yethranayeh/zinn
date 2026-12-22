@@ -88,6 +88,7 @@ const RECORDED_TIME_FIELDS = new Set(["due_at", "previous_expires_at", "claimed_
 const CLAIM_SPAN_FIELDS = new Set(["claimed_at", "expires_at"]);
 
 const ENTITY_PREVIEW_LENGTH = 24;
+const SESSION_ID_SUFFIX_LENGTH = 8;
 const UNKNOWN_ACTOR_NAME = "unknown";
 const ACTOR_DETAIL_FIELDS = [
   { key: "actor_kind", label: "Kind" },
@@ -815,6 +816,24 @@ export function formatActorLabel(actor: Pick<PresentedActor, "actor_name" | "act
   return `${actor.actor_name ?? UNKNOWN_ACTOR_NAME} (${actor.actor_kind})`;
 }
 
+/** The last characters of a session or thread ID after an ellipsis, or the whole ID when it is that short */
+export function formatShortSessionId(id: string) {
+  const characters = [...id];
+  return characters.length <= SESSION_ID_SUFFIX_LENGTH
+    ? id
+    : `…${characters.slice(-SESSION_ID_SUFFIX_LENGTH).join("")}`;
+}
+
+/** The actor label, followed by the short session ID, or thread ID when no session is recorded */
+export function formatActorWithSession(
+  actor: Pick<PresentedActor, "actor_name" | "actor_kind" | "actor_session_id" | "actor_thread_id">,
+) {
+  const id = actor.actor_session_id ?? actor.actor_thread_id;
+  return id === null
+    ? formatActorLabel(actor)
+    : `${formatActorLabel(actor)} ${formatShortSessionId(id)}`;
+}
+
 export function formatActivityList(
   entries: Array<PresentedActivity>,
   options: { showsDetails?: boolean } & TerminalProps = {},
@@ -823,7 +842,7 @@ export function formatActivityList(
     const metadata = [
       { text: entry.displayId },
       { text: formatLocalTime(entry.event.created_at), style: "dim" as const },
-      { text: formatActorLabel(entry.event) },
+      { text: formatActorWithSession(entry.event) },
       { text: entry.event.actor_client ?? "null" },
     ];
 

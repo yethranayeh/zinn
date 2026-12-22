@@ -15,8 +15,8 @@ import {
   withTestDb,
 } from "../test-helpers";
 
-const SESSION_A = { AI_AGENT: "worker", ZINN_SESSION_ID: "abcdefghijX-session" };
-const SESSION_B = { AI_AGENT: "worker", ZINN_SESSION_ID: "abcdefghijY-session" };
+const SESSION_A = { AI_AGENT: "worker", ZINN_SESSION_ID: "abcdefghij-session-X" };
+const SESSION_B = { AI_AGENT: "worker", ZINN_SESSION_ID: "abcdefghij-session-Y" };
 const THREAD = { AI_AGENT: "worker", OPENCODE_SESSION_ID: "thread-only-id" };
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -200,13 +200,13 @@ test("ZINN-718: claimed list and search share live selection and display", async
       ["task", "search", "Needle"],
     ]) {
       const plain = await run([...command, "--claimed", "--plain"]);
-      expect(plain.stdout).toContain("worker (agent) abcdefghijX…");
-      expect(plain.stdout).toContain("worker (agent) abcdefghijY…");
+      expect(plain.stdout).toContain("worker (agent) …ession-X");
+      expect(plain.stdout).toContain("worker (agent) …ession-Y");
       expect(plain.stdout).toMatch(/\((?:\d+h(?: \d+m)?|\d+m) left\)/);
       const piped = await run([...command, "--claimed"]);
       expect(plain.stdout).toBe(piped.stdout);
       const ordinary = await run(command);
-      expect(ordinary.stdout).toContain("worker (agent) abcdefghijX…");
+      expect(ordinary.stdout).toContain("worker (agent) …ession-X");
       expect(ordinary.stdout).not.toContain(" left)");
       const terminal = await runZinnInTerminal([...command, "--claimed"], dir, SESSION_A, 200);
       expect(terminal.code, terminal.output).toBe(0);
@@ -326,7 +326,11 @@ test("ZINN-719: holder selection applies ownership and exact ID matching in list
       expect(keys(await json([...command, "--claimed-by", root.ZINN_THREAD_ID]))).toEqual([
         "APP-6",
       ]);
-      for (const selector of [SESSION_A.ZINN_SESSION_ID.toLowerCase(), "abcdefghijX", "worker"]) {
+      for (const selector of [
+        SESSION_A.ZINN_SESSION_ID.toLowerCase(),
+        "abcdefghij-session",
+        "worker",
+      ]) {
         expect(await json([...command, "--claimed-by", selector])).toEqual([]);
       }
       expect(
@@ -355,7 +359,7 @@ test("ZINN-719: holder selection applies ownership and exact ID matching in list
       const text = await run([...command, "--claimed-by", "@me", "--plain"], root);
       const selectedKeys = [...text.stdout.matchAll(/^APP-\d+\b/gm)].map(([key]) => key).sort();
       expect(selectedKeys).toEqual(myKeys);
-      expect(text.stdout).toContain("worker (agent) abcdefghij…");
+      expect(text.stdout).toContain("worker (agent) …ession-X");
       expect(text.stdout).not.toContain(" left)");
       const countdown = await run(
         [...command, "--claimed", "--claimed-by", "@me", "--plain"],
@@ -504,8 +508,8 @@ test("ZINN-729: unclaimed list and search include absent and expired claims", as
       ]);
     }
     await run(["task", "create", "OTHER", "--title", "Needle elsewhere"]);
-    const expiredA = { ...SESSION_A, ZINN_SESSION_ID: "abcdefghijX-expired" };
-    const expiredB = { ...SESSION_B, ZINN_SESSION_ID: "abcdefghijY-expired" };
+    const expiredA = { ...SESSION_A, ZINN_SESSION_ID: "abcdefghij-expired-X" };
+    const expiredB = { ...SESSION_B, ZINN_SESSION_ID: "abcdefghij-expired-Y" };
     for (const [key, env] of [
       ["APP-1", SESSION_A],
       ["APP-2", expiredA],
@@ -586,12 +590,12 @@ test("ZINN-729: unclaimed list and search include absent and expired claims", as
 
       const plain = await run([...command, "--unclaimed", "--plain"]);
       expect(plain.stdout).toMatch(
-        /Claim by worker \(agent\) abcdefghijX… \(expired (?:<1m|\d+m) ago\)/,
+        /Claim by worker \(agent\) …xpired-X \(expired (?:<1m|\d+m) ago\)/,
       );
       expect(plain.stdout).toMatch(
-        /Claim by worker \(agent\) abcdefghijY… \(expired \d+h(?: \d+m)? ago\)/,
+        /Claim by worker \(agent\) …xpired-Y \(expired \d+h(?: \d+m)? ago\)/,
       );
-      expect(plain.stdout).toMatch(/thread-onl… \(expired \d{3,}h(?: \d+m)? ago\)/);
+      expect(plain.stdout).toMatch(/…-only-id \(expired \d{3,}h(?: \d+m)? ago\)/);
       expect(plain.stdout.split("\n").find((line) => line.startsWith("APP-3"))).not.toContain(
         "Claim by",
       );

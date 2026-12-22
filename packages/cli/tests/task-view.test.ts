@@ -173,8 +173,8 @@ test("task view shows the claim holder's session or thread only when the claim r
     expect((await run("task", "view", "APP-3")).stdout).not.toContain(claimSessionLabel);
     expect((await run("task", "view", "APP-4")).stdout).not.toContain(claimSessionLabel);
     const list = (await run("task", "list", "APP")).stdout;
-    expect(list).toContain("ses_worker");
-    expect(list).toContain("thread_wor…");
+    expect(list).toContain("…s_worker");
+    expect(list).toContain("…d_worker");
     expect(list).not.toContain("thread_worker");
     expect(list).not.toContain(claimSessionLabel);
 

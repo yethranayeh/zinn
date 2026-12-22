@@ -3,7 +3,8 @@ import type { Actor } from "@zinn-dev/core";
 import { expect, test } from "bun:test";
 
 import packageJson from "../package.json";
-import { detectAgent, resolveActor } from "./actor";
+import { detectAgent, resolveActor, SESSION_DECLARATIONS } from "./actor";
+import { formatShortSessionId } from "./presentation/activity-presentation";
 
 type Env = Record<string, string | undefined>;
 
@@ -272,5 +273,36 @@ test("every CLI actor records the process working directory", () => {
     expect(resolveActor(env)!.directory).toBe(process.cwd());
     expect(resolveActor(env, "/work/app")!.directory).toBe("/work/app");
     expect(detectAgent(env)?.directory).toBeUndefined();
+  }
+});
+
+// Made-up IDs in each host's format, as if two sessions started in the same second.
+const SAME_SECOND_SAMPLES: Record<string, [string, string]> = {
+  // Random UUIDv4
+  CLAUDE_CODE_SESSION_ID: [
+    "3f2a9c41-7b8e-4d2a-9f61-0c5e8b7a1d34",
+    "a81d0e57-2c94-4b6f-8e13-5d7f9a2c6b08",
+  ],
+  // UUIDv7, whose first 48 bits are a millisecond timestamp
+  CODEX_SESSION_ID: [
+    "019b4a3c-5e10-7a4d-8c21-6f3e9b0d47a2",
+    "019b4a3c-5f02-7e19-b5c8-2a7d41f0c93e",
+  ],
+  CODEX_THREAD_ID: ["019b4a3c-6a71-7c02-9d4e-81b5f6a3e270", "019b4a3c-6b05-75f8-a3c9-4e0d72b18f6c"],
+  // ses_, 12 hexadecimal characters of time, then 14 random base62 characters
+  OPENCODE_SESSION_ID: ["ses_d6a1f2c34ffeKq7RzT2mVx9LbN", "ses_d6a1f2c36ffdH3wPd8YsQe4JcU"],
+};
+
+test("ZINN-748: two IDs a host starts in the same second keep different short forms", () => {
+  const hostVariables = SESSION_DECLARATIONS.flatMap(({ session, thread }) => [session, thread])
+    .filter((variable) => variable !== null)
+    .filter((variable) => !variable.startsWith("ZINN_"));
+  expect(hostVariables.length).toBeGreaterThan(0);
+
+  for (const variable of hostVariables) {
+    const samples = SAME_SECOND_SAMPLES[variable];
+    expect(samples, `${variable} needs two sample IDs in its host's format`).toBeDefined();
+    const [first, second] = samples!;
+    expect(formatShortSessionId(first), variable).not.toBe(formatShortSessionId(second));
   }
 });

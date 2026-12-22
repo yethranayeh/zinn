@@ -171,7 +171,7 @@ Its `task_key` is `null`. `activity list` without a project or task selection in
 zinn activity view 019abcdf-1234-7
 ```
 
-Activity text uses local dates and times with a UTC offset. `activity list` uses the shortest globally unique left prefixes of at least eight hexadecimal digits for event IDs.
+Activity text uses local dates and times with a UTC offset. `activity list` uses the shortest globally unique left prefixes of at least eight hexadecimal digits for event IDs. After the actor, rows show its session ID, or its thread ID when no session is recorded, shortened to the last eight characters. `activity view` and `--json` give the full ID.
 
 `activity view` accepts a full UUID or a unique prefix of at least eight hexadecimal digits for convenience. The match ignores case and accepts both the full hyphenated or compact forms. Prefixes must be unique across all activity. An ambiguous prefix lists candidate IDs and requires more characters. Use a full ID for reliable reference results. Using prefixes may result in unreliable results over time as history grows.
 

@@ -8,7 +8,11 @@ import type { Actor, ClaimHolderMatch, TaskSearchMatch, TaskWithKey } from "@zin
 import { label, matchClaimHolder, task } from "@zinn-dev/core";
 
 import { claimSessionItem, views } from "../views.js";
-import { formatActivityList, formatActorLabel } from "./activity-presentation.js";
+import {
+  formatActivityList,
+  formatActorLabel,
+  formatActorWithSession,
+} from "./activity-presentation.js";
 import { columnNameCell, columnPlacement, createColumnBoard } from "./column-presentation.js";
 import { formatCommentList } from "./comment-presentation.js";
 import { replaceControlCharacters } from "./control-characters.js";
@@ -21,7 +25,6 @@ import { formatLocalTime } from "./time.js";
 
 const EMPTY_CELL_MARKER = "-";
 const LABEL_NAME_SEPARATOR = ", ";
-const CLAIM_HOLDER_PREFIX_LENGTH = 10;
 const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
 const priorityWords = views.words.priorities;
@@ -147,75 +150,6 @@ function presentClaim(claim: TaskWithKey["claim"]): PresentedTask["claim"] {
   };
 }
 
-function claimHolderAbbreviations(
-  presentedTasks: ReadonlyArray<PresentedTask>,
-  showsExpiredClaims: boolean,
-) {
-  const idsByHolderLabel = new Map<string, Set<string>>();
-  const entries = new Map<string, { characters: Array<string>; length: number }>();
-
-  for (const { claim } of presentedTasks) {
-    if (claim?.state !== "live" && !(showsExpiredClaims && claim?.state === "expired")) {
-      continue;
-    }
-
-    const id = claim.actor_session_id ?? claim.actor_thread_id;
-    if (id === null) {
-      continue;
-    }
-
-    const holder = formatActorLabel(claim);
-    const ids = idsByHolderLabel.get(holder) ?? new Set<string>();
-
-    ids.add(id);
-    idsByHolderLabel.set(holder, ids);
-
-    if (!entries.has(id)) {
-      entries.set(id, { characters: [...id], length: CLAIM_HOLDER_PREFIX_LENGTH });
-    }
-  }
-
-  while (true) {
-    const abbreviations = new Map(
-      [...entries].map(([id, { characters, length }]) => [
-        id,
-        length < characters.length ? `${characters.slice(0, length).join("")}…` : id,
-      ]),
-    );
-
-    const collisions = new Set<string>();
-
-    for (const ids of idsByHolderLabel.values()) {
-      const byAbbreviation = new Map<string, string>();
-
-      for (const id of ids) {
-        const abbreviation = abbreviations.get(id)!;
-        const previous = byAbbreviation.get(abbreviation);
-
-        if (previous === undefined) {
-          byAbbreviation.set(abbreviation, id);
-        } else {
-          collisions.add(previous);
-          collisions.add(id);
-        }
-      }
-    }
-
-    if (collisions.size === 0) {
-      return abbreviations;
-    }
-
-    // Lengthen each colliding truncated ID once even if it has several labels
-    for (const id of collisions) {
-      const entry = entries.get(id)!;
-
-      if (entry.length < entry.characters.length) {
-        entry.length++;
-      }
-    }
-  }
-}
-
 function formatClaimDuration(durationMs: number) {
   const totalMinutes = Math.floor(durationMs / MS_PER_MINUTE);
   if (totalMinutes === 0) {
@@ -241,17 +175,17 @@ function formatClaimDuration(durationMs: number) {
 function formatClaim(
   claim: NonNullable<PresentedTask["claim"]>,
   options: {
-    holderAbbreviation?: string;
+    /** Follows the holder with its short session or thread ID */
+    showsHolderSession: boolean;
     showsExpiry: boolean;
     resumedExpiredClaim?: boolean;
     claimReadAt?: number;
     expiredClaimReadAt?: number;
   },
 ) {
-  const holder =
-    options.holderAbbreviation === undefined
-      ? formatActorLabel(claim)
-      : `${formatActorLabel(claim)} ${options.holderAbbreviation}`;
+  const holder = options.showsHolderSession
+    ? formatActorWithSession(claim)
+    : formatActorLabel(claim);
 
   if (!options.showsExpiry) {
     if (claim.state === "expired" && options.expiredClaimReadAt !== undefined) {
@@ -307,9 +241,6 @@ export function formatTaskList(
 ) {
   const labelColorsByName = options.labelColorsByName ?? getLabelColorsByName();
   const showsExpiredClaims = options.expiredClaimReadAt !== undefined && !options.showsClaimDetail;
-  const claimAbbreviations = options.showsClaimSession
-    ? undefined
-    : claimHolderAbbreviations(presentedTasks, showsExpiredClaims);
 
   return formatRows(
     presentedTasks.map((presentedTask) => {
@@ -335,13 +266,11 @@ export function formatTaskList(
           ? `${CLAIM_MARKS[matchCaller(liveClaim, claimCaller())]} `
           : "";
       const claimSessionId = claim?.actor_session_id ?? claim?.actor_thread_id ?? null;
-      const holderAbbreviation =
-        (liveClaim !== null || showsExpiredClaims) && claimSessionId !== null
-          ? claimAbbreviations?.get(claimSessionId)
-          : undefined;
+      const showsHolderSession =
+        options.showsClaimSession !== true && (liveClaim !== null || showsExpiredClaims);
       const claimText = showsClaim
         ? `${formatCellSeparator()}${claimMark}${formatClaim(claim, {
-            holderAbbreviation,
+            showsHolderSession,
             showsExpiry: showsClaimDetail,
             resumedExpiredClaim: options.resumedExpiredClaim,
             claimReadAt: options.claimReadAt,

@@ -2,7 +2,11 @@ import type { Activity } from "@zinn-dev/core";
 
 import { expect, test } from "bun:test";
 
-import { abbreviateActivityIds, formatActivityList } from "./activity-presentation";
+import {
+  abbreviateActivityIds,
+  formatActivityList,
+  formatShortSessionId,
+} from "./activity-presentation";
 
 test("activity abbreviations are shortest unique canonical prefixes across all supplied IDs", () => {
   const first = "019abcdf-1234-7000-8000-123456abcde1";
@@ -242,4 +246,41 @@ test("activity entity previews use the 24-cell budget", () => {
   ]);
   expect(text).toContain(`${"界".repeat(11)}…`);
   expect(text).toContain(name);
+});
+
+test("ZINN-748: activity rows follow the actor with the last 8 characters of its session, or thread", () => {
+  const event: Activity = {
+    id: "019abcdf-1234-7000-8000-123456abcde1",
+    created_at: 1,
+    actor_name: "worker",
+    actor_email: null,
+    actor_kind: "agent",
+    actor_source: null,
+    actor_session_id: "019b4a3c-5e10-7a4d-8c21-6f3e9b0d47a2",
+    actor_thread_id: "ignored-thread",
+    actor_agent: null,
+    actor_model: null,
+    actor_effort: null,
+    actor_client: null,
+    actor_directory: null,
+    entity_type: "task",
+    entity_id: "019abcdf-1234-7000-8000-123456abcde2",
+    action: "archive",
+    changes: null,
+  };
+  const row = (actor: Partial<Activity>) =>
+    formatActivityList([
+      {
+        event: { ...event, ...actor },
+        displayId: "019abcdf",
+        removedTasks: [],
+        navigation: { name: "APP-1", status: "current" },
+      },
+    ]);
+
+  expect(row({})).toContain("worker (agent) …9b0d47a2 | ");
+  expect(row({ actor_session_id: null })).toContain("worker (agent) …d-thread | ");
+  expect(row({ actor_session_id: null, actor_thread_id: null })).toContain("worker (agent) | ");
+  expect(formatShortSessionId("12345678")).toBe("12345678");
+  expect(formatShortSessionId("session-🧪1234567")).toBe("…🧪1234567");
 });

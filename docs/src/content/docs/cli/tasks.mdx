@@ -71,7 +71,7 @@ These filters combine with the other filters and apply before `--limit`. `--uncl
 
 `--claimed-by` takes the full session ID, or the thread ID when the claim has no session. `task view` shows this ID as **Holder's session**. IDs match exactly, including case. `@me` follows the rules for [claim holders](/docs/cli/next#claim-holders), so a person without a session is matched by name. For an agent without a session or thread, `@me` fails with error code `invalid_input` and a message that names `ZINN_SESSION_ID`.
 
-Task rows shorten the holder's ID, and keep more of it when two holders in the list would look the same. `task view` and `--json` give the full ID and the exact expiry.
+Task rows shorten the holder's ID to its last eight characters. `task view` and `--json` give the full ID and the exact expiry.
 
 `--unclaimed --column Doing` finds tasks that were started and that nobody holds now, including tasks that wait on a dependency. To get one task that is ready to continue, use [`task next --column`](/docs/cli/next).
 

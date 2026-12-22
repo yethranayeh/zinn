@@ -26,7 +26,8 @@ const AGENT_MARKERS: Array<AgentMarker> = [
   { variables: ["CRUSH"], name: "crush" },
 ];
 
-const SESSION_DECLARATIONS = [
+// Text output shows these IDs by their last 8 characters, so a host's IDs must end in random characters, as Claude Code, Codex and OpenCode IDs do.
+export const SESSION_DECLARATIONS = [
   { session: "ZINN_SESSION_ID", thread: "ZINN_THREAD_ID" },
   { session: "CLAUDE_CODE_SESSION_ID", thread: null },
   { session: "CODEX_SESSION_ID", thread: "CODEX_THREAD_ID" },
