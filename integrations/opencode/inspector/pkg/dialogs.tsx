@@ -30,7 +30,8 @@ import {
   log,
   writeTask,
 } from "./data.ts";
-import { descriptionHintSegments, keycapBracketColor } from "./description-hint.ts";
+import { descriptionHintSegments } from "./description-hint.ts";
+import { detailFooterSegments } from "./detail-hint.ts";
 import {
   claimSessionLine,
   claimSessionTarget,
@@ -49,6 +50,7 @@ import {
   timesText,
   wrappedRows,
 } from "./detail.ts";
+import { KeycapLine } from "./keycap-view.tsx";
 import { pickerOptions } from "./picker.ts";
 import { columnTone, taskPriorityCell } from "./presentation.ts";
 import { truncate } from "./rows.ts";
@@ -198,17 +200,7 @@ function DescriptionEditor(props: {
       <text fg={theme().text}>
         <b>{`Edit description · ${props.keyLabel}`}</b>
       </text>
-      <text fg={theme().textMuted}>
-        <For each={descriptionHintSegments()}>
-          {(segment) =>
-            segment.bracket ? (
-              <span style={{ fg: keycapBracketColor(theme().textMuted) }}>{segment.text}</span>
-            ) : (
-              <span>{segment.text}</span>
-            )
-          }
-        </For>
-      </text>
+      <KeycapLine segments={descriptionHintSegments()} color={theme().textMuted} />
       <box width="100%" height={12} borderStyle="single" borderColor={theme().borderSubtle}>
         <textarea
           ref={(element: TextareaRenderable | undefined) => {
@@ -1044,11 +1036,14 @@ export function Detail(props: {
       >
         {body()}
       </scrollbox>
-      <text fg={theme().textMuted}>
-        {scrolls() ? "↑↓ scroll  " : ""}
-        {actions().edit ? "e edit  " : ""}
-        {actions().board ? "m move · a archive  " : ""}[esc] to close
-      </text>
+      <KeycapLine
+        segments={detailFooterSegments({
+          scrolls: scrolls(),
+          edit: actions().edit,
+          board: actions().board,
+        })}
+        color={theme().textMuted}
+      />
     </box>
   );
 }
