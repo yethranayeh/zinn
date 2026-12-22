@@ -364,8 +364,11 @@ export async function verifyHost(
             () => shownScreen().includes("Inspect PKG-1, PKG-2, PKG-3, PKG-4 and PKG-999"),
             () => `Hidden-sidebar TUI did not open: ${shownScreen()}`,
           );
-          // Let the prompt take keyboard focus after the session's messages render.
-          await Bun.sleep(200);
+          // The prompt must render before it takes the slash command.
+          await until(
+            () => shownScreen().includes("Build · No provider selected"),
+            () => `Hidden-sidebar TUI prompt did not render: ${shownScreen()}`,
+          );
           assert.ok(!output.includes("ZINN"), "The hidden sidebar rendered the inspector");
           const pickers = () =>
             readFileSync(log, "utf8")
@@ -402,8 +405,15 @@ export async function verifyHost(
               "The board picker read the board outside the plugin server",
             );
           }
+          await until(
+            () => shownScreen().includes("Zinn | all tasks"),
+            () => `The board picker did not render: ${shownScreen()}`,
+          );
           tui.terminal!.write("\x1b");
-          await Bun.sleep(250);
+          await until(
+            () => !shownScreen().includes("Zinn | all tasks"),
+            () => `The board picker did not close: ${shownScreen()}`,
+          );
           tui.terminal!.write("\x10");
           await until(
             () => shownScreen().includes("Zinn: task keys in this chat"),
@@ -451,7 +461,11 @@ export async function verifyHost(
             () => readFileSync(log, "utf8").includes("settings opened"),
             () => `Settings menu did not open: ${shownScreen()}`,
           );
-          await Bun.sleep(250);
+          await until(
+            () =>
+              shownScreen().includes("Zinn | settings") && shownScreen().includes("Sidepanel rows"),
+            () => `Settings menu did not render: ${shownScreen()}`,
+          );
           tui.terminal!.write("\r");
           await until(
             () => readFileSync(log, "utf8").includes('"choice":"rows:1"'),
@@ -466,8 +480,18 @@ export async function verifyHost(
             1,
             "The changed option did not take effect",
           );
+          await until(
+            () => {
+              const screen = shownScreen();
+              return screen.includes("Zinn | settings") && screen.includes("Sidepanel rows 1 row");
+            },
+            () => `Settings menu did not show the changed option: ${shownScreen()}`,
+          );
           tui.terminal!.write("\x1b");
-          await Bun.sleep(250);
+          await until(
+            () => !shownScreen().includes("Zinn | settings"),
+            () => `Settings menu did not close: ${shownScreen()}`,
+          );
         } else {
           await until(
             () =>
