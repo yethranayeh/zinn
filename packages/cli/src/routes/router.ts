@@ -396,6 +396,24 @@ function correctGuessedFlag(
   return match.guessedFlags?.[flag]?.(args);
 }
 
+function explainLabelListFailure(command: string, failure: CliError) {
+  if (command !== "label list") {
+    return failure;
+  }
+
+  const isUnexpectedArgument = failure.details?.reason === "unexpected_argument";
+  const isProjectOption =
+    failure.details?.reason === "unknown_option" && failure.details.argument === "--project";
+
+  if (isUnexpectedArgument || isProjectOption) {
+    const reason = `${failure.message}.`;
+    const guidance = "Labels are shared by all projects.";
+    failure.message = boundParserMessage(`${reason} ${guidance}`, { reason, guidance });
+  }
+
+  return failure;
+}
+
 async function route(
   parsedRoutes: Array<ParsedRoute>,
   rawArgs: Array<string>,
@@ -479,7 +497,7 @@ async function route(
     }
 
     if (err instanceof UsageError) {
-      throw err;
+      throw explainLabelListFailure(match.command, err);
     }
 
     if (match.command === "task search") {
@@ -519,9 +537,9 @@ async function route(
         match.command.split(" "),
         parseArgsOptions(commandOptions(match.input)),
         (index) => !isRouterWord(index),
-      );
-      parserFailure!.help = getUsage(match.help);
-      throw parserFailure;
+      )!;
+      parserFailure.help = getUsage(match.help);
+      throw explainLabelListFailure(match.command, parserFailure);
     }
 
     throw err;

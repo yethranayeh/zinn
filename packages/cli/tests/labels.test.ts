@@ -1,5 +1,7 @@
+import type { ErrorDetails } from "../src/errors";
+
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
@@ -13,6 +15,97 @@ import {
   withTestDb,
 } from "../test-helpers";
 import { runCliInTerminal } from "../testing";
+
+test("label list explains global definitions when given a project selector", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    const cases: Array<{ args: string[]; named: string; details: ErrorDetails }> = [
+      { args: ["APP"], named: "APP", details: { field: [], reason: "unexpected_argument" } },
+      {
+        args: ["arbitrary word"],
+        named: "arbitrary word",
+        details: { field: [], reason: "unexpected_argument" },
+      },
+      {
+        args: ["--", "--project"],
+        named: "--project",
+        details: { field: [], reason: "unexpected_argument" },
+      },
+      {
+        args: ["--project", "APP"],
+        named: "--project",
+        details: { argument: "--project", reason: "unknown_option" },
+      },
+      {
+        args: ["--project=APP"],
+        named: "--project",
+        details: { argument: "--project", reason: "unknown_option" },
+      },
+    ];
+
+    for (const { args, named, details } of cases) {
+      const command = ["label", "list", ...args];
+      const text = await runZinn(command, dir);
+      expect(text.code).toBe(1);
+      expect(text.stdout).toBe("");
+      const [message = "", usage = ""] = text.stderr.trimEnd().split("\n\n");
+      expect(message).toContain(named);
+      expect(message).toMatch(/labels.*shared.*projects/i);
+      expect(usage).toBe("Usage: zinn label list");
+
+      const json = await runZinn(["--json", ...command], dir);
+      expect(json.code).toBe(1);
+      expect(json.stdout).toBe("");
+      const { error } = errorDocumentSchema.parse(JSON.parse(json.stderr));
+      expect(error).toEqual({ code: "invalid_input", message, details, help: usage });
+    }
+
+    const longArgument = await runZinn(["--json", "label", "list", "x".repeat(1500)], dir);
+    expect(longArgument.code).toBe(1);
+    const { error } = errorDocumentSchema.parse(JSON.parse(longArgument.stderr));
+    expect(error.message.length).toBeLessThanOrEqual(1024);
+    expect(error.message).toMatch(/labels.*shared.*projects/i);
+
+    for (const args of [
+      ["label", "list", "--project-other"],
+      ["label", "list", "--bad"],
+      ["label", "view", "bug", "APP"],
+      ["project", "list", "--project"],
+    ]) {
+      const result = await runZinn(["--json", ...args], dir);
+      expect(result.code).toBe(1);
+      expect(JSON.parse(result.stderr).error.message).not.toMatch(/labels.*shared.*projects/i);
+    }
+
+    expect(existsSync(join(dir, "data"))).toBe(false);
+  });
+});
+
+test("label list includes unused labels even with a default project configured", async () => {
+  await withIsolatedZinnDir(async (dir) => {
+    for (const args of [
+      ["project", "create", "APP"],
+      ["project", "create", "OTHER"],
+      ["label", "create", "bug"],
+      ["label", "create", "security"],
+      ["task", "create", "APP", "--title", "Used label", "--label", "bug"],
+    ]) {
+      const result = await runZinn(args, dir);
+      expect(result.code, result.stderr).toBe(0);
+    }
+    await Bun.write(join(dir, "settings.json"), JSON.stringify({ defaultProject: "OTHER" }));
+
+    const text = await runZinn(["label", "list"], dir);
+    expect(text.code, text.stderr).toBe(0);
+    expect(text.stdout).toContain("bug");
+    expect(text.stdout).toContain("security");
+    const json = await runZinn(["label", "list", "--json"], dir);
+    expect(json.code, json.stderr).toBe(0);
+    expect(JSON.parse(json.stdout).map((label: { name: string }) => label.name)).toEqual([
+      "bug",
+      "security",
+    ]);
+  });
+});
 
 test("global label workflows support repeated create/edit flags and preserve task content", async () => {
   await withIsolatedZinnDir(async (dir) => {
