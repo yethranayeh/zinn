@@ -19,6 +19,8 @@ import { z } from "zod";
 import { CliError, classifyFailure, recoveryHint } from "./errors.js";
 import { writeFailureLog } from "./failure-log.js";
 import {
+  commandOptions,
+  getPositionalOptionAlias,
   optionAliasEntries,
   OPTION_SEPARATOR,
   parseArgsOptions,
@@ -533,14 +535,30 @@ export function parseOptionArgs<Options extends InputOptions>(
 
 /** Checks the positionals of a command with a single form. With several forms the caller selects one. */
 export function parseCommandArgs<Input extends CommandInput>(args: Array<string>, input: Input) {
-  const parsed = parseOptionArgs<Input["options"]>(args, input.options);
+  const parsed = parseOptionArgs(args, commandOptions(input));
 
   const [onlyForm] = input.forms;
   if (onlyForm !== undefined && input.forms.length === 1) {
     validatePositionals(parsed.positionals, onlyForm);
+
+    const alias = getPositionalOptionAlias(input);
+    if (alias !== undefined) {
+      const value = parsed.values[alias.name];
+      if (typeof value === "string") {
+        if (parsed.positionals.length === onlyForm.positionals.length) {
+          throw new UsageError(
+            `Argument <${alias.positional.name}> and option "--${alias.name}" are the same input, which can only be specified once`,
+            { argument: `--${alias.name}` },
+          );
+        }
+
+        parsed.positionals.push(value);
+        delete parsed.values[alias.name];
+      }
+    }
   }
 
-  return parsed;
+  return { ...parsed, values: parsed.values as ParsedCommandArgs<Input["options"]>["values"] };
 }
 
 /** The choices a positional accepts; positionals without choices contribute never. */

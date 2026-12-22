@@ -125,6 +125,16 @@ test("task list continuation preserves filters, project scope, router flags and 
     expect(appContinuation.stderr).toBe("");
     expect(existsSync(join(directory, "task-pagination-injected"))).toBe(false);
 
+    for (const selector of [["--project", "APP"], ["--project=APP"]]) {
+      const aliasedPage = await run("task", "list", ...selector, ...filters, "--json");
+      expect(JSON.parse(aliasedPage.stdout)).toEqual(expectedApp.slice(0, 2));
+      const continuation = extractContinuation(aliasedPage.stderr);
+      expect(continuation).toBe(appCommand);
+      const result = await executeContinuation(directory, continuation);
+      expect(result.code, result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual(expectedApp.slice(2));
+    }
+
     await Bun.write(join(directory, "settings.json"), JSON.stringify({}));
     const expectedGlobal = await json(
       "task",

@@ -4,7 +4,7 @@ import type { Command } from "./types.js";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 
-import { optionAliasEntries, parseArgsOptions } from "./input.js";
+import { commandOptions, optionAliasEntries, parseArgsOptions } from "./input.js";
 import { validateOrderForms } from "./lib.js";
 
 export const resultSelectorSchema = z.discriminatedUnion("kind", [
@@ -70,7 +70,8 @@ export function selectResult(
   command: Pick<Command, "input" | "results">,
   args: Array<string>,
 ): CommandResult | undefined {
-  const { options, forms } = command.input;
+  const { forms } = command.input;
+  const options = commandOptions(command.input);
   const { values, positionals } = parseArgs({
     args,
     options: parseArgsOptions(options),

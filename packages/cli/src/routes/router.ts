@@ -1,4 +1,4 @@
-import type { InputOptions } from "../input.js";
+import type { CommandInput } from "../input.js";
 import type { Command, FlagCorrection, ParsedRoute, RouteDef } from "../types.js";
 
 import { parseArgs } from "node:util";
@@ -6,6 +6,8 @@ import { parseArgs } from "node:util";
 import { quotedColumnHint } from "../column-hint.js";
 import { classifyFailure, CliError } from "../errors.js";
 import {
+  commandOptions,
+  getPositionalOptionAlias,
   routerOptions,
   helpSpellings,
   versionSpellings,
@@ -165,15 +167,20 @@ function getUsage(help: string) {
   return help.split("\n\n")[0]!;
 }
 
-function getCommandHelp(help: string, aliases: Array<Array<string>>, options: InputOptions) {
+function getCommandHelp(help: string, aliases: Array<Array<string>>, input: CommandInput) {
   const aliasLines = [];
   if (aliases.length > 0) {
     aliasLines.push(`Alias: ${aliases.map((path) => `zinn ${path.join(" ")}`).join(", ")}`);
   }
-  const optionAliases = optionAliasEntries(options);
+  const optionAliases = optionAliasEntries(input.options);
   if (optionAliases.length > 0) {
     const spellings = optionAliases.map(([alias, name]) => `--${alias} for --${name}`);
     aliasLines.push(`Option aliases: ${spellings.join(", ")}`);
+  }
+  const positionalAlias = getPositionalOptionAlias(input);
+  if (positionalAlias !== undefined) {
+    const { name, positional } = positionalAlias;
+    aliasLines.push(`Argument alias: --${name} <${positional.name}> for <${positional.name}>`);
   }
   if (aliasLines.length === 0) {
     return help;
@@ -358,7 +365,7 @@ export function parseRoutes(routesDef: RouteDef, prefix?: string) {
         ...definition,
         command: combinedRoute,
         aliases,
-        help: getCommandHelp(definition.help, aliases, definition.input.options),
+        help: getCommandHelp(definition.help, aliases, definition.input),
       });
     } else {
       const result = parseRoutes(definition, combinedRoute);
@@ -380,7 +387,7 @@ function correctGuessedFlag(
     return {
       args: [
         ...match.command.split(" "),
-        ...renameFlag(args, parseArgsOptions(match.input.options), "status", "column"),
+        ...renameFlag(args, parseArgsOptions(commandOptions(match.input)), "status", "column"),
       ],
       guidance: "Use --column instead.",
     };
@@ -510,7 +517,7 @@ async function route(
         rawArgs,
         suggestFor,
         match.command.split(" "),
-        parseArgsOptions(match.input.options),
+        parseArgsOptions(commandOptions(match.input)),
         (index) => !isRouterWord(index),
       );
       parserFailure!.help = getUsage(match.help);

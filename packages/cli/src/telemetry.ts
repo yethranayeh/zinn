@@ -19,6 +19,7 @@ import { parseArgs } from "node:util";
 import packageJson from "../package.json" with { type: "json" };
 import { detectAgent, readExecutionIdentity } from "./actor.js";
 import {
+  commandOptions,
   isHelpFlag,
   parseArgsOptions,
   routerOptions,
@@ -231,7 +232,7 @@ function countPositionals() {
 
   const tokens = readTokens(
     matchedRun.commandArgs,
-    parseArgsOptions(matchedRun.match.input.options),
+    parseArgsOptions(commandOptions(matchedRun.match.input)),
   );
 
   return tokens.filter((token) => token.kind === "positional").length;
@@ -255,7 +256,7 @@ function describeFailure({ failure, logFileName }: RunOutcome) {
 
 function createRecord(outcome: RunOutcome, startedAt: Date, elapsedMs: number) {
   const words = process.argv.slice(2);
-  const known = matchedRun === null ? {} : parseArgsOptions(matchedRun.match.input.options);
+  const known = matchedRun === null ? {} : parseArgsOptions(commandOptions(matchedRun.match.input));
 
   return {
     v: RECORD_VERSION,

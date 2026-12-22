@@ -107,6 +107,26 @@ test("split-column hints cover six commands, retain error facts and execute only
       correctedExit: 0,
     },
     {
+      args: ["task", "list", "--project=SHOP", "--column=In", "Progress"],
+      code: "invalid_input",
+      correctedExit: 0,
+    },
+    {
+      args: [
+        "task",
+        "create",
+        "--project",
+        "SHOP",
+        "--title",
+        "Aliased project",
+        "--column",
+        "In",
+        "Progress",
+      ],
+      code: "invalid_input",
+      correctedExit: 0,
+    },
+    {
       args: ["task", "move", "shop-1", "OTHER-1", "In", "Progress"],
       code: "not_found",
       correctedExit: 0,

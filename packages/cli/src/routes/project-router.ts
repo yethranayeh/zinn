@@ -45,6 +45,7 @@ import {
 import {
   checkDefaultProject,
   chooseProjectKey,
+  optionalProjectKeyWithAlias,
   resolveProjectKey,
   requiredProjectDescription,
 } from "../project.js";
@@ -197,7 +198,7 @@ const projectInputs = {
     forms: [
       {
         id: "default",
-        positionals: [{ name: "project-key", min: 0, max: 1, value: { kind: "project-key" } }],
+        positionals: [optionalProjectKeyWithAlias],
       },
     ],
     constraints: [],

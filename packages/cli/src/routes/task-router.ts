@@ -71,6 +71,7 @@ import {
 import {
   checkDefaultProject,
   chooseProjectKey,
+  optionalProjectKeyWithAlias,
   projectScopeConstraint,
   requiredProjectDescription,
   projectScopeDescription,
@@ -288,7 +289,7 @@ const taskInputs = {
     forms: [
       {
         id: "default",
-        positionals: [{ name: "project-key", min: 0, max: 1, value: { kind: "project-key" } }],
+        positionals: [optionalProjectKeyWithAlias],
       },
     ],
     constraints: [textSourceConstraint("--description")],
@@ -327,7 +328,7 @@ const taskInputs = {
     forms: [
       {
         id: "default",
-        positionals: [{ name: "project-key", min: 0, max: 1, value: { kind: "project-key" } }],
+        positionals: [optionalProjectKeyWithAlias],
       },
     ],
     constraints: [archiveConstraint, projectScopeConstraint, ...claimFilterConstraints],
@@ -355,7 +356,7 @@ const taskInputs = {
         id: "default",
         positionals: [
           { name: "query", min: 1, max: 1, value: { kind: "text" } },
-          { name: "project-key", min: 0, max: 1, value: { kind: "project-key" } },
+          optionalProjectKeyWithAlias,
         ],
       },
     ],
@@ -378,7 +379,7 @@ const taskInputs = {
     forms: [
       {
         id: "default",
-        positionals: [{ name: "project-key", min: 0, max: 1, value: { kind: "project-key" } }],
+        positionals: [optionalProjectKeyWithAlias],
       },
     ],
     constraints: [projectScopeConstraint],
@@ -693,7 +694,10 @@ Examples:
 
       if (nextCursor !== undefined) {
         const selectionTokens = tokens.filter(
-          (token) => token.kind !== "option" || token.name !== "all-projects",
+          (token) =>
+            token.kind !== "option" ||
+            (token.name !== "all-projects" &&
+              token.name !== optionalProjectKeyWithAlias.optionAlias),
         );
 
         const projectScope = projectKey === undefined ? ["--all-projects"] : [projectKey];

@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 
 import { classifyFailure } from "./errors.js";
 import {
+  commandOptions,
   routerOptions,
   getOptionInputs,
   splitAtOptionSeparator,
@@ -13,7 +14,7 @@ import {
   violatesConstraint,
 } from "./input.js";
 import { formatCommand, parseOptionArgs, UsageError } from "./lib.js";
-import { chooseProjectKey } from "./project.js";
+import { chooseProjectKey, optionalProjectKeyWithAlias } from "./project.js";
 
 type Word = { value: string; index: number };
 type Merge = { start: number; end: number; value: string };
@@ -36,7 +37,12 @@ function isEligible(error: unknown, command: string) {
       return isExtraWord || isUsageErrorFor("direction");
     case "task create":
     case "task list":
-      return isExtraWord || isMissingProject || isUsageErrorFor("--all-projects");
+      return (
+        isExtraWord ||
+        isMissingProject ||
+        isUsageErrorFor("--all-projects") ||
+        isUsageErrorFor(`--${optionalProjectKeyWithAlias.optionAlias}`)
+      );
     case "task move": {
       const isMissingEntity =
         failure.code === "not_found" &&
@@ -115,7 +121,7 @@ export function quotedColumnHint(
       }
     }
     const args = rawArgs.slice(argumentStart);
-    const options: InputOptions = { ...route.input.options, ...routerOptions };
+    const options: InputOptions = { ...commandOptions(route.input), ...routerOptions };
     const { tokens, values } = parseOptionArgs(args, options);
 
     const optionInputs = getOptionInputs(values);
@@ -190,6 +196,8 @@ export function quotedColumnHint(
       const columnValue = columnToken.value;
       const valueIndex = columnToken.inlineValue ? columnToken.index : columnToken.index + 1;
       const fragments = words.filter((word) => word.index > valueIndex);
+      const projectOption = values[optionalProjectKeyWithAlias.optionAlias];
+      const aliasedProject = typeof projectOption === "string" ? projectOption : undefined;
 
       for (let count = 1; count <= fragments.length; count++) {
         const consumed = fragments.slice(0, count);
@@ -198,19 +206,21 @@ export function quotedColumnHint(
         const discardsProject = consumed.some((word) =>
           context.projects.some((project) => project.key === word.value.toUpperCase()),
         );
-        const conflictsWithAllProjects = values["all-projects"] === true && remaining.length > 0;
+        const duplicatesProject = aliasedProject !== undefined && remaining.length > 0;
+        const conflictsWithAllProjects =
+          values["all-projects"] === true && (remaining.length > 0 || aliasedProject !== undefined);
 
         if (merge === undefined) {
           continue;
         }
 
         const cannotSuggestSplit =
-          remaining.length > 1 || discardsProject || conflictsWithAllProjects;
+          remaining.length > 1 || discardsProject || duplicatesProject || conflictsWithAllProjects;
         if (cannotSuggestSplit) {
           continue;
         }
 
-        const choice = chooseProjectKey(remaining[0]?.value, {
+        const choice = chooseProjectKey(aliasedProject ?? remaining[0]?.value, {
           required: route.command === "task create",
           allProjects: values["all-projects"] === true,
         });

@@ -163,6 +163,37 @@ test("the emitted contract covers every route and finite result, including itsel
     type: "string",
     value: { kind: "task-cursor", name: "cursor" },
   });
+  const projectAliasCommands = [...commands.entries()].filter(([, descriptor]) =>
+    descriptor.input.forms.some((form) =>
+      form.positionals.some((positional) => positional.optionAlias === "project"),
+    ),
+  );
+  expect(projectAliasCommands.map(([path]) => path).sort()).toEqual([
+    "project column list",
+    "task create",
+    "task list",
+    "task next",
+    "task search",
+  ]);
+  for (const [, descriptor] of projectAliasCommands) {
+    expect(descriptor.input.forms[0]!.positionals.at(-1)).toMatchObject({
+      name: "project-key",
+      min: 0,
+      max: 1,
+      optionAlias: "project",
+    });
+    expect(descriptor.input.options).not.toHaveProperty("project");
+    const help = await runCli([...descriptor.path, "--help"], {
+      cwd: packageDirectory,
+      env: { ...env, ZINN_DIR: root },
+    });
+    expect(help.code).toBe(0);
+    const [usage, aliases] = help.stdout.split("\n\n");
+    expect(usage).toContain("<project-key>");
+    expect(usage).not.toContain("--project");
+    expect(aliases).toContain("--project");
+    expect(aliases).toContain("<project-key>");
+  }
   for (const command of ["task list", "task search"]) {
     const { options, constraints } = commands.get(command)!.input;
     expect(options.claimed).toMatchObject({ type: "boolean" });

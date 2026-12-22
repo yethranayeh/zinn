@@ -1,4 +1,4 @@
-import type { InputConstraint } from "./input.js";
+import type { InputConstraint, PositionalInput } from "./input.js";
 
 import { chooseDefaultProject, project, resolveSettings } from "@zinn-dev/core";
 import { homedir } from "node:os";
@@ -6,6 +6,14 @@ import { homedir } from "node:os";
 import { CliError } from "./errors.js";
 import { violatesConstraint } from "./input.js";
 import { UsageError } from "./lib.js";
+
+export const optionalProjectKeyWithAlias = {
+  name: "project-key",
+  min: 0,
+  max: 1,
+  value: { kind: "project-key" },
+  optionAlias: "project",
+} as const satisfies PositionalInput;
 
 export const projectScopeConstraint = {
   kind: "exclusive",
@@ -49,9 +57,10 @@ export function chooseProjectKey(
         "option:all-projects": allProjects,
       })
     ) {
-      throw new UsageError("--all-projects cannot be combined with a project key", {
-        argument: "--all-projects",
-      });
+      throw new UsageError(
+        "--all-projects cannot be combined with a project key (positional or --project)",
+        { argument: "--all-projects" },
+      );
     }
     return undefined;
   }

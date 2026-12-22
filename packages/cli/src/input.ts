@@ -43,6 +43,7 @@ const positionalInputSchema = z.strictObject({
   min: z.union([z.literal(0), z.literal(1)]),
   max: z.literal(1).nullable(),
   value: inputValueSchema,
+  optionAlias: z.string().optional(),
 });
 const inputFormSchema = z.strictObject({
   id: z.string(),
@@ -63,6 +64,24 @@ export type InputForm = z.infer<typeof inputFormSchema>;
 export type InputReference = z.infer<typeof inputReferenceSchema>;
 export type InputConstraint = z.infer<typeof inputConstraintSchema>;
 export type CommandInput = z.infer<typeof commandInputSchema>;
+
+/** A final optional positional can also be supplied by a long option. */
+export function getPositionalOptionAlias(input: CommandInput) {
+  const positional = input.forms.length === 1 ? input.forms[0]!.positionals.at(-1) : undefined;
+  return positional?.optionAlias === undefined
+    ? undefined
+    : { name: positional.optionAlias, positional };
+}
+
+/** Include alternative positional spellings when tokenizing command options. */
+export function commandOptions(input: CommandInput): InputOptions {
+  const alias = getPositionalOptionAlias(input);
+  if (alias === undefined) {
+    return input.options;
+  }
+
+  return { ...input.options, [alias.name]: { type: "string", value: alias.positional.value } };
+}
 
 export function optionAliasEntries(options: InputOptions) {
   return Object.entries(options).flatMap(([name, option]) =>

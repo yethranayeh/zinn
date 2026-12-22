@@ -87,6 +87,23 @@ describe("telemetry record", () => {
     });
   });
 
+  test("a project argument alias records the typed option without counting its value as a positional", async () => {
+    await withIsolatedZinnDir(async (store) => {
+      await runZinn(["project", "create", "SECRETKEY"], store);
+      for (const [words, valueForm] of [
+        [["--project", "SECRETKEY"], "next"],
+        [["--project=SECRETKEY"], "joined"],
+      ] as const) {
+        const result = await runZinn(["task", "search", SECRET_TITLE, ...words], store);
+        expect(result.code, result.stderr).toBe(0);
+        const record = lastRecord(store);
+        expect(record.options).toEqual([{ name: "--project", valueForm }]);
+        expect(record.positionals).toBe(1);
+        expect(JSON.stringify(record)).not.toContain("SECRETKEY");
+      }
+    });
+  });
+
   test("ZINN-711: --fields keeps its name and value form without its value", async () => {
     await withIsolatedZinnDir(async (store) => {
       await createProject(store);

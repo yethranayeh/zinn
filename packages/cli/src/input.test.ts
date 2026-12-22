@@ -50,6 +50,14 @@ test("every runnable route declares its inputs, effects, confirmation and genera
         expect(positional.min).toBeGreaterThanOrEqual(0);
         expect(positional.max === null || positional.max >= positional.min).toBe(true);
         expect(positional.value.kind.length).toBeGreaterThan(0);
+        if (positional.optionAlias !== undefined) {
+          expect(input.forms).toHaveLength(1);
+          expect(positional).toBe(form.positionals.at(-1)!);
+          expect(positional.min).toBe(0);
+          expect(positional.max).toBe(1);
+          expect(input.options).not.toHaveProperty(positional.optionAlias);
+          expect(routerOptions).not.toHaveProperty(positional.optionAlias);
+        }
       }
     }
     for (const option of Object.values(input.options)) {
