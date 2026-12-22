@@ -22,6 +22,68 @@ async function until(predicate: () => boolean, failure: () => string) {
   }
 }
 
+/** The visible rows of a host PTY stream, applying cursor moves and line erases. */
+function screenText(raw: string, rows = 45, columns = 140): string[] {
+  const screen = Array.from({ length: rows }, () => Array.from({ length: columns }, () => " "));
+  let row = 0;
+  let column = 0;
+  for (let index = 0; index < raw.length;) {
+    const char = raw[index]!;
+    if (char === "\x1b") {
+      const csi = /^\x1b\[([0-9;?]*)([A-Za-z])/.exec(raw.slice(index));
+      if (csi !== null) {
+        const params = csi[1]!
+          .replace("?", "")
+          .split(";")
+          .map((value) => (value === "" ? 0 : Number(value)));
+        const command = csi[2]!;
+        const first = params[0] ?? 0;
+        if (command === "H" || command === "f") {
+          row = Math.max(0, (params[0] || 1) - 1);
+          column = Math.max(0, (params[1] || 1) - 1);
+        } else if (command === "G") {
+          column = Math.max(0, (first || 1) - 1);
+        } else if (command === "A") {
+          row = Math.max(0, row - (first || 1));
+        } else if (command === "B") {
+          row = Math.min(rows - 1, row + (first || 1));
+        } else if (command === "C") {
+          column = Math.min(columns - 1, column + (first || 1));
+        } else if (command === "D") {
+          column = Math.max(0, column - (first || 1));
+        } else if (command === "J" && (first === 2 || first === 3)) {
+          for (const line of screen) {
+            line.fill(" ");
+          }
+        } else if (command === "K") {
+          screen[row]!.fill(" ", column);
+        }
+        index += csi[0].length;
+        continue;
+      }
+      const osc = /^\x1b\][^\x07]*\x07/.exec(raw.slice(index));
+      if (osc !== null) {
+        index += osc[0].length;
+        continue;
+      }
+      index += 1;
+      continue;
+    }
+    if (char === "\r") {
+      column = 0;
+    } else if (char === "\n") {
+      row = Math.min(rows - 1, row + 1);
+    } else if (char >= " ") {
+      if (row >= 0 && row < rows && column >= 0 && column < columns) {
+        screen[row]![column] = char;
+      }
+      column += 1;
+    }
+    index += 1;
+  }
+  return screen.map((line) => line.join("").trimEnd());
+}
+
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 const currentCLI = resolve(import.meta.dir, "../../../../packages/cli/index.ts");
 
@@ -259,6 +321,7 @@ export async function verifyHost(
       writeFileSync(log, "");
       recordCalls(fixture.directory, cli);
       let output = "";
+      const shownScreen = () => screenText(output).join("\n");
       const tui = Bun.spawn([consumer.host, "--server", base, "--session", root.id, app], {
         cwd: app,
         env: {
@@ -294,20 +357,25 @@ export async function verifyHost(
           assert.equal(readFileSync(log, "utf8"), "", "Removed inspector still loaded");
         } else if (mode === "hidden") {
           await until(
-            () => output.includes("Inspector fixture conversation"),
-            () => `Hidden-sidebar TUI did not open: ${output.slice(-1000)}`,
+            () => shownScreen().includes("Inspect PKG-1, PKG-2, PKG-3, PKG-4 and PKG-999"),
+            () => `Hidden-sidebar TUI did not open: ${shownScreen()}`,
           );
+          // Let the prompt take keyboard focus after the session's messages render.
+          await Bun.sleep(200);
           assert.ok(!output.includes("ZINN"), "The hidden sidebar rendered the inspector");
           const pickers = () =>
             readFileSync(log, "utf8")
               .split("\n")
               .filter((line) => line.includes("picker opened"));
           tui.terminal!.write("/zinn");
-          await Bun.sleep(250);
+          await until(
+            () => shownScreen().includes("Search every task in the store"),
+            () => `The slash command did not appear: ${shownScreen()}`,
+          );
           tui.terminal!.write("\r");
           await until(
             () => pickers().length === 1,
-            () => `Board picker did not open without the sidebar: ${output.slice(-1000)}`,
+            () => `Board picker did not open without the sidebar: ${shownScreen()}`,
           );
           const boardPicker = pickers()[0]!;
           assert.equal(
@@ -333,13 +401,19 @@ export async function verifyHost(
           tui.terminal!.write("\x1b");
           await Bun.sleep(250);
           tui.terminal!.write("\x10");
-          await Bun.sleep(250);
+          await until(
+            () => shownScreen().includes("Zinn: task keys in this chat"),
+            () => `The command palette did not open: ${shownScreen()}`,
+          );
           tui.terminal!.write("zinn.chat");
-          await Bun.sleep(250);
+          await until(
+            () => shownScreen().includes("zinn.chat"),
+            () => `The command palette did not take the query: ${shownScreen()}`,
+          );
           tui.terminal!.write("\r");
           await until(
             () => pickers().length === 2,
-            () => `Chat picker did not open without the sidebar: ${output.slice(-1000)}`,
+            () => `Chat picker did not open without the sidebar: ${shownScreen()}`,
           );
           const chatPicker = pickers()[1]!;
           assert.equal(
@@ -359,13 +433,19 @@ export async function verifyHost(
             "Settings TUI did not start from the configured rows",
           );
           tui.terminal!.write("\x10");
-          await Bun.sleep(250);
+          await until(
+            () => shownScreen().includes("Zinn: settings"),
+            () => `The command palette did not open: ${shownScreen()}`,
+          );
           tui.terminal!.write("zinn.settings");
-          await Bun.sleep(250);
+          await until(
+            () => shownScreen().includes("zinn.settings"),
+            () => `The command palette did not take the query: ${shownScreen()}`,
+          );
           tui.terminal!.write("\r");
           await until(
             () => readFileSync(log, "utf8").includes("settings opened"),
-            () => `Settings menu did not open: ${output.slice(-1000)}`,
+            () => `Settings menu did not open: ${shownScreen()}`,
           );
           await Bun.sleep(250);
           tui.terminal!.write("\r");
@@ -471,11 +551,14 @@ export async function verifyHost(
           );
           const taskListsBeforePicker = taskListCount();
           tui.terminal!.write("/zinn");
-          await Bun.sleep(250);
+          await until(
+            () => shownScreen().includes("Search every task in the store"),
+            () => `The slash command did not appear: ${shownScreen()}`,
+          );
           tui.terminal!.write("\r");
           await until(
             () => readFileSync(log, "utf8").includes("picker opened"),
-            () => `Task picker did not open: ${output.slice(-1000)}`,
+            () => `Task picker did not open: ${shownScreen()}`,
           );
           const boardPicker = readFileSync(log, "utf8")
             .split("\n")
@@ -693,14 +776,14 @@ export async function verifyHost(
               const pickers = logCount("picker opened");
               let from = output.length;
               tui.terminal!.write("/zinn");
-              await rendered(
-                from,
-                () => `The command palette did not render: ${output.slice(-1000)}`,
+              await until(
+                () => shownScreen().includes("Search every task in the store"),
+                () => `The slash command did not appear: ${shownScreen()}`,
               );
               tui.terminal!.write("\r");
               await until(
                 () => logCount("picker opened") > pickers,
-                () => `The board picker did not open for ${key}: ${output.slice(-1000)}`,
+                () => `The board picker did not open for ${key}: ${shownScreen()}`,
               );
               await until(
                 () => output.slice(from).includes("Zinn | all tasks"),
@@ -810,6 +893,24 @@ export async function verifyHost(
               () => output.slice(afterOther).includes(otherMarker),
               () => `The other directory's conversation did not open: ${output.slice(-2000)}`,
             );
+            // The other session's prompt takes keyboard input once its inspector has
+            // mounted and finished its first board read, so wait for both before typing.
+            const otherSessionReady = () => {
+              const lines = logLines();
+              const mounted = lines.findIndex(
+                (line) => line.includes("sidebar mounted") && line.includes(other.id),
+              );
+              return (
+                mounted !== -1 &&
+                lines.slice(mounted + 1).some((line) => line.includes("board keys loaded"))
+              );
+            };
+            await until(
+              otherSessionReady,
+              () =>
+                `The other conversation's inspector did not finish mounting: ${logLines().slice(-8).join("\n")}`,
+            );
+            await Bun.sleep(250);
             // Archive from the detail: cancel the confirmation once, then confirm it.
             // This runs last in the update launch, whose later launches read no counts.
             const archiveCalls = () =>
@@ -824,22 +925,26 @@ export async function verifyHost(
                   line.includes('"kind":"ready"'),
               ).length;
             const pickersBeforeArchive = logCount("picker opened");
-            let archiveFrom = output.length;
             tui.terminal!.write("/zinn");
-            await rendered(
-              archiveFrom,
-              () => `The archive flow's picker did not render: ${output.slice(-1000)}`,
+            await until(
+              () => shownScreen().includes("Search every task in the store"),
+              () => `The slash command did not appear: ${shownScreen()}`,
             );
             tui.terminal!.write("\r");
             await until(
               () => logCount("picker opened") > pickersBeforeArchive,
-              () => `The archive flow's picker did not open: ${output.slice(-1000)}`,
+              () => `The archive flow's picker did not open: ${shownScreen()}`,
             );
-            archiveFrom = output.length;
             tui.terminal!.write("PKG-2");
-            await rendered(
-              archiveFrom,
-              () => `The archive flow's picker did not filter: ${output.slice(-1000)}`,
+            await until(
+              () => {
+                const screen = shownScreen();
+                return (
+                  screen.includes("Other conversation") &&
+                  !screen.includes("Package inspector detail")
+                );
+              },
+              () => `The archive flow's picker did not filter: ${shownScreen().slice(-1500)}`,
             );
             const readyAtArchiveOpen = readyPKG2();
             tui.terminal!.write("\r");
@@ -847,15 +952,17 @@ export async function verifyHost(
               () => readyPKG2() > readyAtArchiveOpen,
               () => `The archive flow's detail did not settle: ${readFileSync(log, "utf8")}`,
             );
-            archiveFrom = output.length;
             tui.terminal!.write("a");
             await until(
+              () => {
+                const screen = shownScreen();
+                return (
+                  screen.includes("Archive PKG-2 · Backlog") &&
+                  screen.includes('Archive PKG-2 "Other conversation" from Backlog?')
+                );
+              },
               () =>
-                output.slice(archiveFrom).includes("Archive PKG-2 · Backlog") &&
-                output
-                  .slice(archiveFrom)
-                  .includes('Archive PKG-2 "Other conversation" from Backlog?'),
-              () => `The archive confirmation did not render: ${output.slice(-2000)}`,
+                `The archive confirmation did not render: ${readFileSync(log, "utf8").split("\n").slice(-8).join("\n")} ${shownScreen().slice(-1500)}`,
             );
             const reopenedAfterArchiveCancel = logCount("detail reopened");
             tui.terminal!.write("\x1b");
@@ -870,11 +977,10 @@ export async function verifyHost(
               () =>
                 `The detail did not settle after the cancelled archive: ${readFileSync(log, "utf8")}`,
             );
-            archiveFrom = output.length;
             tui.terminal!.write("a");
             await until(
-              () => output.slice(archiveFrom).includes("Archive PKG-2 · Backlog"),
-              () => `The archive confirmation did not render again: ${output.slice(-2000)}`,
+              () => shownScreen().includes("Archive PKG-2 · Backlog"),
+              () => `The archive confirmation did not render again: ${shownScreen().slice(-1500)}`,
             );
             const reopenedAfterArchive = logCount("detail reopened");
             tui.terminal!.write("\r");
@@ -898,16 +1004,15 @@ export async function verifyHost(
               () => `The reopened archived detail did not settle: ${readFileSync(log, "utf8")}`,
             );
             assert.ok(
-              output.slice(archiveFrom).includes("Archived"),
+              shownScreen().includes("Archived"),
               "The reopened detail did not show the task as archived",
             );
             // An archived task offers no archive action, so the key now does nothing.
-            archiveFrom = output.length;
             tui.terminal!.write("a");
             await Bun.sleep(600);
             assert.deepEqual(archiveCalls(), ["task archive PKG-2 --json"]);
             assert.ok(
-              !output.slice(archiveFrom).includes("Archive PKG-2 ·"),
+              !shownScreen().includes("Archive PKG-2 ·"),
               "The archived detail offered the archive action again",
             );
             const closedBeforeArchive = logCount("dialog closed");

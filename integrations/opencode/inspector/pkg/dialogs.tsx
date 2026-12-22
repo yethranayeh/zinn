@@ -171,15 +171,15 @@ export function Detail(props: {
 
     log(props.ctx, "detail loading", { key: taskKey, reload: isSameKey });
     void loadTaskView(taskKey).then((result) => {
+      if (alive) {
+        setState(result);
+      }
       log(props.ctx, "detail settled", {
         key: taskKey,
         kind: result.kind,
         ms: Date.now() - started,
         excerpt: untrack(() => excerpt()) !== undefined,
       });
-      if (alive) {
-        setState(result);
-      }
     });
 
     onCleanup(() => {
