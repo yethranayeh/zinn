@@ -68,11 +68,11 @@ The holder is the [actor](/docs/cli/identity#who-am-i) that claimed the task. Ho
 
 Your claim renews when you run `task heartbeat`, claim the task again, or make any recorded change to the task, including a comment. Reading the task does not renew it. Failed commands and edit actions that lead to no change also do not renew it.
 
-A claim expires early if its lease ends, or 24 hours later after the last change at the latest. `task heartbeat` and a repeated `task claim` renew the lease. Still they are not technically a **change** to the task, so on their own they keep a claim for at most 24 hours after your last change. After that, both fail with reason `claim_limit`. A change to the task renews the claim again, as long as nobody has replaced it.
+A claim expires early if its lease ends, or 24 hours later after the last change at the latest. `task heartbeat` and a repeated `task claim` renew the lease. Still they are not technically a **change** to the task, so on their own they keep a claim for at most 24 hours after your last change. After that, both fail with reason `claim_limit`. For example, a script can keep sending heartbeats for a task that nobody works on anymore, and this limit ends its claim. A change to the task renews the claim again, as long as nobody has replaced it.
 
 An expired claim stays on the task. Another eligible holder can replace it with `task claim`, or its holder can remove it with `task release`. Archiving a task releases its claim, and so does moving it into a column whose category is `review`, `done` or `cancelled`. Deleting a task or its project deletes its claim too.
 
-`task view` shows a claim with its holder and when its lease ends, also once it expired. Task rows in lists show the holder of a live claim.
+`task view` shows a claim with its holder and when its lease ends, also once it expired. Task rows in lists show the holder of a live claim. `task list` and `task search` can also [filter by claim](/docs/cli/tasks#filter-by-claim).
 
 ### Claim activity
 

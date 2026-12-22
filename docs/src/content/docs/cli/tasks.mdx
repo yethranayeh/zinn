@@ -50,6 +50,29 @@ zinn task list MDR --due-since 2026-10-25T00:00:00Z --sort due
 
 `task list`, `task search` and `activity list` accept `--limit <n>`, a decimal integer from `1` through `9007199254740991`. The cap applies after all filters and preserves the existing order. Omit it to return every match. With `--json`, each command returns an array.
 
+### Filter by claim
+
+A [claim](/docs/cli/next#claim-tasks) shows who works on a task, and until when. `task list` and `task search` can select tasks by their claims:
+
+```sh title="Filter tasks by claim"
+zinn task list --all-projects --claimed
+zinn task list MDR --claimed-by @me
+zinn task list MDR --unclaimed --column Doing
+zinn task search refine MDR --claimed
+```
+
+- `--claimed` selects tasks with a live claim and shows how much time is left.
+- `--claimed-by @me` selects the live claims you hold, and `--claimed-by <id>` those of another holder. Add `--claimed` to show the time left.
+- `--unclaimed` selects tasks without a claim and tasks whose claim expired. For an expired claim, it shows the holder and the time since it ended.
+
+These filters combine with the other filters and apply before `--limit`. `--unclaimed` cannot be combined with `--claimed` or `--claimed-by`.
+
+`--claimed-by` takes the full session ID, or the thread ID when the claim has no session. `task view` shows this ID as **Holder's session**. IDs match exactly, including case. `@me` follows the rules for [claim holders](/docs/cli/next#claim-holders), so a person without a session is matched by name. For an agent without a session or thread, `@me` fails with error code `invalid_input` and a message that names `ZINN_SESSION_ID`.
+
+Task rows shorten the holder's ID, and keep more of it when two holders in the list would look the same. `task view` and `--json` give the full ID and the exact expiry.
+
+`--unclaimed --column Doing` finds tasks that were started and that nobody holds now, including tasks that wait on a dependency. To get one task that is ready to continue, use [`task next --column`](/docs/cli/next).
+
 ### Continue a task list
 
 `task list --starting-after <cursor>` continues after the last listed task in the selected sort order. The cursor is an opaque token. Copy it from the continuation command that `task list` prints on stderr when more tasks remain. A task ID is refused.
