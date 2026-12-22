@@ -103,6 +103,10 @@ export const inspectorSections: Array<InspectorSection> = [
       },
       {
         kind: "paragraph",
+        text: "Any task's detail, including an archived task, also offers **Edit…** and <kbd>e</kbd>. Editing uses native dialogs. A select menu lists Title, Description, Priority, Save and Cancel. Title opens the host prompt. Description opens a multiline editor where <kbd>Enter</kbd> adds a line, <kbd>Ctrl+Enter</kbd> or <kbd>Ctrl+S</kbd> saves, and <kbd>Esc</kbd> cancels. The Priority choice comes from the CLI's `task edit` capability, including clearing the priority. Save is available only after a change, and sends only the changed fields, each carrying the value the detail showed. A successful save refreshes the detail and board and confirms with a toast. A field that changed elsewhere refuses the save, keeps the draft, shows the CLI's message and changed fields, re-reads the task and offers to review the current values or discard the draft. Any other error keeps the draft and re-reads the task before another save. Cancelling with unsaved changes asks for confirmation. The editor makes no CLI call until Save, and each edit records the human actor with the inspector's [client chain](/docs/cli/identity#client-chains).",
+      },
+      {
+        kind: "paragraph",
         text: "A board read made while the plugin's RPC is still starting retries for about two seconds before it counts as failed. A board read that fails says its reason once as a toast, and further failing reads stay quiet until a read succeeds.",
       },
     ],

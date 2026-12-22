@@ -30,6 +30,7 @@ import {
   log,
   writeTask,
 } from "./data.ts";
+import { descriptionHintSegments, keycapBracketColor } from "./description-hint.ts";
 import {
   claimSessionLine,
   claimSessionTarget,
@@ -198,7 +199,15 @@ function DescriptionEditor(props: {
         <b>{`Edit description · ${props.keyLabel}`}</b>
       </text>
       <text fg={theme().textMuted}>
-        Enter adds a line. Ctrl+Enter or Ctrl+S saves (Cmd+Enter or Cmd+S on Mac). Esc cancels.
+        <For each={descriptionHintSegments()}>
+          {(segment) =>
+            segment.bracket ? (
+              <span style={{ fg: keycapBracketColor(theme().textMuted) }}>{segment.text}</span>
+            ) : (
+              <span>{segment.text}</span>
+            )
+          }
+        </For>
       </text>
       <box width="100%" height={12} borderStyle="single" borderColor={theme().borderSubtle}>
         <textarea
