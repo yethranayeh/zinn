@@ -7,11 +7,13 @@ import { twMerge } from "tailwind-merge";
 import { cloudinaryImage, cloudinarySources } from "../images/cloudinary";
 
 type Props = {
-  /** Cloudinary originals. With both, the one that contrasts with the site theme shows, before any script runs */
+  /** Cloudinary originals. With both, the site theme picks the one that shows, before any script runs */
   images: Partial<Record<ScreenshotAppearance, string>>;
   alt: string;
   /** Appends ", dark mode" or ", light mode" to the alt text */
   altMode?: boolean;
+  /** Shows the image of the site's own theme instead of the one that contrasts with it */
+  matchTheme?: boolean;
   /** Adds responsive Cloudinary sources for the sizes attribute */
   responsive?: boolean;
 } & Omit<HTMLAttributes<"img">, "src" | "srcset" | "alt">;
@@ -20,6 +22,7 @@ const {
   images,
   alt,
   altMode = false,
+  matchTheme = false,
   responsive = false,
   class: className,
   ...attributes
@@ -32,10 +35,11 @@ const captures = pair
     ] as const)
   : (Object.entries(images).slice(0, 1) as Array<[ScreenshotAppearance, string]>);
 // Important, so the theme wins over a parent's display rule. Hidden lazy images are not fetched.
-const themeClass: Record<ScreenshotAppearance, string> = {
-  light: "hidden! dark:block!",
-  dark: "dark:hidden!",
-};
+const shownInLight = "dark:hidden!";
+const shownInDark = "hidden! dark:block!";
+const themeClass: Record<ScreenshotAppearance, string> = matchTheme
+  ? { light: shownInLight, dark: shownInDark }
+  : { light: shownInDark, dark: shownInLight };
 ---
 
 {captures.map(([appearance, source]) => (

@@ -614,6 +614,7 @@ test("every generated public endpoint is served with its expected type", async (
     ...[
       ...markdownPages,
       "docs/blame",
+      "docs/coordination",
       "performance",
       "pricing",
       "integrations",

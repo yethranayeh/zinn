@@ -1,0 +1,58 @@
+---
+import { getCollection } from "astro:content";
+
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import Closing from "../../components/coordination/closing.mdx";
+import { longRoad, roadMap } from "../../components/coordination/drawings";
+import { description, introduction, socialImage, title } from "../../components/coordination/page";
+import Sections from "../../components/coordination/sections.mdx";
+import MarkdownH1 from "../../components/MarkdownH1.astro";
+import Prose from "../../components/Prose.astro";
+import ThemedImage from "../../components/ThemedImage.astro";
+import { getBreadcrumbItems } from "../../config/routes";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { components } from "../../markdown/components";
+
+const breadcrumbs = getBreadcrumbItems(Astro.url.pathname, title, await getCollection("prose"));
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  socialImage={socialImage.url}
+  socialImageAlt={socialImage.alt}
+>
+  <div class="site-container flex flex-1 flex-col py-8 md:pt-14 md:pb-16">
+    <Breadcrumbs items={breadcrumbs} />
+    <ThemedImage
+      images={longRoad.images}
+      alt={longRoad.alt}
+      matchTheme
+      responsive
+      sizes="(width >= 90rem) 78rem, 100vw"
+      width={longRoad.width}
+      height={longRoad.height}
+      class="mb-10 h-auto w-full"
+    />
+    <MarkdownH1>{title}</MarkdownH1>
+    <Prose class="mb-8 lg:mb-12">
+      <p>{introduction}</p>
+    </Prose>
+    <Prose class="max-w-none">
+      <Sections components={components} />
+    </Prose>
+    <ThemedImage
+      images={roadMap.images}
+      alt={roadMap.alt}
+      matchTheme
+      responsive
+      sizes="(width >= 90rem) 78rem, 100vw"
+      width={roadMap.width}
+      height={roadMap.height}
+      class="mt-10 mb-8 aspect-[8/5] h-auto w-full object-cover object-[50%_80%] lg:mt-16"
+    />
+    <Prose>
+      <Closing components={components} />
+    </Prose>
+  </div>
+</BaseLayout>

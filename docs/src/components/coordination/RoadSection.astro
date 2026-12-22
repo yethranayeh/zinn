@@ -1,0 +1,92 @@
+---
+import type { StretchName } from "./drawings";
+
+import ThemedImage from "../ThemedImage.astro";
+import { getStretch, pass } from "./drawings";
+
+type Props = {
+  stretch: StretchName;
+};
+
+const { alt, top, bottom, entry, exit } = getStretch(Astro.props.stretch);
+const end = exit?.at ?? bottom;
+const height = end - top;
+const percent = (part: number, whole: number) => `${(part / whole) * 100}%`;
+
+// The road bends round in a strip at the drawing's edge, where neighboring stretches overlap
+const strip = 148;
+const stripEdge = (side: "left" | "right") =>
+  percent(side === "left" ? strip : pass.width - strip, pass.width);
+
+function cutTop() {
+  if (!entry) {
+    return ["0% 0%", "100% 0%"];
+  }
+  const at = percent(entry.at - top, height);
+  const edge = stripEdge(entry.side);
+  return entry.side === "left"
+    ? [`0% ${at}`, `${edge} ${at}`, `${edge} 0%`, "100% 0%"]
+    : ["0% 0%", `${edge} 0%`, `${edge} ${at}`, `100% ${at}`];
+}
+
+function cutBottom() {
+  if (!exit) {
+    return ["100% 100%", "0% 100%"];
+  }
+  const at = percent(bottom - top, height);
+  const edge = stripEdge(exit.side);
+  return exit.side === "left"
+    ? [`100% ${at}`, `${edge} ${at}`, `${edge} 100%`, "0% 100%"]
+    : ["100% 100%", `${edge} 100%`, `${edge} ${at}`, `0% ${at}`];
+}
+
+const road = "road bg-(--road-ink) data-[side=left]:-scale-x-100";
+---
+
+<section class="grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_28rem] xl:gap-x-16">
+  <div class="min-w-0 py-8 lg:py-10 [&_h2]:mt-0">
+    <slot />
+  </div>
+  <div class="flex flex-col bg-(--road-ground) [--road-ground:var(--color-bone)] [--road-ink:var(--color-soot)] max-lg:order-first dark:[--road-ground:var(--color-limestone)] dark:[--road-ink:#d6cbb0]">
+    {entry && (
+      <div
+        aria-hidden="true"
+        data-side={entry.side}
+        class={`-mb-px flex-1 max-lg:hidden ${road}`}
+      />
+    )}
+    <div class="relative overflow-hidden" style={{ aspectRatio: `${pass.width} / ${height}` }}>
+      {entry && (
+        <div
+          aria-hidden="true"
+          data-side={entry.side}
+          class={`absolute inset-x-0 top-0 ${road}`}
+          style={{ height: percent(entry.at - top + 2, height) }}
+        />
+      )}
+      <div
+        class="absolute inset-0"
+        style={{ clipPath: `polygon(${[...cutTop(), ...cutBottom()].join(", ")})` }}
+      >
+        <ThemedImage
+          images={pass.images}
+          alt={alt}
+          matchTheme
+          width={pass.width}
+          height={pass.height}
+          class="absolute inset-x-0 h-auto w-full max-w-none"
+          style={{ top: percent(-top, height) }}
+        />
+      </div>
+    </div>
+    {exit && (
+      <div aria-hidden="true" data-side={exit.side} class={`-mt-px flex-1 max-lg:hidden ${road}`} />
+    )}
+  </div>
+</section>
+
+<style>
+  .road {
+    mask: url("/art/road.png") top / 100% auto;
+  }
+</style>
