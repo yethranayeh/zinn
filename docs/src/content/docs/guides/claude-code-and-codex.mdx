@@ -39,7 +39,7 @@ zinn task create MDR --title 'Check the Siena file' \
 
 ### Give Codex access to the database
 
-By default, commands that Codex runs can [write only inside its workspace](https://learn.chatgpt.com/docs/agent-approvals-security). The Zinn database is outside it, so even `zinn task list` fails in the sandbox with `unable to open database file`. Give Codex the folder with [`--add-dir`](https://learn.chatgpt.com/docs/developer-commands?surface=cli) when you start it:
+By default, commands that Codex runs can [write only inside its workspace](https://learn.chatgpt.com/docs/agent-approvals-security). The Zinn database is outside it, so even `zinn task list` fails in the sandbox with `Zinn cannot write to its data folder`. Give Codex the folder with [`--add-dir`](https://learn.chatgpt.com/docs/developer-commands?surface=cli) when you start it:
 
 ```sh title="Start Codex with access to the Zinn database"
 codex --add-dir ~/.zinn
