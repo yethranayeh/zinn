@@ -1,7 +1,6 @@
 import type { Capabilities } from "../../../../packages/cli/src/capabilities";
 import type { Settings } from "../settings";
-import type { createCliReader } from "../shared/cli";
-import type { CliResult } from "../shared/cli";
+import type { CliResult, createCliReader } from "../shared/cli";
 
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";

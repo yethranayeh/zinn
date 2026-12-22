@@ -32,6 +32,7 @@ type Pagefind = {
 };
 
 declare global {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- Extend the browser's Window interface.
   interface Window {
     importPagefind(): Promise<Pagefind>;
   }

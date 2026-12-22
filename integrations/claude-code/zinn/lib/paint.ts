@@ -246,7 +246,7 @@ export function paintPlan(
     .join("\n");
 }
 
-// eslint-disable-next-line no-control-regex
+// oxlint-disable-next-line eslint/no-control-regex -- Strip ANSI color sequences.
 export const stripAnsi = (s: string): string => s.replace(/\x1b\[[0-9;]*m/g, "");
 
 // local, to avoid importing plan.ts's value (keeps paint usable from a plan built elsewhere)

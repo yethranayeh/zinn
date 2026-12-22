@@ -155,6 +155,7 @@ export type ZinnTaskPaneView = {
 };
 
 declare module "claude-code" {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- Augment the host interface through declaration merging.
   interface PluginState {
     zinn: {
       map: ZinnKeysMap;

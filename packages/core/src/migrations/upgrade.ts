@@ -49,7 +49,7 @@ export const MIGRATION_LOCK_BUDGET_MS = 30_000;
 /**
  * Pause before trying again when SQLite reports the lock busy without waiting for it,
  *  which it does instead of calling the busy handler when waiting could deadlock.
- * @link https://www.sqlite.org/c3ref/busy_handler.html
+ * @see https://www.sqlite.org/c3ref/busy_handler.html
  */
 const LOCK_RETRY_PAUSE_MS = 20;
 /** The first attempt does not wait, so a wait is reported only when another writer has the lock. */

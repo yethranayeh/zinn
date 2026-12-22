@@ -86,9 +86,9 @@ const isSpace = (c: string | undefined): boolean => c === undefined || /\s/.test
  */
 export function inline(src: string): { visible: Array<boolean>; flags: Array<Flags> } {
   const n = src.length;
-  const visible = new Array<boolean>(n).fill(true);
+  const visible = Array.from({ length: n }, () => true);
   const flags: Array<Flags> = Array.from({ length: n }, () => ({}));
-  const taken = new Array<boolean>(n).fill(false);
+  const taken = Array.from({ length: n }, () => false);
   // 1. code spans
   const runs = [...src.matchAll(/`+/g)];
   for (let i = 0; i < runs.length; i++) {

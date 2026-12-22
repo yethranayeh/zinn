@@ -38,8 +38,8 @@ function countRows(db: Database, table: string) {
  * Turning them off inside a transaction does nothing, and with them on, dropping a table to
  *  rebuild it deletes its rows first, which cascades into every child table.
  * The reset error mapper receives the action's result only after the action returns.
- * @link https://www.sqlite.org/pragma.html#pragma_foreign_keys
- * @link https://www.sqlite.org/lang_droptable.html
+ * @see https://www.sqlite.org/pragma.html#pragma_foreign_keys
+ * @see https://www.sqlite.org/lang_droptable.html
  */
 export function withForeignKeysOff<T>(
   db: Database,

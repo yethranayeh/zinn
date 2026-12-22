@@ -176,6 +176,7 @@ test("colour gate findings: which meanings share one colour code, per theme and 
 
 test("colour gate samples: the reply under each look, dark theme, no colour and 16 colours (escapes shown as {..})", async () => {
   const show = (s: string): string =>
+    // oxlint-disable-next-line eslint/no-control-regex -- Match ANSI colour sequences in the output.
     s.replace(/\x1b\[([0-9;]*)m/g, (_, c: string) => (c === "0" ? "{/}" : `{${c}}`));
   for (const look of LOOKS) {
     const plan = planText(

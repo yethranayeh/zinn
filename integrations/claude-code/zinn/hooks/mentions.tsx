@@ -15,15 +15,11 @@
 import type { LeftHeld } from "../lib/claims";
 import type { Config, EnvReads } from "../lib/config";
 import type { KeyMap, Mention } from "../lib/keys";
-import type { RenderRecord } from "../lib/log";
-import type { Fault } from "../lib/log";
-import type { Plan } from "../lib/plan";
-import type { ClaimCtx } from "../lib/plan";
-import type { KeyMapState } from "../lib/state";
-import type { MapFault } from "../lib/state";
+import type { Fault, RenderRecord } from "../lib/log";
+import type { ClaimCtx, Plan } from "../lib/plan";
+import type { KeyMapState, MapFault } from "../lib/state";
 import type { Span } from "../lib/style";
-import type { ViewResult } from "../lib/watch";
-import type { HeartbeatResult, ReleaseResult } from "../lib/watch";
+import type { HeartbeatResult, ReleaseResult, ViewResult } from "../lib/watch";
 import type { ZinnKeysMap } from "../types/index";
 import type {
   EngineInterface,

@@ -465,7 +465,7 @@ export const activity = {
    *  `startingAfter` event, in commit order. Only reads.
    * Each poll reads inside one short transaction, so no read transaction stays open between polls
    *  and SQLite can keep resetting the WAL file.
-   * @link https://www.sqlite.org/wal.html#avoiding_excessively_large_wal_files
+   * @see https://www.sqlite.org/wal.html#avoiding_excessively_large_wal_files
    */
   follow: (input: ActivityFollowInput = {}): ActivityFollower => {
     const { startingAfter, ...props } = validateTaskInput(activityFollowSchema, input);

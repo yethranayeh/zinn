@@ -32,26 +32,47 @@ const SEARCH_ROW_OVERHEAD_BYTES = 128;
 const WAL_FRAMES_PER_REPLACEMENT_PAGE = 2;
 /** Guesswork: Flat room for small files and headers SQLite may add along the way. */
 const FIXED_OVERHEAD_BYTES = 64 * 1024;
-/** The -wal file starts with a header of this size @link https://www.sqlite.org/fileformat2.html#wal_file_format */
+/**
+ * The -wal file starts with a header of this size
+ * @see https://www.sqlite.org/fileformat2.html#wal_file_format
+ */
 const WAL_HEADER_BYTES = 32;
-/** Each page in the -wal file comes after a header of this size @link https://www.sqlite.org/fileformat2.html#wal_file_format */
+/**
+ * Each page in the -wal file comes after a header of this size
+ * @see https://www.sqlite.org/fileformat2.html#wal_file_format
+ */
 const WAL_FRAME_HEADER_BYTES = 24;
-/** The -shm file, SQLite's lookup table for the -wal file, grows in steps of this size @link https://www.sqlite.org/walformat.html */
+/**
+ * The -shm file, SQLite's lookup table for the -wal file, grows in steps of this size
+ * @see https://www.sqlite.org/walformat.html
+ */
 const SHM_UNIT_BYTES = 32 * 1024;
-/** Pages the first -shm step can list; its header takes part of the step @link https://www.sqlite.org/walformat.html */
+/**
+ * Pages the first -shm step can list; its header takes part of the step
+ * @see https://www.sqlite.org/walformat.html
+ */
 const SHM_FIRST_UNIT_ENTRIES = 4062;
-/** Pages each later -shm step can list @link https://www.sqlite.org/walformat.html */
+/**
+ * Pages each later -shm step can list
+ * @see https://www.sqlite.org/walformat.html
+ */
 const SHM_LATER_UNIT_ENTRIES = 4096;
 /** Require twice the estimate, since it is a guess and not a measured bound. */
 const REQUIRED_FREE_HEADROOM = 2;
 
-/** The tables SQLite keeps behind the task_search index @link https://www.sqlite.org/fts5.html#fts5_data_structures */
+/**
+ * The tables SQLite keeps behind the task_search index
+ * @see https://www.sqlite.org/fts5.html#fts5_data_structures
+ */
 const SEARCH_SHADOW_TABLES = ["data", "idx", "content", "docsize", "config"].map(
   (suffix) => `task_search_${suffix}`,
 );
 
 const SEPARATOR_BYTES = new TextEncoder().encode(SEARCH_COMMENT_SEPARATOR).length;
-/** `stat.blocks` counts 512-byte blocks @link https://man7.org/linux/man-pages/man3/stat.3type.html */
+/**
+ * `stat.blocks` counts 512-byte blocks
+ * @see https://man7.org/linux/man-pages/man3/stat.3type.html
+ */
 const STAT_BLOCK_BYTES = 512;
 
 /** What the estimate reads, taken while the migration lock is held. */
@@ -228,7 +249,7 @@ function walFrameCount(walBytes: number, pageSize: number) {
   return Math.ceil(Math.max(0, walBytes - WAL_HEADER_BYTES) / (pageSize + WAL_FRAME_HEADER_BYTES));
 }
 
-/** @link https://www.sqlite.org/walformat.html */
+/** @see https://www.sqlite.org/walformat.html */
 function walIndexBytes(frames: number) {
   const laterUnits = Math.ceil(
     Math.max(0, frames - SHM_FIRST_UNIT_ENTRIES) / SHM_LATER_UNIT_ENTRIES,
@@ -303,7 +324,7 @@ export type SpacePaths = { database: string; backup?: string; temporary: string 
 /**
  * SQLite writes its temporary files to `SQLITE_TMPDIR` when set, otherwise to the system's
  *  temporary directory.
- * @link https://www.sqlite.org/tempfiles.html#temporary_file_storage_locations
+ * @see https://www.sqlite.org/tempfiles.html#temporary_file_storage_locations
  */
 function temporaryDirectory() {
   return process.env.SQLITE_TMPDIR ?? tmpdir();

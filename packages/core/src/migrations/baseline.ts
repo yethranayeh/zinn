@@ -3,7 +3,7 @@ import type { Database } from "../sqlite/database.js";
 /**
  * The schema version of the baseline, which is the schema every Zinn database had when schema versions began.
  * PRAGMA user_version 0 is SQLite's default, so it basically means an unmarked Zinn DB.
- * @link https://www.sqlite.org/pragma.html#pragma_user_version
+ * @see https://www.sqlite.org/pragma.html#pragma_user_version
  */
 export const BASELINE_VERSION = 1;
 

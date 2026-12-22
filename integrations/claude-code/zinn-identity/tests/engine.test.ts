@@ -67,6 +67,7 @@ function world(on: On, sessionId = "sess-1"): World {
       }
     ),
   );
+  // oxlint-disable-next-line eslint/require-yield -- This fixture returns a result without streaming chunks.
   on("turn.step", async function* (_$, e) {
     w.steps.push(e);
     return {

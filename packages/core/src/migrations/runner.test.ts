@@ -162,7 +162,7 @@ test("a failing migration leaves schema, version and data unchanged and keeps it
 /**
  * A full disk rolls back the whole transaction after a statement without a statement journal,
  *  such as a one-row INSERT ... VALUES, and only the statement otherwise.
- * @link https://www.sqlite.org/lang_transaction.html#response_to_errors_within_a_transaction
+ * @see https://www.sqlite.org/lang_transaction.html#response_to_errors_within_a_transaction
  */
 test.each([
   {

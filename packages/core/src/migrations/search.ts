@@ -7,6 +7,7 @@ import { TASK_SEARCH_DEFINITION } from "./baseline.js";
 /**
  * Assembles the search entry of every task, archived ones included, from its task and comment records.
  * Comments are read for one task at a time, as each entry is requested.
+ * @yields The search entry for each task.
  */
 export function* readSearchEntries(db: Database): Generator<SearchEntry> {
   const tasks = db

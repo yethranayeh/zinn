@@ -36,6 +36,7 @@ test("task search adds text excerpts and keeps the ordinary JSON task list", asy
 
     const colored = await runZinn(["task", "search", "REFIN"], dir, { FORCE_COLOR: "1" });
     expect(stripVTControlCharacters(colored.stdout)).toBe(result.stdout);
+    // oxlint-disable-next-line eslint/no-control-regex -- Verify the match is highlighted by ANSI sequences.
     expect(colored.stdout).toMatch(/on\? (?:\x1b\[[\d;]+m)+refinement\x1b\[/);
 
     const noColor = await runZinn(["task", "search", "REFIN"], dir, { NO_COLOR: "1" });

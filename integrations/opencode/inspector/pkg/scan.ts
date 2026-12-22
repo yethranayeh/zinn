@@ -204,7 +204,7 @@ export function scanSession(
 
   if (cache !== undefined) {
     const live = new Set(ids);
-    for (const key of [...cache.byID.keys()]) {
+    for (const key of cache.byID.keys()) {
       if (!live.has(key)) {
         cache.byID.delete(key);
       }

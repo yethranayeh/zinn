@@ -6,6 +6,7 @@ export type { WebsiteEvent } from "./site-events";
 export { isWebsiteEvent } from "./site-events";
 
 declare global {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- Extend the browser's Window interface.
   interface Window {
     umami?: { track: (event: WebsiteEvent, data?: EventData) => Promise<unknown> };
   }

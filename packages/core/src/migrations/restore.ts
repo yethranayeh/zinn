@@ -3,7 +3,7 @@
  *  inside one write transaction on a connection that holds SQLite's write lock.
  * The database file and its -wal and -shm files stay where they are, so moving or replacing them
  *  while another process has the file open would lose that process's writes.
- * @link https://www.sqlite.org/howtocorrupt.html
+ * @see https://www.sqlite.org/howtocorrupt.html
  */
 
 import type { ResolvedPath } from "../database-path.js";
@@ -44,9 +44,15 @@ import { clearCommittedPause, withMigrationLock } from "./upgrade.js";
 
 /** The name the backup is attached under while it is copied. */
 const SOURCE_SCHEMA = "restore_source";
-/** SQLite reserves names with this prefix for its own tables. @link https://www.sqlite.org/fileformat2.html#internal_schema_objects */
+/**
+ * SQLite reserves names with this prefix for its own tables.
+ * @see https://www.sqlite.org/fileformat2.html#internal_schema_objects
+ */
 const INTERNAL_PREFIX = "sqlite_";
-/** SQLite's table of AUTOINCREMENT counters. @link https://www.sqlite.org/autoinc.html */
+/**
+ * SQLite's table of AUTOINCREMENT counters.
+ * @see https://www.sqlite.org/autoinc.html
+ */
 const SEQUENCE_TABLE = "sqlite_sequence";
 
 /** Thrown when a backup cannot be restored, before anything in the database changed. */
@@ -78,7 +84,10 @@ export type RestoreResult = {
 
 type TableRow = { name: string; type: string; wr: number };
 
-/** Backticks quote a name, with any backtick inside it doubled. @link https://www.sqlite.org/lang_keywords.html */
+/**
+ * Backticks quote a name, with any backtick inside it doubled.
+ * @see https://www.sqlite.org/lang_keywords.html
+ */
 function quote(name: string) {
   return `\`${name.replaceAll("`", "``")}\``;
 }
@@ -87,7 +96,7 @@ function quote(name: string) {
  * The tables that hold a database's rows: ordinary and virtual ones.
  * Leaves out SQLite's own tables and the shadow tables a virtual table such as the search index keeps,
  *  which SQLite creates, fills and drops along with it.
- * @link https://www.sqlite.org/pragma.html#pragma_table_list
+ * @see https://www.sqlite.org/pragma.html#pragma_table_list
  */
 function listTables(db: Database, schema: string) {
   return db
@@ -356,7 +365,7 @@ function dropDatabaseTables(db: Database) {
 /**
  * Runs the backup's own CREATE statements in main: tables first, then indexes, then triggers and views.
  * An unqualified CREATE makes its object in main, and indexes and triggers find their table there first.
- * @link https://www.sqlite.org/lang_naming.html
+ * @see https://www.sqlite.org/lang_naming.html
  */
 function createDatabaseTables(db: Database) {
   const skipped = new Set(
@@ -384,7 +393,7 @@ function createDatabaseTables(db: Database) {
  * Copies every table's rows with their rowids, then the AUTOINCREMENT counters, and returns the tables.
  * The search index is copied through its virtual table, which rebuilds the index from the backup's
  *  stored text. SQLite refuses writes to the shadow tables behind it.
- * @link https://www.sqlite.org/fts5.html
+ * @see https://www.sqlite.org/fts5.html
  */
 function copyRows(db: Database) {
   const tables = listTables(db, SOURCE_SCHEMA);
@@ -530,7 +539,7 @@ function readUnchangedVersion(
  *  row count to match before committing.
  * Failures through commit roll back the transaction and keep any finished backup.
  * A failure resetting foreign keys after commit reports the applied restore.
- * @link https://www.sqlite.org/lang_attach.html
+ * @see https://www.sqlite.org/lang_attach.html
  */
 export function restoreBackup(
   db: Database,

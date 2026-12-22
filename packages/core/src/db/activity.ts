@@ -145,7 +145,7 @@ export function getAll(input: ActivityQuery = {}): Array<Activity> {
 /**
  * A value that changes whenever another connection commits a write from SQLite's `PRAGMA data_version`.
  * This connection's own writes leave it unchanged.
- * @link https://www.sqlite.org/pragma.html#pragma_data_version
+ * @see https://www.sqlite.org/pragma.html#pragma_data_version
  */
 export function readDataVersion() {
   return getDb().query<{ data_version: number }, []>("PRAGMA data_version").get()!.data_version;
@@ -167,7 +167,7 @@ export function getWriteMarker() {
  * The position of the newest stored event, which is `0` if there is none.
  * It is the table's `rowid`, which grows with every stored event, so positions follow commit order
  *  even when an event's timestamp was taken before another writer's commit.
- * @link https://www.sqlite.org/autoinc.html
+ * @see https://www.sqlite.org/autoinc.html
  */
 export function readLastPosition() {
   const { position } = getDb()
@@ -221,7 +221,7 @@ export function getNewestIdCreatedBy(createdAt: number) {
 /**
  * A value that changes when another connection replaces tables or sets another schema version,
  *  as a restore, a migration and a reindex do. From SQLite's schema cookie and `PRAGMA user_version`.
- * @link https://www.sqlite.org/pragma.html#pragma_schema_version
+ * @see https://www.sqlite.org/pragma.html#pragma_schema_version
  */
 export function readSchemaMarker() {
   const connection = getDb();

@@ -47,7 +47,6 @@ export default Plugin.define({
     const [keysOwner, setKeysOwner] = createSignal("");
     const [tasks, setTasks] = createSignal<ReadonlyMap<string, TaskEntry>>(new Map());
     const [views, setViews] = createSignal<Views | undefined>();
-    let syncTimer: ReturnType<typeof setInterval> | undefined;
     let generation = 0;
     let keysGeneration = 0;
     let keysSession = "";
@@ -248,7 +247,7 @@ export default Plugin.define({
     sync();
     board.arm();
 
-    syncTimer = setInterval(sync, 1_000);
+    const syncTimer = setInterval(sync, 1_000);
 
     const openTaskDetailForKey = (key: string) => {
       const session = ctx.sessions.current();
@@ -574,9 +573,7 @@ export default Plugin.define({
 
     return () => {
       board.stop();
-      if (syncTimer !== undefined) {
-        clearInterval(syncTimer);
-      }
+      clearInterval(syncTimer);
     };
   },
 });

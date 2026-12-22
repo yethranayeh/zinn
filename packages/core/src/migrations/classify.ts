@@ -103,7 +103,7 @@ export function inspectClassifiedDatabase<T>(
  * `classifyDatabase` does not fit: its busy timeout would wait again on a busy database,
  *  and closing its read-write connection can checkpoint the WAL into the main file, whatever `query_only` says.
  * A read-only connection does neither. It cannot always open a WAL database, which gives `null` too.
- * @link https://www.sqlite.org/wal.html#readonly
+ * @see https://www.sqlite.org/wal.html#readonly
  */
 export function readSchemaVersionWithoutWaiting(databasePath: ResolvedPath): number | null {
   let db: Database | null = null;

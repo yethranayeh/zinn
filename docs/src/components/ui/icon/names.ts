@@ -8,6 +8,7 @@ export const iconNames = [
   "download",
   "close",
   "search",
+  "menu",
   "play",
   "pause",
   "volume",

@@ -25,8 +25,7 @@ import {
   push,
   settle,
 } from "../lib/pane/model";
-import { candidateKeys, MAX_TRIES, parseArgs, resolveTarget } from "../lib/pane/resolve";
-import { LAYOUTS } from "../lib/pane/resolve";
+import { candidateKeys, LAYOUTS, MAX_TRIES, parseArgs, resolveTarget } from "../lib/pane/resolve";
 import { fmtDate, markOf } from "../lib/pane/style";
 import {
   COMMENTS_KEPT,

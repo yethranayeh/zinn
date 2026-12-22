@@ -599,7 +599,7 @@ test("a failed backup prevents the migration and leaves no backup file", () => {
 /**
  * A full disk rolls back the whole transaction after a statement without a statement journal,
  *  such as a one-row INSERT ... VALUES.
- * @link https://www.sqlite.org/lang_transaction.html#response_to_errors_within_a_transaction
+ * @see https://www.sqlite.org/lang_transaction.html#response_to_errors_within_a_transaction
  */
 const FILLING_INSERT = `INSERT INTO activity (id, created_at, actor_name, actor_kind, entity_type, entity_id, action, changes)
   VALUES ('big', 1, 'Test Human', 'human', 'task', 't1', 'create', randomblob(1000000))`;

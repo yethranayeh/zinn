@@ -4,6 +4,7 @@ import { withEnvironment } from "../../../core/src/testing";
 import { formatRows } from "./row-layout";
 import { displayWidth } from "./text-width";
 
+// oxlint-disable-next-line eslint/no-control-regex -- Match actual ANSI color sequences.
 const ANSI_STYLE = /\x1b\[[0-9;]*m/g;
 
 test("Unicode row cells align separators with and without color", () => {

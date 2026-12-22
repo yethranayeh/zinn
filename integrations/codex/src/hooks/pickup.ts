@@ -55,7 +55,8 @@ function completedOutcomes(
     });
 
   const outcomes: Array<Outcome> = [];
-  if (/^[\[{]/.test(lines[0] ?? "")) {
+  const firstCharacter = lines[0]?.[0];
+  if (firstCharacter === "[" || firstCharacter === "{") {
     const value = JSON.parse(lines.join("\n"));
     for (const entry of Array.isArray(value) ? value : [value]) {
       if (typeof entry?.id !== "string" || typeof entry.key !== "string") {

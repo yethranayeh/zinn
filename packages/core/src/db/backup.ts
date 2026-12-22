@@ -37,7 +37,7 @@ export class BackupDirectorySyncError extends CoreError {
  *  so an interrupted backup can leave an **incomplete** file behind.
  * Under its final name, that file would look like a finished backup.
  * The backup is written under this suffix and renamed once it is complete and on disk.
- * @link https://www.sqlite.org/lang_vacuum.html#vacuuminto
+ * @see https://www.sqlite.org/lang_vacuum.html#vacuuminto
  */
 const PARTIAL_BACKUP_SUFFIX = ".partial";
 const BACKUP_FILE_EXTENSION = ".sqlite";
@@ -80,7 +80,7 @@ function ensureDirectory(directory: string) {
  * It fails when the target file already exists.
  * The connection opens an existing database read/write, since a read-only one
  * cannot always open a WAL database.
- * @link https://www.sqlite.org/wal.html#readonly
+ * @see https://www.sqlite.org/wal.html#readonly
  */
 function vacuumInto(databasePath: ResolvedPath, targetPath: string) {
   const db = openResolvedDatabase(databasePath, { create: false });

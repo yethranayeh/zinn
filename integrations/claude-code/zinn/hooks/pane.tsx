@@ -343,7 +343,6 @@ async function showCommand($: Dollar, rawArgs: string): Promise<void> {
   if (!opened.isPlaced) {
     $.ui.toast(`zinn-show: pane waits undrawn (${opened.reason})`);
   }
-  return;
 }
 
 /** Opens the pane on one task, as `/zinn-show KEY` does. The legend's key press uses it. */

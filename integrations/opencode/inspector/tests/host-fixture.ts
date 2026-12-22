@@ -30,6 +30,7 @@ function screenText(raw: string, rows = 45, columns = 140): Array<string> {
   for (let index = 0; index < raw.length;) {
     const char = raw[index]!;
     if (char === "\x1b") {
+      // oxlint-disable-next-line eslint/no-control-regex -- Parse ANSI cursor commands from the host.
       const csi = /^\x1b\[([0-9;?]*)([A-Za-z])/.exec(raw.slice(index));
       if (csi !== null) {
         const params = csi[1]!
@@ -61,6 +62,7 @@ function screenText(raw: string, rows = 45, columns = 140): Array<string> {
         index += csi[0].length;
         continue;
       }
+      // oxlint-disable-next-line eslint/no-control-regex -- Skip terminal operating-system commands.
       const osc = /^\x1b\][^\x07]*\x07/.exec(raw.slice(index));
       if (osc !== null) {
         index += osc[0].length;
@@ -641,6 +643,7 @@ export async function verifyHost(
             );
             const moveRow = () => {
               const drawn = output.slice(0, output.lastIndexOf("Move…"));
+              // oxlint-disable-next-line eslint/no-control-regex -- Locate the row in ANSI cursor commands.
               const moves = [...drawn.matchAll(/\x1b\[(\d+);(\d+)H/g)];
               const [, row, column] = moves.at(-1)!;
               return { row, column };
@@ -814,6 +817,7 @@ export async function verifyHost(
               );
               const position = () => {
                 const drawn = output.slice(0, output.lastIndexOf(sessionID));
+                // oxlint-disable-next-line eslint/no-control-regex -- Locate the session in ANSI cursor commands.
                 const moves = [...drawn.matchAll(/\x1b\[(\d+);(\d+)H/g)];
                 const [, row, column] = moves.at(-1)!;
                 return { row, column };

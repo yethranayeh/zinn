@@ -585,6 +585,7 @@ function watchPageHide(): void {
 
   pageHideWatched = true;
   window.addEventListener("pagehide", () => {
+    // oxlint-disable-next-line unicorn/no-useless-spread -- Restoring a surface removes its callback.
     for (const restore of [...activeRestores]) {
       restore();
     }

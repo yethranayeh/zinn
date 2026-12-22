@@ -34,8 +34,12 @@ import { activityTaskIdSchema, activityTaskKeySchema } from "../schemas/activity
 import { columnNameSchema } from "../schemas/column.js";
 import { commentTextSchema } from "../schemas/comment.js";
 import { descriptionSchema } from "../schemas/description.js";
-import { CLAIM_WORK_LIMIT_MS, validateTaskInput } from "../schemas/task.js";
-import { parseTaskKey, positiveIntegerPattern } from "../schemas/task.js";
+import {
+  CLAIM_WORK_LIMIT_MS,
+  parseTaskKey,
+  positiveIntegerPattern,
+  validateTaskInput,
+} from "../schemas/task.js";
 import { assembleSearchEntry } from "../search-entry.js";
 import { isRecord } from "./recorded-changes.js";
 

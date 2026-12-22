@@ -14,7 +14,7 @@ type Definitions = Map<string, ReadonlyArray<ForeignKeyDefinition>>;
 
 /**
  * SQLite folds ASCII identifiers only, including names stored in REFERENCES clauses
- * @link https://github.com/sqlite/sqlite/blob/master/src/global.c
+ * @see https://github.com/sqlite/sqlite/blob/master/src/global.c
  */
 function foldIdentifier(name: string) {
   return name.replace(/[A-Z]/g, (character) => character.toLowerCase());

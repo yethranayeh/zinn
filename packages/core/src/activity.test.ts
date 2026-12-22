@@ -636,6 +636,7 @@ test("current task identities match IDs and keys of active and archived tasks wi
     const historyReads = Object.keys(dbActivity)
       .filter(
         (name) =>
+          // oxlint-disable-next-line import/namespace -- Enumerate all exported history readers.
           typeof dbActivity[name as keyof typeof dbActivity] === "function" &&
           name.startsWith("get"),
       )

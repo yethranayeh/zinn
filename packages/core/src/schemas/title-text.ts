@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+// oxlint-disable-next-line eslint/no-control-regex -- Titles must reject control characters.
 const invalidNameCharRegex = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
 export function titleTextSchema(blankMessage: string, invalidCharacterMessage: string) {

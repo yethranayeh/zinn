@@ -685,7 +685,7 @@ test("relocated Node artifact reads selected tasks and isolates each chat", asyn
       "task_edit_options",
     ]);
     for (const tool of tools.tools) {
-      expect((tool._meta?.ui as any).visibility).toEqual([
+      expect((tool._meta?.ui as { visibility?: Array<string> } | undefined)?.visibility).toEqual([
         tool.name === "reveal_task" ? "model" : "app",
       ]);
     }

@@ -173,7 +173,7 @@ export function stableRows(
   }
 
   const keep = new Set(candidates.map((candidate) => candidate.key));
-  for (const key of [...cache.keys()]) {
+  for (const key of cache.keys()) {
     if (!keep.has(key)) {
       cache.delete(key);
     }

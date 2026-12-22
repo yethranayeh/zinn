@@ -139,6 +139,7 @@ export function openTabTrace(
   };
 
   const removePlates = () => {
+    // oxlint-disable-next-line unicorn/no-useless-spread -- Removing plates mutates the array.
     for (const plate of [...plates]) {
       removePlate(plate);
     }
@@ -150,6 +151,7 @@ export function openTabTrace(
     const capacity = slotCapacity(usableWidth);
     const kept = new Set(slotStops(stopNumbers, capacity));
 
+    // oxlint-disable-next-line unicorn/no-useless-spread -- Removing plates mutates the array.
     for (const plate of [...plates]) {
       if (!kept.has(plate.stop)) {
         removePlate(plate);

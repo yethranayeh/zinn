@@ -11,7 +11,7 @@ import { attachCommentKey } from "./shared.js";
 /**
  * The FTS5 tokenizer of `task_search`. Its table definition in the baseline migration repeats it,
  *  because migration text never changes.
- * @link https://www.sqlite.org/fts5.html#unicode61_tokenizer
+ * @see https://www.sqlite.org/fts5.html#unicode61_tokenizer
  */
 export const SEARCH_TOKENIZER = "unicode61 remove_diacritics 2";
 
@@ -29,7 +29,7 @@ export function getSearchMatchExpression(query: string) {
 
 /**
  * Matches the words of the query in order and next to each other, each at the start of a word.
- * @link https://www.sqlite.org/fts5.html#fts5_phrases
+ * @see https://www.sqlite.org/fts5.html#fts5_phrases
  */
 export function getPhraseMatchExpression(query: string) {
   return quoteSearchWords(query).join(" + ");
@@ -276,7 +276,7 @@ function newUnusedMarker(texts: Array<string>) {
  * Finds where each event changed how often a query occurs, counting phrase matches as `git log -S` counts strings.
  * Loads the texts into a throwaway in-memory FTS5 table with the tokenizer of `task_search`.
  * Returns the matches of each event with at least one, by event ID.
- * @link https://git-scm.com/docs/git-log#Documentation/git-log.txt--Sltstringgt
+ * @see https://git-scm.com/docs/git-log#Documentation/git-log.txt--Sltstringgt
  */
 export function findChangedText(
   textsByEventId: ReadonlyMap<string, Array<RecordedText>>,

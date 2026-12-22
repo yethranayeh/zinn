@@ -14,8 +14,13 @@ import { resolve } from "node:path";
 import packageJson from "../../package.json" with { type: "json" };
 import { reportLockWait } from "../database.js";
 import { generateCommandUsage } from "../input.js";
-import { confirmationDescription } from "../lib.js";
-import { askConfirmation, diagnostic, output, parseCommandArgs } from "../lib.js";
+import {
+  askConfirmation,
+  confirmationDescription,
+  diagnostic,
+  output,
+  parseCommandArgs,
+} from "../lib.js";
 import { jsonResult } from "../results.js";
 
 const build = { client: "cli", version: packageJson.version };

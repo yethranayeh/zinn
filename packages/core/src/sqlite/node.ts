@@ -11,7 +11,7 @@ import { isNamedBindings, openResolvedWith, openWith, opensExistingOnly } from "
  * bun:sqlite binds a number as INTEGER when Number.isSafeInteger is true and it is not -0, and as REAL otherwise.
  *  node:sqlite binds every number as REAL, which stores 5 as '5.0' in text and JSON.
  * Passing the numbers Bun binds as INTEGER as bigint makes node:sqlite bind them as INTEGER too.
- * @link https://bun.com/docs/runtime/sqlite#integers
+ * @see https://bun.com/docs/runtime/sqlite#integers
  */
 function nodeValue(value: SqliteValue) {
   const isBunInteger =
@@ -43,7 +43,7 @@ function toPlainRow(row: object | undefined) {
  * `mode=rw` in the URI drops the create flag, so a missing file is not created.
  * The URL percent-encodes characters such as ?, # and %, and SQLite decodes them back.
  * Only for this driver: bun:sqlite on Linux and Windows reads a file: URL as a plain filename.
- * @link https://www.sqlite.org/uri.html
+ * @see https://www.sqlite.org/uri.html
  */
 function existingOnlyUrl(path: string) {
   const url = pathToFileURL(path);

@@ -7,7 +7,7 @@ const DEFAULT_BUSY_TIMEOUT_MS = 30_000;
  * In WAL mode, synchronous NORMAL skips the fsync on each commit, so a power loss or OS crash
  *  can undo the last commits that were reported as done. FULL syncs the WAL on every commit.
  * Node's SQLite already defaults to FULL, and the SQLite that Bun uses on macOS defaults to NORMAL.
- * @link https://www.sqlite.org/pragma.html#pragma_synchronous
+ * @see https://www.sqlite.org/pragma.html#pragma_synchronous
  */
 const SYNCHRONOUS_FULL = "FULL";
 /**
@@ -16,7 +16,7 @@ const SYNCHRONOUS_FULL = "FULL";
  * fullfsync makes SQLite use F_FULLFSYNC, which waits until the drive has stored the data,
  *  for every sync including checkpoints. Other platforms ignore it.
  * Measured on an internal Apple SSD on 2026-10-04: about 0.75 ms more per write command.
- * @link https://www.sqlite.org/pragma.html#pragma_fullfsync
+ * @see https://www.sqlite.org/pragma.html#pragma_fullfsync
  */
 const FULLFSYNC_ON = "ON";
 

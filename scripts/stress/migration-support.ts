@@ -453,7 +453,7 @@ export function checkUpgradeNotice(line: string, backupPath: string) {
 /**
  * The full-text index's own consistency check, plus a search that must find every seeded task.
  * The seeded titles all start with "seeded", and the check writes nothing.
- * @link https://www.sqlite.org/fts5.html#the_integrity_check_command
+ * @see https://www.sqlite.org/fts5.html#the_integrity_check_command
  */
 export function checkSearchIndex(db: Database, taskCount: number) {
   try {

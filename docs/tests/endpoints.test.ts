@@ -945,10 +945,10 @@ test("the integration gallery, Markdown index and llms.txt list the same detail 
     .map((match) => match[1]!)
     .filter(isIntegrationDetail);
   // Each section starts its link paragraph with the detail page, followed by any downloads.
-  const markdownPaths = [...markdown!.matchAll(/^\[[^\]]+\]\(https:\/\/zinn\.sh([^\)]+)\)/gm)]
+  const markdownPaths = [...markdown!.matchAll(/^\[[^\]]+\]\(https:\/\/zinn\.sh([^)]+)\)/gm)]
     .map((match) => match[1]!)
     .filter(isIntegrationDetail);
-  const discoveryPaths = [...discovery!.matchAll(/^- \[[^\]]+\]\(https:\/\/zinn\.sh([^\)]+)\)/gm)]
+  const discoveryPaths = [...discovery!.matchAll(/^- \[[^\]]+\]\(https:\/\/zinn\.sh([^)]+)\)/gm)]
     .map((match) => match[1]!)
     .filter((path) => path === hubMarkdownPath || isIntegrationDetail(path));
   expect(galleryPaths).toEqual(detailPaths);

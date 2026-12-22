@@ -51,7 +51,7 @@ export type SqliteDriver = {
 /**
  * Every primary and extended result code SQLite lists.
  * Later SQLite releases may add extended codes; sqliteCodeName gives those their primary code's name.
- * @link https://www.sqlite.org/rescode.html
+ * @see https://www.sqlite.org/rescode.html
  */
 const SQLITE_CODE_NAMES = {
   0: "SQLITE_OK",
@@ -250,7 +250,7 @@ const PLACEHOLDER_NAME = /[A-Za-z0-9_]+/y;
  *  non-ASCII character, plus TCL-style `::` and `(...)` suffixes after a `$` or other prefix.
  * The scanner reads only letters, digits and `_`, so a name followed by any of these would be
  *  recorded shorter than SQLite reads it.
- * @link https://github.com/sqlite/sqlite/blob/master/src/tokenize.c (sqlite3GetToken, CC_DOLLAR)
+ * @see https://github.com/sqlite/sqlite/blob/master/src/tokenize.c (sqlite3GetToken, CC_DOLLAR)
  */
 const NAME_CONTINUATION = /[$\u0080-\uffff(]|::/y;
 const DIGIT = /[0-9]/;
@@ -448,7 +448,7 @@ const MIN_SAFE_INTEGER = BigInt(Number.MIN_SAFE_INTEGER);
 /**
  * Turns the bigint INTEGER values of a row into numbers, in place.
  * One that a number cannot hold exactly throws, where bun:sqlite would round it to a nearby number.
- * @link https://bun.com/docs/runtime/sqlite#safeintegers-true
+ * @see https://bun.com/docs/runtime/sqlite#safeintegers-true
  */
 function toNumbers(row: Record<string, unknown>) {
   for (const column in row) {
@@ -516,7 +516,7 @@ type StatementParams<Params> = Params extends Array<unknown> ? Params : [Params]
 /**
  * One name for every nested transaction
  * SQLite stacks savepoints, and `ROLLBACK TO` and `RELEASE` act on the most recent one with the name.
- * @link https://www.sqlite.org/lang_savepoint.html
+ * @see https://www.sqlite.org/lang_savepoint.html
  */
 const NESTED_TRANSACTION_SAVEPOINT = "zinn_nested_transaction";
 
@@ -562,7 +562,7 @@ export class Database {
    * A callback that catches such an error and goes on would run its next statements outside
    *  any transaction, each committing on its own.
    * So until the transaction() call that lost its transaction returns, every statement throws.
-   * @link https://www.sqlite.org/lang_transaction.html#response_to_errors_within_a_transaction
+   * @see https://www.sqlite.org/lang_transaction.html#response_to_errors_within_a_transaction
    */
   private readonly assertUsable = () => {
     this.assertOpen();
@@ -628,10 +628,10 @@ export class Database {
    * `.immediate()` inside a `.deferred()` transaction throws before running fn.
    * Its savepoint would not take the write lock, so a write there could fail at once with SQLITE_BUSY_SNAPSHOT,
    * which the busy timeout does not retry.
-   * @link https://www.sqlite.org/isolation.html
    * If fn or COMMIT fails, an open transaction is rolled back and the original error is rethrown.
    * If that ROLLBACK fails too, every later statement and transaction throws until the connection is closed.
    * If SQLite rolled the transaction back by itself, statements throw until this call returns.
+   * @see https://www.sqlite.org/isolation.html
    */
   transaction<T>(fn: () => T) {
     return {
@@ -667,7 +667,7 @@ export class Database {
       /**
        * SQLite rolls some failures back by itself,
        *  while a failed COMMIT leaves the transaction open.
-       * @link https://www.sqlite.org/lang_transaction.html
+       * @see https://www.sqlite.org/lang_transaction.html
        */
       if (this.inTransaction) {
         try {

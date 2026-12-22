@@ -432,7 +432,7 @@ export function validatePositionals(positionals: Array<string>, form: InputForm)
   if (missingWord !== undefined) {
     throw new UsageError(`Missing argument ${missingWord}`, {
       reason: "missing_argument",
-      argument: missingWord.replaceAll(/[\[\]<>]/g, "").replace(/\.\.\.$/, ""),
+      argument: missingWord.replaceAll(/[[\]<>]/g, "").replace(/\.\.\.$/, ""),
     });
   }
 
@@ -817,7 +817,7 @@ function unknownOptionMessage(
   }
 
   const word = args[wordIndex]!;
-  const readOptions = [...word.slice(1)].map((letter) => `-${letter}`);
+  const readOptions = Array.from(word.slice(1), (letter) => `-${letter}`);
   const readAs = readOptions.length > 1 ? ` (Zinn read ${word} as ${readOptions.join(" ")})` : "";
   const reason = `Unknown option "${readOptions[0]}"${readAs}. If it is a value, put it after --`;
   const compactReason = `Unknown option in "${word}".`;

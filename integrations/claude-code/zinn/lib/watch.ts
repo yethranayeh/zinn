@@ -212,7 +212,7 @@ const EMBEDDED_WRITE =
   /\bzinn\s+(?:--?\S+\s+)*(?:(?:task|project|label)\s+(?:column\s+|relation\s+|comment\s+|label\s+)?(?:create|edit|move|order|archive|unarchive|delete|add|remove|rename)\b|restore\b|migrate\b|reindex\b)/;
 
 /** The first word `zinn` anywhere, as a word of its own. Cheap pre-filter: most Bash calls stop here. */
-const HAS_ZINN = /(^|[^A-Za-z0-9_.\-/])zinn($|[^A-Za-z0-9_\-])/;
+const HAS_ZINN = /(^|[^A-Za-z0-9_.\-/])zinn($|[^A-Za-z0-9_-])/;
 
 /** Is this segment a call of `zinn`? Returns its arguments after the program, plus whether env assignments came first. */
 function zinnArgs(seg: Array<string>): { args: Array<string>; envPrefix: boolean } | null {

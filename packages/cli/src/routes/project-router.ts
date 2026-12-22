@@ -287,15 +287,11 @@ export const projectRouter = {
         "--description",
       );
 
-      try {
-        const createdProject = project.create(
-          { key: projectKey, name: values.name, description },
-          currentActor(),
-        );
-        output(presentProject(createdProject), (entry) => formatProjectList([entry]));
-      } catch (err) {
-        throw err;
-      }
+      const createdProject = project.create(
+        { key: projectKey, name: values.name, description },
+        currentActor(),
+      );
+      output(presentProject(createdProject), (entry) => formatProjectList([entry]));
     },
     help: `${generateCommandUsage("project create", projectInputs.create)}
 
@@ -454,50 +450,46 @@ Examples:
       const typedProjectKey = positionals[0];
       const projectKey = resolveProjectKey(typedProjectKey, { required: true })!;
 
-      try {
-        const projectMatch = project.getByKey(projectKey);
+      const projectMatch = project.getByKey(projectKey);
 
-        if (projectMatch == null) {
-          throw new CliError(`Project with key "${projectKey}" does not exist`, "not_found", {
-            entity: "project",
-            key: projectKey,
-            source: "explicit",
-          });
-        }
+      if (projectMatch == null) {
+        throw new CliError(`Project with key "${projectKey}" does not exist`, "not_found", {
+          entity: "project",
+          key: projectKey,
+          source: "explicit",
+        });
+      }
 
-        // Like `gh repo delete`: --yes never skips the prompt for a project the command did not name
-        const isYesIgnored = values.yes === true && typedProjectKey === undefined;
-        if (isYesIgnored && !canPrompt()) {
-          quit(
-            `Cannot delete the default project ${projectMatch.key} without a terminal. Type its key to use --yes: zinn project delete ${projectMatch.key} --yes`,
-            undefined,
-            { argument: "project-key", reason: "confirmation_required" },
-          );
-        }
-
-        if (isYesIgnored) {
-          diagnostic("Warning: --yes is ignored because no project key was typed");
-        }
-
-        const canDelete = await confirmAction(
-          `Are you sure you want to delete ${projectMatch.key} and all of its columns and tasks?`,
-          values.yes === true && typedProjectKey !== undefined,
-          typedProjectKey === undefined
-            ? { jsonMessage: "Project deletion with --json needs a typed <project-key> and --yes" }
-            : undefined,
+      // Like `gh repo delete`: --yes never skips the prompt for a project the command did not name
+      const isYesIgnored = values.yes === true && typedProjectKey === undefined;
+      if (isYesIgnored && !canPrompt()) {
+        quit(
+          `Cannot delete the default project ${projectMatch.key} without a terminal. Type its key to use --yes: zinn project delete ${projectMatch.key} --yes`,
+          undefined,
+          { argument: "project-key", reason: "confirmation_required" },
         );
+      }
 
-        if (canDelete) {
-          const deletedProject = project.delete(projectKey, currentActor());
-          output(presentProject(deletedProject), (p) => `Deleted ${formatProjectList([p])}`);
-        } else {
-          output(
-            presentProject(projectMatch),
-            (p) => `Deletion cancelled for ${formatProjectList([p])}`,
-          );
-        }
-      } catch (err) {
-        throw err;
+      if (isYesIgnored) {
+        diagnostic("Warning: --yes is ignored because no project key was typed");
+      }
+
+      const canDelete = await confirmAction(
+        `Are you sure you want to delete ${projectMatch.key} and all of its columns and tasks?`,
+        values.yes === true && typedProjectKey !== undefined,
+        typedProjectKey === undefined
+          ? { jsonMessage: "Project deletion with --json needs a typed <project-key> and --yes" }
+          : undefined,
+      );
+
+      if (canDelete) {
+        const deletedProject = project.delete(projectKey, currentActor());
+        output(presentProject(deletedProject), (p) => `Deleted ${formatProjectList([p])}`);
+      } else {
+        output(
+          presentProject(projectMatch),
+          (p) => `Deletion cancelled for ${formatProjectList([p])}`,
+        );
       }
     },
     help: `${generateCommandUsage("project delete", projectInputs.delete)}
