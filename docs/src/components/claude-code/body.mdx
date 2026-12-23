@@ -1,4 +1,5 @@
 import Aside from "../ui/aside/Aside.astro";
+import Kbd from "../ui/kbd/Kbd.astro";
 
 `zinn` and `zinn-identity` add no tools or a prompt section. They are intended to not cost any tokens when enabled. `zinn-tools` adds a tool or a command only when you turn on its option.
 
@@ -18,13 +19,11 @@ The plugins are optional. For an example that needs only the CLI and the skill, 
 
 ## Requirements
 
-- Claude Code **2.1.327** or newer, and **2.1.346** or newer for `zinn-tools`. Each plugin declares its minimum.
+- Claude Code **2.1.352** or newer for `zinn`, **2.1.346** for `zinn-tools` and **2.1.327** for `zinn-identity`. Each plugin declares its minimum.
 - The Zinn CLI on Claude Code's `PATH` as `zinn`. If you just follow [CLI installation](/docs/installation), you will be fine.
-  - From version **0.4.0**, the `zinn` plugin needs CLI **0.48.0** or newer. It loads its task list with `--fields`, which keeps the output under Claude Code's 4 MiB limit. With an older CLI, the plugin names the version to update to and marks no task keys.
-  - Before plugin 0.4.0, status marks from column categories and claims need CLI **0.45.0** or newer. With an older CLI, marks follow each column's name or its place on the board.
-  - The pane and the footer's claim mark need CLI **0.47.0** or newer. See [the pane](#the-pane).
+  - The `zinn` plugin needs CLI **0.48.0** or newer. It loads its task list with `--fields`, which keeps the output under Claude Code's 4 MiB limit. With an older CLI, the plugin names the version to update to and marks no task keys.
 
-The plugins read your database through the CLI, with the [environment](/docs/settings#choose-the-data-directory) Claude Code started with. `ZINN_DIR` set before starting Claude Code selects the database, as it does for any `zinn` command. Without it, Zinn uses `~/.zinn`. Every read is a CLI read. The writes are `zinn` renewing this session's own claims and, if you turn on `releaseClaims`, releasing them as the session ends. The activity log records both.
+The plugins read your database through the CLI, with the [environment](/docs/settings#choose-the-data-directory) Claude Code started with. `ZINN_DIR` set before starting Claude Code selects the database, as it does for any `zinn` command. Without it, Zinn uses `~/.zinn`. Every read is a CLI read. The writes are `zinn` renewing this session's own claims, releasing them as the session ends if you turn on `releaseClaims`, and the moves and archives you make in [the pane](#the-pane). The activity log records them all.
 
 ## Install
 
@@ -41,9 +40,9 @@ Start a new session afterwards. You can install each plugin on its own.
 
 ## Task keys in replies
 
-The plugin loads the keys of every project in your database when a session starts. A key in a reply then shows its status and title. By default, one legend line per key appears under the reply, and a key the database does not have is marked `✗ not in Zinn`. A claimed task says until when it is held, in local time: `yours until 14:30` for this session's claim, `held until 14:30` for another's. In the fullscreen terminal, a click on a key in the legend opens it in the pane. After a turn that ran a tool, the plugin renews this session's claims with `zinn task heartbeat` once less than half the lease is left. A few minutes before this session's claim runs out, a toast says so, and another when it has run out.
+The plugin loads the keys of every project in your database when a session starts. A key in a reply then shows its status and title. By default, one legend line per key appears under the reply, with its [mark](#marks). A claimed task says until when it is held, in local time: `yours until 14:30` for this session's claim, `held until 14:30` for another's. In the fullscreen terminal, a click on a key in the legend opens it in the pane. After a turn that ran a tool, the plugin renews this session's claims with `zinn task heartbeat` once less than half the lease is left. A few minutes before this session's claim runs out, a toast says so, and another when it has run out.
 
-The key map stays current on its own. Every 30 seconds the plugin checks whether the database changed, with one CLI call, and reloads only when it did. A `zinn` write that Claude runs through the Bash tool reloads it at once. When a key moves to another column, a toast says so, such as `ZCC-7 -> Review`.
+The key map stays current on its own. Every 30 seconds the plugin checks whether the database changed, with one CLI call, and reloads only when it did. A `zinn` write that Claude runs through the Bash tool reloads it at once. When a key moves to another column, a toast says so, such as `ZCC-7 -> Review`. A move you make in [the pane](#the-pane) has its own toast instead.
 
 `/zinn` says what is loaded. `/zinn refresh` reloads the key map.
 
@@ -70,8 +69,6 @@ Replies show the column marks and `✗`. The pane shows the column marks and the
 
 The colors come from your Claude Code theme, so shades differ. The pane gives the column name the same color. In the footer label, `◆` and its key share a color picked from the key.
 
-The column colors in the table come with the upcoming `zinn` plugin **0.4.0**. Before it, In Progress is yellow, Review is blue and TODO is gray, and column names in the pane are uncolored.
-
 With [`marks`](#options) set to `words`, replies write the column name in lowercase in place of the column mark, or `archived` for an archived task. With `look` set to `suffix` or `brackets`, replies draw the marks without color.
 
 ## The pane
@@ -80,15 +77,36 @@ With [`marks`](#options) set to `words`, replies write the column name in lowerc
 - `/zinn-show ZCC` opens the kanban board of project `ZCC`.
 - `/zinn-show` alone opens the task key in your text selection, or the list of boards when nothing is selected.
 
-Add `table`, `card` or `sectioned` to choose the task layout, as in `/zinn-show ZCC-8 card`. The pane's footer lists its keys. Escape does not close the pane: press `q`.
+A task is one page that scrolls: its key, column, priority, title and claim, then the description, relations, comments with the newest first, and the times. In a terminal the keys stay in view below the page. Other surfaces scroll the whole pane. The pane cuts a description at 20,000 characters and a comment at 4,000, and keeps the newest 30 comments.
 
-The pane shows a task with the sections and words of `zinn task view`, which the plugin reads once per session from `zinn capabilities --json`. When the plugin cannot tell whether a live claim is this session's, it shows `?` and `Claimed by <name>`.
+The pane shows a task with the sections and words of `zinn task view`, which the plugin reads once per session from `zinn capabilities --json`. For a claim marked [`?`](#marks), it shows `Claimed by <name>`.
 
-The upcoming `zinn` plugin **0.4.0**, with Zinn CLI **0.48.0** or newer, shows **Holder's session** in the `table` and `sectioned` layouts when a claim recorded a session or thread.
+To move a task, press <Kbd variant='terminal'>m</Kbd> and then the column's number. The task moves at once. If it was moved elsewhere in the meantime, the pane refuses the move and shows where the task is now. To archive a task, press <Kbd variant='terminal'>a</Kbd> and then <Kbd variant='terminal'>y</Kbd>. Press <Kbd variant='terminal'>n</Kbd> or <Kbd variant='terminal'>b</Kbd> to cancel. Zinn records both changes under your name, not the agent's: your git `user.name`, or your system username without one. See [actor identity](/docs/cli/identity).
+
+The footer lists the keys for the page you are on:
+
+| Key | What it does |
+| --- | --- |
+| <Kbd variant='terminal'>1</Kbd> to <Kbd variant='terminal'>9</Kbd> | Task, board and list of boards: opens the numbered row. After <Kbd variant='terminal'>m</Kbd>, picks the column. |
+| <Kbd variant='terminal'>m</Kbd> | Task, unless archived: moves it to another column. |
+| <Kbd variant='terminal'>a</Kbd> | Task, unless archived: archives it after you confirm. |
+| <Kbd variant='terminal'>p</Kbd> | Task and board: goes up, to the task's board or the list of boards. Not listed when <Kbd variant='terminal'>b</Kbd> goes there. |
+| <Kbd variant='terminal'>b</Kbd> | Any page with one behind it: goes back one page. Cancels a move or an archive. |
+| <Kbd variant='terminal'>t</Kbd> | Board with hidden tasks: shows all tasks, or fewer again. |
+| <Kbd variant='terminal'>r</Kbd> | Task, board and list of boards: reads the page again. |
+| <Kbd variant='terminal'>q</Kbd> | Any page, except the column list and the archive question: closes the pane. |
+
+Only <Kbd variant='terminal'>q</Kbd> and the close mark close the pane. <Kbd variant='terminal'>b</Kbd> never does.
+
+The keys work while the pane has the keyboard. It has it when it opens. <Kbd variant='terminal'>Escape</Kbd> does not close the pane.
+
+After <Kbd variant='terminal'>Escape</Kbd> or a click elsewhere, click the pane or press <Kbd variant='terminal'>Ctrl</Kbd>+<Kbd variant='terminal'>Q</Kbd>. While the prompt holds text, Claude Code does not let the plugin take the keyboard. Press <Kbd variant='terminal'>Ctrl</Kbd>+<Kbd variant='terminal'>X</Kbd>, let go, then press <Kbd variant='terminal'>Tab</Kbd>.
+
+The pane shows **Holder's session** when a claim recorded a session or thread.
 
 In a Rex terminal, select another holder's ID to open that conversation in Rex. Load the [Zinn: Resume session action](/integrations/rex/actions#keys-and-arguments) with support for `session` and `dir`. If Claude Code started with `ZINN_DIR`, the action looks up the conversation in that database. If Rex cannot open the conversation, the pane shows a toast.
 
-The pane needs CLI **0.47.0** or newer. With an older CLI, `/zinn-show` names the side to update instead of drawing a task or board. The list of boards still opens.
+With a CLI older than **0.47.0**, `/zinn-show` names the side to update instead of drawing a task or board. The list of boards still opens.
 
 ## Options
 
@@ -117,9 +135,8 @@ Set options in `/config` (Settings, Config tab) by searching for "zinn", as belo
 | renewClaims   | true                |                           | After a turn that ran a tool, renews this session's claims with under half their lease left. No calls while idle, at most 4 per claim per hour in use on a 30m lease.                                                                       |
 | releaseClaims | false               |                           | Releases the claims this session still holds when it ends, `/clear` and a resume included. One `zinn task release` per claim at the end and no calls at any other time.                                                                     |
 | pane          | true                |                           | Off registers no `/zinn-show` and opens no pane. The pane's description is one `zinn capabilities --json` call at session start, which reads no database and costs no tokens. With `pane` and `footerClaim` both off, the call is not made. |
-| layout        | table               | ZINN_TASK_PANE_LAYOUT     | The pane's task layout: `table`, `card` or `sectioned`.                                                                                                                                                                                     |
 | log           | false               | ZINN_MENTIONS_LOG         | Writes counts and timings, never transcript text, to `logDir`. Set the variable to `1`.                                                                                                                                                     |
-| logDir        | ~/.inn/traces/zinn` |                           | Absolute folder for that log.                                                                                                                                                                                                               |
+| logDir        | ~/.zinn/traces/zinn |                           | Absolute folder for that log.                                                                                                                                                                                                               |
 
 ## Identity in shells
 
@@ -139,7 +156,7 @@ An agent started from a shell Claude Code starts inherits these `ZINN_*` variabl
 | ------- | ---------------------------- | ----------------- | ----------------------------------------------------------------------------------------------- |
 | enabled | true                         |                   | Off sets no variable.                                                                           |
 | log     | false                        | ZINN_IDENTITY_LOG | Writes each decision, never a command or transcript text, to `logDir`. Set the variable to `1`. |
-| logDir  | ~/.inn/traces/zinn-identity` |                   | Absolute folder for that log.                                                                   |
+| logDir  | ~/.zinn/traces/zinn-identity |                   | Absolute folder for that log.                                                                   |
 
 ## Task lookup tool
 

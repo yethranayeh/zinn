@@ -39,22 +39,6 @@ export const claudeCodeScenes: Array<ScreenshotScene> = [
     },
   },
   {
-    id: "card",
-    label: "Card layout",
-    images: {
-      dark: cloudinaryUpload("v1796238973/claude-code-04-card-dark_nadxwe.png"),
-      light: cloudinaryUpload("v1796238973/claude-code-04-card-light_cixh0u.png"),
-    },
-  },
-  {
-    id: "sectioned",
-    label: "Sectioned layout",
-    images: {
-      dark: cloudinaryUpload("v1796238975/claude-code-05-sectioned-dark_pppnyg.png"),
-      light: cloudinaryUpload("v1796238972/claude-code-05-sectioned-light_hscg85.png"),
-    },
-  },
-  {
     id: "legend",
     label: "Keys in a reply",
     images: {
