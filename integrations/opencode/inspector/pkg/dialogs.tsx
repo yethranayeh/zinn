@@ -268,7 +268,8 @@ function actionRowCount(detail: TaskDetail | undefined): number {
   if (!visibility.edit && !visibility.board) {
     return 0;
   }
-  return 1 + (visibility.edit ? 1 : 0) + (visibility.board ? 2 : 0);
+  // The Actions heading plus its single row of actions.
+  return 2;
 }
 
 export function Detail(props: {
@@ -955,45 +956,47 @@ export function Detail(props: {
         <Show when={actions().edit || actions().board}>
           <box flexDirection="column" gap={1} width="100%">
             {heading("Actions")}
-            <Show when={actions().edit}>
-              <box
-                width="100%"
-                backgroundColor={editHovered() ? theme().backgroundElement : undefined}
-                onMouseOver={() => setEditHovered(true)}
-                onMouseOut={() => setEditHovered(false)}
-                onMouseUp={() => {
-                  void startEdit();
-                }}
-              >
-                <text fg={theme().accent}>Edit…</text>
-              </box>
-            </Show>
-            <Show when={actions().board}>
-              <box
-                width="100%"
-                backgroundColor={moveHovered() ? theme().backgroundElement : undefined}
-                onMouseOver={() => setMoveHovered(true)}
-                onMouseOut={() => setMoveHovered(false)}
-                onMouseUp={() => {
-                  void startMove();
-                }}
-              >
-                <text fg={theme().accent}>Move…</text>
-              </box>
-            </Show>
-            <Show when={actions().board}>
-              <box
-                width="100%"
-                backgroundColor={archiveHovered() ? theme().backgroundElement : undefined}
-                onMouseOver={() => setArchiveHovered(true)}
-                onMouseOut={() => setArchiveHovered(false)}
-                onMouseUp={() => {
-                  void startArchive();
-                }}
-              >
-                <text fg={theme().accent}>Archive</text>
-              </box>
-            </Show>
+            <box flexDirection="row" gap={2} width="100%">
+              <Show when={actions().edit}>
+                <box
+                  flexGrow={1}
+                  backgroundColor={editHovered() ? theme().backgroundElement : undefined}
+                  onMouseOver={() => setEditHovered(true)}
+                  onMouseOut={() => setEditHovered(false)}
+                  onMouseUp={() => {
+                    void startEdit();
+                  }}
+                >
+                  <text fg={theme().accent}>Edit…</text>
+                </box>
+              </Show>
+              <Show when={actions().board}>
+                <box
+                  flexGrow={1}
+                  backgroundColor={moveHovered() ? theme().backgroundElement : undefined}
+                  onMouseOver={() => setMoveHovered(true)}
+                  onMouseOut={() => setMoveHovered(false)}
+                  onMouseUp={() => {
+                    void startMove();
+                  }}
+                >
+                  <text fg={theme().accent}>Move…</text>
+                </box>
+              </Show>
+              <Show when={actions().board}>
+                <box
+                  flexGrow={1}
+                  backgroundColor={archiveHovered() ? theme().backgroundElement : undefined}
+                  onMouseOver={() => setArchiveHovered(true)}
+                  onMouseOut={() => setArchiveHovered(false)}
+                  onMouseUp={() => {
+                    void startArchive();
+                  }}
+                >
+                  <text fg={theme().accent}>Archive</text>
+                </box>
+              </Show>
+            </box>
           </box>
         </Show>
       </box>
