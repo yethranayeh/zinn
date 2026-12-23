@@ -13,6 +13,7 @@ import {
   CLI_PATH,
   runProcessAsync,
   runZinn,
+  runZinnWithStdin,
   withIsolatedZinnDir,
   withoutTelemetry,
   withTestDb,
@@ -520,6 +521,42 @@ for (const command of [
         }
       });
     }, 15_000);
+
+    test(`${[...command, ...mode.args].join(" ")} accepts --body-file as the same file input as its canonical flag`, async () => {
+      await withIsolatedZinnDir(async (dir) => {
+        expect((await runZinn(["project", "create", "SHOP"], dir)).code).toBe(0);
+        const bodyFile = join(dir, "body.txt");
+        writeFileSync(bodyFile, BODY_TEXT);
+        const sources: Array<{ args: Array<string>; stdin?: string }> = [
+          { args: ["--body-file", bodyFile] },
+          { args: [`--body-file=${bodyFile}`] },
+          { args: ["--body-file", "-"], stdin: BODY_TEXT },
+          { args: ["--body-file=-"], stdin: BODY_TEXT },
+        ];
+        for (const source of sources) {
+          const target = await seedBodyTarget(dir, command);
+          const otherFlags = isComment ? [] : ["--title", BODY_TITLE, "--priority", "high"];
+          const args = [...command, target, ...otherFlags, ...source.args, ...mode.args, "--json"];
+          const written =
+            source.stdin === undefined
+              ? await runZinn(args, dir)
+              : await runZinnWithStdin(args, dir, source.stdin);
+          expect(written.code).toBe(0);
+          expect(written.stderr).toBe("");
+          const result = JSON.parse(written.stdout);
+          expect(result[textField]).toBe(mode.expected);
+          if (!isComment) {
+            expect(result).toMatchObject({ title: BODY_TITLE, priority: "high" });
+          }
+          const viewed = await runZinn(
+            ["task", ...(isComment ? ["comment"] : []), "view", result.key, "--json"],
+            dir,
+          );
+          expect(viewed.code).toBe(0);
+          expect(JSON.parse(viewed.stdout)[textField]).toBe(mode.expected);
+        }
+      });
+    }, 15_000);
   }
 
   test(`${command.join(" ")} refuses --body without a value or together with another text input`, async () => {
@@ -541,6 +578,13 @@ for (const command of [
         [["--body=First", `${canonicalFlag}-file`, "unread-file"], `${canonicalFlag}-file`],
         [["--body"], "--body"],
         [["--body", "- item"], "--body"],
+        [["--body-file", "body.txt", "--body", "First"], `${canonicalFlag}-file`],
+        [["--body-file=body.txt", `${canonicalFlag}=First`], `${canonicalFlag}-file`],
+        [
+          ["--body-file", "body.txt", `${canonicalFlag}-file`, "other.txt"],
+          `${canonicalFlag}-file`,
+        ],
+        [["--body-file"], "--body-file"],
       ] as const) {
         const refused = await runZinn(
           [...command, target, ...titleArgs, ...extraArgs, "--json"],
@@ -575,12 +619,14 @@ test("project and label descriptions still refuse --body", async () => {
   await withIsolatedZinnDir(async (dir) => {
     for (const object of ["project", "label"]) {
       for (const action of ["create", "edit"]) {
-        const refused = await runZinn([object, action, "SHOP", "--body=text", "--json"], dir);
-        expect(refused.code).toBe(1);
-        expect(refused.stdout).toBe("");
-        const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
-        expect(error.details).toMatchObject({ argument: "--body", reason: "unknown_option" });
-        expect(error.help).toBe(commandUsages.get(`${object} ${action}`));
+        for (const flag of ["--body", "--body-file"]) {
+          const refused = await runZinn([object, action, "SHOP", `${flag}=text`, "--json"], dir);
+          expect(refused.code).toBe(1);
+          expect(refused.stdout).toBe("");
+          const { error } = errorDocumentSchema.parse(JSON.parse(refused.stderr));
+          expect(error.details).toMatchObject({ argument: flag, reason: "unknown_option" });
+          expect(error.help).toBe(commandUsages.get(`${object} ${action}`));
+        }
       }
     }
     expect(existsSync(join(dir, "data"))).toBe(false);

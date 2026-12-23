@@ -44,6 +44,12 @@ export const textFileOption = {
   },
 } as const satisfies InputOption;
 
+/** The file option on commands that also accept --body for their text flag */
+export const bodyFileOption = {
+  ...textFileOption,
+  aliases: ["body-file"],
+} as const satisfies InputOption;
+
 /** Inline text and its file flag are alternatives for the same field */
 export function textSourceConstraint(textFlag: TextFlag) {
   const { text, file } = textOptionNames(textFlag);

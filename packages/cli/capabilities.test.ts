@@ -228,8 +228,11 @@ test("the emitted contract covers every route and finite result, including itsel
     ["task comment edit", "text"],
   ] as const) {
     const descriptor = commands.get(path)!;
+    const file = `${name}-file`;
     expect(descriptor.input.options[name]?.aliases).toEqual(["body"]);
     expect(descriptor.input.options).not.toHaveProperty("body");
+    expect(descriptor.input.options[file]?.aliases).toEqual(["body-file"]);
+    expect(descriptor.input.options).not.toHaveProperty("body-file");
     const help = await runCli([...descriptor.path, "--help"], {
       cwd: packageDirectory,
       env: { ...env, ZINN_DIR: root },
@@ -238,8 +241,12 @@ test("the emitted contract covers every route and finite result, including itsel
     const [usage, aliases] = help.stdout.split("\n\n");
     expect(usage).toContain(`--${name}`);
     expect(usage).not.toContain("--body");
+    expect(usage).toContain(`--${file}`);
+    expect(usage).not.toContain("--body-file");
     expect(aliases).toContain("--body");
     expect(aliases).toContain(`--${name}`);
+    expect(aliases).toContain("--body-file");
+    expect(aliases).toContain(`--${file}`);
     expect(aliases).toContain(`zinn ${descriptor.aliases[0]!.join(" ")}`);
   }
   const wait = commands.get("activity wait")!;

@@ -3,18 +3,11 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { generateInputUsage } from "../src/input";
 import { parseRoutes } from "../src/routes/router";
 import { routes } from "../src/routes/routes";
-import {
-  CLI_PATH,
-  runProcessAsync,
-  runZinn,
-  withIsolatedZinnDir,
-  withTestDb,
-} from "../test-helpers";
+import { runZinn, runZinnWithStdin, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 // ? ZINN-69: --description-file and --text-file read text from a file, or from stdin as "-".
 
@@ -64,14 +57,6 @@ const snapshot = (dir: string) =>
       ]),
     ),
   );
-
-function runZinnWithStdin(args: Array<string>, dir: string, stdin: string | Uint8Array) {
-  return runProcessAsync([process.execPath, CLI_PATH, ...args], {
-    env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
-    cwd: dir,
-    stdin: typeof stdin === "string" ? Buffer.from(stdin) : stdin,
-  });
-}
 
 function parseError(stderr: string) {
   return errorDocumentSchema.parse(JSON.parse(stderr)).error;

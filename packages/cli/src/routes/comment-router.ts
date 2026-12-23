@@ -34,10 +34,10 @@ import {
   textEditConstraints,
 } from "../text-edit.js";
 import {
+  bodyFileOption,
   checkSingleStdinReader,
   resolveTextInput,
   textFileHelp,
-  textFileOption,
   textSourceConstraint,
 } from "../text-input.js";
 
@@ -90,7 +90,7 @@ const commentInputs = {
   create: {
     options: {
       text: commentTextOption,
-      "text-file": textFileOption,
+      "text-file": bodyFileOption,
     },
     forms: [
       {
@@ -123,7 +123,7 @@ const commentInputs = {
   edit: {
     options: {
       text: commentTextOption,
-      "text-file": textFileOption,
+      "text-file": bodyFileOption,
       ...textEditOptions,
       ...commentExpectations.options,
     },

@@ -144,6 +144,14 @@ export function runZinn(
   });
 }
 
+export function runZinnWithStdin(args: Array<string>, testDir: string, stdin: string | Uint8Array) {
+  return runProcessAsync([process.execPath, CLI_PATH, ...args], {
+    env: { ...TEST_ENVIRONMENT, ZINN_DIR: testDir },
+    cwd: testDir,
+    stdin: typeof stdin === "string" ? Buffer.from(stdin) : stdin,
+  });
+}
+
 /** Windows cannot run the shell stub, so `npx.cmd` starts a script that does the same. */
 function writeWindowsNpxStub(bin: string) {
   const script = join(bin, "npx-stub.mjs");

@@ -88,11 +88,11 @@ import {
   textEditConstraints,
 } from "../text-edit.js";
 import {
+  bodyFileOption,
   checkFieldsBeforeText,
   checkSingleStdinReader,
   resolveTextInput,
   textFileHelp,
-  textFileOption,
   textSourceConstraint,
 } from "../text-input.js";
 import { parseTimestampInput } from "../timestamp-input.js";
@@ -286,7 +286,7 @@ const taskInputs = {
     options: {
       title: { type: "string", required: true, value: { kind: "text", name: "text" } },
       description: taskDescriptionOption,
-      "description-file": textFileOption,
+      "description-file": bodyFileOption,
       priority: priorityOption,
       due: dueOption,
       label: { type: "string", multiple: true, value: { kind: "label-name", name: "name" } },
@@ -418,7 +418,7 @@ const taskInputs = {
     options: {
       title: { type: "string", value: { kind: "text", name: "text" } },
       description: taskDescriptionOption,
-      "description-file": textFileOption,
+      "description-file": bodyFileOption,
       ...textEditOptions,
       priority: priorityOption,
       due: dueOption,
