@@ -1,6 +1,8 @@
+import type { Holder } from "./rows.ts";
 import type { ViewsState } from "./views-parse.ts";
 
 import { runZinn } from "./data.ts";
+import { CLAIM_GLYPH } from "./options.ts";
 import { parseViews } from "./views-parse.ts";
 
 export * from "./views-parse.ts";
@@ -26,4 +28,32 @@ export function loadViews(): Promise<ViewsState> {
     });
   }
   return viewsCache;
+}
+
+export type ClaimGlyphMap = Record<Holder, string>;
+export type ResolvedClaimGlyphs = { glyphs: ClaimGlyphMap; fallback: Array<Holder> };
+
+function validClaimGlyph(value: string | undefined): string | undefined {
+  return value !== undefined && value.trim().length > 0 ? value : undefined;
+}
+
+/**
+ * The sidebar's claim glyphs from a views description, with each missing or malformed mark
+ * falling back to the static glyph and reported in `fallback`.
+ */
+export function resolveClaimGlyphs(state: ViewsState | undefined): ResolvedClaimGlyphs {
+  const marks = state?.kind === "ready" ? state.views.claimHolder : undefined;
+  const mine = validClaimGlyph(marks?.thisSession?.glyph);
+  const theirs = validClaimGlyph(marks?.otherHolder?.glyph);
+  const fallback: Array<Holder> = [];
+  if (mine === undefined) {
+    fallback.push("mine");
+  }
+  if (theirs === undefined) {
+    fallback.push("theirs");
+  }
+  return {
+    glyphs: { mine: mine ?? CLAIM_GLYPH.mine, theirs: theirs ?? CLAIM_GLYPH.theirs },
+    fallback,
+  };
 }

@@ -7,6 +7,7 @@ import type { InspectorOptions } from "./options.ts";
 import type { DisplayRow } from "./rows.ts";
 import type { ScanCache } from "./scan.ts";
 import type { Ctx, Loaded, Scan, TaskSummary } from "./types.ts";
+import type { ClaimGlyphMap } from "./views.ts";
 import type { JSX } from "@opentui/solid";
 import type { Store } from "solid-js/store";
 
@@ -54,6 +55,7 @@ import {
 } from "./data.ts";
 import { openDetail, openPicker } from "./dialogs.tsx";
 import {
+  CLAIM_GLYPH,
   PRIORITY_COLUMNS,
   RAIL_COLUMNS,
   RUNNING_FRAMES,
@@ -76,6 +78,7 @@ import {
   shouldProbe,
 } from "./session.ts";
 import { inspectorTheme } from "./theme.ts";
+import { loadViews, resolveClaimGlyphs } from "./views.ts";
 
 // Re-render the mark's expiry while the panel is idle.
 const MARK_CLOCK_INTERVAL_MS = 30 * 1000;
@@ -371,6 +374,32 @@ export function Sidebar(props: {
 
   const running = () => sessionRunning(props.ctx, props.sessionID);
   const [frame, setFrame] = createSignal(0);
+  const [claimGlyphs, setClaimGlyphs] = createSignal<ClaimGlyphMap>(CLAIM_GLYPH);
+
+  createEffect(() => {
+    if (props.options.current !== "glyph") {
+      setClaimGlyphs(CLAIM_GLYPH);
+      return;
+    }
+    let active = true;
+    onCleanup(() => {
+      active = false;
+    });
+    void loadViews().then((state) => {
+      if (!alive || !active) {
+        return;
+      }
+      const resolved = resolveClaimGlyphs(state);
+      setClaimGlyphs(resolved.glyphs);
+      if (state.kind !== "ready" || resolved.fallback.length > 0) {
+        log(props.ctx, "sidebar claim glyphs fallback", {
+          kind: state.kind,
+          error: state.kind === "ready" ? undefined : state.error,
+          fallback: resolved.fallback,
+        });
+      }
+    });
+  });
 
   createEffect(() => {
     void props.ctx.data.session.message.list(props.sessionID).length;
@@ -920,6 +949,7 @@ export function Sidebar(props: {
               metaColumns={metaColumns}
               dense={props.options.rows === 2}
               current={props.options.current}
+              claimGlyphs={claimGlyphs()}
               markGlyph={
                 props.options.current === "glyph" && row.mine && running()
                   ? RUNNING_FRAMES[frame() % RUNNING_FRAMES.length]
@@ -958,6 +988,7 @@ export function Sidebar(props: {
               metaColumns={metaColumns}
               dense={props.options.rows === 2 && !row.unknown}
               current={props.options.current}
+              claimGlyphs={claimGlyphs()}
               onOpen={() => open(row.key, row.unknown)}
             />
           )}

@@ -605,21 +605,19 @@ export async function verifyHost(
             readFileSync(calls, "utf8")
               .split("\n")
               .filter((line) => line === "capabilities --json").length;
-          assert.equal(
-            capabilityCalls(),
-            0,
-            "The inspector read the CLI's description before a task was opened",
+          // With the glyph option the sidebar reads the description once at mount, and the
+          // task detail shares that read.
+          await until(
+            () => capabilityCalls() === 1,
+            () =>
+              `The sidebar did not read the CLI's description once at mount: ${readFileSync(calls, "utf8")}`,
           );
           tui.terminal!.write("\r");
           await until(
             () => readFileSync(log, "utf8").includes('"kind":"ready"'),
             () => `Task detail did not settle as ready: ${readFileSync(log, "utf8")}`,
           );
-          assert.equal(
-            capabilityCalls(),
-            1,
-            "Opening a task did not read the CLI's description once",
-          );
+          assert.equal(capabilityCalls(), 1, "Opening a task read the CLI's description again");
           await until(
             () => readFileSync(log, "utf8").includes('"excerpt":true'),
             () => `Task detail did not show the mention excerpt: ${readFileSync(log, "utf8")}`,

@@ -1,13 +1,17 @@
+import type { Views, ViewsState } from "./views.ts";
+
 import { expect, test } from "bun:test";
 
 import { views as cliViews } from "../../../../packages/cli/src/views.ts";
 import { parseActivitySessionMatch } from "./cli-features.ts";
+import { CLAIM_GLYPH } from "./options.ts";
 import {
   CLEAR_PRIORITY_LABEL,
   FIRST_VIEWS_CLI_VERSION,
   parseViews,
   priorityWord,
   relationWord,
+  resolveClaimGlyphs,
 } from "./views.ts";
 
 const manifest = (views: unknown, version = "0.47.0") =>
@@ -150,4 +154,80 @@ test("an older or malformed activity list command has no wider session match", (
   expect(parseActivitySessionMatch({ commands: "nope" })).toBe(false);
   expect(parseActivitySessionMatch({ commands: [{ path: ["activity", "list"] }] })).toBe(false);
   expect(parseActivitySessionMatch(activityCapabilities("nope"))).toBe(false);
+});
+
+const viewsState = (over: Partial<Views> = {}): ViewsState => ({
+  kind: "ready",
+  views: { ...readyViews(), ...over },
+});
+
+test("resolves the sidebar claim glyphs from a ready views description", () => {
+  const state = viewsState({
+    claimHolder: {
+      thisSession: { glyph: "★", words: "this session" },
+      otherHolder: { glyph: "☆", words: "another holder" },
+    },
+  });
+  expect(resolveClaimGlyphs(state)).toEqual({
+    glyphs: { mine: "★", theirs: "☆" },
+    fallback: [],
+  });
+});
+
+test("falls back to the static claim glyphs without a readable description", () => {
+  expect(resolveClaimGlyphs(undefined)).toEqual({
+    glyphs: CLAIM_GLYPH,
+    fallback: ["mine", "theirs"],
+  });
+  expect(resolveClaimGlyphs({ kind: "incompatible", error: "older CLI" })).toEqual({
+    glyphs: CLAIM_GLYPH,
+    fallback: ["mine", "theirs"],
+  });
+  expect(resolveClaimGlyphs({ kind: "error", error: "not JSON" })).toEqual({
+    glyphs: CLAIM_GLYPH,
+    fallback: ["mine", "theirs"],
+  });
+});
+
+test("falls back per mark when one claim glyph is absent", () => {
+  expect(
+    resolveClaimGlyphs(
+      viewsState({ claimHolder: { otherHolder: { glyph: "☆", words: "another holder" } } }),
+    ),
+  ).toEqual({
+    glyphs: { mine: CLAIM_GLYPH.mine, theirs: "☆" },
+    fallback: ["mine"],
+  });
+  expect(
+    resolveClaimGlyphs(
+      viewsState({ claimHolder: { thisSession: { glyph: "★", words: "this session" } } }),
+    ),
+  ).toEqual({
+    glyphs: { mine: "★", theirs: CLAIM_GLYPH.theirs },
+    fallback: ["theirs"],
+  });
+});
+
+test("treats an empty or whitespace-only claim glyph as malformed", () => {
+  for (const glyph of ["", "   ", "\t\n"]) {
+    expect(
+      resolveClaimGlyphs(
+        viewsState({
+          claimHolder: {
+            thisSession: { glyph, words: "this session" },
+            otherHolder: { glyph, words: "another holder" },
+          },
+        }),
+      ),
+    ).toEqual({ glyphs: CLAIM_GLYPH, fallback: ["mine", "theirs"] });
+  }
+});
+
+test("the CLI's claim glyphs match the sidebar glyphs", () => {
+  const resolved = resolveClaimGlyphs(viewsState());
+  expect(resolved.glyphs).toEqual({
+    mine: cliViews.glyphs.claimHolder.thisSession.glyph,
+    theirs: cliViews.glyphs.claimHolder.otherHolder.glyph,
+  });
+  expect(resolved.fallback).toEqual([]);
 });

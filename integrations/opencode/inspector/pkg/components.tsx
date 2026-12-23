@@ -3,6 +3,7 @@
 import type { CurrentMark } from "./options.ts";
 import type { DisplayRow } from "./rows.ts";
 import type { Ctx } from "./types.ts";
+import type { ClaimGlyphMap } from "./views.ts";
 import type { RGBA } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 
@@ -90,6 +91,7 @@ export function Row(props: {
   metaColumns: number;
   dense: boolean;
   current: CurrentMark;
+  claimGlyphs?: ClaimGlyphMap;
   markGlyph?: string;
   onOpen: () => void;
 }): JSX.Element {
@@ -105,7 +107,7 @@ export function Row(props: {
       }
 
       if (props.row.holder !== null) {
-        return CLAIM_GLYPH[props.row.holder];
+        return (props.claimGlyphs ?? CLAIM_GLYPH)[props.row.holder];
       }
 
       if (props.row.mine) {

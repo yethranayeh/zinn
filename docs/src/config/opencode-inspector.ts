@@ -43,7 +43,7 @@ export const opencodeInspector = {
       name: "current",
       default: '"off"',
       behavior:
-        'Accepts `"off"` or `"glyph"`. `"glyph"` marks tasks with recorded activity from this conversation family.',
+        'Accepts `"off"` or `"glyph"`. `"glyph"` marks tasks with recorded activity from this conversation family. With `"glyph"`, the sidebar draws claim marks from the CLI\'s `views.glyphs.claimHolder`, falling back to `◆` and `◇` when the CLI does not publish them. A glyph sidebar or a task detail makes one `capabilities` call per process, shared between them, and a failed or incompatible read retries the next time either needs it. With `"off"`, the sidebar makes 0 `capabilities` calls.',
     },
     {
       name: "renewClaims",

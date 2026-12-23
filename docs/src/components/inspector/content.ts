@@ -137,9 +137,12 @@ export const inspectorSections: Array<InspectorSection> = [
           ],
           [
             "◆",
-            "A live claim held by this conversation. See [Claims](/docs/cli/next#claim-tasks).",
+            "The CLI's mark for a live claim held by this conversation, and the fallback when the CLI publishes no claim mark. See [Claims](/docs/cli/next#claim-tasks).",
           ],
-          ["◇", "A live claim held by another holder."],
+          [
+            "◇",
+            "The CLI's mark for a live claim held by another holder, and the fallback when the CLI publishes no claim mark.",
+          ],
           ["■ □ ▪ ▫", "These frames cycle in place of `⧗` while this conversation is busy."],
           [
             "+N more",
@@ -150,6 +153,10 @@ export const inspectorSections: Array<InspectorSection> = [
       {
         kind: "paragraph",
         text: 'With `current` set to `"glyph"`, a conversation activity or claim mark takes the rail slot ahead of the created `+`. The `+` then sits after the key, or at the left of the second row in the two-row layout.',
+      },
+      {
+        kind: "paragraph",
+        text: "The claim marks come from the CLI's views description when it publishes them: `views.glyphs.claimHolder` in `zinn capabilities --json`, with `thisSession` for a claim this conversation holds and `otherHolder` for another holder. When the CLI has no views description or an incompatible one, or the entry for a mark is missing or malformed, the sidebar falls back per mark to `◆` for this conversation and `◇` for another holder. The colors do not change: accent for this conversation and warning for another holder. A failed or incompatible read logs one debug line and shows no toast.",
       },
     ],
   },
@@ -229,7 +236,7 @@ export const inspectorSections: Array<InspectorSection> = [
       },
       {
         kind: "paragraph",
-        text: "The dialog reads once when it opens: one `task view` for that key, plus the CLI's views description the first time a detail opens in a server process. It reads nothing while it is closed, does not poll, and keeps the detail it opened with when the board refreshes.",
+        text: "The dialog reads once when it opens: one `task view` for that key, plus the CLI's views description, read once per process and shared with the TUI sidebar or the desktop board tab. A failed or incompatible views read tries again the next time a detail opens. It reads nothing while it is closed, does not poll, and keeps the detail it opened with when the board refreshes.",
       },
     ],
   },
@@ -393,7 +400,7 @@ export const inspectorSections: Array<InspectorSection> = [
           ],
           [
             "Desktop task detail",
-            "One `task view` per dialog open, plus one `capabilities` the first time a detail opens in a server process.",
+            "One `task view` per dialog open, plus one `capabilities` per process for the CLI's views description, shared with the desktop board tab. A failed or incompatible read tries again the next time a detail opens.",
             "0 while closed.",
           ],
           [
@@ -408,7 +415,7 @@ export const inspectorSections: Array<InspectorSection> = [
           ],
           [
             "TUI inspector",
-            "A board read on mount, on a header click, and at a turn end after a Zinn command or 60 seconds. Activity probes run on scan events and at most once every 10 minutes. Five mentioned tasks make 10 activity calls at mount, and a turn end inside the window adds none. At one board read per minute, about 60 activity calls per session hour. Moving or archiving from a detail makes no call until asked. Then a move reads the columns once, the confirmed action writes once, and one board read refreshes the panel.",
+            'A board read on mount, on a header click, and at a turn end after a Zinn command or 60 seconds. Activity probes run on scan events and at most once every 10 minutes. Five mentioned tasks make 10 activity calls at mount, and a turn end inside the window adds none. At one board read per minute, about 60 activity calls per session hour. Moving or archiving from a detail makes no call until asked. Then a move reads the columns once, the confirmed action writes once, and one board read refreshes the panel. With `current` set to `"glyph"`, the sidebar shares one `capabilities` call per process with the task detail dialog, made the first time either needs the CLI\'s views description, and makes 0 with `"off"`. A failed or incompatible read tries again the next time a glyph sidebar opens, settings switch to `"glyph"` or a task detail opens.',
             "0. The 30 second mark clock makes no CLI call.",
           ],
           [
