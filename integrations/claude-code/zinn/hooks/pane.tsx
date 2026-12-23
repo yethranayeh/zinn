@@ -410,6 +410,23 @@ async function quit($: Dollar): Promise<void> {
   await reset($);
 }
 
+/** Opens the pane with the keyboard, titled and sized for the page it shows. */
+function openPane($: Dollar, page: Entry | undefined) {
+  let seat: { rows: number; columns: number } = PROJECTS_SEAT;
+  if (page?.kind === "task") {
+    seat = TASK_SEAT;
+  } else if (page?.kind === "board") {
+    seat = BOARD_SEAT;
+  }
+  return $.ui.open({
+    id: PANE,
+    title: page === undefined ? PANE : entryName(page),
+    focus: true,
+    rows: seat.rows,
+    columns: seat.columns,
+  });
+}
+
 /** Shows a page from its first row. The scroll position otherwise carries over from the page drawn before it. */
 async function toTop($: Dollar): Promise<void> {
   await $.ui.scroll({ in: PANE, to: "start" }).catch(() => undefined);
@@ -479,19 +496,7 @@ async function showCommand($: Dollar, rawArgs: string): Promise<void> {
     entry = got.entry;
   }
   await update($, view, (v) => push(v, entry));
-  let seat: { rows: number; columns: number } = PROJECTS_SEAT;
-  if (entry.kind === "task") {
-    seat = TASK_SEAT;
-  } else if (entry.kind === "board") {
-    seat = BOARD_SEAT;
-  }
-  const opened = await $.ui.open({
-    id: PANE,
-    title: entryName(entry),
-    focus: true,
-    rows: seat.rows,
-    columns: seat.columns,
-  });
+  const opened = await openPane($, entry);
   if (!opened.isPlaced) {
     $.ui.toast(`zinn-show: pane waits undrawn (${opened.reason})`);
     return;
@@ -513,6 +518,21 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     $.ui.toast("zinn-show: /zinn-show failed");
     return {};
   });
+
+  // Ctrl+Q at the prompt gives the open pane the keyboard. The matcher keeps a typed key from waiting on this hook.
+  on("ui.key", { component: "Prompt", key: "q", ctrl: true }, async ($, e, next) => {
+    if (!(await $.ui.panes()).some((pane) => pane.id === PANE)) {
+      return next(e);
+    }
+    // Claude Code refuses the focus while the prompt holds text, and the open still answers as placed.
+    if ((await $.prompt.read()).text !== "") {
+      $.ui.toast("zinn-show: the prompt has text. Press ctrl+x, then tab");
+      return {};
+    }
+    const { stack } = await read($, view);
+    await openPane($, stack[stack.length - 1]);
+    return {};
+  }).catch(($, e, next) => next(e));
 
   // No Esc. The engine takes Escape to hand the keys back, so a pane that used Esc to step back left the next Esc
   // to the composer, where it interrupts a running turn. Back is `b`, close is `q` (the buttons in the footer), and
@@ -847,7 +867,7 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
       footer.push(row("hint", nav));
     }
     if (isDim) {
-      footer.push(line([dim("click here or ctrl+x tab to use keys")]));
+      footer.push(line([dim("click here or press [ctrl+q] or [ctrl+x] then [tab] to use keys")]));
     }
     return (
       <Box flexDirection="column">

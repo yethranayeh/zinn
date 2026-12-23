@@ -8,6 +8,7 @@ import type { On, PluginOptions } from "claude-code";
 import { test, expect, mock } from "claude-code/testing";
 
 import { VERSION } from "../hooks/client";
+import { registerPane } from "../hooks/pane";
 import { claimJson } from "./fixtures";
 import {
   BARE,
@@ -1225,7 +1226,7 @@ test(
   async ($, on) => {
     world(on);
     await opened($, "ZCC-8");
-    const hint = "ctrl+x tab";
+    const hint = "[ctrl+q] or [ctrl+x] then [tab]";
     const focused = await looked($);
     expect(focused.screen).not.toContain(hint);
     expect(focused.dimmed).not.toContain("move");
@@ -1661,3 +1662,124 @@ test(
     ]);
   },
 );
+
+/**
+ * The kit raises no key at the prompt, so the hook is taken from the pane's registration and run over a stubbed `$`
+ * that reads the state the loaded plugin wrote.
+ */
+function promptKey(w: World, o: { draft?: string; panes?: Array<string> | "throw" } = {}) {
+  type Run = ($: unknown, e: unknown, next: () => Promise<unknown>) => Promise<unknown>;
+  let matcher: unknown;
+  let hook: Run | undefined;
+  let caught: Run | undefined;
+  registerPane(
+    ((event: string, narrowedTo: unknown, run: Run) => {
+      if (event === "ui.key") {
+        matcher = narrowedTo;
+        hook = run;
+      }
+      return {
+        catch: (recover: Run) => {
+          if (event === "ui.key") {
+            caught = recover;
+          }
+        },
+      };
+    }) as never,
+    {},
+  );
+  const seen = {
+    opens: [] as Array<unknown>,
+    toasts: [] as Array<string>,
+    scrolls: 0,
+    passed: 0,
+  };
+  const panes = o.panes ?? ["zinn-show"];
+  const $ = {
+    ui: {
+      panes: async () => {
+        if (panes === "throw") {
+          throw new Error("no panes");
+        }
+        return panes.map((id) => ({ id }));
+      },
+      open: async (args: unknown) => {
+        seen.opens.push(args);
+        return { isPlaced: true };
+      },
+      toast: (message: string) => {
+        seen.toasts.push(message);
+      },
+      scroll: async () => {
+        seen.scrolls += 1;
+      },
+    },
+    prompt: { read: async () => ({ text: o.draft ?? "", cursor: 0 }) },
+    state: { get: async () => ({ value: w.raw(), version: 1 }) },
+  };
+  const next = async () => {
+    seen.passed += 1;
+    return {};
+  };
+  const press = async (): Promise<unknown> => {
+    const e = { component: "Prompt", requestId: "site:prompt", key: "q", ctrl: true };
+    return hook!($, e, next).catch(() => caught!($, e, next));
+  };
+  return { matcher, seen, press };
+}
+
+test(
+  "ZCC-47 Ctrl+Q at an empty prompt focuses the open pane, titled and sized for its page, which stays as it was",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "");
+    const pages = [
+      { args: "", title: "boards", rows: 20, columns: 80 },
+      { args: "ZCC", title: "ZCC board", rows: 24, columns: 100 },
+      { args: "ZCC-8", title: "ZCC-8", rows: 24, columns: 80 },
+    ];
+    for (const { args, title, rows, columns } of pages) {
+      await $.command.run(RUN(args));
+      const before = w.raw();
+      const runs = w.runs.length;
+      const key = promptKey(w);
+      expect(key.matcher).toEqual({ component: "Prompt", key: "q", ctrl: true }); // a plain q never waits
+      expect(await key.press()).toEqual({});
+      expect(key.seen).toEqual({
+        opens: [{ id: "zinn-show", title, focus: true, rows, columns }],
+        toasts: [],
+        scrolls: 0,
+        passed: 0,
+      });
+      expect(w.raw()).toBe(before);
+      expect(w.runs).toHaveLength(runs);
+    }
+  },
+);
+
+test(
+  "ZCC-47 Ctrl+Q with text in the prompt opens nothing and names the keys that work",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    const key = promptKey(w, { draft: "half a sentence" });
+    expect(await key.press()).toEqual({});
+    expect(key.seen.opens).toEqual([]);
+    expect(key.seen.passed).toBe(0);
+    expect(key.seen.toasts).toHaveLength(1);
+    expect(key.seen.toasts[0]).toContain("ctrl+x");
+    expect(key.seen.toasts[0]).toContain("tab");
+  },
+);
+
+test("ZCC-47 Ctrl+Q goes on with no pane open, and after a failure", opts({}), async ($, on) => {
+  const w = world(on);
+  await opened($, "ZCC-8");
+  for (const panes of [[], "throw"] as const) {
+    const key = promptKey(w, { panes: panes === "throw" ? panes : [...panes] });
+    await key.press();
+    expect(key.seen).toEqual({ opens: [], toasts: [], scrolls: 0, passed: 1 });
+  }
+});
