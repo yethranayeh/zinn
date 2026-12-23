@@ -16,7 +16,13 @@ import { join, sep } from "node:path";
 import ts from "typescript";
 
 // More CLI subprocesses at once make the timeout measure queueing instead of test work.
-const MAX_CONCURRENT_TESTS = 4;
+// A test and the CLI process it waits for can both be busy, so each concurrent test counts as two CPUs.
+const CPUS_PER_TEST = 2;
+const MOST_CONCURRENT_TESTS = 4;
+const MAX_CONCURRENT_TESTS = Math.max(
+  1,
+  Math.min(MOST_CONCURRENT_TESTS, Math.floor(availableParallelism() / CPUS_PER_TEST)),
+);
 // Tests that start several CLI subprocesses need more than Bun's 5 second default.
 const TEST_TIMEOUT_MS = 30_000;
 const DEFAULT_TARGETS = ["packages", "scripts"];

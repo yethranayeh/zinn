@@ -3,6 +3,8 @@ import type { Activity } from "./types.js";
 import type { SpawnSyncOptions } from "node:child_process";
 
 import { spawnSync } from "node:child_process";
+import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { errorMessage } from "./errors.js";
@@ -73,6 +75,29 @@ function killHookPrograms(pid: number | undefined, startedAt: number) {
   }
 }
 
+/**
+ * Runs a hook that reads `input` from a temporary file.
+ * With piped input on Windows, Node's spawnSync returns only after every program the hook started has ended,
+ *  even when the timeout has passed.
+ */
+function spawnWithInputFile(command: string, input: string, options: SpawnSyncOptions) {
+  const directory = mkdtempSync(join(tmpdir(), "zinn-hook-"));
+
+  try {
+    const path = join(directory, "input");
+    writeFileSync(path, input);
+    const file = openSync(path, "r");
+
+    try {
+      return spawnSync(command, { ...options, stdio: [file, STDERR_FD, STDERR_FD] });
+    } finally {
+      closeSync(file);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 /** Records of the change being written, or null when no hook will run. */
 let pendingRecords: Array<HookRecord> | null = null;
 
@@ -131,7 +156,6 @@ function runHooks(hooks: Array<[string, HookSettings]>, records: Array<HookRecor
       // Output goes straight to stderr with no pipe held, so zinn waits for the hook to exit
       const options: SpawnSyncOptions & { detached: boolean } = {
         shell: true,
-        input,
         stdio: ["pipe", STDERR_FD, STDERR_FD],
         env: { ...process.env, [HOOKS_SWITCH_VARIABLE]: HOOKS_OFF },
         // The hook's own process group lets a timeout end the programs it started, as coreutils timeout does.
@@ -143,7 +167,9 @@ function runHooks(hooks: Array<[string, HookSettings]>, records: Array<HookRecor
         killSignal: "SIGKILL",
       };
       const startedAt = Date.now();
-      const result = spawnSync(hook.command, options);
+      const result = RUNS_IN_OWN_GROUP
+        ? spawnSync(hook.command, { ...options, input })
+        : spawnWithInputFile(hook.command, input, options);
       const errorCode = (result.error as NodeJS.ErrnoException | undefined)?.code;
 
       if (errorCode === "ETIMEDOUT") {

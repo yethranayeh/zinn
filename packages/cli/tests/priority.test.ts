@@ -4,10 +4,10 @@ import { taskPrioritySchema } from "../../core/src/schemas/task";
 import { errorDocumentSchema } from "../src/errors";
 import { runZinn, taskViewContent, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
-test("priority inputs accept any letter case on create and edit and persist canonical values", async () => {
-  await withIsolatedZinnDir(async (directory) => {
-    expect((await runZinn(["project", "create", "PRI"], directory)).code).toBe(0);
-    for (const priority of [...taskPrioritySchema.options, "none"]) {
+for (const priority of [...taskPrioritySchema.options, "none"]) {
+  test(`priority ${priority} is accepted in any letter case on create and edit and stored in its canonical form`, async () => {
+    await withIsolatedZinnDir(async (directory) => {
+      expect((await runZinn(["project", "create", "PRI"], directory)).code).toBe(0);
       const expectedPriority = priority === "none" ? null : priority;
       const inputs = [
         priority.toUpperCase(),
@@ -47,7 +47,14 @@ test("priority inputs accept any letter case on create and edit and persist cano
           expect(stored.priority).toBe(expectedPriority);
         });
       }
-    }
+    });
+  });
+}
+
+test("an unknown priority is refused on create and edit and changes nothing", async () => {
+  await withIsolatedZinnDir(async (directory) => {
+    expect((await runZinn(["project", "create", "PRI"], directory)).code).toBe(0);
+    expect((await runZinn(["task", "create", "PRI", "--title", "Kept"], directory)).code).toBe(0);
     const before = (await runZinn(["task", "list", "PRI", "--json"], directory)).stdout;
     for (const args of [
       ["task", "create", "PRI", "--title", "Invalid"],

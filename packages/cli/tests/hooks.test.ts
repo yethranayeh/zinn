@@ -8,8 +8,10 @@ import { errorDocumentSchema } from "../src/errors";
 import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir } from "../test-helpers";
 
 type Hooks = Record<string, { command: string; timeout?: number }>;
-// Well under the 10-second sleep the slow hook starts, so waiting on it fails the check.
-const HOOK_COMMAND_LIMIT_MS = 5_000;
+const SLOW_HOOK_MS = 30_000;
+// Well under the slow hook's own time, so waiting on it fails the check.
+// Windows can take several seconds to list the programs a hook started.
+const HOOK_COMMAND_LIMIT_MS = process.platform === "win32" ? 15_000 : 5_000;
 
 function writeHooks(dir: string, hooks: Hooks) {
   writeFileSync(join(dir, "settings.json"), JSON.stringify({ hooks }));
@@ -78,7 +80,7 @@ test("ZINN-161: a failing or slow hook warns with its name, the change stays sav
     writeHooks(dir, {
       failing: { command: "exit 3" },
       slow: {
-        command: `echo slow-started && "${process.execPath}" -e "setTimeout(() => {}, 10000)" && echo slow-ended`,
+        command: `echo slow-started && "${process.execPath}" -e "setTimeout(() => {}, ${SLOW_HOOK_MS})" && echo slow-ended`,
         timeout: 0.5,
       },
     });

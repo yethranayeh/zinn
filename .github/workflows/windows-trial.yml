@@ -99,10 +99,10 @@ jobs:
       - name: Check Node SQLite adapter
         run: bun run test:node
 
-  # Shows which part of a timed-out hook keeps the command waiting.
+  # Runs the built CLI, since the tests above run Zinn only under Bun.
   hook-timing:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -127,99 +127,57 @@ jobs:
         with:
           node-version: ${{ steps.node-version.outputs.version }}
 
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build core and the CLI
+        run: bun run --cwd packages/core build && bun run --cwd packages/cli build
+
       - name: Write the timing script
         run: |
           cat > hook-timing.mjs <<'SCRIPT'
-          import { spawn, spawnSync } from "node:child_process";
-          import { closeSync, openSync, writeFileSync } from "node:fs";
+          import { spawn } from "node:child_process";
+          import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
           import { tmpdir } from "node:os";
           import { join } from "node:path";
 
-          const TIMEOUT_MS = 500;
-          const hook = `echo started && "${process.execPath}" -e "setTimeout(() => {}, 10000)" && echo ended`;
-          const powershell = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-          const since = (startedAt) => `$since = [DateTimeOffset]::FromUnixTimeMilliseconds(${startedAt}).LocalDateTime`;
-          const recent = "$recent = @(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -ge $since })";
-          const list = '$recent | ForEach-Object { "$($_.ProcessId) parent $($_.ParentProcessId) $($_.Name)" }';
-          const kill = (pid) => [
-            `$ids = @(${pid})`,
-            "for ($i = 0; $i -lt $ids.Count; $i++) { $parent = $ids[$i]; $ids += @($recent | Where-Object { $_.ParentProcessId -eq $parent } | ForEach-Object { $_.ProcessId }) }",
-            '"ids: $ids"',
-            "$ids | Select-Object -Skip 1 | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction Continue }",
-          ].join("; ");
-          const log = (text) => console.log(`    ${text}`);
+          const folder = mkdtempSync(join(tmpdir(), "hook-timing-"));
+          const cli = join(process.cwd(), "packages", "cli", "dist", "index.js");
+          const env = { ...process.env, ZINN_DIR: folder };
+          mkdirSync(folder, { recursive: true });
 
-          function timed(label, run) {
+          function run(args) {
             const started = Date.now();
-            const result = run();
-            log(`${label}: ${Date.now() - started} ms, pid ${result.pid}, status ${result.status}, signal ${result.signal}, error ${result.error?.code}`);
-            return result;
-          }
-
-          function runPowershell(label, script) {
-            const result = timed(label, () => spawnSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", timeout: 20000, windowsHide: true }));
-            log(`  ${(result.stdout ?? "").trim().replaceAll("\n", "\n      ")} ${(result.stderr ?? "").trim()}`);
-          }
-
-          function hookCase(options, cleanup = true) {
-            const startedAt = Date.now();
-            const result = timed("spawnSync", () => spawnSync(hook, { shell: true, timeout: TIMEOUT_MS, killSignal: "SIGKILL", ...options }));
-            if (cleanup) {
-              runPowershell("list", [since(startedAt), recent, list].join("; "));
-              runPowershell("kill", [since(startedAt), recent, kill(result.pid)].join("; "));
-            }
-          }
-
-          const SUPERVISOR = `
-          const { spawn, spawnSync } = require("node:child_process");
-          const child = spawn(process.env.PROBE_HOOK, { shell: true, stdio: "inherit" });
-          const timer = setTimeout(() => {
-            spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" });
-            process.exit(124);
-          }, 500);
-          child.on("exit", (code) => { clearTimeout(timer); process.exit(code ?? 1); });
-          `;
-
-          const cases = {
-            "as zinn does": () => hookCase({ input: "x\n", stdio: ["pipe", 2, 2] }),
-            "as zinn does, no cleanup": () => hookCase({ input: "x\n", stdio: ["pipe", 2, 2] }, false),
-            "stdin ignored": () => hookCase({ stdio: ["ignore", 2, 2] }),
-            "output ignored": () => hookCase({ input: "x\n", stdio: ["pipe", "ignore", "ignore"] }),
-            "stdin from a file": () => {
-              const path = join(tmpdir(), `probe-${process.pid}`);
-              writeFileSync(path, "x\n");
-              const input = openSync(path, "r");
-              hookCase({ stdio: [input, 2, 2] });
-              closeSync(input);
-            },
-            "supervisor process": () => {
-              timed("spawnSync", () => spawnSync(process.execPath, ["-e", SUPERVISOR], { input: "x\n", stdio: ["pipe", 2, 2], env: { ...process.env, PROBE_HOOK: hook } }));
-            },
-            "supervisor process, quick hook": () => {
-              timed("spawnSync", () => spawnSync(process.execPath, ["-e", SUPERVISOR], { input: "x\n", stdio: ["pipe", 2, 2], env: { ...process.env, PROBE_HOOK: "exit 3" } }));
-            },
-          };
-
-          const selected = process.argv[2];
-          if (selected !== undefined) {
-            cases[selected]();
-          } else {
-            for (const name of Object.keys(cases)) {
-              const started = Date.now();
-              console.log(`${process.versions.bun ? "Bun" : "Node"} ${name}`);
-              await new Promise((resolve) => {
-                const child = spawn(process.execPath, [process.argv[1], name], { stdio: ["ignore", "pipe", "pipe"] });
-                let output = "";
-                child.stdout.on("data", (chunk) => (output += chunk));
-                child.stderr.on("data", (chunk) => (output += chunk));
-                child.on("exit", () => log(`process ended after ${Date.now() - started} ms`));
-                child.on("close", () => {
-                  log(`its output closed after ${Date.now() - started} ms`);
-                  console.log(output);
-                  resolve();
-                });
+            return new Promise((resolve) => {
+              const child = spawn(process.execPath, [cli, ...args], { env, cwd: folder, stdio: ["ignore", "pipe", "pipe"] });
+              let output = "";
+              let exited;
+              child.stdout.on("data", (chunk) => (output += chunk));
+              child.stderr.on("data", (chunk) => (output += chunk));
+              child.on("exit", () => (exited = Date.now() - started));
+              child.on("close", (code) => {
+                const closed = Date.now() - started;
+                console.log(`${args.join(" ")}: status ${code}, ended after ${exited} ms, output closed after ${closed} ms`);
+                console.log(output);
+                resolve({ code, closed });
               });
-            }
+            });
+          }
+
+          const script = (name, text) => {
+            writeFileSync(join(folder, name), text);
+            return `"${process.execPath}" "${join(folder, name)}"`;
+          };
+          await run(["project", "create", "APP"]);
+          const reader = script("read.mjs", `import { readFileSync, writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(join(folder, "read.txt"))}, readFileSync(0));`);
+          const sleeper = script("sleep.mjs", "setTimeout(() => {}, 30000);");
+          writeFileSync(join(folder, "settings.json"), JSON.stringify({ hooks: { reads: { command: reader }, slow: { command: `echo started && ${sleeper} && echo ended`, timeout: 0.5 } } }));
+          const first = await run(["task", "create", "APP", "--title", "First"]);
+          const second = await run(["task", "create", "APP", "--title", "Second"]);
+          const records = readFileSync(join(folder, "read.txt"), "utf8");
+          console.log("hook input:", records);
+          if ([first, second].some(({ code, closed }) => code !== 0 || closed > 15000) || !records.includes("Second")) {
+            process.exitCode = 1;
           }
           SCRIPT
 
@@ -227,5 +185,5 @@ jobs:
         run: node hook-timing.mjs
 
       - name: Time hooks under Bun
-        if: ${{ always() }}
+        if: ${{ !cancelled() }}
         run: bun hook-timing.mjs

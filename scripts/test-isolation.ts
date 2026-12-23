@@ -63,6 +63,8 @@ export const TEST_ENVIRONMENT: Record<string, string | undefined> = {
   LC_ALL: "en_US.UTF-8",
   TERM: "xterm-256color",
   GIT_CONFIG_NOSYSTEM: "1",
+  // Windows programs such as PowerShell fail without these, and every normal process has them
+  ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot, TEMP: tmpdir() } : {}),
 };
 
 process.env.ZINN_DIR = TEST_RUN_DIR;
