@@ -1,3 +1,4 @@
+import { commandAtPath } from "./cli-features.ts";
 import { asString, isRecord } from "./parse.ts";
 import { PRIORITY_CLEAR_VALUE } from "./task-edit.ts";
 
@@ -137,36 +138,26 @@ function parseClaimMark(value: unknown): ClaimMark | undefined {
 }
 
 function editCommandChoices(capabilities: unknown): Array<string> {
-  const commands =
-    isRecord(capabilities) && Array.isArray(capabilities["commands"])
-      ? capabilities["commands"]
-      : [];
-  for (const command of commands) {
-    if (!isRecord(command) || !Array.isArray(command["path"])) {
-      continue;
-    }
-    const path = command["path"];
-    if (path.length !== 2 || path[0] !== "task" || path[1] !== "edit") {
-      continue;
-    }
-    const input = isRecord(command["input"]) ? command["input"] : undefined;
-    const options = isRecord(input?.["options"]) ? input["options"] : undefined;
-    const priority = isRecord(options?.["priority"]) ? options["priority"] : undefined;
-    const value = isRecord(priority?.["value"]) ? priority["value"] : undefined;
-    const choices = value?.["choices"];
-    if (!Array.isArray(choices)) {
-      return [];
-    }
-    const strings: Array<string> = [];
-    for (const choice of choices) {
-      const text = asString(choice);
-      if (text !== undefined) {
-        strings.push(text);
-      }
-    }
-    return strings;
+  const command = commandAtPath(capabilities, ["task", "edit"]);
+  if (command === undefined) {
+    return [];
   }
-  return [];
+  const input = isRecord(command["input"]) ? command["input"] : undefined;
+  const options = isRecord(input?.["options"]) ? input["options"] : undefined;
+  const priority = isRecord(options?.["priority"]) ? options["priority"] : undefined;
+  const value = isRecord(priority?.["value"]) ? priority["value"] : undefined;
+  const choices = value?.["choices"];
+  if (!Array.isArray(choices)) {
+    return [];
+  }
+  const strings: Array<string> = [];
+  for (const choice of choices) {
+    const text = asString(choice);
+    if (text !== undefined) {
+      strings.push(text);
+    }
+  }
+  return strings;
 }
 
 /**

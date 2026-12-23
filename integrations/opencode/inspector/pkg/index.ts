@@ -6,6 +6,7 @@ import { createBoardWriter } from "./board-write.ts";
 import { createColumnsReader } from "./columns-reader.ts";
 import { createDetailReader } from "./detail-reader.ts";
 import { ZinnSnapshot } from "./rpc.ts";
+import { sessionActivityScope } from "./session-scope.ts";
 import { readSessionKeys } from "./sidecar.ts";
 import { createSnapshotReader } from "./snapshot.ts";
 
@@ -14,7 +15,16 @@ export default Plugin.define({
   async setup(ctx) {
     const reader = createSnapshotReader();
     const details = createDetailReader();
-    const activity = createActivityReader();
+    const activity = createActivityReader({
+      sessionScope: async (session) => {
+        try {
+          const info = await ctx.session.get({ sessionID: session });
+          return sessionActivityScope(info);
+        } catch {
+          return "unknown";
+        }
+      },
+    });
     const writer = createBoardWriter();
     const columnReader = createColumnsReader();
     const attribution = createAttribution({

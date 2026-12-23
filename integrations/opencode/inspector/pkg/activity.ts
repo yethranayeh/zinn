@@ -1,5 +1,7 @@
 import type { SessionActivity, SessionActivityEvent } from "./rpc.ts";
+import type { ActivityScope } from "./session-scope.ts";
 
+import { parseActivitySessionMatch } from "./cli-features.ts";
 import { asFiniteNumber, asString, errorText, isRecord } from "./parse.ts";
 import { BOARD_TTL_MS } from "./rpc.ts";
 import { resolveZinn, runZinn } from "./snapshot.ts";
@@ -76,7 +78,13 @@ export type ActivityReader = {
 
 export type ActivityReaderOptions = {
   /** Returns the merged events for one conversation. */
-  readActivity?: (directory: string, session: string) => Promise<Array<SessionActivityEvent>>;
+  readActivity?: (
+    directory: string,
+    session: string,
+    scope: ActivityScope,
+  ) => Promise<Array<SessionActivityEvent>>;
+  /** Resolves whether a session is a main session or a subagent. */
+  sessionScope?: (session: string) => Promise<ActivityScope>;
   now?: () => number;
 };
 
@@ -90,11 +98,42 @@ type CacheEntry = {
 
 const EMPTY_ANSWER: SessionActivity = { events: [], readAt: 0, error: "" };
 
-const readActivityWithCli = async (
-  directory: string,
-  session: string,
-): Promise<Array<SessionActivityEvent>> => {
-  const readFilter = (filter: ActivityFilter): Promise<Array<SessionActivityEvent>> =>
+/**
+ * One CLI reader per activity reader. It probes capabilities once to learn whether
+ * `--session` alone covers both filters, and caches that answer after a readable response.
+ */
+const readActivityWithCli = () => {
+  let sessionMatch: boolean | undefined;
+  let probe: Promise<boolean> | undefined;
+
+  const supportsSessionMatch = (directory: string): Promise<boolean> => {
+    if (sessionMatch !== undefined) {
+      return Promise.resolve(sessionMatch);
+    }
+    if (probe !== undefined) {
+      return probe;
+    }
+    const run = runZinn(resolveZinn(), ["capabilities", "--json"], directory)
+      .then((raw) => {
+        const answer = parseActivitySessionMatch(JSON.parse(raw) as unknown);
+        sessionMatch = answer;
+        return answer;
+      })
+      .catch(() => false)
+      .finally(() => {
+        if (probe === run) {
+          probe = undefined;
+        }
+      });
+    probe = run;
+    return run;
+  };
+
+  const readFilter = (
+    directory: string,
+    filter: ActivityFilter,
+    session: string,
+  ): Promise<Array<SessionActivityEvent>> =>
     runZinn(
       resolveZinn(),
       [
@@ -109,13 +148,27 @@ const readActivityWithCli = async (
       directory,
     ).then(parseActivity);
 
-  const [bySession, byThread] = await Promise.all([readFilter("session"), readFilter("thread")]);
-  return mergeActivityEvents(bySession, byThread);
+  return async (
+    directory: string,
+    session: string,
+    scope: ActivityScope = "unknown",
+  ): Promise<Array<SessionActivityEvent>> => {
+    if (scope === "main" && (await supportsSessionMatch(directory))) {
+      const bySession = await readFilter(directory, "session", session);
+      return mergeActivityEvents(bySession, []);
+    }
+    const [bySession, byThread] = await Promise.all([
+      readFilter(directory, "session", session),
+      readFilter(directory, "thread", session),
+    ]);
+    return mergeActivityEvents(bySession, byThread);
+  };
 };
 
 /** One reader for every session. Entries are keyed by directory and session, never by directory alone. */
 export function createActivityReader(options: ActivityReaderOptions = {}): ActivityReader {
-  const readActivity = options.readActivity ?? readActivityWithCli;
+  const readActivity = options.readActivity ?? readActivityWithCli();
+  const sessionScope = options.sessionScope;
   const now = options.now ?? (() => Date.now());
   const entries = new Map<string, CacheEntry>();
 
@@ -140,7 +193,9 @@ export function createActivityReader(options: ActivityReaderOptions = {}): Activ
     entry: CacheEntry,
   ): Promise<SessionActivity> => {
     try {
-      const events = await readActivity(directory, session);
+      const scope: ActivityScope =
+        sessionScope === undefined ? "unknown" : await sessionScope(session);
+      const events = await readActivity(directory, session, scope);
       const readAt = now();
       const value: SessionActivity = { events, readAt, error: "" };
       entry.value = value;

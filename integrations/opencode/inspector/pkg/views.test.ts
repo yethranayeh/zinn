@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { views as cliViews } from "../../../../packages/cli/src/views.ts";
+import { parseActivitySessionMatch } from "./cli-features.ts";
 import {
   CLEAR_PRIORITY_LABEL,
   FIRST_VIEWS_CLI_VERSION,
@@ -117,4 +118,36 @@ test("reads the task edit priority choices from the same capabilities output", (
 
 test("views without a task edit command have no priority choices", () => {
   expect(readyViews().editPriorities).toEqual([]);
+});
+
+const activityCapabilities = (session: unknown) => ({
+  manifestVersion: 1,
+  cli: { version: "0.50.0" },
+  commands: [
+    {
+      path: ["activity", "list"],
+      input: { options: { session } },
+    },
+  ],
+});
+
+test("detects the wider activity session match from the session value name", () => {
+  const withMatch = activityCapabilities({
+    type: "string",
+    value: { kind: "text", name: "id|@me" },
+  });
+  expect(parseActivitySessionMatch(withMatch)).toBe(true);
+});
+
+test("an older or malformed activity list command has no wider session match", () => {
+  const older = activityCapabilities({
+    type: "string",
+    value: { kind: "text", name: "text" },
+  });
+  expect(parseActivitySessionMatch(older)).toBe(false);
+  expect(parseActivitySessionMatch({})).toBe(false);
+  expect(parseActivitySessionMatch(null)).toBe(false);
+  expect(parseActivitySessionMatch({ commands: "nope" })).toBe(false);
+  expect(parseActivitySessionMatch({ commands: [{ path: ["activity", "list"] }] })).toBe(false);
+  expect(parseActivitySessionMatch(activityCapabilities("nope"))).toBe(false);
 });
