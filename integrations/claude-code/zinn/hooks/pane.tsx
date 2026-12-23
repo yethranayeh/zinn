@@ -18,6 +18,7 @@ import type { Item, ItemTarget, Row } from "../lib/pane/layouts";
 import type {
   BoardEntry,
   Entry,
+  PageRef,
   PaneView,
   ProjectsEntry,
   TaskAction,
@@ -45,11 +46,15 @@ import {
   endAction,
   entryName,
   loadingBoard,
+  loadingEntry,
   loadingProjects,
   loadingTask,
   onTop,
+  pagesOf,
+  parsePages,
   PROJECTS_KEY,
   push,
+  samePages,
   settle,
   withoutActions,
 } from "../lib/pane/model";
@@ -75,6 +80,8 @@ const COMMAND = "zinn-show";
 /** Bump when an entry's fields change: a session that reloads the plugin then reads an older value as empty. */
 const VIEW_SHAPE = "view-8";
 const view = atom({ plugin: "zinn", key: "view" } as const, EMPTY, { shape: VIEW_SHAPE });
+/** Which pages the pane holds, kept with the conversation. */
+const PAGES = { plugin: "zinn", key: "pages" } as const;
 /**
  * The room asked for when the pane opens (a request). The inline seat takes the rows. The dock takes the columns,
  * and a width the person dragged wins.
@@ -88,6 +95,8 @@ const PANE_KEYS = "123456789abmnpqrty";
 const SCROLLBAR_ROOM = 3;
 
 let cfg: Config = parseConfig({});
+/** Whether session.start has run in this process. */
+let hasStarted = false;
 /** What the pane tells the transcript part. register.tsx passes it, since mentions.tsx imports this module. */
 type KeyMapHooks = {
   /** A move is about to be written. The returned function takes it back. */
@@ -250,6 +259,35 @@ async function canResume($: Dollar, surface: string): Promise<boolean> {
   return surface !== "desktop" && rexServer !== undefined && rexServer !== "";
 }
 
+/**
+ * Changes what the pane holds. When that opens or leaves a page, the list of pages is written to the transcript,
+ * where a resume finds it. The engine writes it as a row without text, so the model never gets it.
+ */
+async function change($: Dollar, fn: (v: PaneView) => PaneView): Promise<void> {
+  let before: PaneView = EMPTY;
+  const after = await update($, view, (v) => {
+    before = v;
+    return fn(v);
+  });
+  if (!samePages(pagesOf(before), pagesOf(after))) {
+    isResuming = false;
+    // A page that cannot be kept still opens.
+    await $.state.set(PAGES, pagesOf(after), { lasts: "transcript" }).catch(() => undefined);
+  }
+}
+
+/** Reads the top page when it is not read yet: a page that came back with a resume. */
+async function loadTop($: Dollar): Promise<void> {
+  const { stack } = await read($, view);
+  const top = stack[stack.length - 1];
+  if (top?.state !== "loading") {
+    return;
+  }
+  // A task and a board are drawn from the task view description, so the page waits for it.
+  const [{ entry }] = await Promise.all([load($, top), viewsFor($)]);
+  await change($, (v) => settle(v, entry));
+}
+
 /** A press inside the pane: the entry goes on the stack as loading, then settles with the CLI's answer. Never throws. */
 async function open($: Dollar, target: { kind: Entry["kind"]; key: string }): Promise<void> {
   let loading: Entry;
@@ -260,9 +298,9 @@ async function open($: Dollar, target: { kind: Entry["kind"]; key: string }): Pr
   } else {
     loading = loadingProjects();
   }
-  await update($, view, (v) => push(v, loading));
+  await change($, (v) => push(v, loading));
   const { entry } = await load($, target);
-  await update($, view, (v) => settle(v, entry));
+  await change($, (v) => settle(v, entry));
 }
 
 /**
@@ -282,7 +320,7 @@ async function reread($: Dollar): Promise<Entry | null> {
   }
   // A move or an archive begun while this read ran goes on: it reads the task again itself.
   let isBusy = false;
-  await update($, view, (v) => {
+  await change($, (v) => {
     isBusy = v.stack.some((x) => x.kind === "task" && x.key === entry.key && x.action !== null);
     return isBusy ? v : settle(v, entry);
   });
@@ -297,21 +335,41 @@ async function refresh($: Dollar): Promise<void> {
   }
 }
 
-/** The pages the pane held when `/clear` ended the conversation, until the new one starts. */
-let cleared: PaneView = EMPTY;
+/** The pages the pane held when a conversation ended in this process, until the next one starts. */
+let held: PaneView = EMPTY;
+/** Whether the engine may still bring back the pages of a resumed conversation: at the start and in a switch. */
+let isResuming = true;
 
 /**
- * Gives the open pane its pages back after a `/clear`, which keeps the pane open and empties `$.state`. A page
- * opened since then wins. The top page is read again, and the caller does not wait for that.
+ * Gives the open pane its pages back after a `/clear`, a `/resume` or a `/branch`, which keep the pane open and
+ * empty `$.state`. A page opened since then wins. The top page is read again, and the caller does not wait for that.
  */
-async function restoreCleared($: Dollar): Promise<void> {
-  const pages = withoutActions(cleared);
-  cleared = EMPTY;
+async function restoreHeld($: Dollar): Promise<void> {
+  const pages = withoutActions(held);
+  held = EMPTY;
   if (pages.stack.length === 0) {
     return;
   }
-  await update($, view, (v) => (v.stack.length === 0 ? pages : v));
+  const putBack = (v: PaneView): PaneView => (v.stack.length === 0 ? pages : v);
+  if (isResuming) {
+    // Not written to the transcript: a write now would win over the pages the resumed conversation kept.
+    await update($, view, putBack);
+  } else {
+    await change($, putBack);
+  }
   void reread($).catch(() => undefined);
+}
+
+/** Shows the pages a resumed conversation kept, read now. The keyboard stays in the prompt. */
+async function reopen($: Dollar, pages: ReadonlyArray<PageRef>): Promise<void> {
+  const stack = pages.map(loadingEntry);
+  if (!cfg.enabled || stack.length === 0 || samePages(pagesOf(await read($, view)), pages)) {
+    return;
+  }
+  await change($, () => ({ stack }));
+  // A terminal too narrow for a pane nobody asked for leaves it undrawn, without a toast.
+  await openPane($, stack[stack.length - 1], { focus: false });
+  await loadTop($);
 }
 
 const notReadText = (e: Entry): string =>
@@ -328,7 +386,7 @@ async function step(
   action: TaskAction | null,
 ): Promise<TaskView | null> {
   let task: TaskView | null = null;
-  await update($, view, (v) => {
+  await change($, (v) => {
     task = null;
     return onTop(v, (t) => {
       if (t.kind !== "task" || t.key !== key || (t.action?.kind ?? null) !== from) {
@@ -419,16 +477,16 @@ async function writeTask(
   for (const { entry } of await Promise.all(reads)) {
     if (entry.state === "failed") {
       $.ui.toast(notReadText(entry));
-      await update($, view, (v) => endAction(v, entry.key));
+      await change($, (v) => endAction(v, entry.key));
     } else {
-      await update($, view, (v) => settle(v, entry));
+      await change($, (v) => settle(v, entry));
     }
   }
 }
 
 /** Empties the pane's history. Called once the pane is gone, so it never draws the empty page. */
 async function reset($: Dollar): Promise<void> {
-  await update($, view, () => EMPTY);
+  await change($, () => EMPTY);
 }
 
 /** `q`: closes the pane and empties its history. */
@@ -437,8 +495,8 @@ async function quit($: Dollar): Promise<void> {
   await reset($);
 }
 
-/** Opens the pane with the keyboard, titled and sized for the page it shows. */
-function openPane($: Dollar, page: Entry | undefined) {
+/** Opens the pane, titled and sized for the page it shows. It takes the keyboard unless `focus` is false. */
+function openPane($: Dollar, page: Entry | undefined, { focus } = { focus: true }) {
   let seat: { rows: number; columns: number } = PROJECTS_SEAT;
   if (page?.kind === "task") {
     seat = TASK_SEAT;
@@ -448,7 +506,7 @@ function openPane($: Dollar, page: Entry | undefined) {
   return $.ui.open({
     id: PANE,
     title: page === undefined ? PANE : entryName(page),
-    focus: true,
+    ...(focus ? { focus: true as const } : {}),
     rows: seat.rows,
     columns: seat.columns,
   });
@@ -522,7 +580,7 @@ async function showCommand($: Dollar, rawArgs: string): Promise<void> {
     }
     entry = got.entry;
   }
-  await update($, view, (v) => push(v, entry));
+  await change($, (v) => push(v, entry));
   const opened = await openPane($, entry);
   if (!opened.isPlaced) {
     $.ui.toast(`zinn-show: pane waits undrawn (${opened.reason})`);
@@ -571,17 +629,31 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     return closed;
   }).catch(($, e, next) => next(e)); // a failing hook never traps the pane: the close goes through
 
-  // A /clear keeps the pane open and empties `$.state`. No session.start follows it, so the pages go back at the
-  // classic SessionStart of the new conversation.
-  on("session.end", { reason: "clear" }, async ($, e, next) => {
-    cleared = await read($, view);
+  // A /clear, a /resume and a /branch keep the pane open and empty `$.state`. No session.start follows them, so the
+  // pages go back at the classic SessionStart of the next conversation. A /branch ends with the reason resume.
+  on("session.end", { reason: ["clear", "resume"] }, async ($, e, next) => {
+    held = await read($, view);
+    isResuming = e.reason === "resume";
     return next(e);
   }).catch(($, e, next) => next(e));
-  on("classic.SessionStart", { source: "clear" }, async ($, e, next) => {
+  on("classic.SessionStart", { source: ["clear", "resume", "fork"] }, async ($, e, next) => {
     const result = await next(e);
-    await restoreCleared($).catch(() => undefined);
+    await restoreHeld($).catch(() => undefined);
     return result;
   });
+  // The engine brings the kept pages back: before session.start in a new process, and after the hook above in a
+  // running one. A rewind brings back older ones too. The pane stays as it is then, and its pages are kept instead.
+  on("state.set", { plugin: "zinn", key: "pages" }, async ($, e, next) => {
+    if (!isResuming) {
+      return next({ ...e, value: pagesOf(await read($, view)) });
+    }
+    const result = await next(e);
+    if (hasStarted) {
+      isResuming = false;
+      void reopen($, parsePages(e.value)).catch(() => undefined);
+    }
+    return result;
+  }).catch(($, e, next) => next(e));
 
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
     const { Box, Text: Txt, Button, Markdown } = $.ui.resolve(e);
@@ -850,7 +922,7 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
       if (top?.kind === "board" && top.board !== null && boardIsCut(top.board)) {
         nav.push(
           choice("nav:all", "t", top.showAll ? "fewer" : "all tasks", () => {
-            void update($, view, (x) =>
+            void change($, (x) =>
               onTop(x, (t) => (t.kind === "board" ? { ...t, showAll: !t.showAll } : t)),
             );
           }),
@@ -860,7 +932,9 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
       const under = v.stack[depth - 2];
       const goBack = () => {
         // Popped inside `update`, so of two presses that land at once each sees what the other left.
-        void update($, view, (x) => back(x) ?? x).then(() => toTop($));
+        void change($, (x) => back(x) ?? x)
+          .then(() => toTop($))
+          .then(() => loadTop($));
       };
       // `p` goes up one level: a task's board, a board's list. When that is the entry underneath, `b` lists it
       // already, so `p` steps back without being listed. Nothing is above the list of boards.
@@ -923,15 +997,29 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
   });
 };
 
+/**
+ * After `claude --resume`: opens the pane on the pages the conversation kept. A reload of the plugin runs
+ * session.start again with the pane still holding its pages, which then stay.
+ */
+async function reopenKept($: Dollar): Promise<void> {
+  const { stack } = await read($, view);
+  if (stack.length === 0) {
+    const { value } = await $.state.get(PAGES);
+    await reopen($, parsePages(value));
+  }
+}
+
 /** The part's `session.start`, which register.tsx runs. */
 export async function startPane(
   options: PluginOptions,
   $: Dollar,
-  _e: SessionStartInput,
+  e: SessionStartInput,
   hooks: KeyMapHooks,
 ): Promise<void> {
   keyMap = hooks;
   cfg = parseConfig(options);
+  hasStarted = true;
+  isResuming = false;
   if (cfg.enabled) {
     try {
       // `immediate` lets a press inside the pane run mid-turn. A command typed mid-turn still waits for idle.
@@ -944,6 +1032,9 @@ export async function startPane(
       });
     } catch (err) {
       $.ui.log(`zinn: command refused: ${errText(err)}`);
+    }
+    if (e.isInteractive) {
+      void reopenKept($).catch(() => undefined);
     }
   }
 }

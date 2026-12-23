@@ -139,7 +139,7 @@
     "pane": {
       "type": "boolean",
       "title": "Zinn pane",
-      "description": "Off registers no /zinn-show command and opens no pane. A press on a legend key then says so in a toast. A task is drawn in the sections and words of zinn task view, which the plugin reads once at session start with zinn capabilities --json: one CLI call per session, no database read, no tokens. A CLI without that description is named in a toast instead of the task. With this and footerClaim both off, the call is not made.",
+      "description": "Off registers no /zinn-show command and opens no pane. A press on a legend key then says so in a toast. A task is drawn in the sections and words of zinn task view, which the plugin reads once at session start with zinn capabilities --json: one CLI call per session, no database read, no tokens. A CLI without that description is named in a toast instead of the task. With this and footerClaim both off, the call is not made. After /clear, /resume, /branch or claude --resume, an open pane reads its page again: one CLI call, two for a board.",
       "default": true
     }
   }

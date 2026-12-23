@@ -46,6 +46,10 @@ type World = {
   view: () => { stack: Array<Seen> } | undefined;
   raw: () => unknown;
   seed: (value: unknown) => void;
+  /** The pages kept in the transcript: each write that asked for that. */
+  kept: Array<unknown>;
+  /** What the engine brought back of them before session.start. */
+  pages: unknown;
   locked: boolean;
   envs: Array<Record<string, string> | undefined>;
   capabilities: Array<Record<string, string> | undefined>;
@@ -92,6 +96,8 @@ function world(
     view: () => undefined,
     raw: () => undefined,
     seed: () => undefined,
+    kept: [],
+    pages: undefined,
     locked: false,
     envs: [],
     capabilities: [],
@@ -121,6 +127,15 @@ function world(
     return { value: { isSet: true as const, version } };
   });
   on("state.get", REF, async () => ({ value: { value: stored, version } }));
+  const PAGES = { plugin: "zinn", key: "pages" } as const;
+  on("state.set", PAGES, async (_$, e) => {
+    w.pages = e.value;
+    if (e.lasts === "transcript") {
+      w.kept.push(e.value);
+    }
+    return { value: { isSet: true as const, version: 1 } };
+  });
+  on("state.get", PAGES, async () => ({ value: { value: w.pages as never, version: 1 } }));
   on("ui.toast", async (_$, e) => {
     w.toasts.push(String(e.text));
     return { value: undefined };
@@ -872,6 +887,91 @@ test(
     await ui.unmount();
   },
 );
+
+const PAGES_OPEN = [
+  { kind: "board", key: "ZCC" },
+  { kind: "task", key: "ZCC-8" },
+];
+
+test(
+  "ZCC-51 the transcript keeps which pages are open, never their content, and none after a close",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await $.session.start(START);
+    await $.command.run(RUN("ZCC"));
+    await $.command.run(RUN("ZCC-8"));
+    expect(w.kept).toEqual([PAGES_OPEN.slice(0, 1), PAGES_OPEN]);
+    const ui = await mount($);
+    await ui.drawn();
+    await ui.press({ key: "nav:refresh" }); // the same pages: nothing to keep
+    expect(w.kept).toHaveLength(2);
+    await ui.press({ key: "nav:close" });
+    expect(w.kept[2]).toEqual([]);
+    await ui.unmount();
+  },
+);
+
+test(
+  "ZCC-51 --resume: the pane opens on the kept page, read now, without the keyboard; b reads the page behind",
+  opts({}),
+  async ($, on) => {
+    const w = world(on, { placed: false }); // a terminal too narrow to draw it says nothing
+    w.pages = PAGES_OPEN;
+    await $.session.start(START);
+    await w.clock.advance(0);
+    expect(w.opens).toEqual([{ id: "zinn-show", title: "ZCC-8" }]);
+    expect(w.toasts).toEqual([]);
+    expect(names(w)).toEqual(["board:ZCC:loading", "task:ZCC-8:ready"]);
+    expect(w.runs).toEqual([["zinn", "task", "view", "ZCC-8", "--json"]]);
+    const ui = await mount($);
+    await ui.drawn();
+    await ui.press({ key: "nav:back" });
+    await w.clock.advance(0);
+    expect(names(w)).toEqual(["board:ZCC:ready"]);
+    await ui.unmount();
+  },
+);
+
+for (const [what, pages, start] of [
+  ["a pane that was closed", [], START],
+  ["a conversation without a pane", undefined, START],
+  ["entries that name no page", [{ kind: "task", key: "--all" }, { kind: "x" }, null], START],
+  ["a run with nobody at the prompt", PAGES_OPEN, { ...START, isInteractive: false }],
+] as const) {
+  test(`ZCC-51 --resume with ${what}: no pane and no read`, opts({}), async ($, on) => {
+    const w = world(on);
+    w.pages = pages;
+    await $.session.start(start);
+    await w.clock.advance(0);
+    expect(w.opens).toEqual([]);
+    expect(w.runs).toEqual([]);
+  });
+}
+
+for (const [command, source] of [
+  ["/resume", "resume"],
+  ["/branch", "fork"],
+] as const) {
+  test(
+    `ZCC-51 ${command}: the open pane stays on its page, and keeps nothing over what the engine brings back`,
+    opts({}),
+    async ($, on) => {
+      const w = world(on);
+      on("session.end", async (_$, e) => ({ sessionId: e.sessionId }));
+      on("classic.SessionStart", async () => ({}));
+      await $.session.start(START);
+      await $.command.run(RUN("ZCC-8"));
+      const kept = w.kept.length;
+      await $.session.end({ ...CLEAR_END, reason: "resume" });
+      w.seed(undefined);
+      await $.classic.SessionStart({ source });
+      await w.clock.advance(0);
+      expect(names(w)).toEqual(["task:ZCC-8:ready"]);
+      expect(w.kept).toHaveLength(kept);
+    },
+  );
+}
 
 test("a minimized pane on the desktop app: one line, no buttons", opts({}), async ($, on) => {
   world(on);

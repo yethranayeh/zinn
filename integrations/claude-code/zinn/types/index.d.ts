@@ -6,6 +6,7 @@
 // Another plugin reads it with `$.state.get({ plugin: 'zinn', key: 'map' } as const)`. Only zinn writes it.
 // `view`: what the pane has open (the top of the stack is drawn). It is kept under a shape
 // tag, so a session that still holds a value of an older build reads it as empty after a reload.
+// `pages`: which pages `view` holds, without their content. It is kept in the transcript, so a resume has it.
 
 /** A column's category (Zinn 0.45.0 and later). */
 export type ZinnColumnCategory =
@@ -158,12 +159,15 @@ export type ZinnTaskPaneView = {
   stack: Array<ZinnPaneEntry>;
 };
 
+export type ZinnPageRef = { kind: ZinnPaneEntry["kind"]; key: string };
+
 declare module "claude-code" {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- Augment the host interface through declaration merging.
   interface PluginState {
     zinn: {
       map: ZinnKeysMap;
       view: Shaped<ZinnTaskPaneView>;
+      pages: Array<ZinnPageRef>;
     };
   }
 }

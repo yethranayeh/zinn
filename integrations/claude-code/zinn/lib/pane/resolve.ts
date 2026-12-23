@@ -6,6 +6,8 @@ const PROJECT_SOURCE = "[A-Z][A-Z0-9]{0,15}";
 const KEY_SOURCE = `${PROJECT_SOURCE}-[0-9]{1,6}`;
 const KEY_EXACT = new RegExp(`^${KEY_SOURCE}$`);
 const PROJECT_EXACT = new RegExp(`^${PROJECT_SOURCE}$`);
+export const isTaskKey = (text: string): boolean => KEY_EXACT.test(text);
+export const isProjectKey = (text: string): boolean => PROJECT_EXACT.test(text);
 // Same boundaries as the transcript decorations: not inside a slug, a version, a URL path or a file name.
 const KEY_IN_TEXT = new RegExp(
   `(?<![A-Za-z0-9_\\-.#=@\\\\])(${KEY_SOURCE})(?![A-Za-z0-9_]|-[A-Za-z0-9]|\\.[A-Za-z0-9])`,

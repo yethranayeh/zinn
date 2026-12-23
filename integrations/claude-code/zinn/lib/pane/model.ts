@@ -4,6 +4,8 @@
 import type { BoardColumn, BoardView, ProjectRow } from "./board";
 import type { TaskView } from "./task";
 
+import { isProjectKey, isTaskKey } from "./resolve";
+
 export type LoadState = "loading" | "ready" | "failed";
 
 /** What the person is doing on a task's page. A page with an action draws that action in place of the task. */
@@ -126,6 +128,41 @@ export function withoutActions(v: PaneView): PaneView {
     ...v,
     stack: v.stack.map((x) => (x.kind === "task" ? { ...x, action: null } : x)),
   };
+}
+
+/** Which page an entry is, without its content: what is kept with the conversation. */
+export type PageRef = { kind: Entry["kind"]; key: string };
+
+export const pagesOf = (v: PaneView): Array<PageRef> =>
+  v.stack.map(({ kind, key }) => ({ kind, key }));
+
+export const samePages = (a: ReadonlyArray<PageRef>, b: ReadonlyArray<PageRef>): boolean =>
+  a.length === b.length && a.every((p, i) => p.kind === b[i]?.kind && p.key === b[i]?.key);
+
+/** The entry of a page that is not read yet. */
+export function loadingEntry(p: PageRef): Entry {
+  if (p.kind === "task") {
+    return loadingTask(p.key);
+  }
+  return p.kind === "board" ? loadingBoard(p.key) : loadingProjects();
+}
+
+/** The pages a transcript kept. Anyone can edit that file, so anything that names no page is left out. */
+export function parsePages(value: unknown): Array<PageRef> {
+  const pages: Array<PageRef> = [];
+  for (const item of Array.isArray(value) ? value : []) {
+    const { kind, key } = (item ?? {}) as { kind?: unknown; key?: unknown };
+    if (kind === "projects") {
+      pages.push({ kind, key: PROJECTS_KEY });
+    } else if (typeof key === "string") {
+      if (kind === "task" && isTaskKey(key)) {
+        pages.push({ kind, key });
+      } else if (kind === "board" && isProjectKey(key)) {
+        pages.push({ kind, key });
+      }
+    }
+  }
+  return pages.slice(-MAX_STACK);
 }
 
 /** `b`: pop one. Returns null when there is nothing under the top. */
