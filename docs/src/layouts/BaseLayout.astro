@@ -151,18 +151,12 @@ const homepageStructuredData = [website, softwareApplication];
       <slot name="footer" />
     </SiteFooter>
 
-    <script is:inline src="/console/consoleimg.min.js"></script>
-    <script is:inline>
-      if (navigator.userAgent.indexOf("Firefox") > 0) {
-        consoleimg.load("/console/spider-ff.gif", { size: 150 });
-      } else {
-        consoleimg.load("/console/spider.gif", { size: 150 });
-      }
-    </script>
     <script>
       import { trackEvent } from "../scripts/analytics";
+      import { setupConsoleAgent } from "../scripts/console-agent";
       import { setupSiteEvents } from "../scripts/site-events";
       setupSiteEvents(trackEvent);
+      setupConsoleAgent();
     </script>
   </body>
 </html>
