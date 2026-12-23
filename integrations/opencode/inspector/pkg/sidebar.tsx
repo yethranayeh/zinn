@@ -64,7 +64,7 @@ import {
 import { columnGlyph } from "./presentation.ts";
 import { READ_ALERT_DURATION_MS, createReadAlert } from "./read-alert.ts";
 import { renewDueClaims } from "./renew.ts";
-import { claimHolder, rowTone, stableRows, truncate } from "./rows.ts";
+import { claimHolder, rowTone, stableRows, truncate, unknownKeyRow } from "./rows.ts";
 import { BOARD_TTL_MS, activeTaskMap } from "./rpc.ts";
 import { mentionCounts, newestIdleID, scanSession, turnEnded } from "./scan.ts";
 import {
@@ -768,21 +768,7 @@ export function Sidebar(props: {
     }
   });
   const unknownRows = createMemo<Array<DisplayRow>>(() => {
-    const candidates = scan().unknown.map((mention): DisplayRow => ({
-      key: mention.key,
-      title: "",
-      glyph: "⚠",
-      tone: "warning",
-      unknown: true,
-      created: false,
-      mine: false,
-      claim: null,
-      holder: null,
-      priority: null,
-      labels: [],
-      column: "",
-      category: null,
-    }));
+    const candidates = scan().unknown.map((mention): DisplayRow => unknownKeyRow(mention.key));
     return stableRows(unknownRowCache, candidates);
   });
   const mentionCountsByKey = createMemo(() => mentionCounts(scan().known));
@@ -959,7 +945,7 @@ export function Sidebar(props: {
       </Show>
 
       <Show when={unknownRows().length > 0}>
-        <RailLine ctx={props.ctx} glyph="│">
+        <RailLine ctx={props.ctx} glyph="⚠" color={theme().warning}>
           <text fg={theme().warning}>unknown keys (not in store)</text>
         </RailLine>
         <For each={visibleUnknown()}>

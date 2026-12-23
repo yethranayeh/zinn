@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 
-import { claimHolder, rowTone, sameDisplayRow, stableRows } from "./rows.ts";
+import {
+  claimHolder,
+  rowRailGlyph,
+  rowTone,
+  sameDisplayRow,
+  stableRows,
+  unknownKeyRow,
+} from "./rows.ts";
 type Row = Parameters<typeof stableRows>[1][number];
 type Claim = NonNullable<Row["claim"]>;
 const claim = (over: Partial<Claim> = {}): Claim => ({
@@ -248,6 +255,14 @@ test("reads the claim holder from the conversation family", () => {
     claimHolder(claim({ sessionId: null, threadId: null }), family, now) === "theirs",
     "",
   );
+});
+test("an unknown row keeps the warning key tone and the normal rail mark", () => {
+  const unknown = unknownKeyRow("ZTP-999");
+  check("the key stays warning-colored", unknown.tone === "warning", `tone=${unknown.tone}`);
+  check("the row stays unknown", unknown.unknown === true, "");
+  check("the row carries no warning glyph", unknown.glyph !== "⚠", `glyph=${unknown.glyph}`);
+  check("the mark falls back to the rail", rowRailGlyph(unknown, false) === "│", "");
+  check("the rail holds in dense two-row mode too", rowRailGlyph(unknown, true) === "│", "");
 });
 test("reads the done treatment from the column category", () => {
   check(

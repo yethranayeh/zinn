@@ -10,14 +10,8 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 
 import { CONTEXT_SEPARATOR, LABEL_SEPARATOR, labelColors } from "./data.ts";
 import { CLAIM_GLYPH, RAIL_COLUMNS, SESSION_GLYPH } from "./options.ts";
-import {
-  CHIP_PAD,
-  columnTone,
-  isRestingColumn,
-  taskPriorityCell,
-  taskPriorityMeta,
-} from "./presentation.ts";
-import { isDoneColumn, truncate } from "./rows.ts";
+import { CHIP_PAD, columnTone, taskPriorityCell, taskPriorityMeta } from "./presentation.ts";
+import { isDoneColumn, rowRailGlyph, truncate } from "./rows.ts";
 import {
   TINT_ALPHA_STRONG,
   TINT_ALPHA_SUBTLE,
@@ -123,11 +117,7 @@ export function Row(props: {
       return "│";
     }
 
-    if (!props.dense && !isRestingColumn(props.row.column, props.row.category)) {
-      return props.row.glyph || "│";
-    }
-
-    return "│";
+    return rowRailGlyph(props.row, props.dense);
   };
   const markColor = () => {
     if (glyph()) {
@@ -150,10 +140,6 @@ export function Row(props: {
 
     if (props.row.created) {
       return theme().info;
-    }
-
-    if (props.row.unknown) {
-      return theme().warning;
     }
 
     if (done()) {

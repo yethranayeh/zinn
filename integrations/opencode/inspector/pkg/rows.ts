@@ -1,5 +1,7 @@
 import type { Excerpt, TaskClaim } from "./types.ts";
 
+import { isRestingColumn } from "./presentation.ts";
+
 export function flatten(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
@@ -53,6 +55,35 @@ export function excerptAround(
     match: flat.slice(at, at + key.length),
     after: `${flat.slice(at + key.length, end)}${end < flat.length ? "…" : ""}`,
   };
+}
+/** An unknown-key row keeps the warning key tone and the normal rail mark. */
+export function unknownKeyRow(key: string): DisplayRow {
+  return {
+    key,
+    title: "",
+    glyph: "",
+    tone: "warning",
+    unknown: true,
+    created: false,
+    mine: false,
+    claim: null,
+    holder: null,
+    priority: null,
+    labels: [],
+    column: "",
+    category: null,
+  };
+}
+/** The mark a row falls back to before its key, once no state, claim or created mark applies. */
+export function rowRailGlyph(
+  row: Pick<DisplayRow, "glyph" | "column" | "category">,
+  dense: boolean,
+): string {
+  if (!dense && !isRestingColumn(row.column, row.category)) {
+    return row.glyph || "│";
+  }
+
+  return "│";
 }
 /** Column category decides the done state. Older CLIs and read-only older databases send none. */
 export function isDoneColumn(column: string, category: string | null): boolean {
