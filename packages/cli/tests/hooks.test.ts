@@ -7,6 +7,10 @@ import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolati
 import { errorDocumentSchema } from "../src/errors";
 import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir } from "../test-helpers";
 
+// Stopping a slow hook on Windows starts PowerShell, which does not work with only the variables of TEST_ENVIRONMENT.
+const SYSTEM_ENVIRONMENT =
+  process.platform === "win32" ? (process.env as Record<string, string>) : {};
+
 type Hooks = Record<string, { command: string; timeout?: number }>;
 const SLOW_HOOK_MS = 30_000;
 // Well under the slow hook's own time, so waiting on it fails the check.
@@ -86,7 +90,11 @@ test("ZINN-161: a failing or slow hook warns with its name, the change stays sav
     });
 
     const started = Date.now();
-    const result = await runZinn(["task", "create", "APP", "--title", "Saved", "--json"], dir);
+    const result = await runZinn(
+      ["task", "create", "APP", "--title", "Saved", "--json"],
+      dir,
+      SYSTEM_ENVIRONMENT,
+    );
 
     expect(Date.now() - started).toBeLessThan(HOOK_COMMAND_LIMIT_MS);
 

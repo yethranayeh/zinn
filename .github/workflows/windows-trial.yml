@@ -187,3 +187,31 @@ jobs:
       - name: Time hooks under Bun
         if: ${{ !cancelled() }}
         run: bun hook-timing.mjs
+
+      # Shows which missing variable stops the process listing in the tests' environment.
+      - name: List processes with fewer variables
+        if: ${{ !cancelled() }}
+        run: |
+          cat > powershell-environment.mjs <<'SCRIPT'
+          import { spawnSync } from "node:child_process";
+          import { mkdtempSync } from "node:fs";
+          import { tmpdir } from "node:os";
+          import { join } from "node:path";
+
+          const home = mkdtempSync(join(tmpdir(), "home-"));
+          const minimal = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, SystemRoot: process.env.SystemRoot, TEMP: tmpdir() };
+          const powershell = join(process.env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+          const list = (label, env) => {
+            const started = Date.now();
+            const result = spawnSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", "@(Get-CimInstance Win32_Process).Count"], { env, encoding: "utf8", timeout: 20000 });
+            console.log(`${label}: ${Date.now() - started} ms, status ${result.status}, ${result.error?.code ?? ""} ${result.stdout.trim()} ${result.stderr.trim().slice(0, 300)}`);
+          };
+          console.log("SystemRoot", minimal.SystemRoot, "TEMP", minimal.TEMP);
+          list("everything", process.env);
+          list("everything, other home", { ...process.env, HOME: home, USERPROFILE: home });
+          list("minimal", minimal);
+          for (const name of ["SystemDrive", "windir", "ComSpec", "PATHEXT", "PSModulePath", "ProgramFiles", "ProgramData", "LOCALAPPDATA", "APPDATA"]) {
+            list(`minimal and ${name}`, { ...minimal, [name]: process.env[name] });
+          }
+          SCRIPT
+          bun powershell-environment.mjs
