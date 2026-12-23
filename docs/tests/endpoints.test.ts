@@ -40,7 +40,12 @@ import {
 import { integrationLines } from "../src/config/release-lines";
 import { rexActions } from "../src/config/rex-actions";
 import { rexScenes, rexTheme } from "../src/config/rex-theme";
-import { agentSetupPrompt, installCommand, minimumNodeVersion } from "../src/config/site";
+import {
+  agentSetupPrompt,
+  defaultSocialImage,
+  installCommand,
+  minimumNodeVersion,
+} from "../src/config/site";
 import { cloudinaryImage } from "../src/images/cloudinary";
 import { splitShellCommands, startsWithShebang } from "../src/markdown/shell-commands";
 import { markdownTwinPath } from "../src/markdown/twin-path";
@@ -601,7 +606,6 @@ test("every generated public endpoint is served with its expected type", async (
     ["/sitemap-index.xml", "application/xml"],
     ["/sitemap-0.xml", "application/xml"],
     ["/schemas/settings/v1.json", "application/json"],
-    ["/social/zinn.png", "image/png"],
     ["/social/changelog.png", "image/png"],
     ["/social/pricing.png", "image/png"],
     ["/social/blame.png", "image/png"],
@@ -819,10 +823,16 @@ async function expectSocialImage(path: string) {
   expect(png.readUInt32BE(dimensionsOffset + dimensionBytes)).toBe(630);
 }
 
-test("social preview is a 1200 by 630 PNG linked by homepage metadata", async () => {
-  const html = await (await server.fetch("/")).text();
-  expect(html).toContain('content="https://zinn.sh/social/zinn.png"');
-  await expectSocialImage("/social/zinn.png");
+test("the default social image is linked by the homepage and pages without their own", async () => {
+  for (const path of ["/", "/docs/quick-start"]) {
+    const html = await (await server.fetch(path)).text();
+    for (const tag of ['property="og:image"', 'name="twitter:image"']) {
+      expect(html).toContain(`${tag} content="${defaultSocialImage.url}"`);
+    }
+    for (const tag of ['property="og:image:alt"', 'name="twitter:image:alt"']) {
+      expect(html).toContain(`${tag} content="${defaultSocialImage.alt}"`);
+    }
+  }
 });
 
 test("changelog preview is a 1200 by 630 PNG linked by changelog metadata", async () => {

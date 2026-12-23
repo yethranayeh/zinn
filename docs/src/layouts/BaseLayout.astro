@@ -2,7 +2,12 @@
 import "../styles/global.css";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
-import { isProductionSite, minimumNodeVersion, projectLinks } from "../config/site";
+import {
+  defaultSocialImage,
+  isProductionSite,
+  minimumNodeVersion,
+  projectLinks,
+} from "../config/site";
 import { markdownTwinPath } from "../markdown/twin-path";
 
 type Props = {
@@ -12,7 +17,7 @@ type Props = {
   fullTitle?: string;
   description: string;
   noindex?: boolean;
-  /** Social image path under the site root. Defaults to the site card. */
+  /** Social image address, or its path under the site root. Defaults to the site card. */
   socialImage?: string;
   /** Alt text for the social image. */
   socialImageAlt?: string;
@@ -23,8 +28,8 @@ const {
   fullTitle,
   description,
   noindex = false,
-  socialImage = "/social/zinn.png",
-  socialImageAlt = "Zinn | One board for all your agents. Install and zinn --help on a dark terminal panel.",
+  socialImage = defaultSocialImage.url,
+  socialImageAlt = defaultSocialImage.alt,
 } = Astro.props;
 const documentTitle = fullTitle ?? `${title} | Zinn`;
 // Since the page renders inside this layout, breadcrumbs read the page name from here

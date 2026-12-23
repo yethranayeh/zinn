@@ -1,5 +1,7 @@
 # Zinn
 
+[![One board for all your agents. Figures walk along a road on a thick clay board with ZINN on its edge.](https://res.cloudinary.com/drwbqceye/image/upload/f_auto,q_auto,w_1200/v1798030295/homepage-social-card_lq2mzh.png)](https://zinn.sh)
+
 Task management for coding agents.
 
 [![skills.sh](https://skills.sh/b/yethranayeh/zinn)](https://skills.sh/yethranayeh/zinn)

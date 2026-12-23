@@ -5,8 +5,9 @@ export function cloudinaryUpload(asset: string): string {
   return `${account}/image/upload/${asset}`;
 }
 
-export function cloudinaryImage(source: string, width: number): string {
-  return source.replace("/image/upload/", `/image/upload/f_auto,q_auto,w_${width}/`);
+/** An uploaded image at this width. Pass "f_png" for a consumer that needs a PNG. */
+export function cloudinaryImage(source: string, width: number, format = "f_auto,q_auto"): string {
+  return source.replace("/image/upload/", `/image/upload/${format},w_${width}/`);
 }
 
 type Crop = { x: number; y: number; width: number; height: number };

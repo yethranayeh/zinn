@@ -1,4 +1,5 @@
 import { engines } from "../../../packages/cli/package.json";
+import { cloudinaryImage, cloudinaryUpload } from "../images/cloudinary";
 
 export const isProductionSite =
   import.meta.env.PROD && import.meta.env.PUBLIC_SITE_ENV === "production";
@@ -15,6 +16,16 @@ export const homepage = {
   title: "Zinn | Task management for coding agents",
   description:
     "Zinn is a task manager for coding agents. Claude Code, Codex and OpenCode share one local kanban board, claim tasks and wait for each other.",
+};
+
+/** The social image of every page without its own, 1200 by 630 */
+export const defaultSocialImage = {
+  url: cloudinaryImage(
+    cloudinaryUpload("v1798030295/homepage-social-card_lq2mzh.png"),
+    1200,
+    "f_png",
+  ),
+  alt: "Zinn | One board for all your agents. Figures walk along a road on a thick clay board with ZINN on its edge. One of them carries a red jar.",
 };
 
 export const installCommand = "npm i -g @zinn-dev/cli";
