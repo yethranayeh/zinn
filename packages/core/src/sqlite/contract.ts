@@ -969,7 +969,9 @@ export function defineContractChecks(test: DefineTest, adapter: Adapter) {
   test("an existing-only open uses an existing file read-write, and on a missing path throws SQLITE_CANTOPEN and creates nothing", () => {
     withDirectory((directory) => {
       // A file: URI must percent-encode each of these characters, or SQLite reads a different path.
-      const name = "existing ?#%20ü.sqlite";
+      // Windows allows no "?" in a file name.
+      const name =
+        process.platform === "win32" ? "existing #%20ü.sqlite" : "existing ?#%20ü.sqlite";
       const path = join(directory, name);
 
       assert.throws(

@@ -262,13 +262,17 @@ test("after a restore removed the last event read, a follower continues after th
   });
 });
 
-test("a follower stops when the database path no longer leads to the file it opened", () => {
-  withTestStore((directory) => {
-    project.create({ key: "APP" }, actor);
-    const follower = activity.follow();
+// Windows does not let an open database file be renamed
+test.skipIf(process.platform === "win32")(
+  "a follower stops when the database path no longer leads to the file it opened",
+  () => {
+    withTestStore((directory) => {
+      project.create({ key: "APP" }, actor);
+      const follower = activity.follow();
 
-    renameSync(join(directory, "data", "zinn.sqlite"), join(directory, "data", "moved.sqlite"));
+      renameSync(join(directory, "data", "zinn.sqlite"), join(directory, "data", "moved.sqlite"));
 
-    expect(follower.poll()).toMatchObject({ stopped: "file_replaced" });
-  });
-});
+      expect(follower.poll()).toMatchObject({ stopped: "file_replaced" });
+    });
+  },
+);

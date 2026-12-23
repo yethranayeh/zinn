@@ -44,6 +44,8 @@ const CONCURRENT_UPGRADERS = 3;
 // Owner read and execute only: the directory can be listed but no file can be created in it.
 const READ_ONLY_DIRECTORY_MODE = 0o500;
 const WRITABLE_DIRECTORY_MODE = 0o700;
+/** Windows ignores a folder's mode, and root may write anyway */
+const doFolderModesBind = process.platform !== "win32" && process.getuid?.() !== 0;
 const PLENTY_OF_SPACE: FreeSpace = { availableBytes: 2 ** 40, blockBytes: 4096, device: 1 };
 const NO_SPACE: FreeSpace = { availableBytes: 0, blockBytes: 4096, device: 1 };
 // Each pass reads the database, backup and temporary filesystem once.
@@ -489,29 +491,32 @@ test("a committed schema change at the paused version permits a fresh automatic 
   });
 });
 
-test("a record the upgrade cannot remove after commit neither fails it nor pauses later upgrades", () => {
-  withDatabase((db) => {
-    seedBaseline(db);
-    pauseAfterSnapshot(db);
-    const directory = dirname(databasePath(db));
-    // The database and its -wal file already exist, so only removing the record needs the folder.
-    const lockFolder = migration(2, () => chmodSync(directory, READ_ONLY_DIRECTORY_MODE));
+test.skipIf(!doFolderModesBind)(
+  "a record the upgrade cannot remove after commit neither fails it nor pauses later upgrades",
+  () => {
+    withDatabase((db) => {
+      seedBaseline(db);
+      pauseAfterSnapshot(db);
+      const directory = dirname(databasePath(db));
+      // The database and its -wal file already exist, so only removing the record needs the folder.
+      const lockFolder = migration(2, () => chmodSync(directory, READ_ONLY_DIRECTORY_MODE));
 
-    try {
-      const result = upgradeDatabase(db, options(db, { migrations: [lockFolder] }));
-      expect(result).toMatchObject({ status: "upgraded", finalVersion: 2 });
-    } finally {
-      chmodSync(directory, WRITABLE_DIRECTORY_MODE);
-    }
-    expect(existsSync(`${databasePath(db)}.migration.json`)).toBe(true);
+      try {
+        const result = upgradeDatabase(db, options(db, { migrations: [lockFolder] }));
+        expect(result).toMatchObject({ status: "upgraded", finalVersion: 2 });
+      } finally {
+        chmodSync(directory, WRITABLE_DIRECTORY_MODE);
+      }
+      expect(existsSync(`${databasePath(db)}.migration.json`)).toBe(true);
 
-    const next = upgradeDatabase(
-      db,
-      options(db, { automatic: true, migrations: [migration(2), migration(3)] }),
-    );
-    expect(next).toMatchObject({ status: "upgraded", previousVersion: 2, finalVersion: 3 });
-  });
-});
+      const next = upgradeDatabase(
+        db,
+        options(db, { automatic: true, migrations: [migration(2), migration(3)] }),
+      );
+      expect(next).toMatchObject({ status: "upgraded", previousVersion: 2, finalVersion: 3 });
+    });
+  },
+);
 
 test.each([
   ["an unrelated file", (path: string) => writeFileSync(path, "not an upgrade record")],
@@ -573,29 +578,32 @@ test("upgrade errors identify the snapshot only after it was saved", () => {
   });
 });
 
-test("a failed backup prevents the migration and leaves no backup file", () => {
-  withDatabase((db) => {
-    seedBaseline(db);
-    const before = snapshot(db);
-    const step = migration(2, rebuildTask, ["task"]);
-    mkdirSync(backupDirectory(db));
-    chmodSync(backupDirectory(db), READ_ONLY_DIRECTORY_MODE);
+test.skipIf(!doFolderModesBind)(
+  "a failed backup prevents the migration and leaves no backup file",
+  () => {
+    withDatabase((db) => {
+      seedBaseline(db);
+      const before = snapshot(db);
+      const step = migration(2, rebuildTask, ["task"]);
+      mkdirSync(backupDirectory(db));
+      chmodSync(backupDirectory(db), READ_ONLY_DIRECTORY_MODE);
 
-    try {
-      expect(() => upgradeDatabase(db, options(db, { migrations: [step] }))).toThrow(SqliteError);
-    } finally {
-      chmodSync(backupDirectory(db), WRITABLE_DIRECTORY_MODE);
-    }
+      try {
+        expect(() => upgradeDatabase(db, options(db, { migrations: [step] }))).toThrow(SqliteError);
+      } finally {
+        chmodSync(backupDirectory(db), WRITABLE_DIRECTORY_MODE);
+      }
 
-    expect(step.calls.count).toBe(0);
-    expect(backups(db)).toEqual([]);
-    expect(snapshot(db)).toEqual(before);
-    expectHealthy(db);
+      expect(step.calls.count).toBe(0);
+      expect(backups(db)).toEqual([]);
+      expect(snapshot(db)).toEqual(before);
+      expectHealthy(db);
 
-    expect(upgradeDatabase(db, options(db)).status).toBe("upgraded");
-    expect(backups(db)).toHaveLength(1);
-  });
-});
+      expect(upgradeDatabase(db, options(db)).status).toBe("upgraded");
+      expect(backups(db)).toHaveLength(1);
+    });
+  },
+);
 
 /**
  * A full disk rolls back the whole transaction after a statement without a statement journal,

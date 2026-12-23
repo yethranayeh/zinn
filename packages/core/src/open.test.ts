@@ -459,7 +459,8 @@ test("a ZINN_DIR that reaches the default folder through a link or a parent step
     const defaultDir = join(home, ".zinn");
     const link = join(home, "link");
     mkdirSync(join(home, "other"));
-    symlinkSync(defaultDir, link);
+    // The folder does not exist yet, and Windows needs to know what kind of link to make
+    symlinkSync(defaultDir, link, "dir");
     createDatabase(defaultDir, 1);
 
     expectOlderReadOnly({ home, zinnDir: link }, {});

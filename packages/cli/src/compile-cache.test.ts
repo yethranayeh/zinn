@@ -42,13 +42,13 @@ test("the cache folder is in ZINN_DIR, or in the home folder's Zinn folder, name
   expect(compileCacheFolder({ env: { ZINN_DIR: "/store" }, home: "/home/a", ...versions })).toEqual(
     {
       zinnFolder: "/store",
-      parent: "/store/cache/compile",
+      parent: join("/store", "cache", "compile"),
       name: "1.2.3-v26.13.0-arm64",
-      directory: "/store/cache/compile/1.2.3-v26.13.0-arm64",
+      directory: join("/store", "cache", "compile", "1.2.3-v26.13.0-arm64"),
     },
   );
   expect(compileCacheFolder({ env: {}, home: "/home/a", ...versions }).directory).toBe(
-    "/home/a/.zinn/cache/compile/1.2.3-v26.13.0-arm64",
+    join("/home/a", ".zinn", "cache", "compile", "1.2.3-v26.13.0-arm64"),
   );
 });
 

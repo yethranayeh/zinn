@@ -1,11 +1,12 @@
 import { relationTypeSchema } from "@zinn-dev/core";
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { POSIX_SHELL } from "../../../scripts/posix-shell.ts";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
+import { shellQuote } from "../src/lib";
 import { parseRoutes } from "../src/routes/router";
 import { routes } from "../src/routes/routes";
 import {
@@ -427,73 +428,78 @@ for (const command of relationSuggestionCommands) {
   });
 }
 
+const BODY_INITIAL_TEXT = "Keep --body twice: --body";
+const BODY_TEXT = "It's literal: $(false) `false`\n--body=keep";
+const BODY_TITLE = "Keep the other task fields";
+
+/** Creates a task, and a comment on it, for a command under test to write to. */
+async function seedBodyTarget(dir: string, command: Array<string>) {
+  const isComment = command.includes("comment");
+  const isEdit = command.at(-1) === "edit";
+  const seed = await runZinn(
+    [
+      "task",
+      "create",
+      "SHOP",
+      "--title",
+      "Seed task",
+      "--description",
+      BODY_INITIAL_TEXT,
+      "--json",
+    ],
+    dir,
+  );
+  expect(seed.code).toBe(0);
+  const taskKey: string = JSON.parse(seed.stdout).key;
+  if (!isEdit) {
+    return isComment ? taskKey : "SHOP";
+  }
+  if (!isComment) {
+    return taskKey;
+  }
+
+  const comment = await runZinn(
+    ["task", "comment", "create", taskKey, "--text", BODY_INITIAL_TEXT, "--json"],
+    dir,
+  );
+  expect(comment.code).toBe(0);
+  return JSON.parse(comment.stdout).key as string;
+}
+
 for (const command of [
   ["task", "create"],
   ["task", "edit"],
   ["task", "comment", "create"],
   ["task", "comment", "edit"],
 ]) {
-  test(`${command.join(" ")} accepts --body as the same text input as its canonical flag`, async () => {
-    await withIsolatedZinnDir(async (dir) => {
-      expect((await runZinn(["project", "create", "SHOP"], dir)).code).toBe(0);
-      const isComment = command.includes("comment");
-      const isEdit = command.at(-1) === "edit";
-      const textField = isComment ? "text" : "description";
-      const canonicalFlag = `--${textField}`;
-      const initialText = "Keep --body twice: --body";
-      const body = "It's literal: $(false) `false`\n--body=keep";
-      const title = "Keep the other task fields";
-      const modes = [
-        { args: [], expected: body },
-        ...(isEdit
-          ? [
-              { args: ["--append"], expected: `${initialText}\n\n${body}` },
-              {
-                args: ["--replacing=--body", "--all"],
-                expected: initialText.replaceAll("--body", body),
-              },
-            ]
-          : []),
-      ];
-      const snapshot = () =>
-        withTestDb(dir, (db) => ({
-          tasks: db.query("SELECT * FROM task ORDER BY id").all(),
-          comments: db.query("SELECT * FROM comment ORDER BY id").all(),
-          activity: db.query("SELECT * FROM activity ORDER BY id").all(),
-        }));
+  const isComment = command.includes("comment");
+  const isEdit = command.at(-1) === "edit";
+  const textField = isComment ? "text" : "description";
+  const canonicalFlag = `--${textField}`;
+  const modes = [
+    { args: [], expected: BODY_TEXT },
+    ...(isEdit
+      ? [
+          { args: ["--append"], expected: `${BODY_INITIAL_TEXT}\n\n${BODY_TEXT}` },
+          {
+            args: ["--replacing=--body", "--all"],
+            expected: BODY_INITIAL_TEXT.replaceAll("--body", BODY_TEXT),
+          },
+        ]
+      : []),
+  ];
 
-      for (const mode of modes) {
+  for (const mode of modes) {
+    test(`${[...command, ...mode.args].join(" ")} accepts --body as the same text input as its canonical flag`, async () => {
+      await withIsolatedZinnDir(async (dir) => {
+        expect((await runZinn(["project", "create", "SHOP"], dir)).code).toBe(0);
         const textArgs = [canonicalFlag, "--body"].flatMap((flag) => [
-          [flag, body],
-          [`${flag}=${body}`],
+          [flag, BODY_TEXT],
+          [`${flag}=${BODY_TEXT}`],
         ]);
         for (const bodyArgs of textArgs) {
-          const seed = await runZinn(
-            [
-              "task",
-              "create",
-              "SHOP",
-              "--title",
-              "Seed task",
-              "--description",
-              initialText,
-              "--json",
-            ],
-            dir,
-          );
-          expect(seed.code).toBe(0);
-          const taskKey = JSON.parse(seed.stdout).key;
-          let target = isEdit || isComment ? taskKey : "SHOP";
-          if (isEdit && isComment) {
-            const comment = await runZinn(
-              ["task", "comment", "create", taskKey, "--text", initialText, "--json"],
-              dir,
-            );
-            expect(comment.code).toBe(0);
-            target = JSON.parse(comment.stdout).key;
-          }
-
-          const otherFlags = isComment ? [] : ["--title", title, "--priority", "high"];
+          const target = await seedBodyTarget(dir, command);
+          const otherFlags = isComment ? [] : ["--title", BODY_TITLE, "--priority", "high"];
           const written = await runZinn(
             [...command, target, ...otherFlags, ...bodyArgs, ...mode.args, "--json"],
             dir,
@@ -503,7 +509,7 @@ for (const command of [
           const result = JSON.parse(written.stdout);
           expect(result[textField]).toBe(mode.expected);
           if (!isComment) {
-            expect(result).toMatchObject({ title, priority: "high" });
+            expect(result).toMatchObject({ title: BODY_TITLE, priority: "high" });
           }
           const viewed = await runZinn(
             ["task", ...(isComment ? ["comment"] : []), "view", result.key, "--json"],
@@ -512,15 +518,21 @@ for (const command of [
           expect(viewed.code).toBe(0);
           expect(JSON.parse(viewed.stdout)[textField]).toBe(mode.expected);
         }
-      }
+      });
+    }, 15_000);
+  }
 
-      let seedTarget = "SHOP";
-      if (isComment && isEdit) {
-        seedTarget = "SHOP-1#1";
-      } else if (isEdit || isComment) {
-        seedTarget = "SHOP-1";
-      }
-      const titleArgs = !isComment && !isEdit ? ["--title", title] : [];
+  test(`${command.join(" ")} refuses --body without a value or together with another text input`, async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      expect((await runZinn(["project", "create", "SHOP"], dir)).code).toBe(0);
+      const target = await seedBodyTarget(dir, command);
+      const titleArgs = !isComment && !isEdit ? ["--title", BODY_TITLE] : [];
+      const snapshot = () =>
+        withTestDb(dir, (db) => ({
+          tasks: db.query("SELECT * FROM task ORDER BY id").all(),
+          comments: db.query("SELECT * FROM comment ORDER BY id").all(),
+          activity: db.query("SELECT * FROM activity ORDER BY id").all(),
+        }));
       const before = snapshot();
       for (const [extraArgs, argument] of [
         [["--body=First", `${canonicalFlag}=Second`], canonicalFlag],
@@ -531,7 +543,7 @@ for (const command of [
         [["--body", "- item"], "--body"],
       ] as const) {
         const refused = await runZinn(
-          [...command, seedTarget, ...titleArgs, ...extraArgs, "--json"],
+          [...command, target, ...titleArgs, ...extraArgs, "--json"],
           dir,
         );
         expect(refused.code).toBe(1);
@@ -700,11 +712,17 @@ test("task commands with a column filter point --status to --column", async () =
 
 test("guessed flag corrections survive either end of a pipe and keep complete JSON usage", async () => {
   await withIsolatedZinnDir(async (dir) => {
-    const shellRun = (script: string, args: Array<string>) =>
-      runProcessAsync([POSIX_SHELL, "-c", script, process.execPath, CLI_PATH, ...args], {
+    // Git's sh on Windows takes a lone quote in an argument as the start of a quoted string,
+    // so the words are quoted inside a script file.
+    const scriptPath = join(dir, "run.sh");
+    const shellRun = (script: string, args: Array<string>) => {
+      const words = [process.execPath, CLI_PATH, ...args].map(shellQuote).join(" ");
+      writeFileSync(scriptPath, `set -- ${words}\n${script}\n`);
+      return runProcessAsync([POSIX_SHELL, scriptPath], {
         env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
         cwd: dir,
       });
+    };
     const searchArgs = (text: string) => ["task", "search", text, "SHOP", "--status", "Doing"];
     const probe = "😀'x";
     const short = await runZinn(searchArgs(probe), dir);
@@ -744,7 +762,7 @@ test("guessed flag corrections survive either end of a pipe and keep complete JS
         ["head", lines[0]],
         ["tail", lines.at(-1)],
       ]) {
-        const piped = await shellRun(`"$0" "$@" 2>&1 | ${filter} -1`, args);
+        const piped = await shellRun(`"$@" 2>&1 | ${filter} -1`, args);
         expect(piped).toEqual({ code: 0, stdout: `${line}\n`, stderr: "" });
         if (!hasUsage || filter === "head") {
           for (const fact of facts) {
@@ -755,7 +773,7 @@ test("guessed flag corrections survive either end of a pipe and keep complete JS
           }
         }
       }
-      expect(await shellRun('exec "$0" "$@" 2>/dev/null', args)).toEqual({
+      expect(await shellRun('exec "$@" 2>/dev/null', args)).toEqual({
         code: 1,
         stdout: "",
         stderr: "",

@@ -14,7 +14,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { createBaseline } from "../../core/src/migrations/baseline";
@@ -1071,7 +1071,7 @@ test("restore replaces the database after confirmation and saves the replaced da
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain(path);
     expect(result.stdout).toContain(`schema version ${CURRENT_SCHEMA_VERSION}`);
-    expect(result.stdout).toContain(`${join(dir, "backups")}/`);
+    expect(result.stdout).toContain(join(dir, "backups") + sep);
     expect(taskTitles(dir)).toEqual([{ title: "Kept" }]);
 
     const saved = backupFiles(dir)

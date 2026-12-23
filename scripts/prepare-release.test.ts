@@ -274,7 +274,10 @@ test("interruption after stamping staging cannot publish development identity", 
     );
     const result = Bun.spawnSync(["bun", wrapper], { cwd: directory, env: PREPARATION_ENV });
     expect(result.exitCode).not.toBe(0);
-    expect(result.signalCode).toBe("SIGKILL");
+    // Windows ends the process without recording a signal
+    if (process.platform !== "win32") {
+      expect(result.signalCode).toBe("SIGKILL");
+    }
     expect(existsSync(join(directory, STAGING_DIRECTORY, "old-release"))).toBe(false);
     expect(readOutputIdentity(directory, STAGING_DIRECTORY)).toBe("published");
     expect(readOutputIdentity(directory)).toBe("source");

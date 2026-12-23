@@ -290,7 +290,8 @@ test(
   CASE_TIMEOUT_MS,
 );
 
-test(
+// Windows has no interrupt signal that one process can send to another
+test.skipIf(process.platform === "win32")(
   "an interrupt ends a follower by its signal, with a run record and nothing on stderr",
   async () => {
     await withFollowedStore(async (dir, start) => {
@@ -416,7 +417,8 @@ for (const [migration, statements] of [
   );
 }
 
-test(
+// Windows does not let an open database file be renamed
+test.skipIf(process.platform === "win32")(
   "moving the database file away ends a follower with an error naming the database",
   async () => {
     await withFollowedStore(async (dir, start) => {

@@ -164,15 +164,16 @@ test(
       join(directory, "scripts", "pack.release.test.ts"),
       'import { expect, test } from "bun:test";\ntest("release", () => { expect(1).toBe(2); });\n',
     );
+    const resultsDirectory = join(directory, ".test-results");
     const runNames = (args: Array<string>) => {
+      const previousRuns = existsSync(resultsDirectory) ? readdirSync(resultsDirectory) : [];
       const result = Bun.spawnSync([process.execPath, SCRIPT_PATH, ...args], {
         cwd: directory,
         env: TEST_ENVIRONMENT,
       });
-      const run = readdirSync(join(directory, ".test-results"))
-        .filter((entry) => /^\d/.test(entry))
-        .sort()
-        .at(-1)!;
+      const run = readdirSync(resultsDirectory).find(
+        (entry) => /^\d/.test(entry) && !previousRuns.includes(entry),
+      )!;
       const { passed, failed } = readJunit(
         readFileSync(join(directory, ".test-results", run, "junit.xml"), "utf8"),
       );

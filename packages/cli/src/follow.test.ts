@@ -113,7 +113,8 @@ for (const code of ["EPIPE", "EIO"]) {
   );
 }
 
-test(
+// Windows has no signals, so a process cannot end by one
+test.skipIf(process.platform === "win32")(
   "SIGINT ends a follower while its output is stalled",
   async () => {
     const result = await runFollower(`

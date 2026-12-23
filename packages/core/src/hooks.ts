@@ -3,6 +3,7 @@ import type { Activity } from "./types.js";
 import type { SpawnSyncOptions } from "node:child_process";
 
 import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 
 import { errorMessage } from "./errors.js";
 import { getProcessSettings } from "./storage.js";
@@ -21,9 +22,46 @@ const STDERR_FD = 2;
 /** On Windows, `detached` opens a console window instead of starting a process group */
 const RUNS_IN_OWN_GROUP = process.platform !== "win32";
 
-/** Ends every process, like programs its shell started, which are left in the timed-out hook's group */
-function killGroup(pid: number | undefined) {
-  if (!RUNS_IN_OWN_GROUP || pid === undefined) {
+/** How long ending a hook's programs on Windows may take before zinn continues without it */
+const WINDOWS_CLEANUP_TIMEOUT_MS = 10_000;
+
+/**
+ * Ends the programs a timed-out hook started on Windows, which has no process groups to signal.
+ * The hook's shell has already ended, so `taskkill /T` can no longer find them through it.
+ * Windows reuses process ids, so only processes created since the hook started count as its own.
+ */
+function killWindowsDescendants(pid: number, startedAt: number) {
+  const script = [
+    `$since = [DateTimeOffset]::FromUnixTimeMilliseconds(${startedAt}).LocalDateTime`,
+    "$recent = @(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -ge $since })",
+    `$ids = @(${pid})`,
+    "for ($i = 0; $i -lt $ids.Count; $i++) { $parent = $ids[$i]; $ids += @($recent | Where-Object { $_.ParentProcessId -eq $parent } | ForEach-Object { $_.ProcessId }) }",
+    "$ids | Select-Object -Skip 1 | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }",
+  ].join("; ");
+  // The full path keeps Windows from running a powershell.exe in the current folder
+  const powershell = join(
+    process.env.SystemRoot ?? "C:\\Windows",
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe",
+  );
+
+  spawnSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", script], {
+    stdio: "ignore",
+    timeout: WINDOWS_CLEANUP_TIMEOUT_MS,
+    windowsHide: true,
+  });
+}
+
+/** Ends every program that a timed-out hook's shell started and left running */
+function killHookPrograms(pid: number | undefined, startedAt: number) {
+  if (pid === undefined) {
+    return;
+  }
+
+  if (!RUNS_IN_OWN_GROUP) {
+    killWindowsDescendants(pid, startedAt);
     return;
   }
 
@@ -104,11 +142,12 @@ function runHooks(hooks: Array<[string, HookSettings]>, records: Array<HookRecor
         // SIGTERM could be ignored, and spawnSync would then wait for the hook without limit
         killSignal: "SIGKILL",
       };
+      const startedAt = Date.now();
       const result = spawnSync(hook.command, options);
       const errorCode = (result.error as NodeJS.ErrnoException | undefined)?.code;
 
       if (errorCode === "ETIMEDOUT") {
-        killGroup(result.pid);
+        killHookPrograms(result.pid, startedAt);
         warn(name, `did not finish within ${timeoutSeconds} seconds and was stopped`);
       } else if (result.error != null && errorCode !== "EPIPE") {
         // EPIPE: the hook exited without reading all of its stdin, which git also allows.

@@ -24,7 +24,16 @@ function resolveThroughAncestor(path: string) {
     ancestor = parent;
   }
 
-  return join(realpathSync(ancestor), ...missingSegments);
+  const resolvedAncestor = realpathSync(ancestor);
+  // Windows reports a path below a regular file as missing, where other systems fail with ENOTDIR
+  if (missingSegments.length > 0 && !statSync(resolvedAncestor).isDirectory()) {
+    throw Object.assign(new Error(`ENOTDIR: not a directory, '${resolvedAncestor}'`), {
+      code: "ENOTDIR",
+      path: resolvedAncestor,
+    });
+  }
+
+  return join(resolvedAncestor, ...missingSegments);
 }
 
 /** Resolves a database path through its nearest existing ancestor without creating anything */

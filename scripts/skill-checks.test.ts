@@ -19,7 +19,11 @@ const repositoryDirectory = join(import.meta.dir, "..");
 const cliDirectory = join(repositoryDirectory, "packages/cli");
 const manifest = JSON.parse(readFileSync(join(cliDirectory, "package.json"), "utf8"));
 const releaseVersion = manifest.version.replace(/-dev$/, "");
-const skill = readFileSync(join(cliDirectory, "skills/zinn/SKILL.md"), "utf8");
+// A Windows checkout may have CRLF line endings
+const skill = readFileSync(join(cliDirectory, "skills/zinn/SKILL.md"), "utf8").replaceAll(
+  "\r\n",
+  "\n",
+);
 const frontmatter = skill.match(/^---\n([\s\S]*?)\n---\n/)!;
 const fields = Bun.YAML.parse(frontmatter[1]!) as Record<string, unknown>;
 

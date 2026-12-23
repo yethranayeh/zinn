@@ -168,7 +168,7 @@ test("a ZINN_DIR below a regular file counts as missing, so it does not hold the
       code = (error as NodeJS.ErrnoException).code;
     }
 
-    expect(code).toBe("ENOTDIR");
+    expect(code).toBe(process.platform === "win32" ? "ENOENT" : "ENOTDIR");
     expect(isDefaultDatabase(belowFile, defaultDir)).toBe(false);
     expect(
       isProtectedStorage(resolveStorage({ cwd: home, env: { ZINN_DIR: belowFile }, home })),

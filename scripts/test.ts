@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
   writeSync,
 } from "node:fs";
@@ -466,11 +467,14 @@ export function findReleaseTests(directory: string) {
 }
 
 function newestFinishedRun(resultsDirectory: string) {
-  const runs = readdirSync(resultsDirectory)
+  // Run ids are exact to the second, so the report's own time orders runs that started together
+  return readdirSync(resultsDirectory)
     .filter((entry) => RUN_ID_PATTERN.test(entry))
-    .sort()
-    .reverse();
-  return runs.find((run) => existsSync(join(resultsDirectory, run, "junit.xml")));
+    .flatMap((run) => {
+      const report = statSync(join(resultsDirectory, run, "junit.xml"), { throwIfNoEntry: false });
+      return report === undefined ? [] : [{ run, finishedAt: report.mtimeMs }];
+    })
+    .sort((first, second) => second.finishedAt - first.finishedAt)[0]?.run;
 }
 
 type Summary = {

@@ -331,49 +331,55 @@ test("a timeout fails with timed_out and gives the command to continue from the 
 });
 
 // ZINN-683
-for (const [stop, change] of [
+for (const [stop, change, isSkipped] of [
   [
     "a schema change",
     (directory: string) =>
       withTestDb(directory, (db) => db.run("CREATE TABLE added_by_another_build (id TEXT)")),
+    false,
   ],
   [
     "a replaced database file",
     (directory: string) =>
       renameSync(join(directory, "data", "zinn.sqlite"), join(directory, "data", "moved.sqlite")),
+    // Windows does not let an open database file be renamed
+    process.platform === "win32",
   ],
 ] as const) {
-  test(`a wait stopped by ${stop} fails with conflict and gives the command to continue from the newest event`, async () => {
-    const stopped = withTestStore((directory) => {
-      project.create({ key: "APP" }, actor);
-      let poll!: Parameters<typeof follow.followUntilStopped>[0];
-      const loop = spyOn(follow, "followUntilStopped").mockImplementation((run) => {
-        poll = run;
-        return Promise.resolve();
+  test.skipIf(isSkipped)(
+    `a wait stopped by ${stop} fails with conflict and gives the command to continue from the newest event`,
+    async () => {
+      const stopped = withTestStore((directory) => {
+        project.create({ key: "APP" }, actor);
+        let poll!: Parameters<typeof follow.followUntilStopped>[0];
+        const loop = spyOn(follow, "followUntilStopped").mockImplementation((run) => {
+          poll = run;
+          return Promise.resolve();
+        });
+        const originalMode = output.getOutputMode();
+        output.setOutputMode("json");
+        try {
+          const waiting = parsedRoutes
+            .find((route) => route.command === "activity wait")!
+            .run(["--action", "delete"]);
+          const newest = newestEventId(directory);
+          change(directory);
+          return { waiting, newest, polled: poll(new AbortController().signal) };
+        } finally {
+          output.setOutputMode(originalMode);
+          loop.mockRestore();
+        }
       });
-      const originalMode = output.getOutputMode();
-      output.setOutputMode("json");
-      try {
-        const waiting = parsedRoutes
-          .find((route) => route.command === "activity wait")!
-          .run(["--action", "delete"]);
-        const newest = newestEventId(directory);
-        change(directory);
-        return { waiting, newest, polled: poll(new AbortController().signal) };
-      } finally {
-        output.setOutputMode(originalMode);
-        loop.mockRestore();
-      }
-    });
 
-    await stopped.waiting;
-    const failure = await Promise.resolve(stopped.polled).catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(CliError);
-    const conflict = failure as CliError;
-    expect(conflict.code).toBe("conflict");
-    expect(conflict.exitCode).toBeUndefined();
-    expect(conflict.help).toContain(
-      `zinn activity wait --action=delete --json --starting-after ${stopped.newest}`,
-    );
-  });
+      await stopped.waiting;
+      const failure = await Promise.resolve(stopped.polled).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(CliError);
+      const conflict = failure as CliError;
+      expect(conflict.code).toBe("conflict");
+      expect(conflict.exitCode).toBeUndefined();
+      expect(conflict.help).toContain(
+        `zinn activity wait --action=delete --json --starting-after ${stopped.newest}`,
+      );
+    },
+  );
 }

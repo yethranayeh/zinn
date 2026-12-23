@@ -30,7 +30,8 @@ export function readWorkflowSkill(packageDirectory: string) {
 /** Validates the skill's format and that it names a reviewed CLI version. */
 function readSkillFile(packageDirectory: string): { skill: string; reviewedVersion: string } {
   const skillPath = join(packageDirectory, "skills/zinn/SKILL.md");
-  const skill = readFileSync(skillPath, "utf8");
+  // A Windows checkout may have CRLF line endings
+  const skill = readFileSync(skillPath, "utf8").replaceAll("\r\n", "\n");
   const frontmatter = skill.match(/^---\n([\s\S]*?)\n---\n/);
   assert.ok(frontmatter, "The workflow skill needs YAML frontmatter");
 

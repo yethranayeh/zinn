@@ -235,7 +235,7 @@ export async function resolveTextInput(
     const code = isMissingFileError(error) ? "not_found" : failure.code;
 
     throw new CliError(
-      `Cannot read ${fileFlag} ${JSON.stringify(path)}.`,
+      `Cannot read ${fileFlag} "${path}".`,
       code,
       { ...failure.details, argument: fileFlag, path },
       undefined,
