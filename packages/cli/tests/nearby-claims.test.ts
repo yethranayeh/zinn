@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { actorDirectoryMigration } from "../../core/src/migrations/actor-directory";
 import { errorDocumentSchema } from "../src/errors";
+import { formatShortId } from "../src/presentation/activity-presentation";
 import { resultSchemas } from "../src/result-schemas";
 import { CLI_PATH, runProcessAsync, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
@@ -134,7 +135,7 @@ test("ZINN-720: several matches print one line with their count and the command 
   });
 });
 
-test("ZINN-720: a person's claim shows their name, and an agent's claim shows no name or ID", async () => {
+test("ZINN-720, ZINN-750: a nearby claim shows a person's name, and an agent's name and short session ID", async () => {
   await withWorkFolder(async ({ store, claim }) => {
     const identityFile = join(store, "alice.gitconfig");
     writeFileSync(identityFile, "[user]\n\tname = Alice\n");
@@ -143,11 +144,11 @@ test("ZINN-720: a person's claim shows their name, and an agent's claim shows no
     const { stderr } = await claim("APP-2", SESSION_B);
     expect(stderr).toContain("APP-1");
     expect(stderr).toContain("Alice");
+    expect(stderr).not.toContain("another session");
 
     const seenByAlice = await claim("APP-1", { GIT_CONFIG_GLOBAL: identityFile });
     expect(seenByAlice.stderr).toContain("APP-2");
-    expect(seenByAlice.stderr).not.toContain("worker");
-    expect(seenByAlice.stderr).not.toContain("session-b");
+    expect(seenByAlice.stderr).toContain(`worker (agent) ${formatShortId("session-b")}`);
   });
 });
 

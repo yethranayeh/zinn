@@ -8,6 +8,7 @@ import {
   chooseDefaultProject,
   DEFAULT_TELEMETRY_MAX_MEGABYTES,
   inspectSettings,
+  resolveClaimedTasksHint,
   resolveNearbySessions,
   resolveSettings,
   resolveTelemetry,
@@ -282,6 +283,28 @@ test("ZINN-720: hints.nearbySessions defaults to the folder, and a local list re
   globalFile({ hints: { nearbySessions: ["folder"] } });
   writeJson(localPath, { hints: { nearbySessions: [] } });
   expect(resolved()).toEqual([]);
+});
+
+test("ZINN-750: hints.claimedTasks is on by default, a local value wins, and each hint keeps the other", () => {
+  const cwd = join(root, "project");
+  mkdirSync(cwd);
+  const localPath = join(cwd, "zinn.local.json");
+  const resolved = () => {
+    const settings = resolveSettings({ cwd, env: {}, home });
+    return [resolveClaimedTasksHint(settings), resolveNearbySessions(settings)];
+  };
+  expect(resolved()).toEqual([true, ["folder"]]);
+
+  globalFile({ hints: { claimedTasks: false } });
+  expect(resolved()).toEqual([false, ["folder"]]);
+  writeJson(localPath, { hints: { nearbySessions: [] } });
+  expect(resolved()).toEqual([false, []]);
+  writeJson(localPath, { hints: { claimedTasks: true } });
+  expect(resolved()).toEqual([true, ["folder"]]);
+
+  globalFile({ hints: { nearbySessions: [] } });
+  writeJson(localPath, { hints: { claimedTasks: false } });
+  expect(resolved()).toEqual([false, []]);
 });
 
 test("the chosen defaultProject comes from the codebase file before the global one, with the path of the file that sets it", () => {

@@ -62,6 +62,11 @@ Every task result includes `claim`, a `TaskClaim` or `null`. It has `state` (`"l
 
 `task.nearbyClaims(actor)` returns the live claims in every project that were made from exactly the actor's `directory` and that the actor does not hold. Each `NearbyClaim` has the task's `key`, the holder's `actor_*` fields, `claimed_at` and `expires_at`. It returns an empty array for an actor without a `directory`.
 
+A write to a task that someone else holds also returns that claim, as an `OthersClaim` with the same fields as a `NearbyClaim`. It is read in the write's transaction, and the field is absent unless the claim was live and the actor does not hold it.
+
+- `releasedClaim` is the claim that a move to a review, done or cancelled column or an archive released. `task.moveMany` and `task.archiveMany` set it on each `TaskChange`, and `task.move` and `task.archive` on the returned task.
+- `othersClaim` is the claim still held on a comment's task. `comment.edit` sets it on the `CommentChange`, and `comment.create` and `comment.delete` on the returned comment. An edit that changes nothing leaves it out.
+
 ## Task relations
 
 `relation.create({ sourceTaskKey, targetTaskKey, relation_type }, actor)` creates a relation. Types are `related`, `dependency`, `duplicate` and `subtask`. A pair has at most one relation across all types and both directions. Directed types preserve their source and target. An exact existing relation is an error.

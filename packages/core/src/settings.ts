@@ -221,6 +221,14 @@ export function resolveNearbySessions({
   return merged.hints?.nearbySessions ?? DEFAULT_NEARBY_SESSIONS;
 }
 
+/**
+ * Whether commands point out writes to a task someone else claimed.
+ * It is active unless a setting turns it off.
+ */
+export function resolveClaimedTasksHint({ merged }: Pick<ResolvedSettings, "merged">) {
+  return merged.hints?.claimedTasks ?? true;
+}
+
 /** The defaultProject key, decided by local first, global after, or `null` */
 export function chooseDefaultProject({
   local,

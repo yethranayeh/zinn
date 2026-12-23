@@ -65,21 +65,30 @@ export type TaskClaim = { state: "live" | "expired" } & Omit<TaskClaimRecord, "t
     expires_at: number;
   };
 
-/** Someone else's live claim made from the caller's directory */
-export type NearbyClaim = { key: string } & Omit<
+/** Someone else's live claim, with the key of the claimed task */
+export type OthersClaim = { key: string } & Omit<
   TaskClaimRecord,
   "task_id" | "renewed_at" | "worked_at" | "lease_ms"
 > & { expires_at: number };
+
+/** Someone else's live claim made from the caller's directory */
+export type NearbyClaim = OthersClaim;
+
+/** Set when a write released someone else's live claim */
+export type ReleasedClaim = { releasedClaim?: OthersClaim };
+
+/** Set when someone else holds a live claim on the comment's task */
+export type CommentedClaim = { othersClaim?: OthersClaim };
 
 /** A task with its readable key, before its claim is read. */
 export type KeyedTask = Task & { key: string };
 
 export type TaskWithKey = KeyedTask & { claim: TaskClaim | null };
 
-export type TaskChange = { task: TaskWithKey; changed: boolean };
+export type TaskChange = { task: TaskWithKey; changed: boolean } & ReleasedClaim;
 export type TaskClaimChange = TaskChange & { resumedExpiredClaim: boolean };
 
-export type KeyedTaskChange = { task: KeyedTask; changed: boolean };
+export type KeyedTaskChange = { task: KeyedTask; changed: boolean } & ReleasedClaim;
 
 export type ColumnChange = { column: Column; changed: boolean };
 
@@ -87,7 +96,7 @@ export type ProjectChange = { project: Project; changed: boolean };
 
 export type LabelChange = { label: Label; changed: boolean };
 
-export type CommentChange = { comment: CommentWithKey; changed: boolean };
+export type CommentChange = { comment: CommentWithKey; changed: boolean } & CommentedClaim;
 
 export type TaskRelationType = RelationCreateInput["relation_type"];
 export type TaskRelation = {

@@ -90,6 +90,12 @@ export const settingsSchema = z
           .describe(
             'Which live claims of other sessions task claim points out on stderr. "folder" means claims made from the same folder. [] turns the line off. Defaults to ["folder"]. A local list replaces the global one.',
           ),
+        claimedTasks: z
+          .boolean()
+          .optional()
+          .describe(
+            "Whether task move, task archive and the comment commands say on stderr when they release someone else's live claim or comment on a task that has one. false turns the lines off. Defaults to true. A local value overrides the global one.",
+          ),
       })
       .optional()
       .describe("Extra lines that commands print on stderr to point out something useful."),

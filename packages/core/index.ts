@@ -24,6 +24,7 @@ export type {
   TaskClaimChange,
   TaskClaim,
   NearbyClaim,
+  OthersClaim,
   TaskAttribution,
   TaskBlamedValue,
   TaskBlame,
@@ -158,6 +159,7 @@ export { SETTINGS_VERSION, settingsSchema, telemetryModeSchema } from "./src/sch
 export {
   BYTES_PER_MEGABYTE,
   chooseDefaultProject,
+  resolveClaimedTasksHint,
   resolveNearbySessions,
   resolveSettings,
   resolveTelemetry,

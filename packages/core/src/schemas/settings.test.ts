@@ -42,6 +42,15 @@ test("ZINN-720: settings accept hints with a list of nearby session kinds, which
   }
 });
 
+test("ZINN-750: hints.claimedTasks is true or false", () => {
+  for (const claimedTasks of [true, false]) {
+    expect(settingsSchema.parse({ hints: { claimedTasks } })).toEqual({ hints: { claimedTasks } });
+  }
+  for (const claimedTasks of ["false", 0, null, []]) {
+    expect(settingsSchema.safeParse({ hints: { claimedTasks } }).success).toBe(false);
+  }
+});
+
 test("settings reject unknown keys, a storage without a directory and wrong types", () => {
   for (const input of [
     { storge: { directory: "store" } },

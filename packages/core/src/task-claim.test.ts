@@ -586,6 +586,76 @@ test("ZINN-585, ZINN-682: archiving, closing moves and review moves release the 
   });
 });
 
+test("ZINN-750: single and bulk releases return someone else's live claim, and no other", () => {
+  withClaimStore((taskKey, projectId) => {
+    const unclaimedKey = task.create({ project_id: projectId, title: "Unclaimed" }, alice).key;
+    const claimAs = (actor: Actor) => {
+      if (task.getByKey(taskKey).archived_at != null) {
+        task.unarchive(taskKey, alice);
+      }
+      task.move({ taskKey, targetColumn: "Doing" }, alice);
+      task.claim({ taskKey, leaseMs: LEASE_MS }, actor);
+    };
+    const releases = [
+      ...["Review", "Done", "Cancelled"].flatMap((targetColumn) => [
+        (actor: Actor) => task.move({ taskKey, targetColumn }, actor),
+        (actor: Actor) =>
+          task.moveMany({ taskKeys: [taskKey, unclaimedKey], targetColumn }, actor)[0]!,
+      ]),
+      (actor: Actor) => task.archive(taskKey, actor),
+      (actor: Actor) => task.archiveMany([taskKey], actor)[0]!,
+    ];
+
+    for (const release of releases) {
+      claimAs(agentA);
+      expect(release(agentB).releasedClaim).toEqual({
+        key: taskKey,
+        actor_kind: "agent",
+        actor_name: "Agent",
+        actor_session_id: "session-a",
+        actor_thread_id: null,
+        claimed_at: START,
+        expires_at: START + LEASE_MS,
+      });
+      // Repeating it changes nothing
+      expect(release(agentB)).not.toHaveProperty("releasedClaim");
+
+      claimAs(agentA);
+      expect(release(agentA)).not.toHaveProperty("releasedClaim");
+
+      claimAs(agentA);
+      at(START + LEASE_MS);
+      expect(release(agentB)).not.toHaveProperty("releasedClaim");
+      at(START);
+    }
+
+    // An actor without a session cannot be compared with the holder
+    claimAs(agentA);
+    const incomparable: Actor = { name: "Agent", email: null, kind: "agent" };
+    expect(task.archive(taskKey, incomparable).releasedClaim?.key).toBe(taskKey);
+  });
+});
+
+test("ZINN-750: comment writes return the live claim someone else holds, which stays", () => {
+  withClaimStore((taskKey) => {
+    const commentKey = `${taskKey}#1`;
+    task.claim({ taskKey, leaseMs: LEASE_MS }, agentA);
+    const held = { key: taskKey, actor_session_id: "session-a", expires_at: START + LEASE_MS };
+
+    const created = comment.create({ taskKey, text: "One" }, agentB);
+    expect(created.othersClaim).toMatchObject(held);
+    const edited = comment.edit({ commentKey, text: "Two" }, agentB);
+    expect(edited.othersClaim).toMatchObject(held);
+    expect(comment.edit({ commentKey, text: "Two" }, agentB)).not.toHaveProperty("othersClaim");
+    expect(comment.delete({ commentKey }, agentB).othersClaim).toMatchObject(held);
+    expect(task.getByKey(taskKey).claim).toMatchObject({ state: "live", renewed_at: START });
+
+    expect(comment.create({ taskKey, text: "Mine" }, agentA)).not.toHaveProperty("othersClaim");
+    at(START + LEASE_MS);
+    expect(comment.create({ taskKey, text: "Late" }, agentB)).not.toHaveProperty("othersClaim");
+  });
+});
+
 test("ZINN-682: a move into a review column releases a live or expired claim once, and a move out creates none", () => {
   withClaimStore((taskKey, projectId) => {
     column.create({ projectKey: "APP", name: "Second review", category: "review" }, alice);

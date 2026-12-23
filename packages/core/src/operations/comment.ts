@@ -4,9 +4,10 @@ import type {
   CommentDeleteInput,
   CommentEditInput,
 } from "../schemas/comment.js";
-import type { CommentChange, CommentWithKey } from "../types.js";
+import type { CommentChange, CommentedClaim, CommentWithKey } from "../types.js";
 
 import { writeTransaction } from "../db.js";
+import * as dbClaim from "../db/claim.js";
 import * as dbComment from "../db/comment.js";
 import * as dbTask from "../db/task.js";
 import { actorSchema } from "../schemas/actor.js";
@@ -17,6 +18,8 @@ import {
   readTaskByKey,
   getCommentByKey,
   attachCommentKey,
+  attachTaskKey,
+  describeOthersClaim,
   updateTaskSearchRecord,
   recordTaskActivity,
   resolveCommentText,
@@ -29,6 +32,14 @@ function describeComment(comment: CommentWithKey) {
   return { id: comment.id, key: comment.key, text: comment.text };
 }
 
+/** The live claim someone else holds on a comment's task as a field to spread into the result */
+function readCommentedClaim(taskId: string, actor: Actor, now: number): CommentedClaim {
+  const { key } = attachTaskKey(dbTask.getById(taskId)!);
+  const othersClaim = describeOthersClaim(key, dbClaim.getByTaskId(taskId), actor, now);
+
+  return othersClaim === undefined ? {} : { othersClaim };
+}
+
 export const comment = {
   getByKey: getCommentByKey,
   getAll: (taskKey: string) =>
@@ -37,7 +48,7 @@ export const comment = {
         .getAllByTaskId(taskMatch.id)
         .map((commentMatch) => attachCommentKey(commentMatch, taskMatch.key)),
     ),
-  create: (input: CommentCreateInput, actor: Actor) => {
+  create: (input: CommentCreateInput, actor: Actor): CommentWithKey & CommentedClaim => {
     const props = validateTaskInput(commentCreateSchema, input);
     const validActor = validateTaskInput(actorSchema, actor);
 
@@ -66,7 +77,10 @@ export const comment = {
         createdAt: createdComment.created_at,
       });
 
-      return createdComment;
+      return {
+        ...createdComment,
+        ...readCommentedClaim(taskMatch.id, validActor, createdComment.created_at),
+      };
     });
   },
   edit: (input: CommentEditInput, actor: Actor): CommentChange => {
@@ -106,10 +120,14 @@ export const comment = {
         createdAt: now,
       });
 
-      return { comment: editedComment, changed: true };
+      return {
+        comment: editedComment,
+        changed: true,
+        ...readCommentedClaim(existing.task_id, validActor, now),
+      };
     });
   },
-  delete: (input: CommentDeleteInput, actor: Actor) => {
+  delete: (input: CommentDeleteInput, actor: Actor): CommentWithKey & CommentedClaim => {
     const props = validateTaskInput(commentDeleteSchema, input);
     const validActor = validateTaskInput(actorSchema, actor);
 
@@ -126,7 +144,7 @@ export const comment = {
       dbComment.deleteById(existing.id);
       updateTaskSearchRecord(existing.task_id);
 
-      return existing;
+      return { ...existing, ...readCommentedClaim(existing.task_id, validActor, now) };
     });
   },
 };

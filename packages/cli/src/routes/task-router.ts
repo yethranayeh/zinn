@@ -29,6 +29,7 @@ import {
 import { parseArgs } from "node:util";
 
 import { currentActor, findCurrentActor } from "../actor.js";
+import { noteClaimedTasks } from "../claimed-task-hint.js";
 import { durationPattern, formatDurationInput, parseDurationInput } from "../duration-input.js";
 import { CliError } from "../errors.js";
 import { expectedValueFlags } from "../expected-values.js";
@@ -1117,6 +1118,10 @@ Examples:
         (entries) => formatTaskList(entries, claimMarkProps()),
         (movedTask) => `${movedTask.key} was already in the ${movedTask.column} column`,
       );
+      noteClaimedTasks(
+        "release",
+        moves.map((change) => change.releasedClaim),
+      );
     },
     help: `${generateCommandUsage("task move", taskInputs.move)}
 
@@ -1128,6 +1133,9 @@ Moving to the current column leaves the task unchanged.
 Archived tasks must be unarchived before they can be moved.
 With --from, the move fails with a conflict error unless every task is still in that column.
 If any task cannot be moved, none change.
+Moving a task to a review, done or cancelled column releases its claim.
+When that claim is live and someone else's, stderr says so, including with --json.
+To turn that line off, set hints.claimedTasks to false in settings.
 
 Examples:
   zinn task move MDR-1 MDR-2 Doing
@@ -1194,12 +1202,18 @@ Example: zinn task order MDR-2 before MDR-1`,
         (entries) => formatTaskList(entries, { showsStatus: true, ...claimMarkProps() }),
         (archivedTask) => `${archivedTask.key} was already archived`,
       );
+      noteClaimedTasks(
+        "release",
+        archives.map((change) => change.releasedClaim),
+      );
     },
     help: `${generateCommandUsage("task archive", taskInputs.archive)}
 
 Archive tasks so they no longer appear in active task lists.
 Archiving an archived task does not do anything.
 On bulk changes, if any task cannot be archived, the bulk operation is aborted.
+Archiving a task releases its claim. When that claim is live and someone else's, stderr says so, including with --json.
+To turn that line off, set hints.claimedTasks to false in settings.
 
 With --json, one task prints an object and several print an array.
 Each task's changed field is 'false' when it was already in the requested state.

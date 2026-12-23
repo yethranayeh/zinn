@@ -93,7 +93,17 @@ It is a whole number from `0` to `2147483647` and defaults to `30000`. `0` fails
 }
 ```
 
-`"folder"` is the only value and the default. It covers claims made from exactly the same working directory. An empty list turns the line off. `zinn.local.json` can set it, and its list replaces the global one.
+`"folder"` is the only value and the default. It covers claims made from exactly the same working directory. An empty list turns the line off.
+
+Zinn also points out when you [release or comment on a task](/docs/cli/next#writes-to-a-claimed-task) that someone else holds. `hints.claimedTasks` is `true` by default, and `false` turns those lines off:
+
+```json
+{
+	"hints": { "claimedTasks": false }
+}
+```
+
+`zinn.local.json` can set either key, and its value replaces the global one. A key it leaves out keeps its global value.
 
 ## Run hooks after changes
 

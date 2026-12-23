@@ -7,6 +7,7 @@ import type {
   Actor,
   ClaimHolderMatch,
   NearbyClaim,
+  OthersClaim,
   TaskSearchMatch,
   TaskWithKey,
 } from "@zinn-dev/core";
@@ -217,6 +218,32 @@ function formatClaim(
     : `Claim by ${holder} expired at ${expiresAt}`;
 }
 
+/** The holder of someone else's claim. Only a person's claim goes without "another session" */
+function formatOtherHolder(claim: OthersClaim) {
+  const holder = replaceControlCharacters(formatActorWithSession(claim), {
+    keepsLineBreaks: false,
+  });
+  return claim.actor_kind === "human" ? holder : `another session: ${holder}`;
+}
+
+const CLAIMED_TASK_WRITES = {
+  release: (taskKey: string) => `You released the claim on ${taskKey} held by`,
+  commentCreate: (taskKey: string) => `You commented on ${taskKey}, claimed by`,
+  commentEdit: (taskKey: string) => `You edited a comment on ${taskKey}, claimed by`,
+  commentDelete: (taskKey: string) => `You deleted a comment on ${taskKey}, claimed by`,
+};
+export type ClaimedTaskWrite = keyof typeof CLAIMED_TASK_WRITES;
+
+/** One line about the caller's write to a task that someone else claimed */
+export function formatClaimedTaskWrite(
+  write: ClaimedTaskWrite,
+  claim: OthersClaim,
+  readAt: number,
+) {
+  const timeLeft = formatClaimDuration(claim.expires_at - readAt);
+  return `${CLAIMED_TASK_WRITES[write](claim.key)} ${formatOtherHolder(claim)} (${timeLeft} left)`;
+}
+
 /** One line about one or more claims made from the caller's folder */
 export function formatNearbyClaims(claims: Array<NearbyClaim>, readAt: number) {
   if (claims.length > 1) {
@@ -224,12 +251,7 @@ export function formatNearbyClaims(claims: Array<NearbyClaim>, readAt: number) {
   }
 
   const claim = claims[0]!;
-  const holder =
-    claim.actor_kind === "human" && claim.actor_name !== null
-      ? replaceControlCharacters(claim.actor_name, { keepsLineBreaks: false })
-      : "another session";
-
-  return `Also claimed in this folder: ${claim.key}, by ${holder}, ${formatClaimDuration(readAt - claim.claimed_at)} ago`;
+  return `Also claimed in this folder: ${claim.key}, by ${formatOtherHolder(claim)}, ${formatClaimDuration(readAt - claim.claimed_at)} ago`;
 }
 
 const SEARCH_SOURCE_LABELS = { key: "Task key", title: "Title", description: "Description" };

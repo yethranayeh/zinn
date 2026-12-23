@@ -67,10 +67,28 @@ Each command prints the task. With `--json`, it returns the task object with `ch
 After a successful `task claim`, Zinn prints one line on stderr when someone else holds a live claim made from the same folder, in any project:
 
 ```text
-Also claimed in this folder: MDR-2, by another session, 4m ago
+Also claimed in this folder: MDR-2, by another session: codex (agent) …18a9973d, 4m ago
 ```
 
-A person's claim shows their name. With several such claims, the line gives their number and the command that lists live claims. Only the exact working directory counts, so a subfolder or another worktree is a different folder. With `--json`, the line still goes to stderr and stdout holds only the JSON, so scripts can parse the result as before. To turn it off, set [`hints.nearbySessions`](/docs/settings#choose-which-hints-to-print) to `[]`.
+The line names the holder with its short session or thread ID. With several such claims, the line gives their number and the command that lists live claims. Only the exact working directory counts, so a subfolder or another worktree is a different folder. With `--json`, the line still goes to stderr and stdout holds only the JSON, so scripts can parse the result as before. To turn it off, set [`hints.nearbySessions`](/docs/settings#choose-which-hints-to-print) to `[]`.
+
+### Writes to a claimed task
+
+A claim does not stop anyone else from writing to the task. When you release or comment on a task that someone else holds, Zinn prints a line on stderr after the write.
+
+Moving a task to a review, done or cancelled column, or archiving it, [releases its claim](/docs/cli/next#renewal-and-expiry). You get one line for each released claim:
+
+```text
+You released the claim on MDR-1 held by another session: codex (agent) …18a9973d (1h 45m left)
+```
+
+`task comment create`, `edit` and `delete` leave the claim in place:
+
+```text
+You commented on MDR-1, claimed by another session: codex (agent) …18a9973d (1h 45m left)
+```
+
+The line appears only for a live claim that you do not hold. An expired claim is released silently, and a write that changes nothing prints no line. With `--json`, the line still goes to stderr and stdout holds only the JSON. To turn it off, set [`hints.claimedTasks`](/docs/settings#choose-which-hints-to-print) to `false`.
 
 ### Claim holders
 
@@ -82,7 +100,7 @@ Your claim renews when you run `task heartbeat`, claim the task again, or make a
 
 A claim expires early if its lease ends, or 24 hours later after the last change at the latest. `task heartbeat` and a repeated `task claim` renew the lease. Still they are not technically a **change** to the task, so on their own they keep a claim for at most 24 hours after your last change. After that, both fail with reason `claim_limit`. For example, a script can keep sending heartbeats for a task that nobody works on anymore, and this limit ends its claim. A change to the task renews the claim again, as long as nobody has replaced it.
 
-An expired claim stays on the task. Another eligible holder can replace it with `task claim`, or its holder can remove it with `task release`. Archiving a task releases its claim, and so does moving it into a column whose category is `review`, `done` or `cancelled`. Deleting a task or its project deletes its claim too.
+An expired claim stays on the task. Another eligible holder can replace it with `task claim`, or its holder can remove it with `task release`. Archiving a task releases its claim, and so does moving it into a column whose category is `review`, `done` or `cancelled`. See [writes to a claimed task](/docs/cli/next#writes-to-a-claimed-task) when rejected for an active claim owned by someone else. Deleting a task or its project deletes its claim too.
 
 `task view` shows a claim with its holder and when its lease ends, also once it expired. Task rows in lists show the holder of a live claim. `task list` and `task search` can also [filter by claim](/docs/cli/tasks#filter-by-claim).
 

@@ -26,7 +26,9 @@
 					"description": "The Zinn directory, which holds data/zinn.sqlite and backups/. A relative path is relative to the folder of this file, and a leading ~ means your home folder. ZINN_DIR, when set, takes precedence."
 				}
 			},
-			"required": ["directory"],
+			"required": [
+				"directory"
+			],
 			"additionalProperties": false
 		},
 		"telemetry": {
@@ -36,7 +38,10 @@
 				"mode": {
 					"description": "off collects nothing. local records command usage in the telemetry folder of the Zinn directory and sends nothing off this machine. Defaults to local, or to off when ZINN_NO_TELEMETRY or DO_NOT_TRACK is exactly 1. A value here overrides both environment variables.",
 					"type": "string",
-					"enum": ["off", "local"]
+					"enum": [
+						"off",
+						"local"
+					]
 				},
 				"maxMegabytes": {
 					"description": "The total size of telemetry record files, in whole megabytes of 1,048,576 bytes. A run that starts a new file deletes the oldest ones to bring the total under this limit. Defaults to 100. Read only from the global settings file. zinn.local.json cannot set it.",
@@ -62,8 +67,14 @@
 					"type": "array",
 					"items": {
 						"type": "string",
-						"enum": ["folder"]
+						"enum": [
+							"folder"
+						]
 					}
+				},
+				"claimedTasks": {
+					"description": "Whether task move, task archive and the comment commands say on stderr when they release someone else's live claim or comment on a task that has one. false turns the lines off. Defaults to true. A local value overrides the global one.",
+					"type": "boolean"
 				}
 			},
 			"additionalProperties": false
@@ -89,7 +100,9 @@
 						"exclusiveMinimum": 0
 					}
 				},
-				"required": ["command"],
+				"required": [
+					"command"
+				],
 				"additionalProperties": false,
 				"description": "One hook, named by its key."
 			}

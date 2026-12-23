@@ -19,6 +19,7 @@ import {
   attachClaim,
   attachTaskKey,
   describeClaim,
+  describeOthersClaim,
   getClaimExpiry,
   getTaskByKey,
   isClaimHolder,
@@ -109,10 +110,10 @@ function renewClaim(
 /**
  * Removes a task's claim and records its release under the acting actor
  * ! The releaser does not have the be the same as the claim holder.
- * @returns whether the task had a claim
+ * @returns the released claim if it was live and someone else's
  */
 export function releaseTaskClaim(
-  taskId: string,
+  { id: taskId, key: taskKey }: KeyedTask,
   actor: Actor,
   cause: ClaimReleaseCause,
   now: number,
@@ -120,7 +121,7 @@ export function releaseTaskClaim(
   const claim = dbClaim.getByTaskId(taskId);
 
   if (claim == null) {
-    return false;
+    return undefined;
   }
 
   dbClaim.deleteByTaskId(taskId);
@@ -131,7 +132,7 @@ export function releaseTaskClaim(
     createdAt: now,
   });
 
-  return true;
+  return describeOthersClaim(taskKey, claim, actor, now);
 }
 
 /** Last folder each task was claimed from, keyed by task ID (`null` if none recorded) */
@@ -264,7 +265,7 @@ export const taskClaim = {
         throw claimedByOther(taskMatch, existing);
       }
 
-      releaseTaskClaim(taskMatch.id, validActor, "release", now);
+      releaseTaskClaim(taskMatch, validActor, "release", now);
       return { task: attachClaim(taskMatch), changed: true };
     });
   },

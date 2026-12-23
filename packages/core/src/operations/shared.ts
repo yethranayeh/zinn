@@ -11,8 +11,11 @@ import type {
   Label,
   Project,
   KeyedTask,
+  KeyedTaskChange,
+  OthersClaim,
   Task,
   TaskClaim,
+  TaskChange,
   TaskClaimRecord,
   TaskRelation,
   TaskWithKey,
@@ -186,6 +189,22 @@ export function describeClaim(claim: TaskClaimRecord) {
   };
 }
 
+/**
+ * Describes a task's claim if it is live at `now` and the actor does not hold it.
+ * A claim that cannot be compared with the actor counts as someone else's.
+ */
+export function describeOthersClaim(
+  taskKey: string,
+  claim: TaskClaimRecord | null,
+  actor: Actor,
+  now: number,
+): OthersClaim | undefined {
+  const isOthersLiveClaim =
+    claim != null && now < getClaimExpiry(claim) && !isClaimHolder(claim, actor);
+
+  return isOthersLiveClaim ? { key: taskKey, ...describeClaim(claim) } : undefined;
+}
+
 function presentClaim(claim: TaskClaimRecord, now: number): TaskClaim {
   const { task_id, ...stored } = claim;
   const expiresAt = getClaimExpiry(claim);
@@ -212,9 +231,9 @@ export function attachClaim<T extends KeyedTask>(task: T, claimReadAt?: number) 
 }
 
 /** Adds the current claim to each changed task, read in one query */
-export function attachChangeClaims(changes: Array<{ task: KeyedTask; changed: boolean }>) {
+export function attachChangeClaims(changes: Array<KeyedTaskChange>): Array<TaskChange> {
   const tasks = attachClaims(changes.map((change) => change.task));
-  return changes.map((change, index) => ({ task: tasks[index]!, changed: change.changed }));
+  return changes.map((change, index) => ({ ...change, task: tasks[index]! }));
 }
 
 export function attachCommentKey<T extends Pick<Comment, "number">>(

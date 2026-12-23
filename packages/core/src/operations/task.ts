@@ -12,7 +12,9 @@ import type {
 import type {
   KeyedTask,
   KeyedTaskChange,
+  OthersClaim,
   Project,
+  ReleasedClaim,
   Task,
   TaskChange,
   TaskWithKey,
@@ -399,10 +401,12 @@ function moveTask(props: TaskMoveProps, actor: Actor): KeyedTaskChange {
   );
   const isReviewMove = columnMatch.category === "review";
 
+  let releasedClaim: OthersClaim | undefined;
+
   if (isClosingMove) {
-    releaseTaskClaim(taskMatch.id, actor, "closed", now);
+    releasedClaim = releaseTaskClaim(taskMatch, actor, "closed", now);
   } else if (isReviewMove) {
-    releaseTaskClaim(taskMatch.id, actor, "review", now);
+    releasedClaim = releaseTaskClaim(taskMatch, actor, "review", now);
   }
 
   recordTaskActivity(actor, {
@@ -424,7 +428,11 @@ function moveTask(props: TaskMoveProps, actor: Actor): KeyedTaskChange {
     updated_at: now,
   })!;
 
-  return { task: { ...movedTask, key: taskMatch.key }, changed: true };
+  return {
+    task: { ...movedTask, key: taskMatch.key },
+    changed: true,
+    ...(releasedClaim && { releasedClaim }),
+  };
 }
 
 function archiveTask(taskKey: string, actor: Actor): KeyedTaskChange {
@@ -435,7 +443,7 @@ function archiveTask(taskKey: string, actor: Actor): KeyedTaskChange {
   }
 
   const now = Date.now();
-  releaseTaskClaim(taskMatch.id, actor, "archive", now);
+  const releasedClaim = releaseTaskClaim(taskMatch, actor, "archive", now);
   recordTaskActivity(actor, {
     taskId: taskMatch.id,
     action: "archive",
@@ -445,7 +453,19 @@ function archiveTask(taskKey: string, actor: Actor): KeyedTaskChange {
 
   const archivedTask = dbTask.update({ id: taskMatch.id, updated_at: now, archived_at: now })!;
 
-  return { task: { ...archivedTask, key: taskMatch.key }, changed: true };
+  return {
+    task: { ...archivedTask, key: taskMatch.key },
+    changed: true,
+    ...(releasedClaim && { releasedClaim }),
+  };
+}
+
+/** The task of a single move or archive, with the claim it released */
+function attachReleasedClaim({
+  task: taskMatch,
+  releasedClaim,
+}: KeyedTaskChange): TaskWithKey & ReleasedClaim {
+  return { ...attachClaim(taskMatch), ...(releasedClaim && { releasedClaim }) };
 }
 
 function unarchiveTask(taskKey: string, actor: Actor): KeyedTaskChange {
@@ -874,7 +894,7 @@ export const task = {
   move: (props: TaskMoveProps, actor: Actor) => {
     const validActor = validateTaskInput(actorSchema, actor);
 
-    return writeTransaction(() => attachClaim(moveTask(props, validActor).task));
+    return writeTransaction(() => attachReleasedClaim(moveTask(props, validActor)));
   },
   moveMany: (
     props: { taskKeys: Array<string>; targetColumn: string; fromColumn?: string },
@@ -987,7 +1007,7 @@ export const task = {
   archive: (taskKey: string, actor: Actor) => {
     const validActor = validateTaskInput(actorSchema, actor);
 
-    return writeTransaction(() => attachClaim(archiveTask(taskKey, validActor).task));
+    return writeTransaction(() => attachReleasedClaim(archiveTask(taskKey, validActor)));
   },
   archiveMany: (taskKeys: Array<string>, actor: Actor): Array<TaskChange> => {
     const validActor = validateTaskInput(actorSchema, actor);

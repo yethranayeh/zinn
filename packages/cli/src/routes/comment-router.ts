@@ -4,6 +4,7 @@ import type { RouteDef } from "../types.js";
 import { comment } from "@zinn-dev/core";
 
 import { currentActor } from "../actor.js";
+import { noteClaimedTasks } from "../claimed-task-hint.js";
 import { expectedValueFlags } from "../expected-values.js";
 import {
   generateCommandUsage,
@@ -165,12 +166,15 @@ export const commentRouter = {
       output(presentComment(created), (entry) =>
         formatCommentList([entry], { showsCreatedAt: false, showsTextPreview: true }),
       );
+      noteClaimedTasks("commentCreate", [created.othersClaim]);
     },
     help: `${generateCommandUsage("task comment create", commentInputs.create)}
 
 Create a comment on a task. Comment text cannot be blank.
 ${textFileHelp("--text")}
 Archived tasks can be commented on.
+When someone else holds a live claim on the task, stderr says so, including with --json.
+To turn that line off, set hints.claimedTasks to false in settings.
 The printed result is a preview. 'task comment view' shows the full text. --json keeps the full text.
 
 ${dashValueHelp("--text")}
@@ -232,11 +236,14 @@ Example: zinn task comment view 'MDR-1#1'`,
         (entries) => formatCommentList(entries, { showsCreatedAt: false, showsTextPreview: true }),
         (entry) => `Comment ${entry.key} was unchanged`,
       );
+      noteClaimedTasks("commentEdit", [edited.othersClaim]);
     },
     help: `${generateCommandUsage("task comment edit", commentInputs.edit)}
 
 Replace a comment's text. Comment text cannot be blank.
 With --json, changed is false when the text already matches.
+When someone else holds a live claim on the task, stderr says so, including with --json.
+To turn that line off, set hints.claimedTasks to false in settings.
 ${textFileHelp("--text")}
 The printed result is a preview. 'task comment view' shows the full text. --json keeps the full text.
 
@@ -272,13 +279,16 @@ Examples:
         return;
       }
 
-      comment.delete({ commentKey: commentMatch.key }, currentActor());
+      const deleted = comment.delete({ commentKey: commentMatch.key }, currentActor());
       output(presented, (entry) => `Deleted ${entry.key}`);
+      noteClaimedTasks("commentDelete", [deleted.othersClaim]);
     },
     help: `${generateCommandUsage("task comment delete", commentInputs.delete)}
 
 Permanently delete a comment after confirmation.
 Use --yes to skip the confirmation prompt, for example in scripts or with --json.
+When someone else holds a live claim on the task, stderr says so, including with --json.
+To turn that line off, set hints.claimedTasks to false in settings.
 
 Example: zinn task comment delete 'MDR-1#2'`,
   },
