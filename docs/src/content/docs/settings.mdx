@@ -95,7 +95,7 @@ It is a whole number from `0` to `2147483647` and defaults to `30000`. `0` fails
 
 `"folder"` is the only value and the default. It covers claims made from exactly the same working directory. An empty list turns the line off.
 
-Zinn also points out when you [release or comment on a task](/docs/cli/next#writes-to-a-claimed-task) that someone else holds. `hints.claimedTasks` is `true` by default, and `false` turns those lines off:
+Zinn also prints a note when you release someone else's claim, or when you comment on a task they are holding, add a blocker to it or mark it as a duplicate. See [Writes to a claimed task](/docs/cli/next#writes-to-a-claimed-task). `hints.claimedTasks` is `true` by default, and `false` turns these notes off:
 
 ```json
 {

@@ -6,6 +6,7 @@ import { readSnapshot, relation, relationTypeSchema, task } from "@zinn-dev/core
 import { parseArgs } from "node:util";
 
 import { currentActor } from "../actor.js";
+import { noteClaimedTasks } from "../claimed-task-hint.js";
 import { generateCommandUsage, taskKeyPositional } from "../input.js";
 import {
   output,
@@ -209,6 +210,9 @@ export const relationRouter = {
       const created = presentRelationChange(createdRelation, source, target);
 
       output(created, (entry) => formatRelationChange(entry, { action: "create" }));
+      noteClaimedTasks(props.relation_type === "duplicate" ? "duplicateMark" : "blockerAdd", [
+        createdRelation.othersClaim,
+      ]);
     },
     help: `${generateCommandUsage("task relation create", relationInputs.create)}
 
@@ -228,6 +232,9 @@ Assigning a different parent asks to replace the previous parent link and any co
 One confirmation covers every removed link. If those links change while confirmation is open, the command fails.
 
 Relations do not automatically move, complete, or archive tasks.
+If you add a blocker to a task that someone else is holding, Zinn prints a note with their name on stderr.
+Zinn also prints the note if you mark their task as a duplicate.
+To turn the note off, set hints.claimedTasks to false in settings.
 Deleting a parent removes its links and preserves its subtasks.
 Tasks from separate projects can be related to each other. Tasks can also be related to archived tasks.
 

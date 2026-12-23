@@ -94,7 +94,7 @@ export const settingsSchema = z
           .boolean()
           .optional()
           .describe(
-            "Whether Zinn prints a note on stderr when you release someone else's claim or comment on a task they are holding. It applies to task move, task archive and the comment commands. Defaults to true. A local value overrides the global one.",
+            "Whether Zinn prints a note on stderr when you release someone else's claim, or when you comment on a task they are holding, add a blocker to it or mark it as a duplicate. It applies to task move, task archive, task relation create and the comment commands. Defaults to true. A local value overrides the global one.",
           ),
       })
       .optional()

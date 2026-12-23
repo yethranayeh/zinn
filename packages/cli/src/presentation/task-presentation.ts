@@ -227,11 +227,14 @@ function formatOtherHolder(claim: OthersClaim) {
 }
 
 const CLAIMED_TASK_WRITES = {
-  release: (taskKey: string) => `You released the claim on ${taskKey} held by`,
-  commentCreate: (taskKey: string) => `You commented on ${taskKey}, claimed by`,
-  commentEdit: (taskKey: string) => `You edited a comment on ${taskKey}, claimed by`,
-  commentDelete: (taskKey: string) => `You deleted a comment on ${taskKey}, claimed by`,
-};
+  release: (taskKey, holder) => `You released the claim on ${taskKey} held by ${holder}`,
+  commentCreate: (taskKey, holder) => `You commented on ${taskKey}, claimed by ${holder}`,
+  commentEdit: (taskKey, holder) => `You edited a comment on ${taskKey}, claimed by ${holder}`,
+  commentDelete: (taskKey, holder) => `You deleted a comment on ${taskKey}, claimed by ${holder}`,
+  blockerAdd: (taskKey, holder) => `You added a blocker to ${taskKey}, claimed by ${holder}`,
+  duplicateMark: (taskKey, holder) =>
+    `You marked ${taskKey} as a duplicate. It is claimed by ${holder}`,
+} satisfies Record<string, (taskKey: string, holder: string) => string>;
 export type ClaimedTaskWrite = keyof typeof CLAIMED_TASK_WRITES;
 
 /** One line about the caller's write to a task that someone else claimed */
@@ -241,7 +244,7 @@ export function formatClaimedTaskWrite(
   readAt: number,
 ) {
   const timeLeft = formatClaimDuration(claim.expires_at - readAt);
-  return `${CLAIMED_TASK_WRITES[write](claim.key)} ${formatOtherHolder(claim)} (${timeLeft} left)`;
+  return `${CLAIMED_TASK_WRITES[write](claim.key, formatOtherHolder(claim))} (${timeLeft} left)`;
 }
 
 /** One line about one or more claims made from the caller's folder */

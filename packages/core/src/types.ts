@@ -77,8 +77,8 @@ export type NearbyClaim = OthersClaim;
 /** Set when a write released someone else's live claim */
 export type ReleasedClaim = { releasedClaim?: OthersClaim };
 
-/** Set when someone else holds a live claim on the comment's task */
-export type CommentedClaim = { othersClaim?: OthersClaim };
+/** Set when someone else holds a live claim on the task a write concerns */
+export type HeldTaskClaim = { othersClaim?: OthersClaim };
 
 /** A task with its readable key, before its claim is read. */
 export type KeyedTask = Task & { key: string };
@@ -96,7 +96,7 @@ export type ProjectChange = { project: Project; changed: boolean };
 
 export type LabelChange = { label: Label; changed: boolean };
 
-export type CommentChange = { comment: CommentWithKey; changed: boolean } & CommentedClaim;
+export type CommentChange = { comment: CommentWithKey; changed: boolean } & HeldTaskClaim;
 
 export type TaskRelationType = RelationCreateInput["relation_type"];
 export type TaskRelation = {

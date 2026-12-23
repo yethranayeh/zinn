@@ -343,6 +343,18 @@ function getOpenWorkCondition(alias: string, hasCategories: boolean) {
       AND NOT ${getClosedColumnCondition(alias, hasCategories)}`;
 }
 
+/** Whether a task is open work. As in, active and not in a closed column */
+export function isOpenWork(taskId: string) {
+  return (
+    getDb()
+      .query<{ id: string }, Bind<{ taskId: string }>>(`SELECT task.id
+    FROM ${DB_TABLE.task}
+    WHERE task.id = $taskId
+      AND ${getOpenWorkCondition("task", hasColumnCategory())}`)
+      .get({ $taskId: taskId }) != null
+  );
+}
+
 /** SQL condition for a task-list state filter, or `null` when every state matches. */
 function getStateCondition(filter: TaskStateFilter) {
   if (filter === "all") {

@@ -8,6 +8,7 @@ import type {
   Column,
   Comment,
   CommentWithKey,
+  HeldTaskClaim,
   Label,
   Project,
   KeyedTask,
@@ -203,6 +204,14 @@ export function describeOthersClaim(
     claim != null && now < getClaimExpiry(claim) && !isClaimHolder(claim, actor);
 
   return isOthersLiveClaim ? { key: taskKey, ...describeClaim(claim) } : undefined;
+}
+
+/** The live claim someone else holds on a task, as a field to spread into a write's result */
+export function readHeldTaskClaim(taskId: string, actor: Actor, now: number): HeldTaskClaim {
+  const { key } = attachTaskKey(dbTask.getById(taskId)!);
+  const othersClaim = describeOthersClaim(key, dbClaim.getByTaskId(taskId), actor, now);
+
+  return othersClaim === undefined ? {} : { othersClaim };
 }
 
 function presentClaim(claim: TaskClaimRecord, now: number): TaskClaim {

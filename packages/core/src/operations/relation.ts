@@ -1,6 +1,6 @@
 import type { Actor } from "../schemas/actor.js";
 import type { RelationCreateInput, RelationDeleteInput } from "../schemas/relation.js";
-import type { TaskRelation, TaskWithKey } from "../types.js";
+import type { HeldTaskClaim, TaskRelation, TaskWithKey } from "../types.js";
 
 import { writeTransaction } from "../db.js";
 import * as dbRelation from "../db/relation.js";
@@ -16,6 +16,7 @@ import {
   attachTaskKey,
   recordTaskActivity,
   describeRelation,
+  readHeldTaskClaim,
 } from "./shared.js";
 
 type RelationResult = TaskRelation & {
@@ -141,6 +142,13 @@ function recordRelationActivity(
   }
 }
 
+/** Whether a relation leaves its source task blocked by open work or marked as a duplicate */
+function blocksOrDuplicatesSource(entry: TaskRelation) {
+  const addsOpenBlocker =
+    entry.relation_type === "dependency" && dbTask.isOpenWork(entry.target_task_id);
+  return addsOpenBlocker || entry.relation_type === "duplicate";
+}
+
 export const relation = {
   /** Returns the validated creation's conflicting links with both connected tasks. */
   getConflicts: (input: RelationDeleteInput) => {
@@ -154,8 +162,11 @@ export const relation = {
       return includeRelationTasks(conflicts);
     });
   },
-  /** Creates or explicitly replaces relations and records each change on both endpoints. */
-  create: (input: RelationCreateInput, actor: Actor) => {
+  /**
+   * Creates or explicitly replaces relations and records each change on both endpoints.
+   * Returns someone else's live claim on a source task that is now blocked or a duplicate.
+   */
+  create: (input: RelationCreateInput, actor: Actor): TaskRelation & HeldTaskClaim => {
     const props = validateTaskInput(relationCreateSchema, input);
     const validActor = validateTaskInput(actorSchema, actor);
 
@@ -209,7 +220,13 @@ export const relation = {
       }
       const createdRelation = dbRelation.create(resolved, now)!;
       recordRelationActivity(createdRelation, validActor, "relation_create", now);
-      return createdRelation;
+
+      return blocksOrDuplicatesSource(createdRelation)
+        ? {
+            ...createdRelation,
+            ...readHeldTaskClaim(createdRelation.source_task_id, validActor, now),
+          }
+        : createdRelation;
     });
   },
   /** Records the same relation_delete row on both tasks. */

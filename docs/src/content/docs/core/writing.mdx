@@ -65,7 +65,7 @@ Every task result includes `claim`, a `TaskClaim` or `null`. It has `state` (`"l
 A write to a task that someone else holds also returns that claim, as an `OthersClaim` with the same fields as a `NearbyClaim`. It is read in the write's transaction, and the field is absent unless the claim was live and the actor does not hold it.
 
 - `releasedClaim` is the claim that a move to a review, done or cancelled column or an archive released. `task.moveMany` and `task.archiveMany` set it on each `TaskChange`, and `task.move` and `task.archive` on the returned task.
-- `othersClaim` is the claim still held on a comment's task. `comment.edit` sets it on the `CommentChange`, and `comment.create` and `comment.delete` on the returned comment. An edit that changes nothing leaves it out.
+- `othersClaim` is the claim someone else still holds on the task after a comment or a new relation. `comment.edit` sets it on the `CommentChange`, and `comment.create` and `comment.delete` on the returned comment. An edit that changes nothing leaves it out. `relation.create` sets it on the returned relation when someone else holds the source task of a new `dependency` or `duplicate`. It leaves the field out if the task it depends on is done, cancelled or archived.
 
 ## Task relations
 

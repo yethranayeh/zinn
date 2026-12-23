@@ -191,6 +191,114 @@ test("ZINN-750: claimedTasks false turns the lines off and changes nothing on st
   }
 });
 
+function relate(source: string, target: string, type: string) {
+  return ["task", "relation", "create", source, target, "--type", type, "--yes"];
+}
+
+test("ZINN-753: a new blocker and a duplicate name the holder of the source task, also when they replace a link", async () => {
+  await withTasks(async ({ run }) => {
+    await claim(run, "APP-1");
+    const notes: Array<string> = [];
+
+    for (const args of [
+      relate("APP-1", "APP-2", "dependency"),
+      relate("APP-1", "APP-2", "duplicate"),
+      relate("APP-1", "APP-2", "dependency"),
+      relate("APP-1", "APP-3", "duplicate"),
+    ]) {
+      const result = await run(args);
+      expect(lines(result.stdout)).toHaveLength(1);
+      expect(result.stdout).not.toContain("codex");
+      expect(lines(result.stderr)).toHaveLength(1);
+      expectHolderLine(lines(result.stderr)[0], "APP-1");
+      notes.push(result.stderr);
+    }
+    // The two links are told apart
+    expect(notes[0]).not.toBe(notes[1]);
+  });
+});
+
+test("ZINN-753: a person's claim on the source task shows their name without a session", async () => {
+  await withTasks(async ({ store, run }) => {
+    const identityFile = join(store, "alex.gitconfig");
+    writeFileSync(identityFile, "[user]\n\tname = Alex\n");
+    await claim(run, "APP-1", { GIT_CONFIG_GLOBAL: identityFile });
+
+    for (const type of ["dependency", "duplicate"]) {
+      const { stderr } = await run(relate("APP-1", "APP-2", type));
+      expect(stderr).toContain("by Alex (human) (");
+      expect(stderr).not.toContain("session");
+    }
+  });
+});
+
+test("ZINN-753: other links, removed links and claims that do not count print no line", async () => {
+  await withTasks(async ({ store, run }) => {
+    await claim(run, "APP-1");
+    const expectSilent = async (args: Array<string>, identity?: Env) => {
+      expect((await run(args, identity)).stderr, args.join(" ")).toBe("");
+    };
+
+    for (const type of ["dependency", "duplicate"]) {
+      await expectSilent(relate("APP-1", "APP-2", type), HOLDER);
+      // Replaces a link whose source is held with one whose source is not
+      await expectSilent(relate("APP-2", "APP-1", type));
+    }
+    await expectSilent(relate("APP-1", "APP-2", "subtask"));
+    await expectSilent(relate("APP-1", "APP-2", "related"));
+
+    await run(relate("APP-1", "APP-2", "dependency"));
+    await expectSilent(["task", "relation", "delete", "APP-1", "APP-2", "--type", "dependency"]);
+
+    withTestDb(store, (db) => {
+      db.query("UPDATE task_claim SET renewed_at = renewed_at - $age").run({ $age: 3 * HOUR_MS });
+    });
+    await expectSilent(relate("APP-1", "APP-2", "dependency"));
+    await expectSilent(relate("APP-1", "APP-2", "duplicate"));
+  });
+});
+
+test("ZINN-753: a blocker prints the line unless it is closed or archived, and a duplicate always does", async () => {
+  await withTasks(async ({ run }) => {
+    await claim(run, "APP-1");
+
+    for (const [close, notesForBlocker] of [
+      [["task", "move", "APP-2", "Review"], 1],
+      [["task", "move", "APP-2", "Done"], 0],
+      [["task", "move", "APP-2", "Cancelled"], 0],
+      [["task", "archive", "APP-2"], 0],
+    ] as const) {
+      await run([...close]);
+      const blocked = await run(relate("APP-1", "APP-2", "dependency"));
+      expect(lines(blocked.stderr), close.join(" ")).toHaveLength(notesForBlocker);
+      const duplicate = await run(relate("APP-1", "APP-2", "duplicate"));
+      expectHolderLine(lines(duplicate.stderr)[0], "APP-1");
+    }
+  });
+});
+
+test("ZINN-753: claimedTasks false turns the lines off and changes nothing on stdout or in JSON", async () => {
+  await withTasks(async ({ store, run }) => {
+    await claim(run, "APP-1");
+
+    for (const type of ["dependency", "duplicate"]) {
+      for (const flags of [[], ["--json"]]) {
+        const outputs: Array<string> = [];
+        for (const claimedTasks of [true, false]) {
+          writeSettings(store, claimedTasks);
+          const result = await run([...relate("APP-1", "APP-2", type), ...flags]);
+          expect(lines(result.stderr)).toHaveLength(claimedTasks ? 1 : 0);
+          // Each creation gets its own ID
+          outputs.push(result.stdout.replace(/"id": ?"[^"]+"/, '"id"'));
+          await run(["task", "relation", "delete", "APP-1", "APP-2", "--type", type]);
+        }
+        expect(outputs[0]).toBe(outputs[1]!);
+        expect(outputs[0]).not.toContain("othersClaim");
+      }
+    }
+  });
+});
+
 test("ZINN-750: a value that is not true or false stops the write with an error naming the file", async () => {
   await withTasks(async ({ store, run }) => {
     await claim(run, "APP-1");

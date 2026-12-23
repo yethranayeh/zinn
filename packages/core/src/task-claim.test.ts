@@ -1,5 +1,5 @@
 import type { TaskListInput } from "./schemas/task";
-import type { Actor, TaskClaimRecord } from "./types";
+import type { Actor, TaskClaimRecord, TaskRelationType } from "./types";
 
 import { afterEach, expect, setSystemTime, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -653,6 +653,74 @@ test("ZINN-750: comment writes return the live claim someone else holds, which s
     expect(comment.create({ taskKey, text: "Mine" }, agentA)).not.toHaveProperty("othersClaim");
     at(START + LEASE_MS);
     expect(comment.create({ taskKey, text: "Late" }, agentB)).not.toHaveProperty("othersClaim");
+  });
+});
+
+test("ZINN-753: a new blocker or duplicate returns the live claim someone else holds on the source task", () => {
+  withClaimStore((taskKey, projectId) => {
+    const otherKey = task.create({ project_id: projectId, title: "Other" }, alice).key;
+    const link = (
+      relation_type: TaskRelationType,
+      actor: Actor,
+      [sourceTaskKey, targetTaskKey] = [taskKey, otherKey],
+    ) => relation.create({ sourceTaskKey, targetTaskKey, relation_type, replace: true }, actor);
+    const held = {
+      key: taskKey,
+      actor_kind: "agent" as const,
+      actor_name: "Agent",
+      actor_session_id: "session-a",
+      actor_thread_id: null,
+      claimed_at: START,
+      expires_at: START + LEASE_MS,
+    };
+    task.claim({ taskKey, leaseMs: LEASE_MS }, agentA);
+
+    // Each creation after the first replaces the previous link
+    expect(link("dependency", agentB).othersClaim).toEqual(held);
+    expect(link("duplicate", agentB).othersClaim).toEqual(held);
+    expect(link("dependency", agentB).othersClaim).toEqual(held);
+    for (const relationType of ["subtask", "related"] as const) {
+      expect(link(relationType, agentB)).not.toHaveProperty("othersClaim");
+    }
+
+    for (const relationType of ["dependency", "duplicate"] as const) {
+      const reversed = link(relationType, agentB, [otherKey, taskKey]);
+      expect(reversed).not.toHaveProperty("othersClaim");
+      expect(link(relationType, agentA)).not.toHaveProperty("othersClaim");
+    }
+    expect(task.getByKey(taskKey).claim).toMatchObject({ state: "live" });
+
+    at(START + LEASE_MS);
+    for (const relationType of ["dependency", "duplicate"] as const) {
+      const late = link(relationType, agentB);
+      expect(late).not.toHaveProperty("othersClaim");
+    }
+  });
+});
+
+test("ZINN-753: a closed or archived blocker returns no claim, and a duplicate of it does", () => {
+  withClaimStore((taskKey, projectId) => {
+    task.claim({ taskKey, leaseMs: LEASE_MS }, agentA);
+
+    for (const [state, isOpen] of [
+      ["Review", true],
+      ["Done", false],
+      ["Cancelled", false],
+      ["archived", false],
+    ] as const) {
+      const targetTaskKey = task.create({ project_id: projectId, title: state }, alice).key;
+      if (state === "archived") {
+        task.archive(targetTaskKey, alice);
+      } else {
+        task.move({ taskKey: targetTaskKey, targetColumn: state }, alice);
+      }
+
+      const pair = { sourceTaskKey: taskKey, targetTaskKey, replace: true };
+      const blocked = relation.create({ ...pair, relation_type: "dependency" }, agentB);
+      expect(blocked.othersClaim?.key, state).toBe(isOpen ? taskKey : undefined);
+      const duplicate = relation.create({ ...pair, relation_type: "duplicate" }, agentB);
+      expect(duplicate.othersClaim?.key, state).toBe(taskKey);
+    }
   });
 });
 

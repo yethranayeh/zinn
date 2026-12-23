@@ -74,7 +74,7 @@ The line names the holder with its short session or thread ID. With several such
 
 ### Writes to a claimed task
 
-You can still change a task while someone else is holding it. If you release their claim or comment on the task, Zinn prints a note on stderr with their name.
+You can still change a task while someone else is holding it. If you release their claim, comment on the task, add a blocker to it or mark it as a duplicate, Zinn prints a note on stderr with their name.
 
 Moving a task to a review, done or cancelled column, or archiving it, [releases its claim](/docs/cli/next#renewal-and-expiry). You get one note for each claim you released:
 
@@ -87,6 +87,15 @@ You released the claim on MDR-1 held by another session: codex (agent) …18a997
 ```text
 You commented on MDR-1, claimed by another session: codex (agent) …18a9973d (1h 45m left)
 ```
+
+[`task relation create`](/docs/cli/relations) also leaves the claim in place. You get a note when you add a blocker to a task that someone else is holding, or mark their task as a duplicate:
+
+```text
+You added a blocker to MDR-1, claimed by another session: codex (agent) …18a9973d (1h 44m left)
+You marked MDR-1 as a duplicate. It is claimed by another session: codex (agent) …18a9973d (1h 44m left)
+```
+
+The note is about the first task in the command, the one that is now blocked or a duplicate. You don't get a note if someone is holding only the second task. You don't get a note if the blocker is already done, cancelled or archived, because it doesn't block anything. If you mark a task as a duplicate of a finished one, you do get the note, because the holder may be repeating work that is already done.
 
 You don't get a note if their claim has expired, or if your command changed nothing. With `--json`, the note still goes to stderr, and stdout holds only the JSON. To turn it off, set [`hints.claimedTasks`](/docs/settings#choose-which-hints-to-print) to `false`.
 
