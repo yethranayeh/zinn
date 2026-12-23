@@ -417,7 +417,7 @@ test(
       expect((await ui.find({ type: "Text", text: /^Plan:$/ }))?.props["bold"]).toBe(true);
       expect((await ui.find({ type: "Text", text: /^ZCC-6$/ }))?.props["bold"]).toBe(true);
       expect((await ui.find({ type: "Text", text: /^ZCC-6$/ }))?.props["color"]).toBe(undefined);
-      expect((await ui.find({ type: "Text", text: /^◐$/ }))?.props["color"]).toBe("warning");
+      expect((await ui.find({ type: "Text", text: /^◐$/ }))?.props["color"]).toBe("suggestion");
       expect((await ui.find({ type: "Text", text: /^⊘$/ }))?.props["color"]).toBe("error");
       expect(
         (await ui.find({ type: "Text", text: /^ Build key-lines MVP/ }))?.props["dimColor"],

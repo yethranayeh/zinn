@@ -20,7 +20,10 @@ export const dim = (s: string): Span => sp(s, { dimColor: true });
 export const bold = (s: string): Span => sp(s, { bold: true });
 export const spansText = (spans: ReadonlyArray<Span>): string => spans.map((x) => x.s).join("");
 
-/** The mark of a column (lib/columns.ts). `?` when neither its category, its name nor its position is known. */
+/**
+ * The mark of a column (lib/columns.ts). `?` when neither its category, its name nor its position is known.
+ * The column's name is drawn in the mark's style.
+ */
 export function markOf(
   column: string,
   isArchived: boolean,
@@ -34,7 +37,10 @@ export function markOf(
     category: c?.category ?? null,
     pos: c === undefined ? null : { isFirst: c.isFirst, isLast: c.isLast },
   });
-  return look === null ? sp("?") : sp(look.shape, { color: look.color });
+  if (look === null) {
+    return sp("?");
+  }
+  return sp(look.shape, look.color === undefined ? {} : { color: look.color });
 }
 
 /** Cuts to `max` characters, an ellipsis counting as one. `max` <= 0 returns ''. */

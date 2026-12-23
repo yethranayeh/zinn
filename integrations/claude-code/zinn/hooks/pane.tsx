@@ -55,7 +55,7 @@ import {
 import { PERSON_ENV } from "../lib/pane/person";
 import { parseArgs, resolveTarget } from "../lib/pane/resolve";
 import { resumeArgv, resumeNotice, RESUME_TIMEOUT_MS } from "../lib/pane/resume";
-import { bold, dim, sp } from "../lib/pane/style";
+import { bold, dim, markOf, sp } from "../lib/pane/style";
 import { failureOf, parseTask, projectOf } from "../lib/pane/task";
 import { boardIsCut, boardRows, projectRows } from "../lib/pane/views";
 import { zinnEnv } from "./client";
@@ -72,7 +72,7 @@ type Dollar = EngineInterface;
 const PANE = "zinn-show";
 const COMMAND = "zinn-show";
 /** Bump when an entry's fields change: a session that reloads the plugin then reads an older value as empty. */
-const VIEW_SHAPE = "view-7";
+const VIEW_SHAPE = "view-8";
 const view = atom({ plugin: "zinn", key: "view" } as const, EMPTY, { shape: VIEW_SHAPE });
 /**
  * The room asked for when the pane opens (a request). The inline seat takes the rows. The dock takes the columns,
@@ -321,11 +321,16 @@ async function chooseColumn($: Dollar, key: string): Promise<void> {
   }
   const project = projectOf(key);
   const r = await zinn($, ["project", "view", project, "--json"]);
-  let columns: Array<string> | null = null;
+  let columns: Extract<TaskAction, { kind: "move" }>["columns"] = null;
   let error = r.ok ? "" : r.error;
   if (r.ok) {
     try {
-      columns = parseProject(r.stdout).columns.map((c) => c.name);
+      columns = parseProject(r.stdout).columns.map(({ name, category, isFirst, isLast }) => ({
+        name,
+        category,
+        isFirst,
+        isLast,
+      }));
     } catch (err) {
       error = `bad JSON: ${errText(err)}`;
     }
@@ -640,10 +645,13 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     const blank = () => <Txt> </Txt>;
     /** What a task's page draws while the person moves or archives the task. */
     const actionBody = (task: TaskView, action: TaskAction): Array<RenderElement> => {
-      const head = [
-        line([bold(`${task.key} | ${task.column} | ${task.title}`)], "truncate"),
-        blank(),
+      const mark = markOf(task.column, task.status === "Archived", task);
+      const title = [
+        bold(`${task.key} | `),
+        sp(task.column, { ...mark.style, bold: true }),
+        bold(` | ${task.title}`),
       ];
+      const head = [line(title, "truncate"), blank()];
       if (action.kind === "writing") {
         return [...head, line([sp(action.label)])];
       }
@@ -653,17 +661,19 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
       if (action.columns === null) {
         return [...head, line([dim("loading columns…")])];
       }
-      const others = action.columns.filter((column) => column !== task.column);
+      const others = action.columns.filter((column) => column.name !== task.column);
       return [
         ...head,
         line([sp(others.length === 0 ? "No other column to move to" : "Move to")]),
         ...others.map((column, i) => {
           const n = digit(i);
+          const { name } = column;
+          const label = sp(name, markOf(name, false, column).style);
           return (
             <Box key={`column:${i}`} flexDirection="row">
               {n === 0 ? <Txt>{"    "}</Txt> : null}
-              {keycap(`move:${column}`, n === 0 ? null : String(n), [sp(column)], () => {
-                void move($, task.key, column);
+              {keycap(`move:${name}`, n === 0 ? null : String(n), [label], () => {
+                void move($, task.key, name);
               })}
             </Box>
           );

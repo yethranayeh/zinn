@@ -3,9 +3,10 @@
 
 import type { Config, Look, Marks } from "./config";
 import type { KeyInfo, Mention } from "./keys";
-import type { ThemeColor } from "./style";
+import type { SpanStyle, ThemeColor } from "./style";
 
 import { lookOf } from "./columns";
+import { DIM } from "./style";
 
 /** `shapes`: the column's mark (lib/columns.ts). `words`: the column in lower case, readable without a legend and without colour. */
 export const ARCHIVED_SHAPE = "▪";
@@ -24,9 +25,18 @@ export function markFor(info: KeyInfo, marks: Marks): string {
   return lookOf(info)?.shape ?? OTHER_SHAPE;
 }
 
-/** The theme key a mark is painted in. None for a column the mod knows nothing about. */
+/** The theme key a mark is painted in. None for todo and for a column the mod knows nothing about. */
 export function markColor(info: KeyInfo): ThemeColor | undefined {
   return info.isArchived ? "subtle" : lookOf(info)?.color;
+}
+
+/** How a mark is painted: in its colour, else plain, or dim when the mod knows nothing about the column. */
+export function markStyle(info: KeyInfo): SpanStyle {
+  const color = markColor(info);
+  if (color !== undefined) {
+    return { color };
+  }
+  return info.isArchived || lookOf(info) !== null ? {} : DIM;
 }
 
 /** At most `max` characters (code points), the last one an ellipsis when cut. Whitespace collapsed. 0 -> ''. */
@@ -104,7 +114,7 @@ export type Deco =
       kind: "known";
       key: string;
       mark: string;
-      color: ThemeColor | undefined;
+      markStyle: SpanStyle;
       title: string | null;
     }
   | { kind: "unknown"; key: string };
@@ -129,7 +139,7 @@ export function decoFor(
     kind: "known",
     key: m.key,
     mark: markFor(m.info, cfg.marks),
-    color: markColor(m.info),
+    markStyle: markStyle(m.info),
     title,
   };
 }

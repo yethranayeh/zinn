@@ -1,7 +1,7 @@
 // What the pane keeps in $.state (key `view`): a stack of what was opened, the top one drawn. An entry is one
 // task, one board, or the list of boards, so `b` steps back along the way the person came:
 // boards > ABC > ABC-8 > ABC-6. Pure. types/index.d.ts declares the same shape for the engine.
-import type { BoardView, ProjectRow } from "./board";
+import type { BoardColumn, BoardView, ProjectRow } from "./board";
 import type { TaskView } from "./task";
 
 export type LoadState = "loading" | "ready" | "failed";
@@ -9,7 +9,7 @@ export type LoadState = "loading" | "ready" | "failed";
 /** What the person is doing on a task's page. A page with an action draws that action in place of the task. */
 export type TaskAction =
   /** Picking the column to move to. `columns` is the board's, in order, null while they are read. */
-  | { kind: "move"; columns: Array<string> | null }
+  | { kind: "move"; columns: Array<Omit<BoardColumn, "tasks">> | null }
   /** Asked to confirm the archive. */
   | { kind: "archive" }
   /** The write runs. `label` says which. */

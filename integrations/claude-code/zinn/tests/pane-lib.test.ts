@@ -1,4 +1,5 @@
 import type { Views } from "../lib/cli-views";
+import type { Category } from "../lib/columns";
 import type { Row } from "../lib/pane/layouts";
 
 // The pane's pure parts, run host-free through the same runner.
@@ -632,4 +633,59 @@ test("ZCC-5 marks by category: the category wins over the name and the position;
     "backlog",
     "review",
   ]);
+});
+
+const EVERY_COLOUR: ReadonlyArray<[Category, string | undefined]> = [
+  ["backlog", "inactive"],
+  ["todo", undefined],
+  ["in_progress", "suggestion"],
+  ["review", "warning"],
+  ["done", "success"],
+  ["cancelled", "inactive"],
+];
+
+test("ZCC-45 the column name is drawn like its mark, on the board and on the task's line", async () => {
+  const columns = EVERY_COLOUR.map(([category, colour]) => ({ name: category, category, colour }));
+  const board = parseBoard(
+    JSON.stringify({
+      key: "CAT",
+      name: "Colours",
+      columns: columns.map((c) => ({ name: c.name, category: c.category })),
+    }),
+    "[]",
+  );
+  const rows = boardRows(board, { width: 100, showAll: false, views: V });
+  for (const { name, category, colour } of columns) {
+    const style = colour === undefined ? {} : { color: colour };
+    const head = rows.flatMap((r) => (r.kind === "line" ? r.spans : [])).find((x) => x.s === name)!;
+    expect([name, head.style]).toEqual([name, style]);
+    const task = parseTask(
+      JSON.stringify({
+        ...TASK,
+        column: name,
+        column_category: category,
+        is_first: undefined,
+        is_last: undefined,
+      }),
+    );
+    const line = taskRows(task, { width: 100, views: V })[0]!;
+    const spans = line.kind === "line" ? line.spans : [];
+    expect([name, spans.find((x) => x.s === name)!.style]).toEqual([name, style]);
+    expect([name, markOf(name, false, task).style]).toEqual([name, style]);
+  }
+  expect(markOf("Blocked", false).style).toEqual({ color: "error" });
+  expect(markOf("Somewhere", false)).toEqual({ s: "?", style: {} }); // no category, name or position
+  expect(markOf("Review", true).style).toEqual({ color: "subtle" });
+});
+
+test("ZCC-45 a board heading with tasks is bold in its column's colour", async () => {
+  const b = parseBoard(JSON.stringify(PROJECT), JSON.stringify(BOARD_TASKS));
+  const spans = boardRows(b, { width: 100, showAll: false, views: V }).flatMap((r) =>
+    r.kind === "line" ? r.spans : [],
+  );
+  expect(spans.find((x) => x.s === "In Progress")!.style).toEqual({
+    color: "suggestion",
+    bold: true,
+  });
+  expect(spans.find((x) => x.s === "TODO")!.style).toEqual({});
 });

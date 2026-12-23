@@ -92,7 +92,7 @@ function itemSpans(t: TaskView, ctx: Ctx): Array<{ role: string; spans: Array<Sp
     } else if (role === "status" && isArchived(t)) {
       out.push({ role, spans: [dim(t.status)] });
     } else if (role === "column") {
-      out.push({ role, spans: [sp(t.column || "(no column)")] });
+      out.push({ role, spans: [sp(t.column || "(no column)", taskMark(t).style)] });
     } else if (role === "priority") {
       out.push({ role, spans: [sp(priorityWord(ctx.views, t.priority))] });
     } else if (role === "due" && t.dueAt !== null) {

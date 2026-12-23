@@ -14,7 +14,7 @@
 import type { Look, Marks } from "../lib/config";
 import type { Depth, Rgb256 } from "../lib/paint";
 import type { Plan } from "../lib/plan";
-import type { Span } from "../lib/style";
+import type { Span, ThemeColor } from "../lib/style";
 
 import { test, expect } from "claude-code/testing";
 
@@ -145,11 +145,11 @@ for (const markdown of [true, false]) {
 }
 
 test("colour gate findings: which meanings share one colour code, per theme and depth (printed, not failed)", async () => {
-  const meanings: Array<[string, string]> = [
-    ...Object.entries(CATEGORY_LOOK)
-      .filter(([c]) => c !== "backlog")
-      .map(([c, l]): [string, string] => [`mark ${c}`, l.color]),
-    ["mark Blocked", NAME_LOOK["Blocked"]!.color],
+  const meanings: Array<[string, ThemeColor]> = [
+    ...Object.entries(CATEGORY_LOOK).flatMap(([c, l]): Array<[string, ThemeColor]> =>
+      c !== "backlog" && "color" in l ? [[`mark ${c}`, l.color]] : [],
+    ),
+    ["mark Blocked", NAME_LOOK["Blocked"]!.color!],
     ["mark archived", "subtle"],
     ["unknown ✗", "error"],
     ["inline code", "permission"],

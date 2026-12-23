@@ -11,20 +11,22 @@ export type ColumnPos = { isFirst: boolean; isLast: boolean };
 /** What the mod knows about one task's column. Null `category`: none the mod knows. Null `pos`: not reported. */
 export type ColumnRef = { column: string; category: Category | null; pos: ColumnPos | null };
 
-/** A mark: a single-cell geometric shape (no emoji: its width differs per terminal) and the theme key it is painted in. */
-export type ColumnLook = { shape: string; color: ThemeColor };
+/**
+ * A mark: a single-cell geometric shape (no emoji: its width differs per terminal) and the theme key that it and
+ * its column's name are painted in. No key: painted plain.
+ */
+export type ColumnLook = { shape: string; color?: ThemeColor };
 
 /**
- * Per category. Colours are chosen against the engine's six theme tables (lib/themes.ts):
- * - `claude` is not used: in the ANSI themes it is redBright, the same as `error`. `warning` is yellow in every theme.
- * - `suggestion` equals `permission`, the colour of inline code, so a KEY is never `suggestion`. A glyph may be.
- * - `inactive` equals `subtle` in both ANSI themes: those marks differ by glyph only.
+ * Per category, in the colours `zinn` itself gives a column name, as theme keys: in progress is blue
+ * (`suggestion`), review is yellow (`warning`), todo is plain.
+ * `inactive` equals `subtle` in both ANSI themes: those marks differ by glyph only.
  */
 export const CATEGORY_LOOK = {
   backlog: { shape: "○", color: "inactive" },
-  todo: { shape: "○", color: "inactive" },
-  in_progress: { shape: "◐", color: "warning" },
-  review: { shape: "◑", color: "suggestion" },
+  todo: { shape: "○" },
+  in_progress: { shape: "◐", color: "suggestion" },
+  review: { shape: "◑", color: "warning" },
   done: { shape: "●", color: "success" },
   cancelled: { shape: "✕", color: "inactive" },
 } as const satisfies Record<string, ColumnLook>;

@@ -122,7 +122,7 @@ export type ZinnProjectRow = { key: string; name: string; active: number; archiv
 export type ZinnLoadState = "loading" | "ready" | "failed";
 
 export type ZinnTaskAction =
-  | { kind: "move"; columns: Array<string> | null }
+  | { kind: "move"; columns: Array<Omit<ZinnBoardColumn, "tasks">> | null }
   | { kind: "archive" }
   | { kind: "writing"; label: string };
 

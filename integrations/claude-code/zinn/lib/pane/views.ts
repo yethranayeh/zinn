@@ -105,7 +105,13 @@ export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean; views: Vi
         : [];
     rows.push({
       kind: "line",
-      spans: [mark, sp(" "), col.tasks.length === 0 ? dim(name) : bold(name), ...word, count],
+      spans: [
+        mark,
+        sp(" "),
+        sp(name, col.tasks.length === 0 ? mark.style : { ...mark.style, bold: true }),
+        ...word,
+        count,
+      ],
     });
     for (const t of tasks) {
       // lead (6) + key + mark cell + bar (3) + priority (1) + bar (3)

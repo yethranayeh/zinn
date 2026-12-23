@@ -37,7 +37,7 @@ export const THEME_COLORS: ReadonlyArray<ThemeColor> = [
   "permission",
 ];
 
-/** The known key in an own-drawn block: bold, no colour (see CATEGORY_LOOK in lib/columns.ts on why not `suggestion`). */
+/** The known key in an own-drawn block: bold, no colour. `suggestion` would read as inline code (`permission`). */
 export const KEY_STYLE: SpanStyle = { bold: true };
 /** A key of a known project that the store does not have: bold plus the error colour, and the ✗ mark after it. */
 export const UNKNOWN_KEY_STYLE: SpanStyle = { bold: true, color: "error" };

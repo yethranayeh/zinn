@@ -72,7 +72,7 @@ export function colourSpans(d: Deco, marks: Config["marks"]): Array<Span> {
     pushSpan(out, UNKNOWN_MARK, UNKNOWN_MARK_STYLE);
     return out;
   }
-  pushSpan(out, d.mark, d.color ? { color: d.color } : DIM);
+  pushSpan(out, d.mark, d.markStyle);
   if (d.title !== null) {
     pushSpan(out, markAndTitle("", d.title, marks), DIM);
   }
@@ -121,7 +121,7 @@ function entrySpans(
   }
   pushSpan(out, m.key, KEY_STYLE);
   pushSpan(out, `${gap} `, {});
-  pushSpan(out, d.mark, d.color ? { color: d.color } : DIM);
+  pushSpan(out, d.mark, d.markStyle);
   if (d.title !== null) {
     pushSpan(out, markAndTitle("", d.title, cfg.marks), DIM);
   }

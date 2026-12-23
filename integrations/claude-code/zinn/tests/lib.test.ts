@@ -220,11 +220,11 @@ test("colour look: a list and a heading keep their formatting; the key is bold; 
   const key = all.find((s) => s.s === "ZCC-8")!;
   expect(key.style.bold).toBe(true); // the mod's key style
   expect(key.style.color).toBe(undefined);
-  expect(all.find((s) => s.s === "○")!.style.color).toBe("inactive");
+  expect(all.find((s) => s.s === "○")!.style.color).toBe(undefined);
   expect(all.find((s) => s.s === "In Progress")!.style.color).toBe("permission"); // inline code, as the engine draws it
   expect(all.find((s) => s.s === " Task detail pane")!.style.dimColor).toBe(true);
   const hl = h!.lines.flat();
-  expect(hl.find((s) => s.s === "◐")!.style.color).toBe("warning");
+  expect(hl.find((s) => s.s === "◐")!.style.color).toBe("suggestion");
   expect(hl.find((s) => s.s.startsWith("Plan for"))!.style.bold).toBe(true); // a heading is bold
 });
 
@@ -782,11 +782,38 @@ test("ZCC-5 marks in the legend: the category wins over the name; position when 
   const keys = ["CAT-1", "CAT-2", "CAT-3", "CAT-4", "CAT-5"];
   expect(keys.map((k) => markFor(info(k), "shapes"))).toEqual(["◐", "✕", "○", "●", "·"]);
   expect(keys.map((k) => markColor(info(k)))).toEqual([
-    "warning",
+    "suggestion",
     "inactive",
-    "inactive",
+    undefined,
     "success",
     undefined,
   ]);
   expect(markFor(info("CAT-2"), "words")).toBe("done"); // words name the column as the board does
+});
+
+test("ZCC-45 legend marks: every category's colour, todo plain, an unknown column dim", async () => {
+  const columns = ["backlog", "todo", "in_progress", "review", "done", "cancelled"];
+  const rows = [...columns, null].map((category, i) => ({
+    key: `CAT-${i + 1}`,
+    status: "Active",
+    column: category ?? "Somewhere",
+    ...(category === null ? {} : { column_category: category }),
+    title: "t",
+  }));
+  const map = parseTaskList(JSON.stringify(rows));
+  const marks = rows.map((r) => {
+    const info = map.keys.get(r.key)!;
+    const mention = { key: r.key, kind: "known", info, start: 0, end: 0, anchor: 0, isTail: false };
+    const deco = decoFor("", mention as never, { marks: "shapes", titleMax: 40 });
+    return deco.kind === "known" ? deco.markStyle : null;
+  });
+  expect(marks).toEqual([
+    { color: "inactive" },
+    {},
+    { color: "suggestion" },
+    { color: "warning" },
+    { color: "success" },
+    { color: "inactive" },
+    { dimColor: true },
+  ]);
 });

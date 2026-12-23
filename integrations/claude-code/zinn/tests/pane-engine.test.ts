@@ -426,7 +426,7 @@ test(
     expect(w.runs).toEqual([["zinn", "task", "view", "ZCC-8", "--json"]]);
     expect(w.opens).toEqual([{ id: "zinn-show", title: "ZCC-8", focus: true }]); // no closeOnEscape
     expect(names(w)).toEqual(["task:ZCC-8:ready"]);
-    expect((w.raw() as { shape?: string }).shape).toBe("view-7"); // kept under the shape tag
+    expect((w.raw() as { shape?: string }).shape).toBe("view-8"); // kept under the shape tag
     expect(w.toasts).toEqual([]);
   },
 );
@@ -906,7 +906,7 @@ test(
       { ...loading, state: "failed", error: "database is locked" },
       { kind: "projects", key: "*", state: "ready", projects: PROJECTS, error: null },
     ]) {
-      w.seed({ shape: "view-7", value: { stack: [entry] } });
+      w.seed({ shape: "view-8", value: { stack: [entry] } });
       const d = await looked($);
       expect(d.screen).toContain("[q] close");
       expect(d.screen).not.toContain("[b] ");
@@ -1578,3 +1578,51 @@ test("ZCC-44 a refused move leaves nothing remembered", opts({}), async ($, on) 
   expect(w.toasts).toHaveLength(2);
   expect(w.toasts[1]).toBe(KEY_MAP_TOAST("ZCC-8 -> Done"));
 });
+
+test(
+  "ZCC-45 move list: each column name in its column's colour, by category, then name, then position",
+  opts({}),
+  async ($, on) => {
+    const columns = [
+      { name: "Later", category: "backlog" },
+      { name: "Next", category: "todo" },
+      { name: "In Progress", category: "in_progress" },
+      { name: "Check", category: "review" },
+      { name: "Shipped", category: "done" },
+      { name: "Dropped", category: "cancelled" },
+      { name: "Review" },
+      { name: "Somewhere" },
+      { name: "Last", is_last: true },
+    ];
+    world(on, { project: { ...PROJECT, columns } });
+    await opened($, "ZCC-8");
+    await pressed($, "m");
+    const ui = await mount($);
+    const colours = new Map<string, unknown>();
+    const walk = (n: Node): void => {
+      const [first] = n.children ?? [];
+      if (n.type === "Text" && typeof first === "string") {
+        colours.set(first, n.props?.["color"]);
+      }
+      for (const c of n.children ?? []) {
+        if (typeof c !== "string") {
+          walk(c);
+        }
+      }
+    };
+    walk((await ui.drawn()) as Node);
+    await ui.unmount();
+    const names = ["In Progress", ...columns.map((c) => c.name).filter((n) => n !== "In Progress")];
+    expect(names.map((n) => [n, colours.get(n)])).toEqual([
+      ["In Progress", "suggestion"], // the first line
+      ["Later", "inactive"],
+      ["Next", undefined],
+      ["Check", "warning"],
+      ["Shipped", "success"],
+      ["Dropped", "inactive"],
+      ["Review", "warning"],
+      ["Somewhere", "suggestion"], // neither first nor last: in flight
+      ["Last", "success"],
+    ]);
+  },
+);
