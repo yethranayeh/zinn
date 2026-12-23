@@ -67,7 +67,7 @@ export type ActivityMembers = {
 
 export type ActivityQuery = Pick<
   ActivityListInput,
-  "sessionId" | "threadId" | "since" | "until" | "actions"
+  "sessionId" | "excludeSessionId" | "threadId" | "since" | "until" | "actions"
 > & {
   before?: Pick<Activity, "created_at" | "id">;
   /** Selects the events stored after this position and returns them oldest first */
@@ -81,27 +81,31 @@ export type ActivityQuery = Pick<
 /**
  * Selects the events a session or an actor recorded.
  * matchClaimHolder in operations/shared.ts holds the same rule for an actor. Change both together.
- * `IS` keeps the result `true` or `false` for missing values, never NULL.
+ * `IS` keeps the result `true` or `false` for missing values, never NULL, so `NOT` selects all other events.
+ * The binding names start with `prefix`. Pass a different prefix for each condition in a query.
  */
-function getSessionCondition(session: string | Actor) {
+function getSessionCondition(
+  session: string | Actor,
+  prefix: "session" | "excludedSession",
+): { condition: string; bindings: Record<string, string | null> } {
   if (typeof session === "string") {
     return {
-      condition: "COALESCE(actor_session_id, actor_thread_id) IS $sessionId",
-      bindings: { $sessionId: session },
+      condition: `COALESCE(actor_session_id, actor_thread_id) IS $${prefix}Id`,
+      bindings: { [`$${prefix}Id`]: session },
     };
   }
 
   return {
     condition: `CASE
-      WHEN actor_session_id IS NOT NULL THEN actor_session_id IS $sessionId
-      WHEN actor_thread_id IS NOT NULL THEN actor_thread_id IS $sessionThreadId
-      ELSE actor_kind = $actorKind AND actor_name IS $actorName
+      WHEN actor_session_id IS NOT NULL THEN actor_session_id IS $${prefix}Id
+      WHEN actor_thread_id IS NOT NULL THEN actor_thread_id IS $${prefix}ThreadId
+      ELSE actor_kind = $${prefix}ActorKind AND actor_name IS $${prefix}ActorName
     END`,
     bindings: {
-      $sessionId: session.sessionId ?? null,
-      $sessionThreadId: session.threadId ?? null,
-      $actorKind: session.kind,
-      $actorName: session.name,
+      [`$${prefix}Id`]: session.sessionId ?? null,
+      [`$${prefix}ThreadId`]: session.threadId ?? null,
+      [`$${prefix}ActorKind`]: session.kind,
+      [`$${prefix}ActorName`]: session.name,
     },
   };
 }
@@ -122,9 +126,15 @@ export function getAll(input: ActivityQuery = {}): Array<Activity> {
   }
 
   if (input.sessionId !== undefined) {
-    const session = getSessionCondition(input.sessionId);
+    const session = getSessionCondition(input.sessionId, "session");
     predicates.push(session.condition);
     Object.assign(bindings, session.bindings);
+  }
+
+  if (input.excludeSessionId !== undefined) {
+    const excluded = getSessionCondition(input.excludeSessionId, "excludedSession");
+    predicates.push(`NOT (${excluded.condition})`);
+    Object.assign(bindings, excluded.bindings);
   }
 
   if (input.actions !== undefined) {

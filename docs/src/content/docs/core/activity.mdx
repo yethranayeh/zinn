@@ -83,7 +83,7 @@ Optional numeric `since` and `until` fields filter the stored `created_at`, incl
 
 Project selection includes task comments, label attachments, reorders, and original project-deletion snapshots. Global label-definition events are excluded. Cross-project relations include only the selected project's task event and within-project relations include both task events.
 
-Task selection includes original project-deletion events whose snapshots contain the selected task IDs. These events retain their project identity and full payloads. `sessionId` and `threadId` match complete, case-sensitive stored values. A `sessionId` string matches the event's session ID, or its thread ID when it has no session. `sessionId` also accepts an `Actor`, which matches the events that actor recorded by the same rules as [`task.claim`](/docs/core/writing#task-claims). All supplied filters must match. `limit` applies after filtering.
+Task selection includes original project-deletion events whose snapshots contain the selected task IDs. These events retain their project identity and full payloads. `sessionId` and `threadId` match complete, case-sensitive stored values. A `sessionId` string matches the event's session ID, or its thread ID when it has no session. `sessionId` also accepts an `Actor`, which matches the events that actor recorded by the same rules as [`task.claim`](/docs/core/writing#task-claims). `excludeSessionId` takes the same two forms and leaves out the events that `sessionId` selects with the same value. All supplied filters must match. `limit` applies after filtering.
 
 ## Filter by client
 

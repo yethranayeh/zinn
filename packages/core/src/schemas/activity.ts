@@ -130,6 +130,11 @@ function fullActivityEntityIdSchema(entity: string) {
 export const activityTaskIdSchema = fullActivityEntityIdSchema("Task");
 export const activityProjectIdSchema = fullActivityEntityIdSchema("Project");
 
+const activitySessionSchema = z.union([
+  z.string().min(1, "Session ID cannot be empty"),
+  actorSchema,
+]);
+
 export const activityListSchema = z
   .strictObject({
     projectKey: activityProjectKeySchema.optional(),
@@ -141,7 +146,9 @@ export const activityListSchema = z
      * Pass an ID to get the events of that session. If an event has no session, its thread ID is compared instead.
      * Pass an actor to get that actor's own events, by the same rule as claims.
      */
-    sessionId: z.union([z.string().min(1, "Session ID cannot be empty"), actorSchema]).optional(),
+    sessionId: activitySessionSchema.optional(),
+    /** Pass an ID or an actor to leave out the events that `sessionId` selects with the same value. */
+    excludeSessionId: activitySessionSchema.optional(),
     threadId: z.string().min(1, "Thread ID cannot be empty").optional(),
     client: z.string().min(1, "Client name cannot be empty").optional(),
     actions: z.array(activityActionSchema).optional(),

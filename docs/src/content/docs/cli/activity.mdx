@@ -68,6 +68,16 @@ When `--timeout` runs out without a match, the command exits with code `1` and t
 
 <Kbd>Ctrl</Kbd>+<Kbd>C</Kbd> ends a wait. Like a following session, a wait ends with a `conflict` error when the database schema changes or its file is replaced or removed. That error's help also gives the command that continues, with `--starting-after` set to the newest event the wait had read. After a restore that removed that event, the command continues after the newest event created before it, so the next wait prints the activity committed since the restore.
 
+### Watch a task you are working on
+
+```sh title="Wait for changes by others"
+zinn activity wait --task APP-2 --exclude-session @me
+```
+
+While you hold a task, your own comments, edits and heartbeats are activity on it too, and each one ends a wait on that task. With `--exclude-session @me`, Zinn leaves out your changes and waits until someone else changes the task.
+
+A subagent that shares your session counts as you, so its changes are left out too. To wait for a report from a subagent, use `--thread` with its thread ID. If you don't know the ID, use `--session @me --action comment_create`. Other sessions then don't end the wait, but your own comments still do.
+
 ### Wait from an agent
 
 An agent that waits on another agent or a person runs `activity wait` as a background shell call when its host reports when a background call ends, and keeps working meanwhile. It waits in the foreground only when no next step can proceed without the event. It keeps `--timeout` below the host's time limit for one tool call. The bundled workflow skill gives agents the same guidance.
@@ -110,11 +120,12 @@ Deleted history and exact ID selection include the original project-deletion eve
 ```sh title="Select a session or client"
 zinn activity list --session @me
 zinn activity list --session conversation-id
+zinn activity list --exclude-session @me
 zinn activity list --client zinn-opencode:panel
 zinn activity list --session conversation-id --thread child-thread-id
 ```
 
-`--session` and `--thread` match the complete stored IDs exactly, including case and whitespace. If a change was recorded without a session, `--session` compares its thread ID instead. Both flags accept `@me` for your own changes, as [Use @me for yourself](/docs/cli/identity#use-me-for-yourself) explains. All supplied filters must match, and `--limit` applies after filtering. Rows without the requested identity do not match. No matches return empty output, or `[]` with `--json`, and exit successfully. Session activity records committed changes.
+`--session` and `--thread` match the complete stored IDs exactly, including case and whitespace. If a change was recorded without a session, `--session` compares its thread ID instead. `--exclude-session` leaves out exactly the changes that `--session` selects with the same value, so giving both flags the same ID matches nothing. All three flags accept `@me` for your own changes, as [Use @me for yourself](/docs/cli/identity#use-me-for-yourself) explains. All supplied filters must match, and `--limit` applies after filtering. Rows without the identity that `--session` or `--thread` asks for do not match. No matches return empty output, or `[]` with `--json`, and exit successfully. Session activity records committed changes.
 
 `--client <name>` matches a client anywhere in the recorded chain, including case. Zinn splits the chain on whitespace and takes each token's name before its first `/`. A name matches exactly or when followed by `:`, so `--client zinn-opencode` selects `zinn-opencode/0.3.0` and `zinn-opencode:panel/0.3.0`. Use `--client zinn-opencode:panel` to select the panel. `--client zinn` does not match `zinn-opencode`. Other filters must also match before the limit applies.
 

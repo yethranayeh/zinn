@@ -318,6 +318,7 @@ function getRecordedValues(event: Activity): RecordedValues {
 function prepareSelection(props: ActivityListProps) {
   const query: dbActivity.ActivityQuery = {
     sessionId: props.sessionId,
+    excludeSessionId: props.excludeSessionId,
     threadId: props.threadId,
     since: props.since,
     until: props.until,

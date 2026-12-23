@@ -88,3 +88,73 @@ test("ZINN-756: an ID selects events by their session, else by their thread", ()
     expect(() => activity.getAll({ sessionId: { ...actor, sessionId: "" } })).toThrow();
   });
 });
+
+test("ZINN-754: sessionId and excludeSessionId split the events, for every recorded identity", () => {
+  withTestStore(() => {
+    recordEveryIdentity();
+    const { events } = activity.getAll();
+    const setup = events.at(-1)!;
+    const actors = identities.filter(({ kind, name }) => kind === "agent" || name !== null);
+    const selections = [
+      ...actors.map((identity): Actor => ({ ...identity, email: null })),
+      "session-a",
+      "thread-a",
+      "shared",
+      "Shared",
+      "absent",
+    ];
+
+    for (const session of selections) {
+      const description = JSON.stringify(session);
+      const selectedIds = new Set(
+        activity.getAll({ sessionId: session }).events.map((event) => event.id),
+      );
+      const others = events.filter((event) => !selectedIds.has(event.id));
+
+      expect(activity.getAll({ excludeSessionId: session }).events, description).toEqual(others);
+      expect(activity.getAll({ excludeSessionId: session, limit: 2 }).events, description).toEqual(
+        others.slice(0, 2),
+      );
+      expect(
+        activity.getAll({ sessionId: session, excludeSessionId: session }).events,
+        description,
+      ).toEqual([]);
+      expect(
+        activity.follow({ excludeSessionId: session, startingAfter: setup.id }).poll(),
+        description,
+      ).toEqual({ events: others.filter((event) => event.id !== setup.id).toReversed() });
+    }
+  });
+});
+
+test("ZINN-754: sessionId and excludeSessionId with different values both apply", () => {
+  withTestStore(() => {
+    const events = recordEveryIdentity();
+    const threadActor: Actor = {
+      kind: "agent",
+      name: "worker",
+      email: null,
+      threadId: "thread-a",
+    };
+    const namedActor: Actor = { kind: "agent", name: "worker", email: null };
+    const isHolder = (event: (typeof events)[number], actor: Actor) =>
+      matchClaimHolder(event, actor) === "holder";
+    const select = (sessionId: string | Actor, excludeSessionId: string | Actor) =>
+      activity.getAll({ sessionId, excludeSessionId }).events;
+    const recordedByBoth = events.filter(
+      (event) => isHolder(event, threadActor) && isHolder(event, namedActor),
+    );
+
+    expect(recordedByBoth.length).toBeGreaterThan(0);
+    expect(select(threadActor, namedActor)).toEqual(
+      events.filter((event) => isHolder(event, threadActor) && !isHolder(event, namedActor)),
+    );
+    expect(select(threadActor, "thread-a")).toEqual(recordedByBoth);
+    expect(select("thread-a", "session-a")).toEqual(
+      events.filter(
+        (event) => event.actor_session_id === null && event.actor_thread_id === "thread-a",
+      ),
+    );
+    expect(() => activity.getAll({ excludeSessionId: "" })).toThrow();
+  });
+});

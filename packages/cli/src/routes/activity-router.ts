@@ -85,6 +85,15 @@ const activityFilterOptions = {
         "Full case-sensitive session ID (or thread ID if no session is recorded), or @me for the current actor.",
     },
   },
+  "exclude-session": {
+    type: "string",
+    value: {
+      kind: "text",
+      name: "id|@me",
+      description:
+        "Leave out the changes that --session selects with the same value: a full case-sensitive session ID (or thread ID if no session is recorded), or @me for the current actor.",
+    },
+  },
   thread: {
     type: "string",
     value: {
@@ -323,6 +332,9 @@ Returns all matching events unless --limit is supplied.
 --session <id|@me> Select the changes of one session. Use @me for your own changes.
                    zinn whoami shows who you are. If a change has no session,
                    Zinn compares its thread ID. IDs match exactly, including case.
+--exclude-session <id|@me> Leave out the changes of one session. Use @me to leave
+                   out your own. Zinn leaves out exactly the changes that
+                   --session selects with the same value.
 --thread <id|@me>  Select the changes of one thread. Use @me for your current
                    thread. IDs match exactly, including case.
 --client <name>    Match a client name or its colon-separated parts, including case.
@@ -387,6 +399,7 @@ Examples:
   zinn activity list --limit 10
   zinn activity list --project APP
   zinn activity list --session @me --limit 10
+  zinn activity list --task APP-2 --exclude-session @me
   zinn activity list --client zinn-opencode:panel
   zinn activity list --since 2026-10-25T00:00:00Z --until 2026-10-25T12:00:00Z
   zinn activity list --action comment_create --action comment_edit
@@ -489,6 +502,10 @@ Prints every match available at that moment, oldest first.
 The filters are those of activity list, with the same meaning. See
 zinn activity list --help. --until filters events by time. --timeout sets how long
 to wait. --session @me and --thread @me wait for your own changes.
+To watch a task while you work on it, add --exclude-session @me. Then your own
+comments, edits and heartbeats do not end the wait. Changes by a subagent that
+shares your session do not end it either. To wait for a subagent's report, use
+--thread with its thread ID, or --session @me with --action comment_create.
 --starting-after <id> Wait for activity committed after this event, in commit
                    order. Matches committed after it print at once. Accepts the
                    same IDs as activity view. The event need not match the
@@ -515,6 +532,7 @@ runs the command stderr gives, like the second example.
 Examples:
   zinn activity wait --task APP-2 --action comment_create
   zinn activity wait --task APP-2 --action comment_create --starting-after 019abcdf-1234-7abc-8def-0123456789ab
+  zinn activity wait --task APP-2 --exclude-session @me
   zinn activity wait --changed column=Review --timeout 30m --json`,
   },
   view: {
@@ -622,6 +640,7 @@ type ActivityFilterValues = {
   "task-id"?: string;
   "show-deleted"?: boolean;
   session?: string;
+  "exclude-session"?: string;
   thread?: string;
   client?: string;
   since?: string;
@@ -682,6 +701,7 @@ function parseActivityFilters(values: ActivityFilterValues) {
   const filters: ActivityFollowInput = {
     ...selection,
     sessionId: parseActorFilter(values.session, "--session"),
+    excludeSessionId: parseActorFilter(values["exclude-session"], "--exclude-session"),
     threadId: parseThreadFilter(values.thread),
     client: values.client,
     actions: values.action?.map((action) => {

@@ -204,3 +204,168 @@ test(
   },
   CASE_TIMEOUT_MS,
 );
+
+test(
+  "ZINN-754: --session and --exclude-session split the records for each kind of actor",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      const cursor = await seedActors(dir);
+      const listIds = async (args: Array<string>, env: Env) => {
+        const result = await runZinn(["activity", "list", ...args, "--json"], dir, env);
+        expect(result.code, result.stderr).toBe(0);
+        return activitySchema
+          .array()
+          .parse(JSON.parse(result.stdout))
+          .map((event) => event.id);
+      };
+      const allIds = await listIds([], main);
+
+      for (const [env, value, own] of [
+        [main, "@me", ["main", "subagent"]],
+        [subagent, "@me", ["main", "subagent"]],
+        [otherSession, "@me", ["otherSession"]],
+        [threadOnly, "@me", ["threadOnly"]],
+        [person, "@me", ["person"]],
+        [person, "session-A", ["main", "subagent"]],
+        [person, "thread-3", ["threadOnly"]],
+      ] as const) {
+        const args = ["--exclude-session", value];
+        const selected = await listIds(["--session", value], env);
+        const others = await listIds(args, env);
+        expect(selected).toHaveLength(own.length);
+        expect([...selected, ...others].toSorted()).toEqual(allIds.toSorted());
+        expect(await listIds(["--session", value, ...args], env)).toEqual([]);
+
+        const expected = Object.keys(creators).filter(
+          (title) => !(own as ReadonlyArray<string>).includes(title),
+        );
+        const resumed = [...args, "--starting-after", cursor];
+        expect(await followTitles(dir, resumed, env, expected.length)).toEqual(expected);
+        const waited = await waitTitles(dir, resumed, env);
+        expect(waited.titles).toEqual(expected);
+        expect(waited.stderr).toContain(`--exclude-session=${value}`);
+      }
+
+      const page = await runZinn(
+        ["activity", "list", "--exclude-session", "@me", "--limit", "1"],
+        dir,
+        main,
+      );
+      expect(page.code).toBe(0);
+      expect(page.stderr).toContain("--exclude-session=@me");
+    });
+  },
+  CASE_TIMEOUT_MS,
+);
+
+/** Reads the first line a command prints, then ends the command */
+async function firstLine(command: Bun.Subprocess<"ignore", "pipe", "ignore">) {
+  const timer = setTimeout(() => command.kill("SIGKILL"), FOLLOW_TIMEOUT_MS);
+  const decoder = new TextDecoder();
+  let stdout = "";
+  try {
+    for await (const chunk of command.stdout) {
+      stdout += decoder.decode(chunk, { stream: true });
+      if (stdout.includes("\n")) {
+        break;
+      }
+    }
+  } finally {
+    clearTimeout(timer);
+    command.kill("SIGKILL");
+    await command.exited;
+  }
+
+  return activitySchema.parse(parseLines(stdout)[0]);
+}
+
+test(
+  "ZINN-754: with --exclude-session @me, wait and --follow first print the other session's change",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      const run = async (args: Array<string>, env: Env) => {
+        const result = await runZinn([...args, "--json"], dir, env);
+        expect(result.code, result.stderr).toBe(0);
+        return JSON.parse(result.stdout);
+      };
+      await run(["project", "create", "APP"], main);
+      await run(["task", "create", "APP", "--title", "Held"], main);
+      await run(["task", "claim", "APP-1", "--lease", "30m"], main);
+      const [cursor] = await run(["activity", "list", "--limit", "1"], main);
+
+      const args = ["--task", "APP-1", "--exclude-session", "@me", "--starting-after", cursor.id];
+      const firstLines = [
+        ["activity", "wait"],
+        ["activity", "list", "--follow"],
+      ].map((command) =>
+        firstLine(
+          Bun.spawn([process.execPath, CLI_PATH, ...command, ...args, "--json"], {
+            env: { ...TEST_ENVIRONMENT, ...main, ZINN_DIR: dir },
+            cwd: dir,
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore",
+          }),
+        ),
+      );
+
+      await run(["task", "comment", "create", "APP-1", "--text", "Own comment"], main);
+      await run(["task", "edit", "APP-1", "--title", "Own edit"], main);
+      await run(["task", "heartbeat", "APP-1"], main);
+      await run(["task", "comment", "create", "APP-1", "--text", "Other comment"], otherSession);
+
+      for (const event of await Promise.all(firstLines)) {
+        expect(event).toMatchObject({ action: "comment_create", actor_session_id: "session-B" });
+      }
+
+      const recorded = await run(["activity", "list", "--task", "APP-1", "--limit", "4"], main);
+      expect(
+        recorded.map((event: unknown) => {
+          const { action, actor_session_id } = activitySchema.parse(event);
+          return [action, actor_session_id];
+        }),
+      ).toEqual([
+        ["comment_create", "session-B"],
+        ["claim_heartbeat", "session-A"],
+        ["edit", "session-A"],
+        ["comment_create", "session-A"],
+      ]);
+    });
+  },
+  CASE_TIMEOUT_MS,
+);
+
+test(
+  "ZINN-754: --exclude-session @me fails as --session @me does, naming its own flag",
+  async () => {
+    await withIsolatedZinnDir(async (dir) => {
+      await seedActors(dir);
+
+      for (const command of [["list"], ["list", "--follow"], ["wait"]]) {
+        const error = await failure(
+          dir,
+          ["activity", ...command, "--exclude-session", "@me"],
+          unidentified,
+        );
+        const sessionError = await failure(
+          dir,
+          ["activity", ...command, "--session", "@me"],
+          unidentified,
+        );
+        expect(error).toEqual({
+          ...sessionError,
+          message: sessionError.message.replace("--session", "--exclude-session"),
+          details: { ...sessionError.details, argument: "--exclude-session" },
+        });
+      }
+
+      const repeated = ["--exclude-session", "session-A", "--exclude-session", "session-B"];
+      const error = await failure(dir, ["activity", "list", ...repeated], main);
+      expect(error).toMatchObject({
+        code: "invalid_input",
+        details: { argument: "--exclude-session" },
+      });
+    });
+  },
+  CASE_TIMEOUT_MS,
+);
