@@ -10,20 +10,6 @@ export function cloudinaryImage(source: string, width: number, format = "f_auto,
   return source.replace("/image/upload/", `/image/upload/${format},w_${width}/`);
 }
 
-type Crop = { x: number; y: number; width: number; height: number };
-
-/** A part of an uploaded image, in its pixels. Pass "f_png" to keep the colors exact. */
-export function cloudinaryCrop(
-  source: string,
-  { x, y, width, height }: Crop,
-  format = "f_auto,q_auto",
-): string {
-  return source.replace(
-    "/image/upload/",
-    `/image/upload/c_crop,w_${width},h_${height},x_${x},y_${y}/${format}/`,
-  );
-}
-
 export function cloudinarySources(source: string): string {
   return [640, 1280, 1920, 2840]
     .map((width) => `${cloudinaryImage(source, width)} ${width}w`)

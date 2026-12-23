@@ -823,6 +823,25 @@ async function expectSocialImage(path: string) {
   expect(png.readUInt32BE(dimensionsOffset + dimensionBytes)).toBe(630);
 }
 
+test("the homepage's drawings are part of the build and cached for good", async () => {
+  const html = await (await server.fetch("/")).text();
+  const drawings = new Set(html.match(/\/_astro\/[^"' ,)&]+\.(?:avif|webp)/g));
+
+  // A missing drawing leaves an empty address
+  expect(
+    html.match(
+      / src(?:=""|(?= ))|srcset="(?:[^"]*,)? *\d+w|url\((?:""|&quot;&quot;|&#34;&#34;)?\)/,
+    )?.[0],
+  ).toBeUndefined();
+  expect(drawings.size).toBeGreaterThan(0);
+  for (const drawing of drawings) {
+    const response = await server.fetch(drawing);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toStartWith("image/");
+    expect(response.headers.get("Cache-Control")).toContain("immutable");
+  }
+});
+
 test("the default social image is linked by the homepage and pages without their own", async () => {
   for (const path of ["/", "/docs/quick-start"]) {
     const html = await (await server.fetch(path)).text();
