@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { createEmptyDatabase } from "../test-helpers";
 import { runCli, runCliInTerminal, runProcessAsync } from "../testing";
 import { errorDocumentSchema } from "./errors";
@@ -42,7 +42,7 @@ function runZinnFrom(
 ) {
   const env: Record<string, string | undefined> = {
     ...TEST_ENVIRONMENT,
-    HOME: join(directory, "home"),
+    ...homeEnvironment(join(directory, "home")),
   };
   delete env.ZINN_DIR;
   Object.assign(env, additionalEnv);
@@ -53,7 +53,7 @@ function runZinnFrom(
 function runZinnWithPipedYes(args: Array<string>, directory: string, cwd: string) {
   const env: Record<string, string | undefined> = {
     ...TEST_ENVIRONMENT,
-    HOME: join(directory, "home"),
+    ...homeEnvironment(join(directory, "home")),
   };
   delete env.ZINN_DIR;
   const cliPath = join(import.meta.dir, "..", "index.ts");
@@ -68,7 +68,7 @@ function runZinnWithPipedYes(args: Array<string>, directory: string, cwd: string
 function runZinnInTerminal(args: Array<string>, directory: string, cwd: string, input: string) {
   const env: Record<string, string | undefined> = {
     ...TEST_ENVIRONMENT,
-    HOME: join(directory, "home"),
+    ...homeEnvironment(join(directory, "home")),
   };
   delete env.ZINN_DIR;
 

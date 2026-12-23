@@ -15,7 +15,7 @@ import {
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import packageJson from "./package.json";
 import { runCli } from "./testing.ts";
 
@@ -28,7 +28,7 @@ beforeEach(() => {
   mkdirSync(home);
   env = {
     ...TEST_ENVIRONMENT,
-    HOME: home,
+    ...homeEnvironment(home),
     USER: userInfo().username,
     LOGNAME: userInfo().username,
     GIT_CONFIG_GLOBAL: "/dev/null",

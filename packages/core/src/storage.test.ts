@@ -13,6 +13,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { homeEnvironment } from "../../../scripts/test-isolation.ts";
 import { CoreError } from "./errors";
 import { getBackupStorage, getConfiguredStorage, getStorage, resolveStorage } from "./storage";
 import { withEnvironment } from "./testing";
@@ -427,7 +428,7 @@ test("importing core reads no settings file, so a zinn.local.json written after 
     // ? The child starts in an empty folder, then writes the file and moves into the repository.
     const result = Bun.spawnSync(
       [process.execPath, importFixture, "settings", localFile, repository],
-      { env: { ...childEnvironment, NODE_ENV: "test", HOME: home }, cwd: home },
+      { env: { ...childEnvironment, NODE_ENV: "test", ...homeEnvironment(home) }, cwd: home },
     );
 
     expect(result.stderr.toString()).toBe("");

@@ -29,7 +29,7 @@ import { openDatabase } from "../packages/core/src/sqlite/bun.ts";
 import { resolveStorage } from "../packages/core/src/storage.ts";
 import { createPackageTestCopy, PACKAGE_NAMES } from "./package-fixture.ts";
 import { checkSkillExamples } from "./skill-checks.ts";
-import { TEST_ENVIRONMENT } from "./test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "./test-isolation.ts";
 
 const REPOSITORY_DIRECTORY = fileURLToPath(new URL("..", import.meta.url));
 // The fixture runs both release builds and prepares the packed consumer layout.
@@ -549,7 +549,7 @@ type InstalledRun = { exitCode: number; stdout: string; stderr: string };
 function createDefaultStoreHome(root: string, name: string) {
   const home = join(root, name);
   mkdirSync(home);
-  const env = { ...TEST_ENVIRONMENT, ...UPGRADE_CHECK_AGENT, HOME: home };
+  const env = { ...TEST_ENVIRONMENT, ...UPGRADE_CHECK_AGENT, ...homeEnvironment(home) };
   const storage = resolveStorage({ cwd: home, env, home });
   expect(storage.source).toBe("default");
   expect(storage.directory).toBe(join(home, ".zinn"));
@@ -807,7 +807,7 @@ function createSkillCommandSetup(root: string, name: string) {
   const env = {
     ...TEST_ENVIRONMENT,
     ...UPGRADE_CHECK_AGENT,
-    HOME: home,
+    ...homeEnvironment(home),
     ZINN_DIR: join(home, "store"),
     NPX_RECORD: record,
     PATH: `${standInDirectory}:${TEST_ENVIRONMENT.PATH}`,
@@ -1018,7 +1018,7 @@ function compileCacheHome(root: string, name: string) {
   // The CLI keeps its compile cache only in a Zinn folder that holds a database
   mkdirSync(join(zinnFolder, "data"), { recursive: true });
   writeFileSync(join(zinnFolder, "data", "zinn.sqlite"), "");
-  const env = { ...TEST_ENVIRONMENT, HOME: home, ZINN_DIR: zinnFolder };
+  const env = { ...TEST_ENVIRONMENT, ...homeEnvironment(home), ZINN_DIR: zinnFolder };
   const [nodeVersion, arch] = run(["node", "-p", "process.version + ' ' + process.arch"], home)
     .trim()
     .split(" ");

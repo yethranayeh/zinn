@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { MIGRATIONS, latestVersion } from "../../core/src/migrations/registry";
@@ -11,7 +12,7 @@ import { openDatabase } from "../../core/src/sqlite/bun";
 import { runProcessAsync } from "../testing";
 import { CliError, classifyFailure, errorDetailsSchema, errorDocumentSchema } from "./errors";
 
-const CLI_PATH = new URL("../index.ts", import.meta.url).pathname;
+const CLI_PATH = fileURLToPath(new URL("../index.ts", import.meta.url));
 
 function fixture() {
   const directory = mkdtempSync(join(tmpdir(), "zinn-error-"));
@@ -147,8 +148,8 @@ test("a known storage failure preserves a system error with an unmapped code", (
 });
 
 test("ZINN-283: rare injected failures include buffered notices once and never serialize arbitrary error properties", async () => {
-  const lib = new URL("./lib.ts", import.meta.url).pathname;
-  const core = new URL("../../core/index.ts", import.meta.url).pathname;
+  const lib = fileURLToPath(new URL("./lib.ts", import.meta.url));
+  const core = fileURLToPath(new URL("../../core/index.ts", import.meta.url));
   for (const expression of [
     "new SqliteError('disk full', 13, new Error('driver internals'))",
     "Object.assign(new Error('permission denied'), { code: 'EACCES', sql: 'secret SQL', bindings: ['secret binding'] })",
@@ -343,10 +344,10 @@ test("ZINN-346: refusal reasons preserve public facts and leave tasks and activi
 
 test("ZINN-346: canonical repair routes survive rendering limits and never enter the public envelope", async () => {
   const f = fixture();
-  const lib = new URL("./lib.ts", import.meta.url).pathname;
-  const errors = new URL("./errors.ts", import.meta.url).pathname;
-  const routes = new URL("./routes/routes.ts", import.meta.url).pathname;
-  const router = new URL("./routes/router.ts", import.meta.url).pathname;
+  const lib = fileURLToPath(new URL("./lib.ts", import.meta.url));
+  const errors = fileURLToPath(new URL("./errors.ts", import.meta.url));
+  const routes = fileURLToPath(new URL("./routes/routes.ts", import.meta.url));
+  const router = fileURLToPath(new URL("./routes/router.ts", import.meta.url));
   const cases = [
     {
       args: ["task", "new", "APP", "--title", "Follow-up", "--status", "In Progress"],

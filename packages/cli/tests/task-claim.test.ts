@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { TASK_CLAIM_VERSION } from "../../core/src/migrations/task-claim";
 import { errorDocumentSchema } from "../src/errors";
 import { resultSchemas } from "../src/result-schemas";
@@ -744,7 +744,7 @@ test("ZINN-585: a database from before claims, opened read-only, reads with clai
     });
     const env: Record<string, string | undefined> = {
       ...TEST_ENVIRONMENT,
-      HOME: join(dir, "home"),
+      ...homeEnvironment(join(dir, "home")),
       ...SESSION_A,
     };
     delete env.ZINN_DIR;

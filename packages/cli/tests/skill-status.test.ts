@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { runCli } from "../testing.ts";
 
 // ZINN-624: zinn skill status.
@@ -59,7 +59,7 @@ function run({ home, store }: Folders, args: Array<string>, workingFolder: strin
     cwd: workingFolder,
     env: {
       ...TEST_ENVIRONMENT,
-      HOME: home,
+      ...homeEnvironment(home),
       ZINN_DIR: store,
       AI_AGENT: "skill-status-test",
       ZINN_DEBUG: undefined,

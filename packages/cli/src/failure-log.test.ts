@@ -16,15 +16,16 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { MIGRATIONS, latestVersion } from "../../core/src/migrations/registry";
 import packageJson from "../package.json";
 import { runProcessAsync } from "../testing";
 import { errorDocumentSchema } from "./errors";
 
-const CLI_PATH = new URL("../index.ts", import.meta.url).pathname;
-const LIB_PATH = new URL("./lib.ts", import.meta.url).pathname;
+const CLI_PATH = fileURLToPath(new URL("../index.ts", import.meta.url));
+const LIB_PATH = fileURLToPath(new URL("./lib.ts", import.meta.url));
 const LOG_EXTENSION = ".log";
 const KEPT_LOG_COUNT = 10;
 const CONCURRENT_FAILURES = 6;
@@ -546,8 +547,7 @@ test("a missing default store is not created to hold a log", async () => {
   const home = newStore();
   const env: Record<string, string | undefined> = {
     ...TEST_ENVIRONMENT,
-    HOME: home,
-    USERPROFILE: home,
+    ...homeEnvironment(home),
   };
   delete env.ZINN_DIR;
   const result = await runRendering(INTERNAL_FAILURE, { cwd: home, env });

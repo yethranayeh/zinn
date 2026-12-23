@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import corePackage from "../core/package.json";
 import { latestVersion, MIGRATIONS } from "../core/src/migrations/registry.ts";
 import cliPackage from "./package.json";
@@ -53,7 +53,7 @@ function run(
     cwd,
     env: {
       ...TEST_ENVIRONMENT,
-      HOME: home,
+      ...homeEnvironment(home),
       NODE_ENV: "test",
       ZINN_DIR: directory,
       ZINN_DEBUG: undefined,

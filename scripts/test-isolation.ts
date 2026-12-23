@@ -45,6 +45,11 @@ const PREFIX = join(tmpdir(), "zinn-test-run-");
 /** This run's directory, shared by every test that loads core in the test process. */
 export const TEST_RUN_DIR = mkdtempSync(PREFIX);
 
+/** The variables that set a child process's home folder. Windows reads USERPROFILE, other systems HOME. */
+export function homeEnvironment(home: string) {
+  return { HOME: home, USERPROFILE: home };
+}
+
 const home = join(TEST_RUN_DIR, "home");
 mkdirSync(home);
 
@@ -52,7 +57,7 @@ mkdirSync(home);
 export const TEST_ENVIRONMENT: Record<string, string | undefined> = {
   PATH: process.env.PATH,
   TMPDIR: tmpdir(),
-  HOME: home,
+  ...homeEnvironment(home),
   TZ: "UTC",
   LANG: "en_US.UTF-8",
   LC_ALL: "en_US.UTF-8",

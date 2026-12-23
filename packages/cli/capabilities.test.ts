@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import {
   capabilityValidator,
   checkCapabilityConsumer,
@@ -354,7 +354,7 @@ test("discovery is deterministic across settings, stores, cwd, locale and debug 
         cwd: index % 2 === 0 ? codebase : home,
         env: {
           ...env,
-          HOME: home,
+          ...homeEnvironment(home),
           ZINN_DIR: store,
           LANG: index % 2 === 0 ? "tr_TR.UTF-8" : "C",
           LC_ALL: index % 2 === 0 ? "tr_TR.UTF-8" : "C",
@@ -414,7 +414,7 @@ test.each(
         env: {
           ...env,
           ...stubEnv,
-          HOME: directory,
+          ...homeEnvironment(directory),
           ZINN_DIR: join(directory, "forbidden-store"),
           OPENCODE: "1",
         },
@@ -444,7 +444,11 @@ test.each(
       [process.execPath, "--preload", preload, entryPoint, "task", "list", "--json"],
       {
         cwd: directory,
-        env: { ...env, HOME: directory, ZINN_DIR: join(directory, "forbidden-store") },
+        env: {
+          ...env,
+          ...homeEnvironment(directory),
+          ZINN_DIR: join(directory, "forbidden-store"),
+        },
       },
     );
     expect(normalCommand.code).toBe(1);

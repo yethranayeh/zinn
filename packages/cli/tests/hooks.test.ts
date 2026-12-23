@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir } from "../test-helpers";
 
@@ -132,7 +132,10 @@ test("ZINN-161: hooks in zinn.local.json fail the command as a settings error an
       join(repository, "zinn.local.json"),
       JSON.stringify({ hooks: { local: { command: `touch '${marker}'` } } }),
     );
-    const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: home };
+    const env: Record<string, string | undefined> = {
+      ...TEST_ENVIRONMENT,
+      ...homeEnvironment(home),
+    };
     delete env.ZINN_DIR;
 
     const result = await runProcessAsync(

@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import packageJson from "./package.json" with { type: "json" };
 import { parsedRoutes } from "./src/routes/routes";
 import { isUnrecordedOnSuccess } from "./src/telemetry";
@@ -516,7 +516,10 @@ describe("runs that write no record", () => {
     await withIsolatedZinnDir(async (root) => {
       const home = join(root, "home");
       mkdirSync(home);
-      const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: home };
+      const env: Record<string, string | undefined> = {
+        ...TEST_ENVIRONMENT,
+        ...homeEnvironment(home),
+      };
       delete env.ZINN_DIR;
 
       for (const args of [["--help"], ["frobnicate"], ["task", "list"]]) {
@@ -889,7 +892,10 @@ describe("telemetry retention", () => {
         join(codebase, "zinn.local.json"),
         JSON.stringify({ telemetry: { maxAgeDays: 7 } }),
       );
-      const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: home };
+      const env: Record<string, string | undefined> = {
+        ...TEST_ENVIRONMENT,
+        ...homeEnvironment(home),
+      };
       delete env.ZINN_DIR;
 
       const result = await runProcessAsync([process.execPath, CLI_PATH, "task", "list"], {

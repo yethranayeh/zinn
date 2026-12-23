@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { homeEnvironment } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { runZinn, stubNpx, withIsolatedZinnDir } from "../test-helpers";
 
@@ -30,7 +31,12 @@ async function withUninstallFolders(
     const home = join(root, "home");
     mkdirSync(home);
     const stub = stubNpx(root);
-    await run({ home, work: root, env: { ...stub.env, HOME: home }, argsPath: stub.argsPath });
+    await run({
+      home,
+      work: root,
+      env: { ...stub.env, ...homeEnvironment(home) },
+      argsPath: stub.argsPath,
+    });
   });
 }
 

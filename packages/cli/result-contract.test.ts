@@ -17,7 +17,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { createBaseline } from "../core/src/migrations/baseline";
 import { openDatabase } from "../core/src/sqlite/bun";
 import { generateResultSchemas } from "./src/result-schemas";
@@ -400,14 +400,14 @@ const fixtures: Record<string, Array<Fixture>> = {
       schema: "SkillStatus",
       args: [],
       empty: true,
-      env: (directory) => ({ HOME: directory }),
+      env: (directory) => homeEnvironment(directory),
       check: (v) => expect(v.copies).toEqual([]),
     },
     {
       schema: "SkillStatus",
       args: [],
       empty: true,
-      env: (directory) => ({ HOME: directory }),
+      env: (directory) => homeEnvironment(directory),
       prepare: (directory) => {
         mkdirSync(join(directory, ".agents", "skills", "zinn"), { recursive: true });
         writeFileSync(
@@ -1269,7 +1269,7 @@ test("info with unresolved storage still produces a valid successful report", as
     cwd,
     env: {
       ...TEST_ENVIRONMENT,
-      HOME: home,
+      ...homeEnvironment(home),
       ZINN_DIR: undefined,
       ZINN_DEBUG: undefined,
       DEBUG: undefined,

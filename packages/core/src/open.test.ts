@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { openDatabase } from "#sqlite";
+import { homeEnvironment } from "../../../scripts/test-isolation.ts";
 import * as core from "../index";
 import { CoreError, ReadOnlyDatabaseError } from "../index";
 import { getDb } from "./db";
@@ -157,7 +158,10 @@ function mainDirOf({ home, zinnDir, store }: Location) {
 }
 
 function childEnvironment({ home, zinnDir }: Location) {
-  const environment: Record<string, string | undefined> = { ...process.env, HOME: home };
+  const environment: Record<string, string | undefined> = {
+    ...process.env,
+    ...homeEnvironment(home),
+  };
   delete environment.ZINN_DIR;
 
   if (zinnDir != null) {

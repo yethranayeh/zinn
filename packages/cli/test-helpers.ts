@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { delimiter, join, relative, sep } from "node:path";
 
 import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { TELEMETRY_FOLDER_NAME } from "../core/src/constant";
@@ -144,6 +144,24 @@ export function runZinn(
   });
 }
 
+/** Windows cannot run the shell stub, so `npx.cmd` starts a script that does the same. */
+function writeWindowsNpxStub(bin: string) {
+  const script = join(bin, "npx-stub.mjs");
+  writeFileSync(
+    script,
+    `import { realpathSync, rmSync, writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(join(bin, "npx-args.txt"))}, process.argv.slice(2).join("\\n") + "\\n");
+writeFileSync(${JSON.stringify(join(bin, "npx-cwd.txt"))}, realpathSync(process.cwd()) + "\\n");
+if (process.env.STUB_NPX_REMOVE) {
+  rmSync(process.env.STUB_NPX_REMOVE, { recursive: true, force: true });
+}
+console.log("stub npx ran");
+process.exitCode = Number(process.env.STUB_NPX_EXIT ?? 0);
+`,
+  );
+  writeFileSync(join(bin, "npx.cmd"), `@"${process.execPath}" "${script}" %*\r\n`);
+}
+
 /**
  * Puts a stub npx in a bin folder inside dir. It writes each argument it receives on its own line
  *  to `npx-args.txt` and its working directory to `npx-cwd.txt` beside it, prints a line on stdout
@@ -154,6 +172,9 @@ export function runZinn(
 export function stubNpx(dir: string) {
   const bin = join(dir, "bin");
   mkdirSync(bin, { recursive: true });
+  if (process.platform === "win32") {
+    writeWindowsNpxStub(bin);
+  }
   const script = join(bin, "npx");
   writeFileSync(
     script,
@@ -163,7 +184,7 @@ export function stubNpx(dir: string) {
   return {
     argsPath: join(bin, "npx-args.txt"),
     cwdPath: join(bin, "npx-cwd.txt"),
-    env: { PATH: `${bin}:${TEST_ENVIRONMENT.PATH}` },
+    env: { PATH: `${bin}${delimiter}${TEST_ENVIRONMENT.PATH}` },
   };
 }
 

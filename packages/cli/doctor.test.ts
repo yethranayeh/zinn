@@ -17,7 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import { readFileIdentity } from "../core/src/database-path.ts";
 import { latestVersion, MIGRATIONS } from "../core/src/migrations/registry.ts";
 import { readSchemaVersion } from "../core/src/migrations/runner.ts";
@@ -61,7 +61,7 @@ function run(args: Array<string>, directory: string | null = store, workingFolde
     cwd: workingFolder,
     env: {
       ...TEST_ENVIRONMENT,
-      HOME: home,
+      ...homeEnvironment(home),
       NODE_ENV: "test",
       ZINN_DIR: directory ?? undefined,
       AI_AGENT: "doctor-test",

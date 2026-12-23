@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { readNodeMinimum } from "../../scripts/package-fixture.ts";
-import { TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../scripts/test-isolation.ts";
 import packageJson from "./package.json";
 import { errorDocumentSchema } from "./src/errors";
 import { views } from "./src/views";
@@ -351,7 +351,7 @@ for (const runtime of ["node", "bun"]) {
             const selected = state === "empty" ? cwd : join(cwd, "store with ' quote");
             const env: Record<string, string | undefined> = {
               ...TEST_ENVIRONMENT,
-              HOME: home,
+              ...homeEnvironment(home),
               BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
             };
             delete env.ZINN_DIR;
@@ -466,7 +466,10 @@ for (const runtime of ["node", "bun"]) {
 
       const home = join(directory, "home");
       mkdirSync(home);
-      const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: home };
+      const env: Record<string, string | undefined> = {
+        ...TEST_ENVIRONMENT,
+        ...homeEnvironment(home),
+      };
       delete env.ZINN_DIR;
       const created = await runCli(["project", "create", "DEFAULT", "--json"], {
         runtime,
@@ -900,7 +903,10 @@ test("the emitted bin ignores the run folder's bunfig.toml and .env", async () =
     writeFileSync(join(runFolder, ".env"), `ZINN_DIR=${dotenvStore}\n`);
 
     // Node and Bun keep a variable the launching environment set, so ZINN_DIR must be unset for a loaded .env to show.
-    const env: Record<string, string | undefined> = { ...TEST_ENVIRONMENT, HOME: home };
+    const env: Record<string, string | undefined> = {
+      ...TEST_ENVIRONMENT,
+      ...homeEnvironment(home),
+    };
     delete env.ZINN_DIR;
     const result = Bun.spawnSync([CLI_PATH, "project", "create", "BUILD", "--json"], {
       cwd: runFolder,

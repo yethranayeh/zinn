@@ -1,6 +1,7 @@
 import type { Command, ParsedRoute, RouteDef } from "../types";
 
 import { test, expect, mock, spyOn } from "bun:test";
+import { fileURLToPath } from "node:url";
 
 import { TEST_ENVIRONMENT } from "../../../../scripts/test-isolation.ts";
 import { output, setOutputMode } from "../lib";
@@ -148,8 +149,8 @@ test("router waits for an asynchronous handler to finish", async () => {
 
 test("asynchronous handler failures use the router's JSON error boundary", () => {
   for (const errorType of ["Error", "UsageError"]) {
-    const routerPath = new URL("./router.ts", import.meta.url).pathname;
-    const libPath = new URL("../lib.ts", import.meta.url).pathname;
+    const routerPath = fileURLToPath(new URL("./router.ts", import.meta.url));
+    const libPath = fileURLToPath(new URL("../lib.ts", import.meta.url));
     const result = Bun.spawnSync(
       [
         process.execPath,
@@ -285,8 +286,8 @@ test("ZINN-711: --fields of one routed line does not narrow the next line in the
 });
 
 test("ZINN-711: --fields on a result that is not an object is refused before the command runs", () => {
-  const routerPath = new URL("./router.ts", import.meta.url).pathname;
-  const resultsPath = new URL("../results.ts", import.meta.url).pathname;
+  const routerPath = fileURLToPath(new URL("./router.ts", import.meta.url));
+  const resultsPath = fileURLToPath(new URL("../results.ts", import.meta.url));
   const result = Bun.spawnSync(
     [
       process.execPath,

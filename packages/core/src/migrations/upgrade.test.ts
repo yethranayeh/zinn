@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { openDatabase } from "#sqlite";
 import * as dbBackup from "../db/backup";
@@ -904,7 +905,7 @@ async function withDatabaseAsync(check: (db: Database) => Promise<void>) {
 test.each([false, true])(
   "a waiting upgrader honors the pause only if the killed process published its backup (%p)",
   async (published) => {
-    const module = (name: string) => JSON.stringify(new URL(name, import.meta.url).pathname);
+    const module = (name: string) => JSON.stringify(fileURLToPath(new URL(name, import.meta.url)));
     const script = `
     import { mock } from "bun:test";
     import * as fs from "node:fs";
@@ -1041,7 +1042,7 @@ test("a caller that waited for another process's upgrade rechecks the version an
 });
 
 test("processes upgrading at once make one upgrade and one backup, and the rest find it current", async () => {
-  const module = (name: string) => JSON.stringify(new URL(name, import.meta.url).pathname);
+  const module = (name: string) => JSON.stringify(fileURLToPath(new URL(name, import.meta.url)));
   const script = `
     import { openDatabase } from ${module("../sqlite/bun.ts")};
     import { rebuildTask } from ${module("./testing.ts")};

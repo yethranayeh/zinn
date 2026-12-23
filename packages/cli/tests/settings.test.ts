@@ -2,14 +2,14 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { CLI_PATH, runProcessAsync, withIsolatedZinnDir, withTestDb } from "../test-helpers";
 
 // ? Runs the bin from cwd with ZINN_DIR unset and a temporary HOME inside testDir, so the settings files choose the store.
 async function runZinnFrom(args: Array<string>, testDir: string, cwd: string) {
   const env: Record<string, string | undefined> = {
     ...TEST_ENVIRONMENT,
-    HOME: join(testDir, "home"),
+    ...homeEnvironment(join(testDir, "home")),
   };
   delete env.ZINN_DIR;
   return runProcessAsync([process.execPath, CLI_PATH, ...args], { cwd, env });

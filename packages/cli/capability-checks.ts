@@ -94,6 +94,7 @@ export async function checkCapabilityDiscovery(options: {
   const env = {
     ...options.env,
     HOME: home,
+    USERPROFILE: home,
     ZINN_DIR: unavailableStore,
     FORCE_COLOR: "1",
     ZINN_DEBUG: "1",

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { actorDirectoryMigration } from "../../core/src/migrations/actor-directory";
 import { errorDocumentSchema } from "../src/errors";
 import { resultSchemas } from "../src/result-schemas";
@@ -222,7 +222,7 @@ async function withHome(
       home,
       repository,
       run: (args, identity) =>
-        runIn(repository, args, { ...identity, HOME: home, ZINN_DIR: undefined }),
+        runIn(repository, args, { ...identity, ...homeEnvironment(home), ZINN_DIR: undefined }),
     });
   });
 }
