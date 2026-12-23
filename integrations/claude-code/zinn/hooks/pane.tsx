@@ -531,6 +531,15 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
         </Button>,
       );
     };
+    // The engine types a key no Button takes into the prompt, and the pane loses the keyboard. So a key with nothing
+    // to do on a page is still taken, by a hidden Button that does nothing.
+    const idle = (key: string): void => {
+      twins.push(
+        <Button key={`idle:${key}`} plain hotkey={key} onPress={() => undefined}>
+          {key}
+        </Button>,
+      );
+    };
     /** A pressable label with its key as a keycap. A null key draws the label alone. */
     const keycap = (
       id: string,
@@ -728,15 +737,10 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
       } else {
         footer.push(row("hint", [close()]));
       }
-      // The engine types a key no Button takes into the prompt, and the pane loses the keyboard. So a key pressed
-      // twice, or before the columns are read, does nothing here.
+      // A key pressed twice, or before the columns are read, does nothing here.
       for (const key of PANE_KEYS) {
         if (!taken.has(key)) {
-          twins.push(
-            <Button key={`idle:${key}`} plain hotkey={key} onPress={() => undefined}>
-              {key}
-            </Button>,
-          );
+          idle(key);
         }
       }
     } else {
@@ -778,23 +782,17 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
           }),
         );
       }
-      // Back one entry, and close when nothing is behind.
-      const goBack = () => {
-        void read($, view).then(async (cur) => {
-          const prev = back(cur);
-          if (prev === null) {
-            await $.ui.close({ id: PANE });
-          } else {
-            await update($, view, () => prev);
-            await toTop($);
-          }
-        });
-      };
-      const backLabel =
-        under === undefined
-          ? "back (closes)"
-          : `back to ${entryName(under)}${depth > 2 ? ` (${depth - 1} behind)` : ""}`;
-      nav.push(choice("nav:back", "b", backLabel, goBack));
+      // Back one entry. With nothing behind, `b` is not listed and does nothing.
+      if (under === undefined) {
+        idle("b");
+      } else {
+        const goBack = () => {
+          // Popped inside `update`, so of two presses that land at once each sees what the other left.
+          void update($, view, (x) => back(x) ?? x).then(() => toTop($));
+        };
+        const behind = depth > 2 ? ` (${depth - 1} behind)` : "";
+        nav.push(choice("nav:back", "b", `back to ${entryName(under)}${behind}`, goBack));
+      }
       if (top !== undefined && top.state !== "loading") {
         nav.push(
           choice("nav:refresh", "r", "refresh", () => {

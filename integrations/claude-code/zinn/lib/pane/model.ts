@@ -120,7 +120,7 @@ export function endAction(v: PaneView, key: string): PaneView {
   };
 }
 
-/** `b`: pop one. Returns null when there is nothing under the top (the pane then closes). */
+/** `b`: pop one. Returns null when there is nothing under the top. */
 export function back(v: PaneView): PaneView | null {
   return v.stack.length > 1 ? { ...v, stack: v.stack.slice(0, -1) } : null;
 }

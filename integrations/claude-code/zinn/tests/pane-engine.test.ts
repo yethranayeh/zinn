@@ -441,7 +441,7 @@ test(
     for (const must of ["Boards", "SAM", "Sandboxes", "31 active", "ZCC", "TS"]) {
       expect(t).toContain(must);
     }
-    expect(t).toContain("back (closes)");
+    expect(t).not.toContain("nav:back");
     await ui.press({ key: "open:ZCC" });
     expect(w.runs.slice(1).sort()).toEqual([
       ["zinn", "project", "view", "ZCC", "--json"],
@@ -809,28 +809,87 @@ test("a minimized pane on the desktop app: one line, no buttons", opts({}), asyn
 });
 
 test(
-  "b goes back one entry, and closes when nothing is behind; q closes; there is no Esc",
+  "ZCC-42 b goes back one entry and never closes; q closes; there is no Esc",
   opts({}),
   async ($, on) => {
     const w = world(on);
-    await $.session.start(START);
-    await $.command.run(RUN("ZCC-8"));
-    const ui = await mount($);
-    expect(text(await ui.drawn())).toContain("back (closes)");
-    await ui.press({ key: "open:ZCC-9" });
-    expect(w.view()?.stack.map((x) => x.key)).toEqual(["ZCC-8", "ZCC-9"]);
-    await ui.unmount();
+    await opened($, "ZCC-8");
+    const first = await mount($);
+    expect(text(await first.drawn())).not.toContain("nav:back");
+    await first.press({ key: "open:ZCC-9" });
+    await first.unmount();
     const again = await mount($);
     expect(text(await again.drawn())).toContain("back to ZCC-8");
     await again.press({ key: "nav:back" });
     expect(w.view()?.stack.map((x) => x.key)).toEqual(["ZCC-8"]);
-    expect(w.closes).toEqual([]);
-    await again.press({ key: "nav:back" });
-    expect(w.closes).toEqual(["zinn-show"]);
-    await again.press({ key: "nav:close" });
-    expect(w.closes).toEqual(["zinn-show", "zinn-show"]);
-    expect(w.opens.every((o) => o.closeOnEscape === undefined)).toBe(true);
     await again.unmount();
+    const ui = await mount($);
+    await ui.drawn();
+    const before = w.raw();
+    await ui.press({ key: "idle:b" });
+    expect(w.raw()).toBe(before);
+    expect(w.closes).toEqual([]);
+    await ui.press({ key: "nav:close" });
+    expect(w.closes).toEqual(["zinn-show"]);
+    expect(w.opens.every((o) => o.closeOnEscape === undefined)).toBe(true);
+    await ui.unmount();
+  },
+);
+
+test(
+  "ZCC-42 more presses of b than there are entries end on the first one, with the pane open",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    await pressed($, "p", "1");
+    expect(names(w)).toEqual(["task:ZCC-8:ready", "board:ZCC:ready", "task:ZCC-8:ready"]);
+    await pressed($, "b", "b");
+    const runs = w.runs.length;
+    for (let press = 0; press < 3; press++) {
+      const d = await looked($);
+      expect(d.screen).not.toContain("[b] ");
+      expect(d.idle).toEqual(["b"]);
+      const ui = await mount($);
+      await ui.drawn();
+      await ui.press({ key: "idle:b" });
+      await ui.unmount();
+    }
+    expect(names(w)).toEqual(["task:ZCC-8:ready"]);
+    expect(w.runs).toHaveLength(runs);
+    expect(w.closes).toEqual([]);
+  },
+);
+
+test("ZCC-42 two presses of b at once each go back, and close nothing", opts({}), async ($, on) => {
+  const w = world(on);
+  await opened($, "ZCC-8");
+  await pressed($, "p", "1");
+  const ui = await mount($);
+  await ui.drawn();
+  await Promise.all([ui.press({ key: "hotkey:b" }), ui.press({ key: "hotkey:b" })]);
+  expect(names(w)).toEqual(["task:ZCC-8:ready"]);
+  expect(w.closes).toEqual([]);
+  await ui.unmount();
+});
+
+test(
+  "ZCC-42 a first entry that is loading or failed, and the list of boards, take b and do not list it",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    const loading = { kind: "task", key: "ZCC-8", state: "loading", task: null, action: null };
+    for (const entry of [
+      { ...loading, error: null },
+      { ...loading, state: "failed", error: "database is locked" },
+      { kind: "projects", key: "*", state: "ready", projects: PROJECTS, error: null },
+    ]) {
+      w.seed({ shape: "view-7", value: { stack: [entry] } });
+      const d = await looked($);
+      expect(d.screen).toContain("[q] close");
+      expect(d.screen).not.toContain("[b] ");
+      expect(d.idle).toEqual(["b"]);
+    }
   },
 );
 
@@ -1056,7 +1115,7 @@ test(
         }
       }
     };
-    await page("123mapbrq"); // the task, three relations
+    await page("123maprq"); // the task, three relations; nothing behind it
     await pressed($, "m");
     await page("123b"); // three other columns
     await pressed($, "b", "a");
@@ -1074,7 +1133,7 @@ test(
   async ($, on) => {
     const w = world(on);
     await opened($, "ZCC-8");
-    expect((await looked($)).idle).toEqual([]);
+    expect((await looked($)).idle).toEqual(["b"]); // nothing behind the task
     for (const [key, page] of [
       ["m", "Move to"],
       ["a", "Archive ZCC-8"],
