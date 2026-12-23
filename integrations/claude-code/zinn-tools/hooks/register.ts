@@ -1,8 +1,7 @@
-// The zinn-tools plugin: a tool and a command the model sees, each off until its option turns it on.
-// Every $ call is here. lib/ imports nothing from the engine.
+// The zinn-tools plugin: a tool, a command and notes the model sees, each off until its option turns it on.
+// Every $ call is in this folder. lib/ imports nothing from the engine.
 import type { EngineInterface, Register } from "claude-code";
 
-import { clientChain, clientToken } from "../lib/client";
 import {
   COMMAND_ALIASES,
   COMMAND_ARGUMENT_HINT,
@@ -13,6 +12,7 @@ import {
   parseArgs,
   taskContext,
 } from "../lib/command";
+import { parseMode } from "../lib/held";
 import {
   INPUT_SCHEMA,
   TOOL_DESCRIPTION,
@@ -21,17 +21,13 @@ import {
   readLookup,
   readTaskJson,
 } from "../lib/task";
+import { VERSION, zinnEnv } from "./client";
+import { registerHeldNotes, startHeldNotes } from "./held";
 
-const VERSION = "0.2.0"; // the same as .claude-plugin/plugin.json. The check fails when the two differ
 const LOOKUP_TIMEOUT_MS = 10_000;
 const SUBMIT_DELAY_MS = 100; // lets the command's own row and context land before the prompt is queued
 
 export { VERSION };
-
-async function zinnEnv($: EngineInterface): Promise<{ ZINN_CLIENT: string }> {
-  const inherited = await $.env.get("ZINN_CLIENT").catch(() => undefined);
-  return { ZINN_CLIENT: clientChain(inherited, clientToken("tools", VERSION)) };
-}
 
 async function lookUp($: EngineInterface, input: { key?: unknown }) {
   const key = typeof input.key === "string" ? input.key.trim() : "";
@@ -49,7 +45,10 @@ async function lookUp($: EngineInterface, input: { key?: unknown }) {
 }
 
 async function runView($: EngineInterface, key: string) {
-  return $.process.run(lookupArgv(key), { timeoutMs: LOOKUP_TIMEOUT_MS, env: await zinnEnv($) });
+  return $.process.run(lookupArgv(key), {
+    timeoutMs: LOOKUP_TIMEOUT_MS,
+    env: await zinnEnv($, "tools"),
+  });
 }
 
 // A line for the person alone: the model reads none of it.
@@ -96,10 +95,12 @@ export const register: Register = (on, options) => {
   const hasLookup = options["taskLookup"] === true;
   const hasCommand = options["taskCommand"] === true;
   const isSubmitting = hasCommand && options["taskCommandSubmit"] === true;
-  if (!hasLookup && !hasCommand) {
+  const heldMode = parseMode(options["heldTaskNotes"]);
+  const hasHeldNotes = heldMode !== "off";
+  if (!hasLookup && !hasCommand && !hasHeldNotes) {
     return;
   }
-  // One session.start hook for both features: the check refuses two unmatched hooks of one event.
+  // One session.start hook for every feature: the check refuses two unmatched hooks of one event.
   on("session.start", async ($, e, next) => {
     if (hasLookup) {
       // isDeferred false: the tool is listed with every request, so the model needs no tool search to reach it.
@@ -118,8 +119,14 @@ export const register: Register = (on, options) => {
         aliases: COMMAND_ALIASES,
       });
     }
+    if (hasHeldNotes) {
+      startHeldNotes($, heldMode);
+    }
     return next(e);
   });
+  if (hasHeldNotes) {
+    registerHeldNotes(on, heldMode);
+  }
   if (hasLookup) {
     on("tool.run", { tool: "mcp__zinn-tools__task" }, ($, e) => lookUp($, e as { key?: unknown }));
   }

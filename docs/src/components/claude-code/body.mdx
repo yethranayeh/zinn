@@ -1,11 +1,11 @@
 import Aside from "../ui/aside/Aside.astro";
 import Kbd from "../ui/kbd/Kbd.astro";
 
-`zinn` and `zinn-identity` add no tools or a prompt section. They are intended to not cost any tokens when enabled. `zinn-tools` adds a tool or a command only when you turn on its option.
+`zinn` and `zinn-identity` add no tools or a prompt section. They are intended to not cost any tokens when enabled. `zinn-tools` adds a tool, a command or notes for the agent only when you turn on their options.
 
 - **`zinn`** marks every Zinn task key in Claude's replies with its status and title. It also flags keys that are not recgonized in the database. `/zinn-show` opens a task in a pane. A dim `zinn` in the prompt footer shows that the plugin is loaded. That slot is also used to name the task the current session has [claimed](/docs/cli/next#claim-tasks).
 - **`zinn-identity`** declares the Claude Code session, subagent, model and effort to Zinn in every shell Claude Code starts, so the [activity log](/docs/cli/activity) can tell sessions and subagents apart.
-- **`zinn-tools`** gives the model a `task` tool that looks up a task by key, and adds a `/zinn-task` command that loads a task into the conversation. Both are off by default. See [task lookup tool](#task-lookup-tool) and [task command](#task-command).
+- **`zinn-tools`** gives the model a `task` tool that looks up a task by key, and adds a `/zinn-task` command that loads a task into the conversation. It can also tell the agent when someone else changes a task it has claimed. All three are off by default. See [task lookup tool](#task-lookup-tool), [task command](#task-command) and [notes about claimed tasks](#notes-about-claimed-tasks).
 
 The intention to keep them separate is if and when a Claude Code update breaks `zinn` itself. It would be beneificial to have `zinn-identity` keep working regardless.
 
@@ -19,9 +19,10 @@ The plugins are optional. For an example that needs only the CLI and the skill, 
 
 ## Requirements
 
-- Claude Code **2.1.352** or newer for `zinn`, **2.1.346** for `zinn-tools` and **2.1.327** for `zinn-identity`. Each plugin declares its minimum.
+- Claude Code **2.1.352** or newer for `zinn`, **2.1.357** for `zinn-tools` and **2.1.327** for `zinn-identity`. Each plugin declares its minimum.
 - The Zinn CLI on Claude Code's `PATH` as `zinn`. If you just follow [CLI installation](/docs/installation), you will be fine.
   - The `zinn` plugin needs CLI **0.48.0** or newer. It loads its task list with `--fields`, which keeps the output under Claude Code's 4 MiB limit. With an older CLI, the plugin names the version to update to and marks no task keys.
+  - The [`heldTaskNotes`](#notes-about-claimed-tasks) option of `zinn-tools` needs CLI **0.50.0** or newer. With an older CLI, the agent gets no notes.
 
 The plugins read your database through the CLI, with the [environment](/docs/settings#choose-the-data-directory) Claude Code started with. `ZINN_DIR` set before starting Claude Code selects the database, as it does for any `zinn` command. Without it, Zinn uses `~/.zinn`. Every read is a CLI read. The writes are `zinn` renewing this session's own claims, releasing them as the session ends if you turn on `releaseClaims`, and the moves and archives you make in [the pane](#the-pane). The activity log records them all.
 
@@ -180,6 +181,38 @@ The command is off until you turn on the `taskCommand` option, set like the [opt
 | ----------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | taskCommand       | false   |          | Adds `/zinn-task` and `/zt`. About 4,000 tokens per run for a task with a long description and four comments.                         |
 | taskCommandSubmit | false   |          | Needs `taskCommand`. Sends the request as your next message at once, which starts one model turn. Off keeps it for your next message. |
+
+## Notes about claimed tasks
+
+While an agent works on a task it has [claimed](/docs/cli/next#claim-tasks), you or another agent can still change that task. With the `heldTaskNotes` option, `zinn-tools` tells the agent, so it does not keep working on a task that you blocked, marked as a duplicate or gave to someone else. If you add a comment, the agent reads this:
+
+```text
+Zinn: someone else changed MDR-1, which you hold. Alex (human) added comment MDR-1#4 (activity …56abcdef). Read it with: zinn task view MDR-1
+```
+
+The note never contains the comment itself, or any other text that someone wrote in the task. The agent can read it with the command at the end. If several things change before the agent gets the note, one note lists them. The agent is not told about its own changes or those of its subagents.
+
+Set the option like the [options](#options) above, to one of three values:
+
+- `off`: the agent gets no notes, and the plugin does not check for changes.
+- `next-turn`: a working agent reads the note at its next step. An idle agent reads it with your next message.
+- `wake`: a working agent reads the note at its next step. An idle agent starts a turn to read it. If you have text in the prompt, the agent does not start, and reads the note with your message.
+
+A note costs about 100 tokens for one change and about 30 for each further change (measured on Claude Code 2.1.357). With `wake`, a note to an idle agent also costs a model turn.
+
+To notice a change, the plugin runs a short `zinn` command in the background. This costs no tokens. How often it runs depends on what the agent is doing:
+
+| The agent | `next-turn` | `wake` |
+| --- | --- | --- |
+| has a task claimed and is working | every 30 seconds | every 30 seconds |
+| has a task claimed and is idle | never | less and less often, down to every 10 minutes (about 9 times in the first hour, then 6 an hour) |
+| has no task claimed | never | never |
+
+It also runs once when a session starts, once or twice when you send a message while the agent has a task claimed, and once or twice after the agent runs a command such as `zinn task claim` or `zinn task move`.
+
+| Option | Default | Variable | Sets |
+| --- | --- | --- | --- |
+| heldTaskNotes | off |  | When the agent is told that someone else changed a task it has claimed: `off`, `next-turn` or `wake`. About 100 tokens per note. |
 
 ## Update, disable and remove
 

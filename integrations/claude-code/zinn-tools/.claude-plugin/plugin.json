@@ -1,12 +1,12 @@
 {
   "name": "zinn-tools",
-  "version": "0.2.0",
-  "description": "A tool and a command for the model's side of Zinn: look up a Zinn task by key, or load one into the conversation with /zinn-task. Both are off by default: the tool definition is sent with every request, about 230 tokens, and each /zinn-task run adds the task's JSON to the conversation.",
+  "version": "0.3.0-dev",
+  "description": "The model's side of Zinn: a tool that looks up a task by key, the command /zinn-task that loads a task into the conversation, and notes that tell the agent when someone else changes a task it has claimed. All three are off by default, because they cost tokens: about 230 with every request for the tool, the size of the task for each /zinn-task, and about 100 for a note.",
   "author": {
     "name": "Zinn"
   },
   "engines": {
-    "claude-code": ">=2.1.346"
+    "claude-code": ">=2.1.357"
   },
   "userConfig": {
     "taskLookup": {
@@ -26,6 +26,13 @@
       "title": "Send the /zinn-task request right away",
       "description": "Needs the task command option. When you give /zinn-task a request, it is sent as your next message at once, so the model acts on it without waiting for you to write. The task's JSON is still added to the conversation, and the request is not repeated in it. Each such run starts one model turn. With no request nothing is sent. Off keeps the request with the task, for the model to read with your next message.",
       "default": false
+    },
+    "heldTaskNotes": {
+      "type": "string",
+      "title": "Tell the agent when someone changes its task",
+      "description": "Tells the agent when someone else changes a task it has claimed, such as with a comment, an edit, a blocker or a takeover of the claim. off tells the agent nothing. next-turn gives it a note at its next step, or with your next message if it is idle. wake also starts a turn if the agent is idle, unless you have text in the prompt. A note costs about 100 tokens for one change and about 30 for each further change, measured on Claude Code 2.1.357. To notice a change, the plugin runs a short zinn command in the background, which costs no tokens. It runs every 30 seconds (120 times an hour) while the agent has a task claimed and is working. While the agent is idle, next-turn never runs it, and wake runs it about 9 times in the first hour, then 6 times an hour. With no task claimed, neither runs it. Needs Zinn CLI 0.50.0 or newer.",
+      "options": ["off", "next-turn", "wake"],
+      "default": "off"
     }
   }
 }

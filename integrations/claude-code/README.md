@@ -2,7 +2,7 @@
 
 Experimental. Three Claude Code plugins that bring Zinn into a Claude Code session. `zinn` and
 `zinn-identity` add no tool, prompt section or model turn, so they cost no tokens. `zinn-tools` gives the
-model a tool or a command only when you turn it on.
+model a tool, a command or notes only when you turn them on.
 
 - **`zinn`**: under each reply, a status mark and a short title for every Zinn task key the reply mentions,
   with a key the store does not have flagged as `✗ not in Zinn`. A task under a live claim says until when it
@@ -18,14 +18,19 @@ model a tool or a command only when you turn it on.
   Each command run adds the task's size to the conversation, about 4,000 tokens for a task with a long
   description and four comments (measured on Claude Code 2.1.346). A request given to the command is read by the model with your next message.
   The `taskCommandSubmit` option, also off by default, sends it right away instead, which starts one model turn.
+  The `heldTaskNotes` option tells the agent when someone else changes a task it has claimed. With `next-turn`, the
+  agent reads the note at its next step, or with your next message if it is idle. With `wake`, an idle agent starts a
+  turn to read it. The default is `off`. A note costs about 100 tokens (measured on Claude Code 2.1.357). The
+  [guide](https://zinn.sh/integrations/claude-code#notes-about-claimed-tasks) says how often the plugin checks for changes.
 
 ## Requirements
 
-- Claude Code with mods (plugins with a hooks module): 2.1.352 or newer for `zinn`, 2.1.346 for `zinn-tools` and
+- Claude Code with mods (plugins with a hooks module): 2.1.352 or newer for `zinn`, 2.1.357 for `zinn-tools` and
   2.1.327 for `zinn-identity`.
 - The Zinn CLI on `PATH` as `zinn`. The plugins read the database through it. The `zinn` plugin needs 0.48.0 or
   newer: it loads its task list with `--fields`, which keeps the output under Claude Code's 4 MiB limit. With an
-  older CLI it names the version to update to and marks no task keys.
+  older CLI it names the version to update to and marks no task keys. The `heldTaskNotes` option of `zinn-tools`
+  needs 0.50.0 or newer. With an older CLI the agent gets no notes.
 
 ## Install
 
