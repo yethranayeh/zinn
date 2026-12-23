@@ -910,8 +910,43 @@ test(
       const d = await looked($);
       expect(d.screen).toContain("[q] close");
       expect(d.screen).not.toContain("[b] ");
-      expect(d.idle).toEqual(["b"]);
+      expect(d.idle).toEqual(entry.kind === "projects" ? ["p", "b"] : ["b"]);
     }
+  },
+);
+
+test(
+  "ZCC-46 p goes up a level: to the entry right behind it steps back unlisted, and on the list of boards it does nothing",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "");
+    const ui = await mount($);
+    await ui.drawn();
+    await ui.press({ key: "open:ZCC" });
+    await ui.unmount();
+    await pressed($, "t", "1");
+    expect(names(w)).toEqual(["projects:*:ready", "board:ZCC:ready", "task:ZCC-8:ready"]);
+    const runs = w.runs.length;
+    for (const behind of [["projects:*:ready", "board:ZCC:ready"], ["projects:*:ready"]]) {
+      const d = await looked($);
+      expect(d.keys).toContain("p");
+      expect(d.screen).not.toContain("[p] ");
+      await pressed($, "p");
+      expect(names(w)).toEqual(behind);
+      expect(w.view()?.stack[1]?.showAll ?? true).toBe(true);
+    }
+    const list = await looked($);
+    expect(list.idle).toContain("p");
+    expect(list.screen).not.toContain("[p] ");
+    const before = w.raw();
+    const again = await mount($);
+    await again.drawn();
+    await again.press({ key: "idle:p" });
+    await again.unmount();
+    expect(w.raw()).toBe(before);
+    expect(w.runs).toHaveLength(runs);
+    expect(w.closes).toEqual([]);
   },
 );
 

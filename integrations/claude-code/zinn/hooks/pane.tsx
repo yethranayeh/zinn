@@ -797,32 +797,42 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
           }),
         );
       }
-      // Up one level, when that level is not already the entry underneath: a task's board, a board's list.
       const depth = v.stack.length;
       const under = v.stack[depth - 2];
+      const goBack = () => {
+        // Popped inside `update`, so of two presses that land at once each sees what the other left.
+        void update($, view, (x) => back(x) ?? x).then(() => toTop($));
+      };
+      // `p` goes up one level: a task's board, a board's list. When that is the entry underneath, `b` lists it
+      // already, so `p` steps back without being listed. Nothing is above the list of boards.
       if (top?.kind === "task") {
         const project = projectOf(top.key);
-        if (!(under?.kind === "board" && under.key === project)) {
+        if (under?.kind === "board" && under.key === project) {
+          twin("p", goBack);
+        } else {
           nav.push(
             choice("nav:board", "p", `${project} board`, go({ kind: "board", key: project })),
           );
         }
       }
-      if (top?.kind === "board" && under?.kind !== "projects") {
-        nav.push(
-          choice("nav:boards", "p", "all boards", () => {
-            void open($, { kind: "projects", key: PROJECTS_KEY });
-          }),
-        );
+      if (top?.kind === "board") {
+        if (under?.kind === "projects") {
+          twin("p", goBack);
+        } else {
+          nav.push(
+            choice("nav:boards", "p", "all boards", () => {
+              void open($, { kind: "projects", key: PROJECTS_KEY });
+            }),
+          );
+        }
+      }
+      if (top?.kind === "projects") {
+        idle("p");
       }
       // Back one entry. With nothing behind, `b` is not listed and does nothing.
       if (under === undefined) {
         idle("b");
       } else {
-        const goBack = () => {
-          // Popped inside `update`, so of two presses that land at once each sees what the other left.
-          void update($, view, (x) => back(x) ?? x).then(() => toTop($));
-        };
         const behind = depth > 2 ? ` (${depth - 1} behind)` : "";
         nav.push(choice("nav:back", "b", `back to ${entryName(under)}${behind}`, goBack));
       }
