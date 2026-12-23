@@ -940,6 +940,7 @@ export function Sidebar(props: {
           ctx={props.ctx}
           count={deletedMentions().length}
           label="deleted"
+          color={theme().error}
           onOpen={deletedPicker}
         />
       </Show>

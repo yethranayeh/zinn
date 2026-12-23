@@ -24,6 +24,7 @@ export function Overflow(props: {
   ctx: Ctx;
   count: number;
   label: string;
+  color?: RGBA;
   onOpen: () => void;
 }): JSX.Element {
   const theme = () => inspectorTheme(props.ctx);
@@ -48,7 +49,10 @@ export function Overflow(props: {
       <text width={RAIL_COLUMNS} flexShrink={0} fg={theme().borderSubtle}>
         │
       </text>
-      <text flexShrink={0} fg={theme().textMuted}>{`+${props.count} ${props.label}`}</text>
+      <text
+        flexShrink={0}
+        fg={props.color ?? theme().textMuted}
+      >{`+${props.count} ${props.label}`}</text>
     </box>
   );
 }
