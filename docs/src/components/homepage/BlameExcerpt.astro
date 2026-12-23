@@ -1,21 +1,21 @@
 ---
 import { blameCommand, blameExcerpt, isEllipsis } from "./blame-excerpt";
+import Slab from "./Slab.astro";
 ---
 
-<div class="bg-soot text-soot-foreground scheme-dark">
+<Slab class="px-6 py-6.5 [--rough-shift:-200px] md:px-8.5 md:py-7.5">
   <pre
-    class="command-block overflow-x-auto p-5 text-[13px] leading-[1.8] whitespace-normal selection:bg-limestone! selection:text-soot! md:p-6 md:text-[14px]"
-    tabindex="0"
+    class="command-block text-base leading-[1.55] whitespace-normal"
     role="region"
-    aria-label="Excerpt of task blame output, horizontally scrollable"
+    aria-label="Excerpt of task blame output"
   >
     <code class='block'>
-      <span class='block whitespace-pre'><span class='text-bronze select-none' aria-hidden='true'>$ </span>{blameCommand}</span>
+      <span class='mb-3.5 block whitespace-pre-wrap wrap-anywhere'><span class='text-bronze select-none' aria-hidden='true'>$ </span>{blameCommand}</span>
       {
         blameExcerpt.map((line) => (
-          <span class:list={['block whitespace-pre', isEllipsis(line) && 'text-soot-muted-foreground']} set:text={line} />
+          <span class:list={['block whitespace-pre-wrap wrap-anywhere', isEllipsis(line) && 'text-soot-muted-foreground']} set:text={line} />
         ))
       }
     </code>
   </pre>
-</div>
+</Slab>

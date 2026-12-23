@@ -22,11 +22,12 @@ const {
 const textClass = wraps ? "whitespace-pre-wrap wrap-anywhere" : "whitespace-pre";
 ---
 
-<div class:list={["group/terminal mb-6", className]} data-terminal>
-  <div class="flex items-start bg-soot text-soot-foreground scheme-dark">
+<div class:list={["group/terminal mb-6 illustrated:mb-0", className]} data-terminal>
+  <div class="flex items-start bg-soot text-soot-foreground scheme-dark illustrated:bg-transparent">
     <pre
       class:list={[
-        "command-block min-w-0 flex-1 overflow-x-auto p-5 pr-0 text-[13px] leading-[1.8] whitespace-normal selection:bg-limestone! selection:text-soot! md:p-6 md:pr-0 md:text-[14px]",
+        "command-block min-w-0 flex-1 overflow-x-auto p-5 pr-0 text-[13px] leading-[1.8] whitespace-normal selection:bg-limestone selection:text-soot md:p-6 md:pr-0 md:text-[14px]",
+        "illustrated:p-0 illustrated:text-base illustrated:leading-[1.55]",
       ]}
       tabindex="0"
       role="region"
@@ -34,16 +35,16 @@ const textClass = wraps ? "whitespace-pre-wrap wrap-anywhere" : "whitespace-pre"
     >
 			<code class='block'>
 				{commands.map((command) => (
-						<span data-terminal-command class:list={['block', !wraps && 'whitespace-nowrap', '[&:not(:first-child)]:mt-[1.8em]']}>
+						<span data-terminal-command class:list={['block', wraps ? 'illustrated:pl-[2ch] illustrated:-indent-[2ch]' : 'whitespace-nowrap', '[&:not(:first-child)]:mt-[1.8em] illustrated:[&:not(:first-child)]:mt-3']}>
 						{showsPrompt && <span data-terminal-prompt class='text-bronze select-none' aria-hidden='true'>$ </span>}
-							{language ? <Code code={command} lang={language} class={textClass} /> : <span class={textClass} set:text={command} />}
+							{language ? <Code code={command} lang={language} class={textClass} /> : <span class={textClass}>{wraps ? command.split(/(\s+(?!\\))/).map((part, index) => (index % 2 === 0 ? <span class="inline-block max-w-full indent-0">{part}</span> : part)) : command}</span>}
 					</span>
 				))}
 			</code>
 		</pre>
 
     <CopyButton
-      class="m-1 shrink-0 md:m-2"
+      class="m-1 shrink-0 md:m-2 illustrated:m-0"
       variant="ghost-inverted"
       size="icon"
       value={commands.join("\n")}

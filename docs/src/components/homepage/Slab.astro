@@ -1,0 +1,19 @@
+---
+type Props = {
+  class?: string;
+};
+
+const { class: className } = Astro.props;
+---
+
+{/* A dark block with a worn edge. On the dark page it keeps the color of the page, and a light frame holds it */}
+<div
+  class:list={[
+    "relative isolate text-soot-foreground scheme-dark dark:[--color-soot:#1c1815] selection:bg-limestone selection:text-soot",
+    className,
+  ]}
+>
+  <div aria-hidden="true" class="absolute inset-0 -z-10 bg-soot rough-edge dark:bg-limestone"></div>
+  <div aria-hidden="true" class="absolute inset-2.75 -z-10 hidden bg-soot dark:block"></div>
+  <slot />
+</div>

@@ -67,6 +67,8 @@ const homepageStructuredData = [website, softwareApplication];
         document.documentElement.dataset.theme = "dark";
       }
     </script>
+    {/* After the theme, so a page can load what the current theme needs */}
+    <slot name="head" />
     <meta name="description" content={description} />
     {(!isProductionSite || noindex) && <meta name="robots" content="noindex" />}
     <title>{documentTitle}</title>
@@ -113,9 +115,6 @@ const homepageStructuredData = [website, softwareApplication];
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/AlanSans.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="preload" href="/fonts/monoMMM_5.ttf" as="font" type="font/ttf" crossorigin />
-    {Astro.url.pathname === "/" && (
-      <link rel="preload" href="/fonts/Doto.woff2" as="font" type="font/woff2" crossorigin />
-    )}
     {
       // If a prerendered page is not visited yet, the pageview waits for activation
       isProductionSite && <script is:inline>
@@ -135,7 +134,7 @@ const homepageStructuredData = [website, softwareApplication];
       </script>
     }
   </head>
-  <body class="flex min-h-svh flex-col selection:bg-soot selection:text-limestone">
+  <body class="flex min-h-svh flex-col">
     <SiteHeader />
 
     <main class="flex min-w-0 flex-1 flex-col" data-pagefind-body={noindex ? undefined : ""}>

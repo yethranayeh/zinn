@@ -1,127 +1,133 @@
 ---
-import AgentSetup from "../components/AgentSetup.astro";
 import BlameExcerpt from "../components/homepage/BlameExcerpt.astro";
+import Board from "../components/homepage/Board.astro";
 import {
   agentsSection,
   blameSection,
   definitionLead,
   definitionSection,
-  heroIntroduction,
   startIntroduction,
   startSection,
   storageSection,
   workflowCommands,
 } from "../components/homepage/content";
+import CopyPrompt from "../components/homepage/CopyPrompt.astro";
+import { figures, hero } from "../components/homepage/drawings";
 import FooterDrawing from "../components/homepage/FooterDrawing.astro";
-import HeroText from "../components/homepage/HeroText.astro";
+import Hero from "../components/homepage/Hero.astro";
+import Jars from "../components/homepage/Jars.astro";
 import Paragraphs from "../components/homepage/Paragraphs.astro";
-import InstallCommand from "../components/InstallCommand.astro";
-import Prose from "../components/Prose.astro";
-import ReadingSection from "../components/ReadingSection.astro";
-import ScrollCue from "../components/ScrollCue.astro";
+import Scene from "../components/homepage/Scene.astro";
+import SectionText from "../components/homepage/SectionText.astro";
+import Slab from "../components/homepage/Slab.astro";
 import TerminalCommands from "../components/TerminalCommands.astro";
-import Icon from "../components/ui/icon/Icon.astro";
+import ReservedGround from "../components/ui/reserved-ground/ReservedGround.astro";
+import Separator from "../components/ui/separator/Separator.astro";
+import Sprite from "../components/ui/sprite/Sprite.astro";
 import { homepage, projectLinks } from "../config/site";
 import BaseLayout from "../layouts/BaseLayout.astro";
+
+const heroSources = { light: hero.light.srcset, dark: hero.dark.srcset };
 ---
 
 <BaseLayout title="Zinn" fullTitle={homepage.title} description={homepage.description}>
-  <section
-    class="site-container flex min-h-[calc(100svh_-_var(--site-header-height))] flex-col pb-6 md:pb-8"
-    aria-label="Install Zinn"
-  >
-    <div class="my-auto w-full max-w-3xl pt-10 pb-14 md:pt-14 md:pb-16">
-      <HeroText />
+  {/* The drawing's images are lazy, so that the other theme's stays unloaded. This starts the current one early */}
+  <script is:inline slot="head" define:vars={{ heroSources, heroSizes: hero.sizes }}>
+    const preload = document.createElement("link");
+    preload.rel = "preload";
+    preload.as = "image";
+    preload.fetchPriority = "high";
+    preload.imageSizes = heroSizes;
+    preload.imageSrcset = heroSources[document.documentElement.dataset.theme ?? "light"];
+    document.head.append(preload);
+  </script>
+  {/* The hero's drawing is printed in this clay in both themes */}
+  <div data-look="illustrated" class="relative isolate overflow-x-clip dark:[--color-clay:#b4552f]">
+    <Hero />
 
-      <Prose class="mt-6 mb-8">
-        <p class="max-w-xl">{heroIntroduction}</p>
-      </Prose>
+    <div class="relative pt-20">
+      <ReservedGround texture="grit" class="pointer-events-none absolute inset-0 -z-30" />
 
-      <InstallCommand />
+      <section
+        id="what-is-zinn"
+        aria-labelledby="definition-heading"
+        class="site-container grid grid-cols-1 items-start gap-8.5 md:gap-10 xl:grid-cols-[minmax(0,500px)_minmax(0,1fr)] xl:gap-12"
+      >
+        <SectionText>
+          <h2 id="definition-heading">{definitionSection.heading}</h2>
+          <p class="lead">
+            {definitionLead.map((part) => (
+              <span class="block">{`${part} `}</span>
+            ))}
+          </p>
+          <Paragraphs paragraphs={definitionSection.paragraphs} />
+        </SectionText>
+        <Board />
+      </section>
 
-      <div class="flex flex-wrap justify-between w-full">
-        <nav
-          class="flex flex-col md:flex-row items-start md:items-center gap-1 md:gap-4 pt-2 font-mono text-xs leading-normal"
-          aria-label="Zinn links"
-        >
-          <a
-            class="inline-flex items-center gap-1"
-            href={projectLinks.github}
-            aria-label="Zinn source on GitHub"
-            data-site-event="github-click"
-          >
-            GitHub <Icon name="external-link" class="size-[1.5cap]" />
-          </a>
-          <a
-            class="inline-flex items-center gap-1"
-            href={projectLinks.npm}
-            aria-label="Zinn CLI package on npm"
-            data-site-event="npm-click"
-          >
-            npm <Icon name="external-link" class="size-[1.5cap]" />
-          </a>
-        </nav>
+      <section aria-labelledby="agents-heading" class="mt-15 md:mt-22.5">
+        <div class="site-container">
+          <SectionText>
+            <h2 id="agents-heading">{agentsSection.heading}</h2>
+            <Paragraphs paragraphs={agentsSection.paragraphs} />
+          </SectionText>
+        </div>
+        <Scene />
+      </section>
 
-        <AgentSetup />
-      </div>
+      <section
+        aria-labelledby="blame-heading"
+        class="site-container mt-15 grid grid-cols-1 items-start gap-8.5 md:mt-22.5 md:gap-10 xl:grid-cols-[minmax(0,500px)_minmax(0,1fr)] xl:gap-12"
+      >
+        <SectionText>
+          <h2 id="blame-heading">{blameSection.heading}</h2>
+          <Paragraphs paragraphs={blameSection.paragraphs} />
+          <Sprite {...figures.footprints} class="mt-7.5 w-87 max-w-full md:w-(--sprite-width)" />
+        </SectionText>
+        <BlameExcerpt />
+      </section>
+
+      <section
+        aria-labelledby="storage-heading"
+        class="site-container mt-15 grid grid-cols-1 items-center gap-8.5 md:mt-22.5 xl:grid-cols-[minmax(570px,1fr)_minmax(0,600px)] xl:gap-12"
+      >
+        <SectionText class="xl:order-last">
+          <h2 id="storage-heading">{storageSection.heading}</h2>
+          <Paragraphs paragraphs={storageSection.paragraphs} />
+        </SectionText>
+        <Jars />
+      </section>
+
+      <section aria-labelledby="next-heading" class="mt-15 md:mt-27.5">
+        <div class="site-container grid grid-cols-1 items-end gap-8.5 md:grid-cols-2 md:gap-10 xl:grid-cols-[minmax(0,560px)_minmax(0,1fr)] xl:gap-12">
+          <SectionText class="mb-14">
+            <h2 id="next-heading">{startSection.heading}</h2>
+            <p>{startIntroduction}</p>
+            <div class="my-4.5">
+              <CopyPrompt />
+            </div>
+            <Paragraphs paragraphs={startSection.paragraphs} />
+          </SectionText>
+          <div class="min-w-0">
+            <div class="-mb-1.5 flex items-end justify-center gap-6.5">
+              <Sprite {...figures.carrier} accentClass="bg-current" class="w-26.5 md:w-[127px]" />
+              <Sprite {...figures.jar} class="w-16.25 md:w-[78px]" />
+              <Sprite {...figures.jar} class="-ml-3.5 w-12.25 md:w-[59px]" />
+            </div>
+            <Slab class="-mb-2 px-6 pt-6.5 pb-10 xl:px-9.5 xl:pt-8.5 xl:pb-11">
+              <TerminalCommands
+                class="workflow-sequence"
+                label="Project workflow commands"
+                commands={workflowCommands}
+                wraps
+              />
+            </Slab>
+          </div>
+        </div>
+        <Separator class="-mt-0.5" />
+      </section>
     </div>
-
-    <ScrollCue href="#definition-heading" />
-  </section>
-
-  <ReadingSection id="what-is-zinn" labelledBy="definition-heading" first decorated>
-    <Prose>
-      <h2 id="definition-heading" tabindex="-1" class="pr-16 md:pr-24">
-        {definitionSection.heading}
-      </h2>
-      <p class="lead">
-        {definitionLead.map((part) => (
-          <span class="block">{`${part} `}</span>
-        ))}
-      </p>
-      <Paragraphs paragraphs={definitionSection.paragraphs} />
-    </Prose>
-  </ReadingSection>
-
-  <ReadingSection labelledBy="agents-heading" surface="bone">
-    <Prose>
-      <h2 id="agents-heading">{agentsSection.heading}</h2>
-      <Paragraphs paragraphs={agentsSection.paragraphs} />
-    </Prose>
-  </ReadingSection>
-
-  <ReadingSection labelledBy="blame-heading" surface="limestone" split>
-    <Prose>
-      <h2 id="blame-heading">{blameSection.heading}</h2>
-      <Paragraphs paragraphs={blameSection.paragraphs} />
-    </Prose>
-    <div class="min-w-0">
-      <BlameExcerpt />
-    </div>
-  </ReadingSection>
-
-  <ReadingSection labelledBy="storage-heading" surface="bone">
-    <Prose>
-      <h2 id="storage-heading">{storageSection.heading}</h2>
-      <Paragraphs paragraphs={storageSection.paragraphs} />
-    </Prose>
-  </ReadingSection>
-
-  <ReadingSection labelledBy="next-heading" surface="limestone" sunrise>
-    <Prose>
-      <h2 id="next-heading">{startSection.heading}</h2>
-      <p>{startIntroduction}</p>
-      <div class="mt-2 mb-4 -ml-2.5">
-        <AgentSetup />
-      </div>
-      <TerminalCommands
-        class="workflow-sequence"
-        label="Project workflow commands, horizontally scrollable"
-        commands={workflowCommands}
-      />
-      <Paragraphs paragraphs={startSection.paragraphs} />
-    </Prose>
-  </ReadingSection>
+  </div>
 
   <FooterDrawing slot="footer-drawing" />
 

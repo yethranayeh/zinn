@@ -16,7 +16,7 @@ type Figure = {
 type Drawing = {
   src: string;
   srcset?: string;
-  /** The parts that move, laid over the still drawing */
+  /** The parts that move, laid over the still drawing. They load after the page, so the drawing holds their first step */
   figures?: Array<Figure>;
 };
 
@@ -85,13 +85,13 @@ const percent = (part: number, whole: number) => `${(part / whole) * 100}%`;
       {figures.map((figure) => (
         <span
           aria-hidden="true"
-          class="absolute animate-[illustration-walk_var(--figure-cycle)_steps(var(--figure-steps),jump-none)_infinite] bg-size-[calc(var(--figure-steps)*100%)_100%] bg-no-repeat motion-reduce:animate-none"
+          class="absolute motion-safe:in-data-moving:bg-(image:--figure-strip) animate-[illustration-walk_var(--figure-cycle)_steps(var(--figure-steps),jump-none)_infinite] bg-size-[calc(var(--figure-steps)*100%)_100%] bg-no-repeat motion-reduce:animate-none"
           style={{
             left: percent(figure.left, width),
             top: percent(figure.top, height),
             width: percent(figure.width, width),
             height: percent(figure.height, height),
-            backgroundImage: `url("${figure.strip}")`,
+            "--figure-strip": `url("${figure.strip}")`,
           }}
         />
       ))}
@@ -130,6 +130,17 @@ const percent = (part: number, whole: number) => `${(part / whole) * 100}%`;
   }
 
   const drawings = document.querySelectorAll<HTMLElement>("[data-drawing]");
+
+  // The strips load once everything else has
+  function startSteps() {
+    drawings.forEach((drawing) => (drawing.dataset.moving = ""));
+  }
+  if (document.readyState === "complete") {
+    startSteps();
+  } else {
+    window.addEventListener("load", startSteps, { once: true });
+  }
+
   new MutationObserver(() => drawings.forEach(changeVersion)).observe(document.documentElement, {
     attributeFilter: ["data-theme"],
   });

@@ -3,13 +3,12 @@ import AccentVideo from "./AccentVideo.astro";
 
 type Props = {
   text: string;
-  command: "install" | "help";
 };
 
-const { text, command } = Astro.props;
+const { text } = Astro.props;
 ---
 
-<span class="accent-text" data-accent-command={command}>
+<span class="accent-text" data-accent-text>
   <AccentVideo class="accent-video" />
   <canvas aria-hidden="true"></canvas>
   <span class="command-text">{text}</span>
@@ -43,7 +42,7 @@ const { text, command } = Astro.props;
 
   [data-accent-ready] :global(.accent-video),
   [data-accent-ready] canvas {
-    display: var(--accent-display, block);
+    display: block;
   }
 
   .command-text {
@@ -52,12 +51,12 @@ const { text, command } = Astro.props;
   }
 
   [data-accent-ready] .command-text {
-    color: var(--accent-ink, transparent);
+    color: transparent;
   }
 </style>
 
 <script>
-  for (const element of document.querySelectorAll<HTMLElement>("[data-accent-command]")) {
+  for (const element of document.querySelectorAll<HTMLElement>("[data-accent-text]")) {
     const text = element.querySelector<HTMLElement>(".command-text")!;
     const canvas = element.querySelector<HTMLCanvasElement>("canvas")!;
     const video = element.querySelector<HTMLVideoElement>("video")!;

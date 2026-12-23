@@ -1,0 +1,91 @@
+---
+import { projectLinks } from "../../config/site";
+import InstallCommand from "../InstallCommand.astro";
+import Illustration from "../ui/illustration/Illustration.astro";
+import { heroIntroduction } from "./content";
+import CopyPrompt from "./CopyPrompt.astro";
+import { hero } from "./drawings";
+
+const { light, dark, ...drawing } = hero;
+// The same picture without its moving parts
+const still = {
+  ...drawing,
+  light: { ...light, figures: undefined },
+  dark: { ...dark, figures: undefined },
+};
+const linkClass = "underline decoration-[1.5px] hover:decoration-3";
+---
+
+<section
+  class="relative overflow-clip pt-33.5 pb-66 md:h-211.5 md:pt-49.5 md:pb-0"
+  aria-label="Install Zinn"
+>
+  {/* On a phone, the drawing shows its pillars above the text and its lower road below it */}
+  <div class="absolute inset-x-0 top-0 -z-10 h-28 overflow-clip md:hidden">
+    <Illustration
+      {...still}
+      alt=""
+      fetchpriority="high"
+      class="absolute -top-2.5 -left-165 w-426"
+    />
+  </div>
+  {/* On a phone it is scaled by 5/8, which puts every figure on whole pixels, in line with the still drawing */}
+  <div class="absolute inset-x-0 bottom-0 -z-10 h-66 overflow-clip md:h-full">
+    <div class="absolute -top-68.75 left-[max(-438px,100%-949px)] w-443.75 md:-top-6 md:left-[calc(max(0px,50%-720px)-680px)] md:w-710">
+      <Illustration
+        {...hero}
+        alt="A board of clay from its front edge, with a road across it. Figures carry jars along the road, one of them red. Another figure kneels beside a lamp."
+        fetchpriority="high"
+      />
+      {/* On a screen wider than the drawing, its mirror image continues it on both sides */}
+      {["right-full", "left-full"].map((side) => (
+        <div
+          class:list={["absolute inset-y-0 hidden w-full -scale-x-100 min-[2800px]:block", side]}
+        >
+          <Illustration {...still} alt="" />
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <div class="site-container">
+    <div class="w-fit max-w-140 md:max-w-none">
+      <h1 class="font-mono text-[min(46px,(100vw-40px)/9.7)] leading-[1.12] tracking-[-0.035em] md:h-15.5 md:text-[min(39px,5.1vw-5px)] md:leading-14.5 md:whitespace-nowrap">
+        <span class="max-md:block">One board for</span>{" "}
+        <span class="max-md:block">
+          all your <span class="text-cinnabar dark:text-bronze">agents</span>
+        </span>
+      </h1>
+      <p class="mt-4.5 text-[19px] leading-[1.45] font-[450] md:mt-3 md:max-w-182.5 md:text-[17px] lg:mt-6 lg:text-[19px]">
+        {heroIntroduction}
+      </p>
+      <div class="mt-5 flex flex-wrap items-center gap-x-3.5 gap-y-3.5 md:mt-4.5 lg:gap-x-6">
+        <InstallCommand />
+        <div class="flex flex-wrap items-center gap-x-5.5 gap-y-3 md:gap-x-3 lg:gap-x-5.5">
+          <CopyPrompt />
+          <nav
+            class="flex gap-4.5 text-lg font-semibold md:gap-3 lg:gap-4.5"
+            aria-label="Zinn links"
+          >
+            <a
+              class={linkClass}
+              href={projectLinks.github}
+              aria-label="Zinn source on GitHub"
+              data-site-event="github-click"
+            >
+              GitHub
+            </a>
+            <a
+              class={linkClass}
+              href={projectLinks.npm}
+              aria-label="Zinn CLI package on npm"
+              data-site-event="npm-click"
+            >
+              npm
+            </a>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

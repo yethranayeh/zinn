@@ -10,7 +10,6 @@ type Props = ComponentProps<typeof Button> & {
   url?: string;
   label: string;
   success: string;
-  stateTarget?: string;
   event?: WebsiteEvent;
   eventData?: Record<string, string | number>;
   feedback?: "label" | "tooltip";
@@ -21,7 +20,6 @@ const {
   url,
   label,
   success,
-  stateTarget,
   event,
   eventData,
   feedback = "label",
@@ -50,7 +48,6 @@ const eventDataAttributes = Object.fromEntries(
   data-copy-value={value}
   data-copy-url={url}
   data-copy-success={success}
-  data-copy-state-target={stateTarget}
   data-copy-feedback={feedback}
   data-copy-event={event}
   {...eventDataAttributes}
@@ -115,15 +112,11 @@ const eventDataAttributes = Object.fromEntries(
     "[data-copy-value], [data-copy-url]",
   )) {
     const announcement = button.querySelector<HTMLElement>("[data-copy-announcement]")!;
-    const stateTarget = button.dataset.copyStateTarget
-      ? button.closest<HTMLElement>(button.dataset.copyStateTarget)
-      : null;
     const originalTitle = button.title;
     const originalLabel = button.getAttribute("aria-label");
     let resetTimer: ReturnType<typeof setTimeout>;
 
     function reset() {
-      stateTarget?.removeAttribute("data-copied");
       button.removeAttribute("data-copied");
       button.removeAttribute("data-error");
       announcement.textContent = "";
@@ -181,7 +174,6 @@ const eventDataAttributes = Object.fromEntries(
         button.disabled = false;
       }
 
-      stateTarget?.setAttribute("data-copied", "");
       button.setAttribute("data-copied", "");
       announce(button.dataset.copySuccess!);
       if (button.dataset.copyEvent) {

@@ -1,0 +1,91 @@
+---
+import type { ComponentProps } from "astro/types";
+
+import Separator from "../ui/separator/Separator.astro";
+import Sprite from "../ui/sprite/Sprite.astro";
+import ClearGround from "./ClearGround.astro";
+import { figures } from "./drawings";
+
+type Figure = ComponentProps<typeof Sprite> & {
+  /** The left edge in percent of the road */
+  at: number;
+  isSmall?: boolean;
+};
+
+const redAccent = "bg-cinnabar dark:bg-clay";
+const flame = "bg-bronze dark:bg-soot";
+
+// Each pillar stands higher than the last and starts its column
+const pillars = [
+  { name: "Backlog", at: 2.6, figure: figures.backlogPillar },
+  { name: "TODO", at: 23.5, figure: figures.todoPillar },
+  { name: "Doing", at: 45.5, figure: figures.doingPillar, isOnPhones: true },
+  {
+    name: "Review",
+    at: 76.8,
+    figure: figures.reviewPillar,
+    // Between the pillars of Review and Done is no room for the label here
+    labelClass: "max-lg:hidden",
+  },
+  { name: "Done", at: 88.5, figure: figures.donePillar },
+];
+const standing: Array<Figure> = [
+  { ...figures.jar, at: 7.6 },
+  { ...figures.jar, at: 14.6, isSmall: true },
+  { ...figures.jar, at: 27.6, isSmall: true },
+  { ...figures.gate, at: 32.4 },
+  { ...figures.carrier, at: 48.8, accentClass: redAccent },
+  { ...figures.lamp, at: 56.4, accentClass: flame },
+  { ...figures.carrier, at: 62, accentClass: "bg-current" },
+  { ...figures.lowLamp, at: 69.3, accentClass: flame, isSmall: true },
+  { ...figures.stand, at: 81 },
+  { ...figures.jar, at: 92.8 },
+];
+
+// A phone shows the middle of the road, where the distances are fixed
+const placeClass =
+  "absolute bottom-39.25 left-[calc(var(--at)*1%)] max-md:left-[calc(var(--at)*10px-var(--scene-start))]";
+const spriteClass = "w-[calc(var(--sprite-width)*var(--figure-scale))]";
+---
+
+<div
+  aria-hidden="true"
+  data-pagefind-ignore
+  class="relative pt-87.5 [--scene-scale:0.62] [--scene-start:calc(372px+max(0px,390px-100vw)*0.6)] [--small-scale:0.45] [--label-base:142px] min-[440px]:pt-102.5 md:pt-82.5 md:[--scene-scale:0.55] md:[--small-scale:0.4] lg:pt-76 lg:[--scene-scale:0.7] lg:[--small-scale:0.5] xl:pt-91 xl:[--label-base:130px] xl:[--scene-scale:0.85] xl:[--small-scale:0.62]"
+>
+  <div class="absolute bottom-39.25 left-[calc(473px-var(--scene-start))] w-78 md:left-[calc(61.15%+28px*var(--scene-scale))] md:w-[min(31.3%+10px,520px)] md:-translate-x-1/2">
+    <Sprite {...figures.sun} accentClass={redAccent} class="w-full" />
+  </div>
+
+  {pillars.map(({ name, at, figure, isOnPhones = false, labelClass }) => (
+    <>
+      <div class={placeClass} style={{ "--at": at, "--figure-scale": "var(--scene-scale)" }}>
+        <Sprite {...figure} class={spriteClass} />
+      </div>
+      <p
+        class:list={[
+          "absolute bottom-[calc(var(--label-base)+var(--pillar)*var(--scene-scale)*1px)] left-[calc(var(--at)*1%+56px*var(--scene-scale)+4px)] text-lg leading-tight font-extrabold max-xl:text-base max-lg:text-sm max-md:left-[calc(var(--at)*10px-var(--scene-start)+40px)] max-md:text-base",
+          !isOnPhones && "max-md:hidden",
+          labelClass,
+        ]}
+        style={{ "--at": at, "--pillar": figure.height }}
+      >
+        <ClearGround />
+        {name}
+      </p>
+    </>
+  ))}
+  {standing.map(({ at, isSmall, ...figure }) => (
+    <div
+      class={placeClass}
+      style={{
+        "--at": at,
+        "--figure-scale": isSmall ? "var(--small-scale)" : "var(--scene-scale)",
+      }}
+    >
+      <Sprite {...figure} class={spriteClass} />
+    </div>
+  ))}
+
+  <Separator />
+</div>

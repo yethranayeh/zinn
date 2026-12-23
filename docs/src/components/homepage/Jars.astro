@@ -1,0 +1,27 @@
+---
+import Sprite from "../ui/sprite/Sprite.astro";
+import { figures } from "./drawings";
+---
+
+{/* The database and its backup on a road that comes in from the left */}
+<div class="relative flex min-w-0 items-end gap-6 pb-17.5 lg:pl-5 xl:gap-11">
+  <div class="absolute right-0 bottom-0 -left-[50vw] h-17.5 bg-soot rough-edge [--rough-shift:-70px] max-lg:-right-(--site-gutter)"></div>
+  <figure class="grid justify-items-center">
+    <Sprite
+      {...figures.databaseJar}
+      class="z-1 -mb-1.25 w-[min(174px,46vw)] md:w-54.5 xl:w-(--sprite-width)"
+    />
+    <figcaption class="absolute bottom-3.5 z-1 font-mono text-[17px] leading-[1.3] text-soot-foreground">
+      zinn.sqlite
+    </figcaption>
+  </figure>
+  <figure class="grid justify-items-center">
+    <Sprite
+      {...figures.backupJar}
+      class="z-1 -mb-1.25 w-[min(130px,34vw)] md:w-40.5 xl:w-(--sprite-width)"
+    />
+    <figcaption class="absolute bottom-3.5 z-1 font-mono text-[17px] leading-[1.3] text-soot-foreground">
+      backup
+    </figcaption>
+  </figure>
+</div>

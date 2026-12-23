@@ -9,10 +9,8 @@ const version = latestReleaseVersion("");
 ---
 
 {/* Below lg, the hand reaches up from behind the footer's base */}
-<div class="relative isolate h-98 border-t border-soot md:h-95 lg:h-180">
-  <div class="absolute inset-0 -z-10 mask-t-from-60% mask-t-to-100%">
-    <ReservedGround texture="grit" class="h-full" />
-  </div>
+<div class="relative isolate h-98 md:h-95 lg:h-180">
+  <ReservedGround texture="grit" class="absolute inset-0 -z-10" />
 
   <a
     class="absolute -bottom-1 left-[max(var(--site-gutter),calc(50%-var(--site-content-width)/2+var(--site-gutter)))] flex flex-col-reverse items-start gap-2 text-[15px] leading-tight font-bold md:flex-row md:items-center md:gap-3.5 md:text-lg lg:text-[21px]"

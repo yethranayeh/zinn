@@ -1,0 +1,67 @@
+---
+import ReservedGround from "../ui/reserved-ground/ReservedGround.astro";
+import Sprite from "../ui/sprite/Sprite.astro";
+import { clayEdge } from "./clay-edge";
+import { figures } from "./drawings";
+
+type Column = {
+  name: string;
+  jars: Array<"plain" | "red">;
+};
+
+const columns: Array<Column> = [
+  { name: "Backlog", jars: ["plain", "plain"] },
+  { name: "TODO", jars: ["plain"] },
+  { name: "Doing", jars: ["red"] },
+  { name: "Review", jars: ["plain"] },
+  { name: "Done", jars: ["plain", "plain"] },
+  { name: "Cancelled", jars: [] },
+];
+const shapes = {
+  "--clay-board": clayEdge(11, 26, 14, 9),
+  "--clay-column-0": clayEdge(23, 6, 14, 7),
+  "--clay-column-1": clayEdge(37, 6, 14, 7),
+  "--clay-column-2": clayEdge(53, 6, 14, 7),
+  "--clay-piece": clayEdge(71, 6, 6, 5),
+};
+const jarColors = { plain: "text-[#1c1815]", red: "text-[#7b1e15]" };
+---
+
+{/* The text beside the board names its columns */}
+<div
+  aria-hidden="true"
+  data-pagefind-ignore
+  class="@container relative isolate mt-1.5 mb-10"
+  style={shapes}
+>
+  {/* The front edge below the board */}
+  <div class="absolute inset-x-0 top-3 -bottom-6.5 -z-20 bg-soot rough-edge [--rough-shift:77px]"></div>
+  <div class="absolute inset-x-1.5 -bottom-3.5 -z-20 h-0.5 bg-limestone"></div>
+  <div class="absolute inset-0 -z-10 bg-clay rough-edge [--rough-shift:-130px] [clip-path:var(--clay-board)]"></div>
+  <ReservedGround texture="grit" class="absolute inset-2.5 -z-10 dark:bg-limestone" />
+
+  <div class="grid grid-cols-3 gap-2.25 px-3 pt-6 pb-6.5 min-[381px]:px-5 md:grid-cols-6">
+    {columns.map(({ name, jars }, index) => (
+      <div class="relative isolate min-h-73 px-1.5 pt-5.5 pb-3.5 min-[381px]:px-2.25 md:min-h-84">
+        <div
+          class="absolute inset-0 -z-10 bg-bone rough-edge [clip-path:var(--clay-column)] dark:bg-limestone"
+          style={{
+            "--rough-shift": `${index * -90}px`,
+            "--clay-column": `var(--clay-column-${index % 3})`,
+          }}
+        />
+        <div class="absolute inset-x-1.5 top-1.25 -z-10 h-1.75 bg-soot" />
+        <p class="mb-3.5 ml-0.75 text-[min(16px,4.7cqw)] leading-tight font-extrabold md:text-[min(16px,2.2cqw)]">
+          {name}
+        </p>
+        {jars.map((color) => (
+          <div class="relative isolate mb-5 grid h-[min(96px,27.4cqw)] place-items-center md:h-[min(112px,14.8cqw)]">
+            <div class="absolute inset-x-px top-1.5 -bottom-2 -z-20 bg-soot rough-edge [--rough-left:none] [--rough-right:none] [--rough-top:none] dark:bg-clay" />
+            <div class="absolute inset-0 -z-10 bg-limestone rough-edge [clip-path:var(--clay-piece)] dark:bg-soot" />
+            <Sprite {...figures.jar} class={`w-[86%] max-w-20 ${jarColors[color]}`} />
+          </div>
+        ))}
+      </div>
+    ))}
+  </div>
+</div>

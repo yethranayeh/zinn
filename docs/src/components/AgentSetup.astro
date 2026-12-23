@@ -1,9 +1,17 @@
 ---
+import type { ComponentProps } from "astro/types";
+
 import { agentSetupPrompt } from "../config/site";
 import CopyButton from "./CopyButton.astro";
+
+type Props = Pick<ComponentProps<typeof CopyButton>, "variant" | "class">;
+
+const { variant, class: className } = Astro.props;
 ---
 
 <CopyButton
+  variant={variant}
+  class={className}
   value={agentSetupPrompt}
   label="Copy prompt"
   success="Agent setup prompt copied to clipboard."

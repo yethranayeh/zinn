@@ -2,57 +2,26 @@
 import { installCommand as command } from "../config/site";
 import AccentTerminalText from "./AccentTerminalText.astro";
 import CopyButton from "./CopyButton.astro";
+import Slab from "./homepage/Slab.astro";
 ---
 
-<div class="group/install" data-install>
-  <div class="relative bg-soot px-3 md:px-4 py-4 md:py-5 text-soot-foreground scheme-dark selection:bg-limestone! selection:text-soot! md:px-5">
-    <div class="md:pr-14">
-      <div class="space-y-2 text-sm leading-relaxed whitespace-nowrap md:text-xl">
-        <code class="block group-data-copied/install:text-soot-muted-foreground">
-          <span
-            class="mr-1.5 inline-block w-[2ch] text-bronze select-none group-data-copied/install:invisible md:mr-2.5"
-            aria-hidden="true"
-          >
-            $
-          </span>
-          <AccentTerminalText text={command} command="install" />
-        </code>
-        <code class="block text-soot-muted-foreground group-data-copied/install:text-soot-foreground">
-          <span
-            class="invisible mr-1.5 inline-block w-[2ch] text-bronze select-none group-data-copied/install:visible md:mr-2.5"
-            aria-hidden="true"
-          >
-            &gt;_
-          </span>
-          <AccentTerminalText text="zinn --help" command="help" />
-        </code>
-      </div>
-    </div>
+<Slab class="flex w-fit items-center gap-2 py-1.25 pr-3.5 pl-5 min-[400px]:gap-3.5 md:gap-3 md:pr-3 md:pl-4.5 lg:gap-6.5 lg:py-2 lg:pr-5 lg:pl-6.5">
+  <code class="font-mono text-[min(17px,(100vw-126px)/14.7)] leading-[1.45] whitespace-nowrap lg:text-[19px]">
+    <AccentTerminalText text={command} />
+  </code>
 
+  {/* The message of a failed copy grows over the command */}
+  <div class="flex w-10 shrink-0 justify-end">
     <CopyButton
-      class="absolute right-0 bottom-0 w-fit md:top-5 md:right-5 md:bottom-auto"
+      class="size-10 shrink-0 p-2 illustrated:data-error:before:bg-soot [&>svg]:size-6"
       variant="ghost-inverted"
-      size="responsive-icon"
+      size="icon"
       value={command}
       label="COPY"
       aria-label="Copy installation command"
       title="Copy command"
-      success="Installation command copied to clipboard. After installing, run zinn --help."
+      success="Installation command copied to clipboard."
       event="install-copy"
-      stateTarget="[data-install]"
     />
   </div>
-</div>
-
-<style>
-  :global([data-install] [data-accent-command="help"]),
-  :global([data-install][data-copied] [data-accent-command="install"]) {
-    --accent-display: none;
-    --accent-ink: currentColor;
-  }
-
-  :global([data-install][data-copied] [data-accent-command="help"]) {
-    --accent-display: block;
-    --accent-ink: transparent;
-  }
-</style>
+</Slab>

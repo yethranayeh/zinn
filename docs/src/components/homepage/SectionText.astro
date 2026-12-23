@@ -1,0 +1,23 @@
+---
+import ClearGround from "./ClearGround.astro";
+
+type Props = {
+  class?: string;
+};
+
+const { class: className } = Astro.props;
+---
+
+<div
+  class:list={[
+    "relative min-w-0 max-w-155 text-[17px] leading-normal font-[450] md:text-lg",
+    "[&_h2]:mb-5 [&_h2]:text-[34px] [&_h2]:leading-[1.05] [&_h2]:font-extrabold [&_h2]:tracking-[-0.01em] [&_h2]:text-balance md:[&_h2]:text-[44px]",
+    "[&_p]:max-w-[66ch] [&_p+p]:mt-4 [&_a]:text-inherit",
+    "[&_.lead]:mb-4.5 [&_.lead]:text-[min(21px,5.6vw)] [&_.lead]:leading-tight [&_.lead]:font-bold md:[&_.lead]:text-[25px]",
+    "[&_p_code]:mx-px [&_p_code]:bg-bone [&_p_code]:box-decoration-clone [&_p_code]:px-1.25 [&_p_code]:py-px [&_p_code]:font-mono [&_p_code]:text-[0.95em] [&_p_code]:wrap-anywhere md:[&_p_code]:whitespace-nowrap",
+    className,
+  ]}
+>
+  <ClearGround />
+  <slot />
+</div>

@@ -3,7 +3,6 @@
 @import "./dark.css";
 @import "./illustrated.css";
 @import "../components/ReadingSection.css";
-@import "../components/CornerSun.css";
 
 @font-face {
   font-family: "Alan Sans";
@@ -74,6 +73,12 @@
   :focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 2px;
+  }
+
+  /* In the base layer, so that the selection utilities of a dark panel win */
+  ::selection {
+    background-color: var(--color-soot);
+    color: var(--color-limestone);
   }
 
   /* Text fragment highlights match the palette text selection uses */
