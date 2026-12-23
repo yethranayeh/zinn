@@ -1,6 +1,6 @@
 import type { TaskSummary } from "./types.ts";
 
-import { MISSING_GLYPH, columnGlyph, taskPriorityCell } from "./presentation.ts";
+import { DELETED_GLYPH, MISSING_GLYPH, columnGlyph, taskPriorityCell } from "./presentation.ts";
 import { truncate } from "./rows.ts";
 
 export type PickerOption = {
@@ -11,8 +11,12 @@ export function pickerOptions(
   keys: ReadonlyArray<string>,
   map: Map<string, TaskSummary> | undefined,
   includeUnknown: boolean,
+  deletedKeys?: ReadonlySet<string>,
 ): Array<PickerOption> {
-  const shown = keys.filter((key) => map?.get(key) !== undefined || includeUnknown);
+  const isDeleted = (key: string) => deletedKeys?.has(key.toUpperCase()) === true;
+  const shown = keys.filter(
+    (key) => map?.get(key) !== undefined || includeUnknown || isDeleted(key),
+  );
   let keyWidth = 0;
   for (const key of shown) {
     keyWidth = Math.max(keyWidth, key.length);
@@ -24,7 +28,8 @@ export function pickerOptions(
     const keyCell = key.padEnd(keyWidth);
 
     if (!summary) {
-      out.push({ title: `${keyCell} | ${MISSING_GLYPH} not in store`, value: key });
+      const marker = isDeleted(key) ? `${DELETED_GLYPH} deleted` : `${MISSING_GLYPH} not in store`;
+      out.push({ title: `${keyCell} | ${marker}`, value: key });
       continue;
     }
 

@@ -64,6 +64,7 @@ export type Mention = {
 export type Scan = {
   known: Array<Mention>;
   unknown: Array<Mention>;
+  deleted: Array<Mention>;
   tokens: number;
   textParts: number;
   streamingParts: number;

@@ -47,6 +47,7 @@ import {
   flaggedFor,
   loadKeyMap,
   log,
+  projectKeys,
   refreshKeyMap,
   sessionDirectory,
   shouldReadBoard,
@@ -70,6 +71,7 @@ import {
   isRecentActivity,
   probeSessions,
   readActivityMarks,
+  readDeletedKey,
   sessionRunning,
   shouldProbe,
 } from "./session.ts";
@@ -389,12 +391,17 @@ export function Sidebar(props: {
   });
 
   const scanCache: ScanCache = { byID: new Map(), computes: 0 };
+  const [deletedKeySet, setDeletedKeySet] = createSignal<ReadonlySet<string>>(new Set<string>());
+  // Verdicts for keys checked in the activity log, keyed by uppercase task key.
+  const deletedChecked = new Map<string, boolean>();
+  const deletedInflight = new Set<string>();
   const scan = createMemo<Scan>(() => {
     const loaded = map();
     if (!loaded.ok) {
       return {
         known: [],
         unknown: [],
+        deleted: [],
         tokens: 0,
         textParts: 0,
         streamingParts: 0,
@@ -402,18 +409,71 @@ export function Sidebar(props: {
         ms: 0,
       };
     }
-    const result = scanSession(props.ctx, props.sessionID, loaded.value, scanCache);
+    const result = scanSession(
+      props.ctx,
+      props.sessionID,
+      loaded.value,
+      scanCache,
+      deletedKeySet(),
+      projectKeys(),
+    );
     const flagged = flaggedFor(props.sessionID);
+    for (const mention of result.deleted) {
+      flagged.delete(mention.key);
+    }
     for (const mention of result.unknown) {
       flagged.add(mention.key);
     }
     return result;
   });
 
+  // Check only the unknown candidate keys in this chat, caching each verdict.
+  createEffect(() => {
+    const result = scan();
+    const candidates = new Set<string>();
+    for (const mention of [...result.unknown, ...result.deleted]) {
+      candidates.add(mention.key.toUpperCase());
+    }
+
+    for (const key of deletedChecked.keys()) {
+      if (!candidates.has(key)) {
+        deletedChecked.delete(key);
+      }
+    }
+    const current = deletedKeySet();
+    const stale = [...current].some((key) => !candidates.has(key));
+    if (stale) {
+      setDeletedKeySet(new Set([...current].filter((key) => candidates.has(key))));
+    }
+
+    for (const mention of result.unknown) {
+      const key = mention.key.toUpperCase();
+      if (deletedChecked.has(key) || deletedInflight.has(key)) {
+        continue;
+      }
+      deletedInflight.add(key);
+      void readDeletedKey(mention.key).then((read) => {
+        deletedInflight.delete(key);
+        if (!alive) {
+          return;
+        }
+        if (!read.ok) {
+          log(props.ctx, "deleted key lookup failed", { key: mention.key, error: read.error });
+          return;
+        }
+        deletedChecked.set(key, read.value);
+        if (read.value) {
+          setDeletedKeySet((previous) => new Set([...previous, key]));
+        }
+      });
+    }
+  });
+
   let lastScanSig = "";
   createEffect(() => {
     const result = scan();
-    const sig = `${result.tokens}|${result.textParts}|${result.streamingParts}|${result.known.map((m) => m.key).join(",")}`;
+    const deletedKeys = result.deleted.map((m) => m.key).join(",");
+    const sig = `${result.tokens}|${result.textParts}|${result.streamingParts}|${result.known.map((m) => m.key).join(",")}|${deletedKeys}`;
     if (sig === lastScanSig) {
       return;
     }
@@ -424,6 +484,8 @@ export function Sidebar(props: {
       known: result.known.length,
       unknown: result.unknown.length,
       unknownKeys: result.unknown.map((m) => m.key),
+      deleted: result.deleted.length,
+      deletedKeys: result.deleted.map((m) => m.key),
       textParts: result.textParts,
       streamingParts: result.streamingParts,
       ms: result.ms,
@@ -724,10 +786,19 @@ export function Sidebar(props: {
     return stableRows(unknownRowCache, candidates);
   });
   const mentionCountsByKey = createMemo(() => mentionCounts(scan().known));
-  const open = (key: string, unknown: boolean) =>
-    openDetail(props.ctx, key, unknown, mentionCountsByKey(), props.sessionID, undefined, () => {
-      void refresh("detail write", false, false, true);
-    });
+  const open = (key: string, unknown: boolean, deleted = false) =>
+    openDetail(
+      props.ctx,
+      key,
+      unknown,
+      deleted,
+      mentionCountsByKey(),
+      props.sessionID,
+      undefined,
+      () => {
+        void refresh("detail write", false, false, true);
+      },
+    );
   const visibleKnown = createMemo(() => knownRows().slice(0, SECTION_ROWS));
   const knownOverflow = createMemo(() => knownRows().length - visibleKnown().length);
   const visibleUnknown = createMemo(() => unknownRows().slice(0, SECTION_ROWS));
@@ -775,9 +846,12 @@ export function Sidebar(props: {
     }
     return boardError() || undefined;
   });
-  const sectionHasRows = () => knownRows().length + unknownRows().length > 0;
+  const deletedMentions = () => scan().deleted;
+  const sectionHasRows = () =>
+    knownRows().length + unknownRows().length + deletedMentions().length > 0;
   const knownKeys = () => scan().known.map((mention) => mention.key);
   const unknownKeys = () => scan().unknown.map((mention) => mention.key);
+  const deletedKeys = () => deletedMentions().map((mention) => mention.key);
   const knownPicker = () => {
     const loaded = map();
     openPicker(
@@ -800,6 +874,19 @@ export function Sidebar(props: {
       true,
       mentionCountsByKey(),
       props.sessionID,
+    );
+  };
+  const deletedPicker = () => {
+    const loaded = map();
+    openPicker(
+      props.ctx,
+      "Zinn | deleted keys in this chat",
+      deletedKeys(),
+      loaded.ok ? loaded.value : undefined,
+      false,
+      mentionCountsByKey(),
+      props.sessionID,
+      new Set(deletedKeys().map((key) => key.toUpperCase())),
     );
   };
 
@@ -860,6 +947,15 @@ export function Sidebar(props: {
 
       <Show when={knownOverflow() > 0}>
         <Overflow ctx={props.ctx} count={knownOverflow()} label="more" onOpen={knownPicker} />
+      </Show>
+
+      <Show when={deletedMentions().length > 0}>
+        <Overflow
+          ctx={props.ctx}
+          count={deletedMentions().length}
+          label="deleted"
+          onOpen={deletedPicker}
+        />
       </Show>
 
       <Show when={unknownRows().length > 0}>

@@ -37,6 +37,7 @@ export const NAME_GLYPH: Record<string, string | undefined> = {
 const ARCHIVED_GLYPH = "▪";
 const UNKNOWN_GLYPH = "·";
 export const MISSING_GLYPH = "✗";
+export const DELETED_GLYPH = "✕";
 const EMPTY_PRIORITY_MARKER = "-";
 const CHIP_PRIORITY = "urgent";
 export const CHIP_PAD = 2;

@@ -79,6 +79,55 @@ export async function readActivityMarks(
   return { ok: true, value: marks };
 }
 
+// Whether a key that is missing from the board was deleted from the store.
+export async function readDeletedKey(key: string): Promise<Loaded<boolean>> {
+  const result = await runZinn([
+    "activity",
+    "list",
+    "--task",
+    key,
+    "--show-deleted",
+    "--action",
+    "delete",
+    "--json",
+  ]);
+  if (!result.ok) {
+    return result;
+  }
+
+  let data: unknown;
+  try {
+    data = JSON.parse(result.value);
+  } catch {
+    return { ok: false, error: "zinn activity list returned invalid JSON" };
+  }
+  if (!Array.isArray(data)) {
+    return { ok: false, error: "zinn activity list did not return a list" };
+  }
+
+  const target = key.toUpperCase();
+  for (const row of data) {
+    if (!isRecord(row)) {
+      continue;
+    }
+    const taskKey = row["task_key"];
+    const changes = isRecord(row["changes"]) ? row["changes"] : undefined;
+    const changeKey = changes?.["key"];
+    const matchesTask = typeof taskKey === "string" && taskKey.toUpperCase() === target;
+    const matchesChange = typeof changeKey === "string" && changeKey.toUpperCase() === target;
+    if (
+      row["entity_type"] === "task" &&
+      row["action"] === "delete" &&
+      matchesTask &&
+      matchesChange
+    ) {
+      return { ok: true, value: true };
+    }
+  }
+
+  return { ok: true, value: false };
+}
+
 // Child-session writes belong to the same chat family.
 export function probeSessions(ctx: Ctx, sessionID: string): Array<string> {
   const ids = new Set<string>();

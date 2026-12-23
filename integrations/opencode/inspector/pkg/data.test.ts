@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 
 import cliPackageJson from "../../../../packages/cli/package.json" with { type: "json" };
 import inspectorPackageJson from "../package.json" with { type: "json" };
-import { loadKeyMap, parseTaskDetail, runZinn, zinnErrorReason } from "./data.ts";
+import { loadKeyMap, parseProjectKeys, parseTaskDetail, runZinn, zinnErrorReason } from "./data.ts";
 
 const CLI_CLIENT = `zinn-cli/${cliPackageJson.version}`;
 const INSPECTOR_CLIENT = `zinn-opencode:inspector/${inspectorPackageJson.version}`;
@@ -195,6 +195,28 @@ test("a board read retries while the plugin RPC is still starting", async () => 
   expect(result.map?.size).toBe(0);
   expect(result.readAt).toBe(1);
   expect(result.error).toBe("");
+});
+
+test("project list keys are upper-cased and malformed input is skipped", () => {
+  const keys = parseProjectKeys(
+    JSON.stringify([
+      {
+        id: "p1",
+        key: "DEMO",
+        name: "Demo",
+        description: null,
+        taskCounts: { active: 0, archived: 0 },
+      },
+      { id: "p2", key: "zinn", name: "Zinn" },
+      { id: "p3", key: 42 },
+      { key: "" },
+      null,
+      "nope",
+    ]),
+  );
+  expect([...keys].sort()).toEqual(["DEMO", "ZINN"]);
+  expect(parseProjectKeys("not json").size).toBe(0);
+  expect(parseProjectKeys(JSON.stringify({ key: "DEMO" })).size).toBe(0);
 });
 
 test("task detail reads an empty stored priority as none and keeps each relation's column", () => {

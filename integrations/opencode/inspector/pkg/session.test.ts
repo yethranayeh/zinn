@@ -10,6 +10,7 @@ import {
   isRecentActivity,
   probeSessions,
   readActivityMarks,
+  readDeletedKey,
   sessionRunning,
   shouldProbe,
 } from "./session.ts";
@@ -330,4 +331,44 @@ test("the probe gate needs a forced read, a zinn command or the recheck window",
   expect(shouldProbe({ ...quiet, msSinceProbe: PROBE_RECHECK_MS })).toBe(true);
   expect(shouldProbe({ ...quiet, msSinceProbe: PROBE_RECHECK_MS - 1 })).toBe(false);
   expect(shouldProbe(quiet)).toBe(false);
+});
+
+test("a deleted key is read from the task's delete activity", async () => {
+  const record = {
+    entity_type: "task",
+    task_key: "PANEL-9",
+    action: "delete",
+    changes: { key: "PANEL-9" },
+  };
+  writeFileSync(executable, `#!/bin/sh\nprintf '%s' ${quote(JSON.stringify([record]))}\n`);
+  expect(await readDeletedKey("PANEL-9")).toEqual({ ok: true, value: true });
+  expect(await readDeletedKey("panel-9")).toEqual({ ok: true, value: true });
+});
+test("a key without a delete record is not reported deleted", async () => {
+  writeFileSync(executable, `#!/bin/sh\nprintf '%s' '[]'\n`);
+  expect(await readDeletedKey("PANEL-9")).toEqual({ ok: true, value: false });
+  const other = {
+    entity_type: "task",
+    task_key: "PANEL-8",
+    action: "delete",
+    changes: { key: "PANEL-8" },
+  };
+  writeFileSync(executable, `#!/bin/sh\nprintf '%s' ${quote(JSON.stringify([other]))}\n`);
+  expect(await readDeletedKey("PANEL-9")).toEqual({ ok: true, value: false });
+});
+test("a failed delete lookup is a failure, not a deleted verdict", async () => {
+  writeFileSync(
+    executable,
+    '#!/bin/sh\nprintf \'%s\' \'{"error":{"code":"invalid_input"}}\' >&2\nexit 2\n',
+  );
+  for (const payload of ["failed", "invalid"]) {
+    if (payload === "invalid") {
+      writeFileSync(executable, `#!/bin/sh\nprintf '%s' 'not json'\n`);
+    }
+    const read = await readDeletedKey("PANEL-9");
+    expect(read.ok).toBe(false);
+    if (!read.ok) {
+      expect(read.error.length).toBeGreaterThan(0);
+    }
+  }
 });

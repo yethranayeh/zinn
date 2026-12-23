@@ -128,6 +128,8 @@ export function scanSession(
   sessionID: string,
   map: Map<string, TaskSummary>,
   cache?: ScanCache,
+  deletedKeys?: ReadonlySet<string>,
+  projectKeys?: ReadonlySet<string>,
 ): Scan {
   const started = Date.now();
   const order: Array<string> = [];
@@ -144,6 +146,9 @@ export function scanSession(
 
   for (const existing of map.keys()) {
     prefixes.add(prefixOf(existing));
+  }
+  for (const project of projectKeys ?? []) {
+    prefixes.add(project.toUpperCase());
   }
 
   const collect = (text: string) => {
@@ -246,18 +251,25 @@ export function scanSession(
     [...keys].sort((a, b) => (lastSeen.get(b) ?? 0) - (lastSeen.get(a) ?? 0));
   const known: Array<Mention> = [];
   const unknown: Array<Mention> = [];
+  const deleted: Array<Mention> = [];
+  const isDeleted = (key: string) => deletedKeys?.has(key.toUpperCase()) === true;
   for (const key of byRecency(order)) {
     const mention = { key, count: counts.get(key) ?? 1 };
     if (map.has(key)) {
       known.push(mention);
     } else if (prefixes.has(prefixOf(key))) {
-      unknown.push(mention);
+      if (isDeleted(key)) {
+        deleted.push(mention);
+      } else {
+        unknown.push(mention);
+      }
     }
   }
 
   return {
     known,
     unknown,
+    deleted,
     tokens: order.length,
     textParts,
     streamingParts,

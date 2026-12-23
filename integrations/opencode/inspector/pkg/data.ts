@@ -197,6 +197,7 @@ export function sessionDirectory(ctx: Ctx, sessionID: string): string {
 }
 export async function loadKeyMap(ctx: Ctx, sessionID: string, force = false): Promise<BoardRead> {
   void loadLabelColors();
+  void loadProjectKeys(force);
   const directory = sessionDirectory(ctx, sessionID);
   if (!directory) {
     return { map: undefined, readAt: 0, error: "no Zinn directory for this session" };
@@ -247,6 +248,61 @@ export function loadLabelColors(force = false): Promise<void> {
       labelColorsInflight = false;
     });
   labelColorsCache = pending;
+  return pending;
+}
+export type ProjectKeys = ReadonlySet<string>;
+export const [projectKeys, setProjectKeys] = createSignal<ProjectKeys>(new Set());
+export function parseProjectKeys(raw: string): ProjectKeys {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return new Set();
+  }
+  if (!Array.isArray(data)) {
+    return new Set();
+  }
+  const out = new Set<string>();
+  for (const item of data) {
+    if (!isRecord(item)) {
+      continue;
+    }
+    const key = asString(item["key"]);
+    if (!key) {
+      continue;
+    }
+    out.add(key.toUpperCase());
+  }
+  return out;
+}
+export const PROJECT_TTL_MS = 5 * 60 * 1000;
+export let projectKeysCache: Promise<void> | undefined;
+export let projectKeysAt = 0;
+export let projectKeysInflight = false;
+export function loadProjectKeys(force = false): Promise<void> {
+  if (projectKeysInflight && projectKeysCache !== undefined) {
+    return projectKeysCache;
+  }
+  if (
+    !force &&
+    projectKeysCache !== undefined &&
+    projectKeysAt !== 0 &&
+    Date.now() - projectKeysAt <= PROJECT_TTL_MS
+  ) {
+    return projectKeysCache;
+  }
+  projectKeysInflight = true;
+  const pending = runZinn(["project", "list", "--json"])
+    .then((result) => {
+      if (result.ok) {
+        setProjectKeys(parseProjectKeys(result.value));
+        projectKeysAt = Date.now();
+      }
+    })
+    .finally(() => {
+      projectKeysInflight = false;
+    });
+  projectKeysCache = pending;
   return pending;
 }
 export function refreshKeyMap(

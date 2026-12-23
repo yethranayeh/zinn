@@ -276,6 +276,7 @@ export function Detail(props: {
   ctx: Ctx;
   taskKey: string;
   unknown: boolean;
+  deleted: boolean;
   mentions?: ReadonlyMap<string, number>;
   sessionID?: string;
   backStack?: ReadonlyArray<string>;
@@ -437,6 +438,7 @@ export function Detail(props: {
     openDetail(
       props.ctx,
       capture.key,
+      false,
       false,
       props.mentions,
       props.sessionID,
@@ -926,6 +928,9 @@ export function Detail(props: {
           <Show when={props.unknown}>
             <text fg={theme().warning}>{key()} is not in this store. Check the task key.</text>
           </Show>
+          <Show when={props.deleted}>
+            <text fg={theme().textMuted}>{key()} was deleted from this store.</text>
+          </Show>
           <text fg={theme().error}>{current.error}</text>
         </box>
       );
@@ -1055,18 +1060,20 @@ export function openDetail(
   ctx: Ctx,
   key: string,
   unknown: boolean,
+  deleted: boolean,
   mentions?: ReadonlyMap<string, number>,
   sessionID?: string,
   backStack?: ReadonlyArray<string>,
   onAfterWrite?: () => void,
 ): void {
-  log(ctx, "row clicked, opening dialog", { key, unknown });
+  log(ctx, "row clicked, opening dialog", { key, unknown, deleted });
   ctx.ui.dialog.show(
     () => (
       <Detail
         ctx={ctx}
         taskKey={key}
         unknown={unknown}
+        deleted={deleted}
         mentions={mentions}
         sessionID={sessionID}
         backStack={backStack}
@@ -1085,8 +1092,9 @@ export function openPicker(
   includeUnknown: boolean,
   mentions?: ReadonlyMap<string, number>,
   sessionID?: string,
+  deletedKeys?: ReadonlySet<string>,
 ): void {
-  const options = pickerOptions(keys, map, includeUnknown);
+  const options = pickerOptions(keys, map, includeUnknown, deletedKeys);
 
   if (options.length === 0) {
     ctx.ui.toast.show({
@@ -1103,6 +1111,7 @@ export function openPicker(
     if (value === undefined) {
       return;
     }
-    openDetail(ctx, value, includeUnknown, mentions, sessionID);
+    const deleted = deletedKeys?.has(value.toUpperCase()) === true;
+    openDetail(ctx, value, includeUnknown && !deleted, deleted, mentions, sessionID);
   });
 }

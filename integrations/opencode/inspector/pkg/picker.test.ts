@@ -111,3 +111,19 @@ test("shows an unknown key as not in store", () => {
   expect(options[1]?.value).toBe("ZTP-999");
   expect(pickerOptions(["ZTP-9"], undefined, false)).toHaveLength(0);
 });
+
+test("shows a deleted key with its deleted marker instead of not in store", () => {
+  const tasks = new Map([["ZTP-1", summary()]]);
+  const deleted = new Set(["ZTP-999"]);
+  const options = pickerOptions(["ZTP-1", "ZTP-999"], tasks, false, deleted);
+  expect(options.map((option) => option.title)).toEqual([
+    "ZTP-1   | ◐ H | Fix the calibration",
+    "ZTP-999 | ✕ deleted",
+  ]);
+  expect(options[1]?.value).toBe("ZTP-999");
+  expect(pickerOptions(["ZTP-1", "ZTP-999"], tasks, true)[1]?.title).toBe(
+    "ZTP-999 | ✗ not in store",
+  );
+  expect(pickerOptions(["ZTP-999"], tasks, false)).toHaveLength(0);
+  expect(pickerOptions(["ztp-999"], tasks, false, deleted)[0]?.title).toBe("ztp-999 | ✕ deleted");
+});

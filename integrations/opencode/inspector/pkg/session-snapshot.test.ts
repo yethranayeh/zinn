@@ -22,6 +22,7 @@ function scanOf(known: Scan["known"]): Scan {
   return {
     known,
     unknown: [],
+    deleted: [],
     tokens: known.length,
     textParts: 0,
     streamingParts: 0,
