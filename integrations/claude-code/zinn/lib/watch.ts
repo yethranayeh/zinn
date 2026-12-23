@@ -468,6 +468,22 @@ export function changedColumns(
   return out;
 }
 
+/**
+ * Splits a round's column changes from the moves made in the pane (key to the column moved to), which the pane has
+ * announced itself. `shown` are the changes to announce. `done` are the moves to forget: the key changed column, or
+ * it was read again after the write.
+ */
+export function sortChanges<T extends { key: string; to: string }>(
+  changes: ReadonlyArray<T>,
+  paneMoves: ReadonlyMap<string, string>,
+  reread: ReadonlySet<string>,
+): { shown: Array<T>; done: Array<string> } {
+  const shown = changes.filter((c) => paneMoves.get(c.key) !== c.to);
+  const changed = new Set(changes.map((c) => c.key));
+  const done = [...paneMoves.keys()].filter((key) => changed.has(key) || reread.has(key));
+  return { shown, done };
+}
+
 /** `ABC-7 -> Review`, at most `max` of them, then `+N more`. */
 export function toastText(changes: ReadonlyArray<{ key: string; to: string }>, max = 3): string {
   const shown = changes.slice(0, max).map((c) => `${c.key} -> ${c.to}`);

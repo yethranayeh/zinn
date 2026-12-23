@@ -54,6 +54,10 @@ type World = {
   changed: Record<string, unknown>;
   /** A write waits for this before it answers. */
   hold: Promise<void> | null;
+  /** What the store holds of ZCC-6 beside the fixture. */
+  other: Record<string, unknown>;
+  /** The newest activity id, which the poll compares. A new one makes it read the key map again. */
+  activity: string;
 };
 
 function world(
@@ -71,6 +75,8 @@ function world(
     write?: Zinn;
     /** The store is locked for every run after a write. */
     locksAfterWrite?: true;
+    /** The key map holds the board's tasks. Left out, it is empty and toasts nothing. */
+    mapped?: true;
   } = {},
 ): World {
   const w: World = {
@@ -92,6 +98,8 @@ function world(
     clock: undefined as never,
     changed: {},
     hold: null,
+    other: {},
+    activity: "a1",
   };
   // The test is the state store. The mod keeps its value under a shape tag (`{ shape, value }`, the engine's Shaped).
   let stored: unknown;
@@ -165,8 +173,12 @@ function world(
     if (argv[0] === "claude") {
       return answer({ exitCode: 0, stdout: "2.1.326 (Claude Code)\n" });
     }
-    if (argv[1] === "activity" || (argv[2] === "list" && argv[3] === "--all")) {
-      return answer({ exitCode: 0, stdout: "[]" });
+    if (argv[1] === "activity") {
+      return answer({ exitCode: 0, stdout: JSON.stringify([{ id: w.activity }]) });
+    }
+    if (argv[2] === "list" && argv[3] === "--all") {
+      const rows = o.mapped ? BOARD_TASKS.map((t) => inStore(t)) : [];
+      return answer({ exitCode: 0, stdout: JSON.stringify(rows) });
     }
     // The CLI's task view description, read at session start: counted apart from the store reads.
     if (argv[1] === "capabilities") {
@@ -241,6 +253,12 @@ function world(
     }
     return answer({ exitCode: 127, stdout: "", stderr: "unknown" });
   });
+  function inStore(t: (typeof BOARD_TASKS)[number]) {
+    if (t.key === "ZCC-8") {
+      return { ...t, ...w.changed };
+    }
+    return t.key === "ZCC-6" ? { ...t, ...w.other } : t;
+  }
   // A claim is drawn against this session's id and the clock.
   w.clock = mock.clock(on, { now: Date.UTC(2026, 9, 12, 9, 0, 0) });
   on("session.id", async () => ({ value: SELF }));
@@ -1446,3 +1464,117 @@ test(
     expect(w.view()?.stack).toEqual([]);
   },
 );
+
+/** Long enough for the poll to check, however far apart idle has spread its checks. */
+const POLL_WAIT_MS = 60 * 60_000;
+const FIRST_POLL_MS = 31_000;
+const SLOW_WRITE_MS = 40_000;
+/** The store changes outside the pane, and the poll finds it. */
+async function polled(w: World): Promise<void> {
+  w.activity += "+";
+  await w.clock.advance(POLL_WAIT_MS);
+}
+const KEY_MAP_TOAST = (changes: string): string => `zinn: ${changes}`;
+
+test(
+  "ZCC-44 a move in the pane shows only the pane's toast, and the key map still reads the task",
+  opts({}),
+  async ($, on) => {
+    const w = world(on, { mapped: true });
+    await opened($, "ZCC-8");
+    await pressed($, "m", "3");
+    const before = w.runs.length;
+    await w.clock.advance(10);
+    expect(w.runs.slice(before)).toEqual([VIEW_TASK]);
+    await polled(w);
+    expect(w.toasts).toEqual(["ZCC-8 moved to Done"]);
+  },
+);
+
+test("ZCC-44 a move made elsewhere still toasts", opts({}), async ($, on) => {
+  const w = world(on, { mapped: true });
+  await opened($, "ZCC-8");
+  w.changed = { column: "Done" };
+  await polled(w);
+  expect(w.toasts).toEqual([KEY_MAP_TOAST("ZCC-8 -> Done")]);
+});
+
+test(
+  "ZCC-44 later moves made elsewhere toast for a task the pane moved, back to where it was too",
+  opts({}),
+  async ($, on) => {
+    const w = world(on, { mapped: true });
+    await opened($, "ZCC-8");
+    await pressed($, "m", "3");
+    await w.clock.advance(10);
+    w.changed = { column: "In Progress" };
+    await polled(w);
+    w.changed = { column: "Done" };
+    await polled(w);
+    expect(w.toasts).toEqual([
+      "ZCC-8 moved to Done",
+      KEY_MAP_TOAST("ZCC-8 -> In Progress"),
+      KEY_MAP_TOAST("ZCC-8 -> Done"),
+    ]);
+  },
+);
+
+test(
+  "ZCC-44 a move undone elsewhere before the key map reads it leaves nothing remembered",
+  opts({}),
+  async ($, on) => {
+    const w = world(on, { mapped: true });
+    await opened($, "ZCC-8");
+    await pressed($, "m", "3");
+    w.changed = { column: "In Progress" };
+    await w.clock.advance(10);
+    w.changed = { column: "Done" };
+    await polled(w);
+    expect(w.toasts).toEqual(["ZCC-8 moved to Done", KEY_MAP_TOAST("ZCC-8 -> Done")]);
+  },
+);
+
+test(
+  "ZCC-44 the poll finds the pane's move before the write returns: only the other task in that round toasts",
+  opts({}),
+  async ($, on) => {
+    const w = world(on, { mapped: true });
+    await opened($, "ZCC-8");
+    await pressed($, "m");
+    // The write answers after the poll's first check.
+    w.hold = w.clock.sleep(SLOW_WRITE_MS);
+    const ui = await mount($);
+    await ui.drawn();
+    const press = ui.press({ key: "hotkey:3" });
+    while (writes(w).length === 0) {
+      await Promise.resolve();
+    }
+    w.changed = { column: "Done" };
+    w.other = { column: "TODO" };
+    w.activity += "+";
+    await w.clock.advance(FIRST_POLL_MS);
+    expect(w.toasts).toEqual([KEY_MAP_TOAST("ZCC-6 -> TODO")]);
+    await w.clock.advance(SLOW_WRITE_MS);
+    await press;
+    await ui.unmount();
+    await w.clock.advance(10);
+    expect(w.toasts).toEqual([KEY_MAP_TOAST("ZCC-6 -> TODO"), "ZCC-8 moved to Done"]);
+  },
+);
+
+test("ZCC-44 a refused move leaves nothing remembered", opts({}), async ($, on) => {
+  const w = world(on, {
+    mapped: true,
+    write: {
+      exitCode: 1,
+      stdout: "",
+      stderr: JSON.stringify({ error: { code: "conflict", message: "moved" } }),
+    },
+  });
+  await opened($, "ZCC-8");
+  await pressed($, "m", "3");
+  w.changed = { column: "Done" };
+  await polled(w);
+  expect(w.toasts).toHaveLength(2);
+  expect(w.toasts[1]).toBe(KEY_MAP_TOAST("ZCC-8 -> Done"));
+});

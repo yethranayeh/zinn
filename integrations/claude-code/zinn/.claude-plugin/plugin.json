@@ -90,7 +90,7 @@
     "toastOnChange": {
       "type": "boolean",
       "title": "Toast when a key changes column",
-      "description": "A toast such as 'ABC-7 -> Review' when a refresh finds a key in a different board column than before. Reloads from /zinn refresh never toast. Set false to silence.",
+      "description": "A toast such as 'ABC-7 -> Review' when a refresh finds a key in a different board column than before. A move made in the pane has its own toast. Reloads from /zinn refresh never toast. Set false to silence.",
       "default": true
     },
     "logDir": {

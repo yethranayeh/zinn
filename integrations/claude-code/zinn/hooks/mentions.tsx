@@ -72,6 +72,7 @@ import { restartVerdict, versionCheckApplies } from "../lib/version";
 import {
   applyViews,
   changedColumns,
+  sortChanges,
   classify,
   newestActivityId,
   readHeartbeat,
@@ -140,6 +141,10 @@ let loading: Promise<string> | null = null;
 // The live key map. Module variables, so a hot reload starts them over.
 let wantFull = false;
 let wantKeys = new Set<string>();
+/** Keys the pane wrote to, for the next round to read. */
+let wantReread = new Set<string>();
+/** Moves made in the pane that no round has seen yet: the key and the column moved to. */
+const paneMoves = new Map<string, string>();
 let draining: Promise<void> | null = null;
 let lastActivity: string | null = null;
 let polling = false;
@@ -784,12 +789,31 @@ function isMapInUse(): boolean {
 /** The pane changed a task: its row is read again, as after a zinn write in this session's Bash calls. */
 export function refreshKey($: Dollar, key: string): void {
   if (isMapInUse()) {
+    wantReread.add(key);
     enqueue($, { keys: [key] });
   }
 }
 
+/**
+ * The pane is about to move a task, so the key map's toast leaves that change out. Said before the write, since the
+ * poll can find the change before the write returns. The returned function takes it back for a refused move.
+ */
+export function expectMove(key: string, column: string): () => void {
+  if (isMapInUse()) {
+    paneMoves.set(key, column);
+  }
+  return () => {
+    paneMoves.delete(key);
+  };
+}
+
 /** One refresh round: the keys by `zinn task view KEY --json`, or the whole map. Never throws. */
-async function refreshRound($: Dollar, full: boolean, keys: Array<string>): Promise<void> {
+async function refreshRound(
+  $: Dollar,
+  full: boolean,
+  keys: Array<string>,
+  reread: ReadonlySet<string>,
+): Promise<void> {
   const prev = map;
   const a = now();
   let how = full || prev === null ? "full" : "keys";
@@ -829,10 +853,14 @@ async function refreshRound($: Dollar, full: boolean, keys: Array<string>): Prom
       ok: map !== null,
     }),
   );
+  const changes = prev !== null && map !== null ? changedColumns(prev, map) : [];
+  const { shown, done } = sortChanges(changes, paneMoves, reread);
+  for (const key of done) {
+    paneMoves.delete(key);
+  }
   if (cfg?.toastOnChange === true && prev !== null && map !== null) {
-    const moved = changedColumns(prev, map);
-    if (moved.length > 0) {
-      $.ui.toast(toastText(moved));
+    if (shown.length > 0) {
+      $.ui.toast(toastText(shown));
     }
     const [me, at] = await Promise.all([
       $.session.id().catch(() => null),
@@ -999,8 +1027,10 @@ function drain($: Dollar): Promise<void> {
       const keys = [...wantKeys];
       wantFull = false;
       wantKeys = new Set();
+      const reread = wantReread;
+      wantReread = new Set();
       try {
-        await refreshRound($, full, keys);
+        await refreshRound($, full, keys, reread);
       } catch (err) {
         pending.push(JSON.stringify({ ev: "watch", ok: false, error: errText(err) }));
       }

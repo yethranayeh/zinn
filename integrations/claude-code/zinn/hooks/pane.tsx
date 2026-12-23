@@ -87,8 +87,13 @@ const PANE_KEYS = "123456789abmnpqrty";
 const SCROLLBAR_ROOM = 3;
 
 let cfg: Config = parseConfig({});
-/** Tells the transcript part that a task changed. register.tsx passes it, since mentions.tsx imports this module. */
-let taskChanged: (key: string) => void = () => undefined;
+/** What the pane tells the transcript part. register.tsx passes it, since mentions.tsx imports this module. */
+type KeyMapHooks = {
+  /** A move is about to be written. The returned function takes it back. */
+  moving: (key: string, column: string) => () => void;
+  changed: (key: string) => void;
+};
+let keyMap: KeyMapHooks = { moving: () => () => undefined, changed: () => undefined };
 const errText = (err: unknown): string =>
   (err instanceof Error ? err.message : String(err)).slice(0, 160);
 
@@ -337,6 +342,7 @@ async function move($: Dollar, key: string, column: string): Promise<void> {
   if (task !== null) {
     await writeTask($, key, {
       argv: ["task", "move", key, column, "--from", task.column, "--json"],
+      column,
       done: `${key} moved to ${column}`,
       refused: `${key} not moved`,
     });
@@ -362,13 +368,17 @@ async function archive($: Dollar, key: string): Promise<void> {
 async function writeTask(
   $: Dollar,
   key: string,
-  w: { argv: Array<string>; done: string; refused: string },
+  w: { argv: Array<string>; column?: string; done: string; refused: string },
 ): Promise<void> {
+  const takeBack = w.column === undefined ? undefined : keyMap.moving(key, w.column);
   const r = await zinn($, w.argv, PERSON_ENV);
+  if (!r.ok) {
+    takeBack?.();
+  }
   $.ui.toast(r.ok ? w.done : `zinn-show: ${w.refused}: ${r.error}`);
   const reads: Array<Promise<Loaded<Entry>>> = [loadTask($, key)];
   if (r.ok) {
-    taskChanged(key);
+    keyMap.changed(key);
     const { stack } = await read($, view);
     if (stack.some((x) => x.kind === "board" && x.key === projectOf(key))) {
       reads.push(loadBoard($, projectOf(key)));
@@ -839,9 +849,9 @@ export async function startPane(
   options: PluginOptions,
   $: Dollar,
   _e: SessionStartInput,
-  onTaskChanged: (key: string) => void,
+  hooks: KeyMapHooks,
 ): Promise<void> {
-  taskChanged = onTaskChanged;
+  keyMap = hooks;
   cfg = parseConfig(options);
   if (cfg.enabled) {
     try {
