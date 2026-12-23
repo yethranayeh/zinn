@@ -5,12 +5,13 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { readWorkflowSkill, checkSkillExamples } from "./skill-checks.ts";
 import { TEST_ENVIRONMENT } from "./test-isolation.ts";
@@ -105,11 +106,12 @@ test.each(["0.0.0", "999.0.0", undefined])(
       for (const file of ["testing.ts", "capability-checks.ts"]) {
         copyFileSync(join(cliDirectory, file), join(packageDirectory, file));
       }
-      symlinkSync(
-        join(cliDirectory, "node_modules"),
-        join(packageDirectory, "node_modules"),
-        "junction",
-      );
+      // Each package gets its own link, since Bun on Windows finds none through a linked node_modules
+      for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
+        const link = join(packageDirectory, "node_modules", name);
+        mkdirSync(dirname(link), { recursive: true });
+        symlinkSync(realpathSync(join(cliDirectory, "node_modules", name)), link, "junction");
+      }
       const packagePath = join(packageDirectory, "package.json");
       const fixtureManifest = JSON.parse(readFileSync(packagePath, "utf8"));
       fixtureManifest.scripts.prepack = "bun ../../prepack.ts";

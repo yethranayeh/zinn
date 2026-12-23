@@ -12,7 +12,7 @@ import {
   writeSync,
 } from "node:fs";
 import { availableParallelism, constants, loadavg, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import ts from "typescript";
 
 // More CLI subprocesses at once make the timeout measure queueing instead of test work.
@@ -461,6 +461,7 @@ function quoteArgument(argument: string) {
 export function findReleaseTests(directory: string) {
   const pattern = new Bun.Glob(`{${DEFAULT_TARGETS.join(",")}}/${RELEASE_TEST_PATTERN}`);
   return [...pattern.scanSync({ cwd: directory })]
+    .map((path) => path.replaceAll(sep, "/"))
     .filter((path) => !path.split("/").includes("node_modules"))
     .sort()
     .map((path) => `./${path}`);

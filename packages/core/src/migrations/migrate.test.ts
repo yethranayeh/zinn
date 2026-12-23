@@ -25,6 +25,8 @@ const PLENTY_OF_SPACE = { availableBytes: 2 ** 40, blockBytes: 4096, device: 1 }
 // Without search permission, stat of a path inside the folder fails with EACCES.
 const UNSEARCHABLE_DIRECTORY_MODE = 0o600;
 const WRITABLE_DIRECTORY_MODE = 0o700;
+/** Windows ignores a folder's mode, and root may search anyway */
+const doFolderModesBind = process.platform !== "win32" && process.getuid?.() !== 0;
 
 const upgradeTask: Migration = {
   version: 2,
@@ -163,9 +165,11 @@ test("a path below a regular file or an inaccessible directory is refused", () =
     mkdirSync(unsearchable);
     chmodSync(unsearchable, UNSEARCHABLE_DIRECTORY_MODE);
     try {
-      expect(() =>
-        classifyDatabase(resolveDatabasePath(join(unsearchable, "zinn.sqlite")), []),
-      ).toThrow();
+      if (doFolderModesBind) {
+        expect(() =>
+          classifyDatabase(resolveDatabasePath(join(unsearchable, "zinn.sqlite")), []),
+        ).toThrow();
+      }
     } finally {
       chmodSync(unsearchable, WRITABLE_DIRECTORY_MODE);
     }

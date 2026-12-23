@@ -508,13 +508,16 @@ test(
     expect(existsSync(join(directory, "test-ran"))).toBe(false);
     writeFileSync(join(directory, "ready"), "");
 
+    const [firstRun] = readdirSync(join(directory, ".test-results"));
     const rerun = runScript(["--failed"]);
 
     expect(rerun.exitCode).toBe(0);
     expect(existsSync(join(directory, "test-ran"))).toBe(true);
-    const newest = readdirSync(join(directory, ".test-results")).sort().at(-1)!;
+    const newRun = readdirSync(join(directory, ".test-results")).find(
+      (entry) => entry !== firstRun,
+    )!;
     expect(
-      readJunit(readFileSync(join(directory, ".test-results", newest, "junit.xml"), "utf8")),
+      readJunit(readFileSync(join(directory, ".test-results", newRun, "junit.xml"), "utf8")),
     ).toEqual({ passed: 1, failed: [] });
   }),
 );
