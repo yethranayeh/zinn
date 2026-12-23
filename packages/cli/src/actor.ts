@@ -202,3 +202,29 @@ export function currentActor(): Actor {
 
   return found;
 }
+
+/**
+ * Reads the ID given to a filter with `@me` as the caller.
+ * Refuses an agent without a session or thread, since its name alone could match its other sessions.
+ */
+export function parseActorFilter(
+  value: string | undefined,
+  flag: string,
+): string | Actor | undefined {
+  if (value !== "@me") {
+    return value;
+  }
+
+  const caller = currentActor();
+  const hasIdentity = caller.sessionId != null || caller.threadId != null;
+
+  if (caller.kind === "agent" && !hasIdentity) {
+    throw new CliError(
+      `An agent needs a session or thread to use ${flag} @me. Set ZINN_SESSION_ID to the agent's session.`,
+      "invalid_input",
+      { argument: flag, field: ["sessionId"] },
+    );
+  }
+
+  return caller;
+}

@@ -28,7 +28,7 @@ import {
 } from "@zinn-dev/core";
 import { parseArgs } from "node:util";
 
-import { currentActor, findCurrentActor } from "../actor.js";
+import { currentActor, findCurrentActor, parseActorFilter } from "../actor.js";
 import { noteClaimedTasks } from "../claimed-task-hint.js";
 import { durationPattern, formatDurationInput, parseDurationInput } from "../duration-input.js";
 import { CliError } from "../errors.js";
@@ -667,7 +667,7 @@ Examples:
       }
 
       const deadlineFilters = parseDeadlineFilters(values);
-      const claimedBy = parseClaimedBy(values["claimed-by"]);
+      const claimedBy = parseActorFilter(values["claimed-by"], "--claimed-by");
       const { presentedTasks, nextCursor, claimReadAt, labelColorsByName } = readSnapshot(() => {
         if (projectChoice !== undefined) {
           checkDefaultProject(projectChoice);
@@ -786,7 +786,7 @@ Example: zinn task list MDR --label cli`,
       });
       const limit = parseListLimit(values.limit);
       const deadlineFilters = parseDeadlineFilters(values);
-      const claimedBy = parseClaimedBy(values["claimed-by"]);
+      const claimedBy = parseActorFilter(values["claimed-by"], "--claimed-by");
       const { presentedTasks, hiddenArchivedCount, claimReadAt, labelColorsByName } = readSnapshot(
         () => {
           if (projectChoice !== undefined) {
@@ -1526,24 +1526,6 @@ function checkClaimFilterOptions(values: Record<string, unknown>) {
       argument: "--unclaimed",
     });
   }
-}
-
-function parseClaimedBy(value: string | undefined) {
-  if (value !== "@me") {
-    return value;
-  }
-
-  const actor = currentActor();
-  const hasIdentity = actor.sessionId != null || actor.threadId != null;
-  if (actor.kind === "agent" && !hasIdentity) {
-    quit(
-      "An agent needs a session or thread to use --claimed-by @me. Set ZINN_SESSION_ID to the agent's session.",
-      undefined,
-      { argument: "--claimed-by", field: ["sessionId"] },
-    );
-  }
-
-  return actor;
 }
 
 function parseDeadlineFilters(values: { "due-since"?: string; "due-until"?: string }) {

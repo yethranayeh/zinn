@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { standardizeProjectKey } from "../lib.js";
+import { actorSchema } from "./actor.js";
 import { listLimitSchema } from "./integer.js";
 import { projectCreateSchema } from "./project.js";
 import { parseTaskKey, searchQuerySchema } from "./task.js";
@@ -136,7 +137,11 @@ export const activityListSchema = z
     taskKey: activityTaskKeySchema.optional(),
     taskId: activityTaskIdSchema.optional(),
     showDeleted: z.boolean().optional(),
-    sessionId: z.string().min(1, "Session ID cannot be empty").optional(),
+    /**
+     * Pass an ID to get the events of that session. If an event has no session, its thread ID is compared instead.
+     * Pass an actor to get that actor's own events, by the same rule as claims.
+     */
+    sessionId: z.union([z.string().min(1, "Session ID cannot be empty"), actorSchema]).optional(),
     threadId: z.string().min(1, "Thread ID cannot be empty").optional(),
     client: z.string().min(1, "Client name cannot be empty").optional(),
     actions: z.array(activityActionSchema).optional(),

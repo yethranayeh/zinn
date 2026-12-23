@@ -22,6 +22,10 @@ Show the actor a change would record in the current environment and folder.
 Includes name, email, kind, source, session, thread, agent, model, effort and client.
 Git identity is read from the current folder.
 
+Filters that take a session or thread ID accept @me for this actor,
+  as in zinn activity list --session @me
+  and zinn task list --claimed-by @me
+
 Works without reading settings or opening storage.
 Use --json for the actor_* fields carried by activity records.`,
 } satisfies Command;

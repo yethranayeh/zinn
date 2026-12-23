@@ -69,7 +69,7 @@ zinn task search refine MDR --claimed
 
 These filters combine with the other filters and apply before `--limit`. `--unclaimed` cannot be combined with `--claimed` or `--claimed-by`.
 
-`--claimed-by` takes the full session ID, or the thread ID when the claim has no session. `task view` shows this ID as **Holder's session**. IDs match exactly, including case. `@me` follows the rules for [claim holders](/docs/cli/next#claim-holders), so a person without a session is matched by name. For an agent without a session or thread, `@me` fails with error code `invalid_input` and a message that names `ZINN_SESSION_ID`.
+`--claimed-by` takes the full session ID, or the thread ID when the claim has no session. `task view` shows this ID as **Holder's session**. IDs match exactly, including case. [Use @me for yourself](/docs/cli/identity#use-me-for-yourself) explains what `@me` matches.
 
 Task rows shorten the holder's ID to its last eight characters. `task view` and `--json` give the full ID and the exact expiry.
 

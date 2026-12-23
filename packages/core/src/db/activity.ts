@@ -1,4 +1,5 @@
 import type { ActivityListInput } from "../schemas/activity.js";
+import type { Actor } from "../schemas/actor.js";
 import type { Activity, ActivityEntityType } from "../types.js";
 import type { StoredActivity } from "./activity-insert.js";
 
@@ -77,11 +78,38 @@ export type ActivityQuery = Pick<
   projectDeletionIds?: Array<string>;
 };
 
+/**
+ * Selects the events a session or an actor recorded.
+ * matchClaimHolder in operations/shared.ts holds the same rule for an actor. Change both together.
+ * `IS` keeps the result `true` or `false` for missing values, never NULL.
+ */
+function getSessionCondition(session: string | Actor) {
+  if (typeof session === "string") {
+    return {
+      condition: "COALESCE(actor_session_id, actor_thread_id) IS $sessionId",
+      bindings: { $sessionId: session },
+    };
+  }
+
+  return {
+    condition: `CASE
+      WHEN actor_session_id IS NOT NULL THEN actor_session_id IS $sessionId
+      WHEN actor_thread_id IS NOT NULL THEN actor_thread_id IS $sessionThreadId
+      ELSE actor_kind = $actorKind AND actor_name IS $actorName
+    END`,
+    bindings: {
+      $sessionId: session.sessionId ?? null,
+      $sessionThreadId: session.threadId ?? null,
+      $actorKind: session.kind,
+      $actorName: session.name,
+    },
+  };
+}
+
 export function getAll(input: ActivityQuery = {}): Array<Activity> {
   const predicates: Array<string> = [];
-  const bindings: Record<string, string | number> = {};
+  const bindings: Record<string, string | number | null> = {};
   for (const [field, column, operator] of [
-    ["sessionId", "actor_session_id", "="],
     ["threadId", "actor_thread_id", "="],
     ["since", "created_at", ">="],
     ["until", "created_at", "<="],
@@ -91,6 +119,12 @@ export function getAll(input: ActivityQuery = {}): Array<Activity> {
       predicates.push(`${column} ${operator} $${field}`);
       bindings[`$${field}`] = value;
     }
+  }
+
+  if (input.sessionId !== undefined) {
+    const session = getSessionCondition(input.sessionId);
+    predicates.push(session.condition);
+    Object.assign(bindings, session.bindings);
   }
 
   if (input.actions !== undefined) {

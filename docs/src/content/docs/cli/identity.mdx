@@ -31,6 +31,22 @@ Every CLI write records `actor_directory`, the absolute path of the folder, in w
 
 `ZINN_AGENT`, `ZINN_MODEL` and `ZINN_EFFORT` declare the host agent name, running model and effort for the execution making the change. Zinn trims surrounding whitespace, treats blank declarations as _unset_ and preserves other text. These values are declarations rather than authenticated identities. Activity JSON keeps these values with the event.
 
+## Use @me for yourself
+
+`@me` is the actor that `zinn whoami` shows. The filters that take a session or thread ID accept it, so you don't have to look up your own ID:
+
+```sh title="Find your own changes and claims"
+zinn activity list --session @me
+zinn activity list --thread @me
+zinn task list --all-projects --claimed-by @me
+```
+
+With `--session @me` and `--claimed-by @me`, Zinn decides which changes and claims are yours by the rule for [claim holders](/docs/cli/next#claim-holders). It compares the recorded session with yours. If no session was recorded, it compares the thread, and if neither was recorded, the actor kind and name. So a subagent that shares your session counts as you, and a person without a session is matched by name.
+
+`--thread @me` selects the changes made in your current thread. If you have no thread, the command fails with error code `invalid_input` and points to `--session @me`.
+
+An agent that has neither a session nor a thread cannot use `@me`, because other sessions of the same agent have the same name. The command fails with error code `invalid_input` and a message that names `ZINN_SESSION_ID`.
+
 ## Agents started by other agents
 
 An agent started from another agent's shell inherits that shell's environment, including the caller's identity variables. Zinn reads actor identity from environment variables. Zinn cannot tell which agent set them. It uses the first matching value by design and does not detect nesting. Several markers set at once do not prove nesting: Amp sets `AGENT=amp` and `CLAUDECODE=1` on its own for a single agent.

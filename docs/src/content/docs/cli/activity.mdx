@@ -108,12 +108,13 @@ Deleted history and exact ID selection include the original project-deletion eve
 ## Filter by actor and client
 
 ```sh title="Select a session or client"
+zinn activity list --session @me
 zinn activity list --session conversation-id
 zinn activity list --client zinn-opencode:panel
 zinn activity list --session conversation-id --thread child-thread-id
 ```
 
-`--session` and `--thread` match the complete stored IDs exactly, including case and whitespace. All supplied filters must match, and `--limit` applies after filtering. Rows without the requested identity do not match. No matches return empty output, or `[]` with `--json`, and exit successfully. Session activity records committed changes.
+`--session` and `--thread` match the complete stored IDs exactly, including case and whitespace. If a change was recorded without a session, `--session` compares its thread ID instead. Both flags accept `@me` for your own changes, as [Use @me for yourself](/docs/cli/identity#use-me-for-yourself) explains. All supplied filters must match, and `--limit` applies after filtering. Rows without the requested identity do not match. No matches return empty output, or `[]` with `--json`, and exit successfully. Session activity records committed changes.
 
 `--client <name>` matches a client anywhere in the recorded chain, including case. Zinn splits the chain on whitespace and takes each token's name before its first `/`. A name matches exactly or when followed by `:`, so `--client zinn-opencode` selects `zinn-opencode/0.3.0` and `zinn-opencode:panel/0.3.0`. Use `--client zinn-opencode:panel` to select the panel. `--client zinn` does not match `zinn-opencode`. Other filters must also match before the limit applies.
 

@@ -21,6 +21,7 @@ import {
   readSnapshot,
 } from "@zinn-dev/core";
 
+import { parseActorFilter } from "../actor.js";
 import { durationPattern, formatDurationInput, parseDurationInput } from "../duration-input.js";
 import { CliError } from "../errors.js";
 import { FOLLOW_POLL_INTERVAL_MS, followUntilStopped, POLLING_FINISHED } from "../follow.js";
@@ -75,8 +76,23 @@ const activityFilterOptions = {
     },
   },
   "show-deleted": { type: "boolean" },
-  session: { type: "string", value: { kind: "text", name: "id" } },
-  thread: { type: "string", value: { kind: "text", name: "id" } },
+  session: {
+    type: "string",
+    value: {
+      kind: "text",
+      name: "id|@me",
+      description:
+        "Full case-sensitive session ID (or thread ID if no session is recorded), or @me for the current actor.",
+    },
+  },
+  thread: {
+    type: "string",
+    value: {
+      kind: "text",
+      name: "id|@me",
+      description: "Full case-sensitive thread ID, or @me for the current actor's thread.",
+    },
+  },
   client: {
     type: "string",
     value: {
@@ -304,8 +320,11 @@ Returns all matching events unless --limit is supplied.
 --show-deleted     Also include deleted identities sharing the selected key.
 --task-id <uuid>   Select one task identity, including deleted tasks.
                    Requires a full UUID.
---session <id>     Match an exact session ID, including case.
---thread <id>      Match an exact thread ID, including case.
+--session <id|@me> Select the changes of one session. Use @me for your own changes.
+                   zinn whoami shows who you are. If a change has no session,
+                   Zinn compares its thread ID. IDs match exactly, including case.
+--thread <id|@me>  Select the changes of one thread. Use @me for your current
+                   thread. IDs match exactly, including case.
 --client <name>    Match a client name or its colon-separated parts, including case.
                    zinn-opencode matches zinn-opencode and zinn-opencode:panel.
                    Versions are ignored. Names are taken from whitespace-separated tokens.
@@ -367,6 +386,7 @@ With --follow --json, print each full activity record as one JSON object per lin
 Examples:
   zinn activity list --limit 10
   zinn activity list --project APP
+  zinn activity list --session @me --limit 10
   zinn activity list --client zinn-opencode:panel
   zinn activity list --since 2026-10-25T00:00:00Z --until 2026-10-25T12:00:00Z
   zinn activity list --action comment_create --action comment_edit
@@ -468,7 +488,7 @@ Prints every match available at that moment, oldest first.
 
 The filters are those of activity list, with the same meaning. See
 zinn activity list --help. --until filters events by time. --timeout sets how long
-to wait.
+to wait. --session @me and --thread @me wait for your own changes.
 --starting-after <id> Wait for activity committed after this event, in commit
                    order. Matches committed after it print at once. Accepts the
                    same IDs as activity view. The event need not match the
@@ -661,8 +681,8 @@ function parseActivityFilters(values: ActivityFilterValues) {
   };
   const filters: ActivityFollowInput = {
     ...selection,
-    sessionId: values.session,
-    threadId: values.thread,
+    sessionId: parseActorFilter(values.session, "--session"),
+    threadId: parseThreadFilter(values.thread),
     client: values.client,
     actions: values.action?.map((action) => {
       const parsed = activityActionSchema.safeParse(action);
@@ -686,6 +706,24 @@ function parseActivityFilters(values: ActivityFilterValues) {
   };
 
   return { selection, filters, isText };
+}
+
+/** Reads the ID given to --thread, with `@me` as the caller's thread */
+function parseThreadFilter(value: string | undefined) {
+  const selected = parseActorFilter(value, "--thread");
+  if (selected === undefined || typeof selected === "string") {
+    return selected;
+  }
+
+  if (selected.threadId == null) {
+    quit(
+      "You have no current thread, so --thread @me has nothing to select. Use --session @me to select your own changes.",
+      undefined,
+      { argument: "--thread", field: ["threadId"] },
+    );
+  }
+
+  return selected.threadId;
 }
 
 /** The events as text output presents them, or as JSON records */
