@@ -11,9 +11,9 @@
         "source": "git-subdir",
         "url": "https://github.com/yethranayeh/zinn.git",
         "path": "integrations/claude-code/zinn",
-        "sha": "1f9be0c59ec0ae5f9218846c235b419bedd3b6c5"
+        "sha": "095481359cd6f10da9318c202729b42ad8f889fc"
       },
-      "description": "Zinn task keys in the transcript and a Zinn pane. Draws only, costs no tokens."
+      "description": "Zinn task keys in the transcript and a pane to view, move and archive tasks. Costs no tokens."
     },
     {
       "name": "zinn-identity",
@@ -31,7 +31,7 @@
         "source": "git-subdir",
         "url": "https://github.com/yethranayeh/zinn.git",
         "path": "integrations/claude-code/zinn-tools",
-        "sha": "4aed03a2b9d40e0cf725b6df1591babee7aa8a09"
+        "sha": "095481359cd6f10da9318c202729b42ad8f889fc"
       },
       "description": "A task lookup tool the model can call. Off by default, about 230 tokens per request when on."
     }
