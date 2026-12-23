@@ -813,6 +813,66 @@ test(
   },
 );
 
+const CLEAR_END = { reason: "clear", sessionId: SELF, resume: { id: SELF } } as const;
+
+test(
+  "ZCC-51 /clear: the open pane keeps its page and history, reads the page again and says nothing",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    on("session.end", async (_$, e) => ({ sessionId: e.sessionId }));
+    on("classic.SessionStart", async () => ({}));
+    await $.session.start(START);
+    await $.command.run(RUN("ZCC"));
+    await $.command.run(RUN("ZCC-8"));
+    const ui = await mount($);
+    await ui.drawn();
+    await ui.press({ key: "task:archive" }); // an open question is not brought back
+    await ui.unmount();
+    const runs = w.runs.length;
+    const opens = w.opens.length;
+    w.changed = { title: "Renamed while cleared" };
+    await $.session.end(CLEAR_END);
+    w.seed(undefined); // the engine empties the state
+    await $.classic.SessionStart({ source: "clear" });
+    await w.clock.advance(0);
+    expect(names(w)).toEqual(["board:ZCC:ready", "task:ZCC-8:ready"]);
+    expect(w.runs.slice(runs)).toEqual([["zinn", "task", "view", "ZCC-8", "--json"]]);
+    const after = await mount($);
+    const t = text(await after.drawn());
+    expect(t).toContain("Renamed while cleared");
+    expect(t).not.toContain("archive:yes");
+    expect(w.opens).toHaveLength(opens); // the pane never closed, and the prompt keeps the keyboard
+    expect(w.toasts).toEqual([]);
+    await after.press({ key: "nav:back" });
+    expect(names(w)).toEqual(["board:ZCC:ready"]);
+    await after.unmount();
+  },
+);
+
+test(
+  "ZCC-51 /clear after the pane was closed: no page comes back and nothing is read",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    on("session.end", async (_$, e) => ({ sessionId: e.sessionId }));
+    on("classic.SessionStart", async () => ({}));
+    await $.session.start(START);
+    await $.command.run(RUN("ZCC-8"));
+    const ui = await mount($);
+    await ui.drawn();
+    await ui.press({ key: "nav:close" });
+    const runs = w.runs.length;
+    await $.session.end(CLEAR_END);
+    w.seed(undefined);
+    await $.classic.SessionStart({ source: "clear" });
+    await w.clock.advance(0);
+    expect(w.view()?.stack ?? []).toEqual([]);
+    expect(w.runs).toHaveLength(runs);
+    await ui.unmount();
+  },
+);
+
 test("a minimized pane on the desktop app: one line, no buttons", opts({}), async ($, on) => {
   world(on);
   await $.session.start(START);

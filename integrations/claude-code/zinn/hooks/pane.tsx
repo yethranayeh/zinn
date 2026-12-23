@@ -51,6 +51,7 @@ import {
   PROJECTS_KEY,
   push,
   settle,
+  withoutActions,
 } from "../lib/pane/model";
 import { PERSON_ENV } from "../lib/pane/person";
 import { parseArgs, resolveTarget } from "../lib/pane/resolve";
@@ -264,17 +265,20 @@ async function open($: Dollar, target: { kind: Entry["kind"]; key: string }): Pr
   await update($, view, (v) => settle(v, entry));
 }
 
-/** `r`: reads the top entry again. A failed read keeps what is drawn and says why in a toast. */
-async function refresh($: Dollar): Promise<void> {
+/**
+ * Reads the top entry again and answers it once it is drawn. Null when there is none, when an action runs on it, or
+ * when the read failed, which keeps what is drawn and says why in a toast.
+ */
+async function reread($: Dollar): Promise<Entry | null> {
   const cur = await read($, view);
   const top = cur.stack[cur.stack.length - 1];
   if (top === undefined) {
-    return;
+    return null;
   }
   const { entry } = await load($, top);
   if (entry.state === "failed") {
     $.ui.toast(notReadText(entry));
-    return;
+    return null;
   }
   // A move or an archive begun while this read ran goes on: it reads the task again itself.
   let isBusy = false;
@@ -282,9 +286,32 @@ async function refresh($: Dollar): Promise<void> {
     isBusy = v.stack.some((x) => x.kind === "task" && x.key === entry.key && x.action !== null);
     return isBusy ? v : settle(v, entry);
   });
-  if (!isBusy) {
+  return isBusy ? null : top;
+}
+
+/** `r`: reads the top entry again and says so. */
+async function refresh($: Dollar): Promise<void> {
+  const top = await reread($);
+  if (top !== null) {
     $.ui.toast(`zinn-show: ${entryName(top)} re-read`);
   }
+}
+
+/** The pages the pane held when `/clear` ended the conversation, until the new one starts. */
+let cleared: PaneView = EMPTY;
+
+/**
+ * Gives the open pane its pages back after a `/clear`, which keeps the pane open and empties `$.state`. A page
+ * opened since then wins. The top page is read again, and the caller does not wait for that.
+ */
+async function restoreCleared($: Dollar): Promise<void> {
+  const pages = withoutActions(cleared);
+  cleared = EMPTY;
+  if (pages.stack.length === 0) {
+    return;
+  }
+  await update($, view, (v) => (v.stack.length === 0 ? pages : v));
+  void reread($).catch(() => undefined);
 }
 
 const notReadText = (e: Entry): string =>
@@ -543,6 +570,18 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     await reset($);
     return closed;
   }).catch(($, e, next) => next(e)); // a failing hook never traps the pane: the close goes through
+
+  // A /clear keeps the pane open and empties `$.state`. No session.start follows it, so the pages go back at the
+  // classic SessionStart of the new conversation.
+  on("session.end", { reason: "clear" }, async ($, e, next) => {
+    cleared = await read($, view);
+    return next(e);
+  }).catch(($, e, next) => next(e));
+  on("classic.SessionStart", { source: "clear" }, async ($, e, next) => {
+    const result = await next(e);
+    await restoreCleared($).catch(() => undefined);
+    return result;
+  });
 
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
     const { Box, Text: Txt, Button, Markdown } = $.ui.resolve(e);

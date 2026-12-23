@@ -120,6 +120,14 @@ export function endAction(v: PaneView, key: string): PaneView {
   };
 }
 
+/** The same pages with every column list, archive question and running write taken off. */
+export function withoutActions(v: PaneView): PaneView {
+  return {
+    ...v,
+    stack: v.stack.map((x) => (x.kind === "task" ? { ...x, action: null } : x)),
+  };
+}
+
 /** `b`: pop one. Returns null when there is nothing under the top. */
 export function back(v: PaneView): PaneView | null {
   return v.stack.length > 1 ? { ...v, stack: v.stack.slice(0, -1) } : null;
