@@ -13,7 +13,7 @@ import {
 } from "../lib/cli-views";
 import { closedCount, openCount, parseBoard, parseProject, parseProjects } from "../lib/pane/board";
 import { parseConfig } from "../lib/pane/config";
-import { layoutRows, rowText } from "../lib/pane/layouts";
+import { rowText, taskRows } from "../lib/pane/layouts";
 import {
   back,
   EMPTY,
@@ -26,26 +26,18 @@ import {
   push,
   settle,
 } from "../lib/pane/model";
-import { candidateKeys, LAYOUTS, MAX_TRIES, parseArgs, resolveTarget } from "../lib/pane/resolve";
+import { candidateKeys, MAX_TRIES, parseArgs, resolveTarget } from "../lib/pane/resolve";
 import { fmtDate, markOf } from "../lib/pane/style";
 import {
   COMMENTS_KEPT,
   COMMENT_MAX,
+  DESCRIPTION_MAX,
   failureOf,
   failureReason,
-  firstParagraph,
   parseTask,
   projectOf,
 } from "../lib/pane/task";
-import {
-  boardIsCut,
-  boardRows,
-  commentRows,
-  descriptionRows,
-  BACKLOG_ROWS,
-  CLOSED_ROWS,
-  projectRows,
-} from "../lib/pane/views";
+import { boardIsCut, boardRows, BACKLOG_ROWS, CLOSED_ROWS, projectRows } from "../lib/pane/views";
 import {
   BARE,
   BOARD_TASKS,
@@ -164,43 +156,17 @@ test("failureOf: the code is read from the envelope (pretty-printed, as the CLI 
   });
 });
 
-test("firstParagraph: leading blank lines skipped, stops at the blank line; a rule or meta line is content; a long one is cut with one ellipsis", async () => {
-  expect(firstParagraph(TASK.description, 200).text).toBe(
-    "OpenCode modal, done the Claude Code way.",
-  );
-  expect(firstParagraph("\n\nmeta.agent: x\n---\nmore\n\nnext", 50).text).toBe(
-    "meta.agent: x --- more",
-  );
-  expect(firstParagraph("", 50).text).toBe("");
-  const c = firstParagraph(LONG, 100);
-  expect(c.isCut).toBe(true);
-  expect(c.text.length).toBe(100);
-  expect(c.text.endsWith("…")).toBe(true);
-});
-
 test("candidateKeys: slugs, versions and file names are not keys", async () => {
   expect(
     candidateKeys("see ZCC-8, ZCC-6 and ZCC-8 again; SHA-256 UTF-8 2026-10-09-ZCC-5-x ZCC-7.md"),
   ).toEqual(["ZCC-8", "ZCC-6", "SHA-256", "UTF-8"]);
 });
 
-test("parseArgs: key, project and layout in any order; lower case accepted; a layout name wins; junk reported", async () => {
-  expect(parseArgs("zcc-8 table")).toEqual({
-    key: "ZCC-8",
-    project: null,
-    layout: "table",
-    bad: null,
-  });
-  expect(parseArgs("card")).toEqual({ key: null, project: null, layout: "card", bad: null });
-  expect(parseArgs("")).toEqual({ key: null, project: null, layout: null, bad: null });
-  expect(parseArgs("zcc")).toEqual({ key: null, project: "ZCC", layout: null, bad: null });
-  expect(parseArgs("sectioned DSGN")).toEqual({
-    key: null,
-    project: "DSGN",
-    layout: "sectioned",
-    bad: null,
-  });
-  expect(parseArgs("Table").project).toBeNull(); // the layout, not a board keyed TABLE
+test("ZCC-41 parseArgs: a key, a project; lower case accepted; an old layout word is a project; junk reported", async () => {
+  expect(parseArgs("zcc-8")).toEqual({ key: "ZCC-8", project: null, bad: null });
+  expect(parseArgs("")).toEqual({ key: null, project: null, bad: null });
+  expect(parseArgs("zcc")).toEqual({ key: null, project: "ZCC", bad: null });
+  expect(parseArgs("card")).toEqual({ key: null, project: "CARD", bad: null });
   expect(parseArgs("zcc_8").bad).toBe("zcc_8");
   expect(parseArgs("--all ZCC-8").bad).toBe("--all");
 });
@@ -245,29 +211,67 @@ test("resolveTarget: argument, then selection, then the list of boards; the stor
   expect(bad.kind === "none" && bad.message.split("\n").length).toBe(1);
 });
 
-test("every layout shows every field of rank 0 and 1; the card drops comments (rank 2), the others keep them", async () => {
-  const t = parseTask(JSON.stringify(TASK));
-  for (const l of LAYOUTS) {
-    for (const width of [40, 80, 160]) {
-      const text = layoutRows(l, t, { width, views: V }).map(rowText).join("\n");
-      for (const must of [
-        "ZCC-8",
-        "Task detail pane",
-        "In Progress",
-        "Medium",
-        "frontend",
-        "ZCC-6",
-        "ZCC-9",
-        "ZCC-16",
-        "OpenCode modal",
-      ]) {
-        expect(text).toContain(must);
-      }
-      expect(text.includes("2 comments")).toBe(l !== "card");
-      expect(text).not.toContain("meta.agent");
-      expect(text).not.toContain("Due "); // an undated task
+const taskText = (task: unknown, width = 100): string =>
+  taskRows(parseTask(JSON.stringify(task)), { width, views: V })
+    .map(rowText)
+    .join("\n");
+
+test("ZCC-41 the page shows every field, the whole description and every comment, at any width", async () => {
+  for (const width of [40, 80, 160]) {
+    const text = taskText(TASK, width);
+    for (const must of [
+      "ZCC-8",
+      "Task detail pane",
+      "In Progress",
+      "Medium",
+      "frontend",
+      "ZCC-6",
+      "ZCC-9",
+      "ZCC-16",
+      TASK.description,
+      ...TASK.comments.flatMap((c) => [c.key, c.text]),
+    ]) {
+      expect(text).toContain(must);
     }
+    expect(text).not.toContain("Due "); // an undated task
   }
+});
+
+test("ZCC-41 a description of several paragraphs with a list is one Markdown row, uncut", async () => {
+  const description = `First paragraph.\n\nSecond one.\n\n- one\n- two\n\n${LONG}\n\nThe end.`;
+  const rows = taskRows(parseTask(JSON.stringify({ ...TASK, description, comments: [] })), {
+    width: 80,
+    views: V,
+  });
+  expect(rows.filter((r) => r.kind === "md").map(rowText)).toEqual([description]);
+  const texts = rows.map(rowText);
+  expect(texts[texts.indexOf(description) - 1]).toMatch(/^Description ─+$/);
+  expect(texts.join("\n")).not.toContain(String(DESCRIPTION_MAX));
+  const over = taskText({ ...TASK, description: "x".repeat(DESCRIPTION_MAX + 1) });
+  expect(over).toContain(String(DESCRIPTION_MAX)); // cut when it was read, and the page says so
+  expect(over).toContain("zinn task view ZCC-8");
+});
+
+test("ZCC-41 comments are separate items, newest first: key and day, the text, a blank row between", async () => {
+  const lines = (task: unknown): Array<string> => {
+    const texts = taskRows(parseTask(JSON.stringify(task)), { width: 100, views: V }).map(rowText);
+    return texts.slice(texts.findIndex((x) => x.startsWith("Comments ")) + 1);
+  };
+  expect(lines(TASK).slice(0, 5)).toEqual([
+    "ZCC-8#2 · 2026-10-13",
+    "Agent picked `table`.",
+    "",
+    "ZCC-8#1 · 2026-10-12",
+    "First note: the pane **seats** at any width.",
+  ]);
+  const comments = Array.from({ length: COMMENTS_KEPT + 5 }, (_, i) => ({
+    key: `ZCC-8#${i + 1}`,
+    text: "note",
+    created_at: T0,
+  }));
+  const many = lines({ ...TASK, comments });
+  expect(many.filter((x) => x === "note")).toHaveLength(COMMENTS_KEPT);
+  expect(many.join("\n")).toContain("5 older: zinn task view ZCC-8");
 });
 
 // A task with every section the pane draws, and a relation of each type in each direction.
@@ -310,60 +314,34 @@ const CLI_RELATIONS = [
   "Duplicated by",
 ];
 
-test("section order and words follow the CLI in every layout: Task, Description, Relations, Comments, then the times", async () => {
-  const t = parseTask(JSON.stringify(FULL));
-  for (const l of LAYOUTS) {
-    const lines = layoutRows(l, t, { width: 100, views: V }).map(rowText);
-    const at = (s: string): number => lines.findIndex((x) => x.includes(s));
-    // Task first: key, priority word and due on the first rows.
-    expect(at("ZCC-8")).toBe(0);
-    expect(lines.join("\n")).toContain("High");
-    // The description's first paragraph, then the relations in the CLI's order and words.
-    expect(at("OpenCode modal") < at("ZCC-3")).toBe(true);
-    const relLines = CLI_RELATIONS.map((label, i) => [label, FULL.relations[i]!.task.key] as const);
-    if (l === "card") {
-      // Rank 0 and 1 only: relations by key, no comments, no times, no due (rank 2).
-      expect(lines.join("\n")).toContain("Relations ");
-      for (const [, key] of relLines) {
-        expect(lines.join("\n")).toContain(key);
-      }
-      for (const gone of ["Comments", "comments", "Task created at", "Due "]) {
-        expect(lines.join("\n")).not.toContain(gone);
-      }
-      continue;
-    }
-    expect(lines.join("\n")).toContain("Due 2026-12-24");
-    const order = relLines.map(([label, key]) => {
-      const i = lines.findIndex((x) => x.includes(key) && x.startsWith(label));
-      expect(i).toBeGreaterThan(-1);
-      return i;
-    });
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    for (const heading of ["Description", "Relations", "Comments"]) {
-      expect(lines.some((x) => x.startsWith(`${heading} `))).toBe(true);
-    }
-    expect(at("Description ") < at("Relations ")).toBe(true);
-    expect(at("Relations ") < at("Comments ")).toBe(true);
-    expect(at("Comments ") < at("Task created at: 2026-10-12")).toBe(true);
-    expect(lines.join("\n")).toContain("Task updated at: 2026-10-14");
-    expect(lines.join("\n")).toContain("ZCC-8#2"); // the latest comment
-    expect(lines.join("\n")).not.toContain("ZCC-8#1");
-  }
+test("section order and words follow the CLI: Task, Description, Relations, Comments, then the times", async () => {
+  const text = taskText(FULL);
+  const lines = text.split("\n");
+  const at = (s: string): number => lines.findIndex((x) => x.includes(s));
+  // Task first: key, priority word and due on the first rows.
+  expect(at("ZCC-8")).toBe(0);
+  expect(text).toContain("High");
+  expect(text).toContain("Due 2026-12-24");
+  // The relations in the CLI's order and words.
+  const order = CLI_RELATIONS.map((label, i) =>
+    lines.findIndex((x) => x.startsWith(label) && x.includes(FULL.relations[i]!.task.key)),
+  );
+  expect(order).not.toContain(-1);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  const headings = [
+    "Description ─",
+    "Relations ─",
+    "Comments ─",
+    "Task created at: 2026-10-12",
+  ].map(at);
+  expect(headings).not.toContain(-1);
+  expect([...headings].sort((a, b) => a - b)).toEqual(headings);
+  expect(text).toContain("Task updated at: 2026-10-14");
 });
 
-test("an archived task says Archived in every layout; an active one does not", async () => {
-  for (const l of LAYOUTS) {
-    expect(
-      layoutRows(l, parseTask(JSON.stringify(BARE)), { width: 80, views: V })
-        .map(rowText)
-        .join("\n"),
-    ).toContain("Archived");
-    expect(
-      layoutRows(l, parseTask(JSON.stringify(TASK)), { width: 80, views: V })
-        .map(rowText)
-        .join("\n"),
-    ).not.toContain("Active");
-  }
+test("an archived task says Archived, an active one does not", async () => {
+  expect(taskText(BARE)).toContain("Archived");
+  expect(taskText(TASK)).not.toContain("Active");
 });
 
 test("views: an unknown major or a missing block names the side to update; unknown sections, roles and fields are ignored", async () => {
@@ -392,7 +370,7 @@ test("views: an unknown major or a missing block names the side to update; unkno
       },
     },
   });
-  const text = layoutRows("table", parseTask(JSON.stringify(TASK)), { width: 100, views: extra })
+  const text = taskRows(parseTask(JSON.stringify(TASK)), { width: 100, views: extra })
     .map(rowText)
     .join("\n");
   expect(text).not.toContain("Risk");
@@ -408,73 +386,32 @@ test("views: an unknown major or a missing block names the side to update; unkno
   expect(relationLabel(V, "blocks", "outgoing")).toBe("blocks"); // a type the description lacks keeps its raw name
 });
 
-test("a due date shows in every layout; without a category, a column the name table does not name is marked by where it sits", async () => {
-  const t = parseTask(JSON.stringify(DUE));
-  // Due is rank 2: the card drops it.
-  for (const l of LAYOUTS) {
-    expect(
-      layoutRows(l, t, { width: 100, views: V }).map(rowText).join("\n").includes("2026-11-20"),
-    ).toBe(l !== "card");
-  }
+test("a due date shows; without a category, a column the name table does not name is marked by where it sits", async () => {
+  expect(taskText(DUE)).toContain("Due 2026-11-20");
   expect(markOf("Doing", false, { isFirst: false, isLast: false }).s).toBe("◐");
   expect(markOf("Inbox", false, { isFirst: true, isLast: false }).s).toBe("○");
   expect(markOf("Shipped", false, { isFirst: false, isLast: true }).s).toBe("●");
   expect(markOf("Doing", false).s).toBe("?");
   expect(markOf("Done", false, { isFirst: true, isLast: false }).s).toBe("●"); // a known name wins over the position
   expect(markOf("Doing", true, { isFirst: false, isLast: false }).s).toBe("▪");
-  expect(layoutRows("table", t, { width: 100, views: V }).map(rowText).join("\n")).not.toContain(
-    "?",
-  );
+  expect(taskText(DUE)).not.toContain("?");
   expect([fmtDate(null), fmtDate(Number.NaN), fmtDate(0)]).toEqual(["", "", "1970-01-01"]);
 });
 
-test("layouts: an empty task still draws; no relations, no description, no labels; the table never exceeds its width", async () => {
-  const t = parseTask(JSON.stringify(BARE));
-  for (const l of LAYOUTS) {
-    const rows = layoutRows(l, t, { width: 30, views: V });
-    expect(rows.length > 0).toBe(true);
-    expect(rows.map(rowText).join("\n")).toContain("ZCC-1");
+test("ZCC-41 an empty task still draws: no heading for a section with nothing in it", async () => {
+  const text = taskText(BARE, 30);
+  expect(text).toContain("ZCC-1");
+  expect(text).toContain("Survey");
+  for (const heading of ["Description", "Relations", "Comments"]) {
+    expect(text).not.toContain(heading);
   }
-  const wide = parseTask(
-    JSON.stringify({
-      ...TASK,
-      relations: [
-        {
-          type: "related",
-          direction: "outgoing",
-          task: { key: "ZCC-6", column: "Done", title: LONG, status: "Active" },
-        },
-      ],
-    }),
-  );
-  for (const r of layoutRows("table", wide, { width: 60, views: V })) {
-    if (r.kind === "rel") {
-      expect(`${rowText(r)}  `.length <= 64).toBe(true);
-    }
-  }
+  expect(taskText({ ...BARE, description: " \n\n " })).not.toContain("Description");
 });
 
-test("long description is cut in each layout, to its own budget", async () => {
-  const t = parseTask(JSON.stringify({ ...TASK, description: LONG }));
-  const longest = (l: (typeof LAYOUTS)[number]): number =>
-    Math.max(...layoutRows(l, t, { width: 100, views: V }).map((r) => rowText(r).length));
-  expect(longest("card")).toBeLessThanOrEqual(200);
-  expect(longest("sectioned")).toBeLessThanOrEqual(600);
-  expect(longest("table")).toBeLessThanOrEqual(240);
-});
-
-test("parseConfig: option beats variable beats default", async () => {
-  expect(parseConfig({}, {}).layout).toBe("table");
-  expect(parseConfig({ layout: "from-env" }, { layout: "Table" })).toMatchObject({
-    layout: "table",
-    layoutSource: "env",
-  });
-  expect(parseConfig({ layout: "card" }, { layout: "table" })).toMatchObject({
-    layout: "card",
-    layoutSource: "option",
-  });
-  expect(parseConfig({ layout: "from-env" }, { layout: "bogus" }).layout).toBe("table");
-  expect(parseConfig({ pane: false }, {}).enabled).toBe(false);
+test("ZCC-41 parseConfig: the pane is on unless its option is off; a leftover layout option changes nothing", async () => {
+  expect(parseConfig({})).toEqual({ enabled: true });
+  expect(parseConfig({ layout: "card" })).toEqual({ enabled: true });
+  expect(parseConfig({ pane: false }).enabled).toBe(false);
 });
 
 test("history: push, replace the same top, settle, back; the last one has nothing under it", async () => {
@@ -489,15 +426,14 @@ test("history: push, replace the same top, settle, back; the last one has nothin
   expect(back(b!)).toBeNull();
 });
 
-test("history across kinds: a board and a task of one key are two entries; a settle keeps the tab and show-all", async () => {
+test("history across kinds: a board and a task of one key are two entries; a settle keeps show-all", async () => {
   let v = push(EMPTY, loadingProjects());
   v = push(v, loadingBoard("ZCC"));
   v = push(v, loadingTask("ZCC-8"));
   expect(v.stack.map(entryName)).toEqual(["boards", "ZCC board", "ZCC-8"]);
-  v = onTop(v, (t) => (t.kind === "task" ? { ...t, tab: "comments" } : t));
   v = settle(v, { ...loadingTask("ZCC-8"), state: "ready", task: parseTask(JSON.stringify(TASK)) }); // a re-read
   const top = v.stack[2];
-  expect(top?.kind === "task" && top.tab).toBe("comments");
+  expect(top?.state).toBe("ready");
   v = back(v)!;
   v = onTop(v, (t) => (t.kind === "board" ? { ...t, showAll: true } : t));
   v = settle(v, { ...loadingBoard("ZCC"), state: "ready", board: board() });
@@ -555,16 +491,16 @@ test("ZCC-40 parseProject: every column in order, the empty one too, without tas
   expect(() => parseProject("[]")).toThrow();
 });
 
-test("ZCC-40 an action ends when the task is read again or its write ends; push and the tab do not touch it", async () => {
+test("ZCC-40 an action ends when the task is read again or its write ends; push does not touch it", async () => {
   const task = parseTask(JSON.stringify(TASK));
   const ready = { ...loadingTask("ZCC-8"), state: "ready" as const, task };
   const actionOf = (v: typeof EMPTY, i: number) => {
     const e = v.stack[i];
     return e?.kind === "task" ? e.action : undefined;
   };
-  const asked = push(EMPTY, { ...ready, tab: "comments", action: { kind: "archive" } });
+  const asked = push(EMPTY, { ...ready, action: { kind: "archive" } });
   const settled = settle(asked, ready).stack[0];
-  expect(settled?.kind === "task" && [settled.action, settled.tab]).toEqual([null, "comments"]);
+  expect(settled?.kind === "task" && settled.action).toBeNull();
   const buried = push(asked, loadingTask("ZCC-6"));
   expect(actionOf(buried, 0)).toEqual({ kind: "archive" });
   expect(actionOf(endAction(buried, "ZCC-6"), 0)).toEqual({ kind: "archive" });
@@ -581,7 +517,7 @@ test("ZCC-40 a numbered row with its keycap fits the pane: a relation, a task on
   const projects = parseProjects(JSON.stringify([{ ...PROJECTS[0]!, name: LONG }]));
   const width = 70;
   const pages = [
-    layoutRows("table", t, { width, views: V }),
+    taskRows(t, { width, views: V }),
     boardRows(b, { width, showAll: false, views: V }),
     projectRows(
       projects.map((p) => ({ ...p, archived: 0 })),
@@ -638,7 +574,7 @@ test("boardRows: a cut first and last column, in flight never cut; done newest f
   expect(boardIsCut({ key: "X", name: "Empty", columns: [], archivedCount: 0 })).toBe(false);
 });
 
-test("projectRows: one pressable row per board, aligned; description and comment pages", async () => {
+test("projectRows: one pressable row per board, aligned", async () => {
   const rows = projectRows(parseProjects(JSON.stringify(PROJECTS)), { width: 80 });
   expect(
     rows.flatMap((r) =>
@@ -649,23 +585,6 @@ test("projectRows: one pressable row per board, aligned; description and comment
   expect(text).toContain("SAM │ Sandboxes        │ 31 active │ 20 archived");
   expect(text).toContain("TS  │ Text search tool │ 51 active");
   expect(projectRows([], { width: 80 }).map(rowText).join("\n")).toContain("no boards");
-  const t = parseTask(JSON.stringify(TASK));
-  const desc = descriptionRows(t, { width: 80 });
-  expect(desc.filter((r) => r.kind === "md").map(rowText)).toEqual([TASK.description]); // whole, the meta footer included
-  expect(
-    descriptionRows(parseTask(JSON.stringify(BARE)), { width: 80 })
-      .map(rowText)
-      .join("\n"),
-  ).toContain("no description");
-  const com = commentRows(t, { width: 80 }).map(rowText);
-  expect(com.join("\n")).toContain("2 comments");
-  expect(com.indexOf("ZCC-8#2 │ 2026-10-13") < com.indexOf("ZCC-8#1 │ 2026-10-12")).toBe(true); // newest first
-  expect(com).toContain("Agent picked `table`.");
-  expect(
-    commentRows(parseTask(JSON.stringify(BARE)), { width: 80 })
-      .map(rowText)
-      .join("\n"),
-  ).toContain("no comments");
 });
 
 test("ZCC-5 board by category: closed columns counted, cut and sorted wherever they sit; the category word where the name does not say it", async () => {

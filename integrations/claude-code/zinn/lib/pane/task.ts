@@ -44,7 +44,7 @@ export type TaskView = {
   priority: string;
   labels: Array<string>;
   relations: Array<Relation>;
-  /** The description, cut to DESCRIPTION_MAX. The layouts cut it further. */
+  /** The description, cut to DESCRIPTION_MAX. */
   description: string;
   /** Every comment the task has. `comments` holds the newest COMMENTS_KEPT of them. */
   commentCount: number;
@@ -183,28 +183,3 @@ export const failureReason = (r: {
   stderr: string;
   isStdoutTruncated?: boolean;
 }): string => failureOf(r).reason;
-
-/**
- * The description's short form in the CLI's views description (`firstParagraph`): leading blank lines skipped,
- * then the lines up to the first blank line or the end, joined as plain text. Cut at `max` characters with an
- * ellipsis that counts as one.
- */
-export function firstParagraph(description: string, max: number): { text: string; isCut: boolean } {
-  const lines = description.replace(/\r\n?/g, "\n").split("\n");
-  const out: Array<string> = [];
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (line === "") {
-      if (out.length > 0) {
-        break;
-      }
-      continue;
-    }
-    out.push(line);
-  }
-  const joined = out.join(" ").replace(/\s+/g, " ");
-  if (max > 0 && joined.length > max) {
-    return { text: `${joined.slice(0, Math.max(0, max - 1)).trimEnd()}…`, isCut: true };
-  }
-  return { text: joined, isCut: false };
-}

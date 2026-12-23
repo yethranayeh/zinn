@@ -1,9 +1,5 @@
 // What a command line or a selection asks the pane to show. Pure.
 
-export const LAYOUTS = ["card", "sectioned", "table"] as const;
-export type Layout = (typeof LAYOUTS)[number];
-export const isLayout = (s: string): s is Layout => (LAYOUTS as ReadonlyArray<string>).includes(s);
-
 /** A project key as Zinn spells it: letters and digits, starts with a letter. Stored upper case. */
 const PROJECT_SOURCE = "[A-Z][A-Z0-9]{0,15}";
 /** A task key: the project, a dash, a number. */
@@ -31,26 +27,19 @@ export function candidateKeys(text: string): Array<string> {
 export type ParsedArgs = {
   key: string | null;
   project: string | null;
-  layout: Layout | null;
   bad: string | null;
 };
 
 /**
- * `/zinn-show [KEY | PROJECT] [layout]` in any order; a key may be typed in lower case. A layout name wins
- * over a project of the same name (a board keyed CARD is reached from the list of boards). `bad` is the first
- * word that is none of the three.
+ * `/zinn-show [KEY | PROJECT]`. A key may be typed in lower case. `bad` is the first word that is neither.
  */
 export function parseArgs(args: string): ParsedArgs {
   let key: string | null = null;
   let project: string | null = null;
-  let layout: Layout | null = null;
   let bad: string | null = null;
   for (const w of args.trim().split(/\s+/).filter(Boolean)) {
-    const lower = w.toLowerCase();
     const upper = w.toUpperCase();
-    if (isLayout(lower)) {
-      layout = lower;
-    } else if (KEY_EXACT.test(upper)) {
+    if (KEY_EXACT.test(upper)) {
       key = upper;
     } else if (PROJECT_EXACT.test(upper)) {
       project = project ?? upper;
@@ -58,7 +47,7 @@ export function parseArgs(args: string): ParsedArgs {
       bad = w;
     }
   }
-  return { key, project, layout, bad };
+  return { key, project, bad };
 }
 
 export type Target =
@@ -78,7 +67,7 @@ export function resolveTarget(a: { args: ParsedArgs; selection: string | undefin
   if (a.args.bad !== null) {
     return {
       kind: "none",
-      message: `zinn-show: "${a.args.bad.slice(0, 40)}" is not a task key, a project key or a layout (card, sectioned, table)`,
+      message: `zinn-show: "${a.args.bad.slice(0, 40)}" is not a task key or a project key`,
     };
   }
   if (a.args.key !== null) {

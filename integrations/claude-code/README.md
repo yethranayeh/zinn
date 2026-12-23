@@ -20,7 +20,8 @@ model a tool or a command only when you turn it on.
 
 ## Requirements
 
-- Claude Code 2.1.327 or newer, with mods (plugins with a hooks module). `zinn-tools` needs 2.1.346 or newer.
+- Claude Code 2.1.327 or newer, with mods (plugins with a hooks module). `zinn-tools` needs 2.1.346 or newer, and
+  the `zinn` plugin 0.4.0 needs 2.1.352 or newer.
 - The Zinn CLI on `PATH` as `zinn`. Tested with 0.48.0. The plugins read the database through it. The `zinn` plugin
   0.4.0 needs 0.48.0 or newer: it loads its task list with `--fields`, which keeps the output under Claude Code's
   4 MiB limit. With an older CLI it names the version to update to and marks no task keys. Before 0.4.0, marks

@@ -13,14 +13,13 @@ import {
   BARE,
   BOARD_TASKS,
   CAPABILITIES,
+  LONG,
   NOT_FOUND,
   PROJECT,
   PROJECTS,
   TASK,
   VIEWS,
 } from "./pane-fixtures";
-
-declare const console: { log: (...args: Array<unknown>) => void };
 
 const SURFACES = ["terminal", "desktop"] as const;
 /** This session's own id, which a claim by another session differs from. */
@@ -31,7 +30,6 @@ type Seen = {
   key: string;
   state: string;
   error?: string | null;
-  tab?: string;
   showAll?: boolean;
 };
 type World = {
@@ -42,7 +40,7 @@ type World = {
   immediate: Array<boolean>;
   closes: Array<string>;
   selection: { text: string } | undefined;
-  view: () => { stack: Array<Seen>; layout: string | null } | undefined;
+  view: () => { stack: Array<Seen> } | undefined;
   raw: () => unknown;
   seed: (value: unknown) => void;
   locked: boolean;
@@ -406,7 +404,7 @@ test(
     expect(w.runs).toEqual([["zinn", "task", "view", "ZCC-8", "--json"]]);
     expect(w.opens).toEqual([{ id: "zinn-show", title: "ZCC-8", focus: true }]); // no closeOnEscape
     expect(names(w)).toEqual(["task:ZCC-8:ready"]);
-    expect((w.raw() as { shape?: string }).shape).toBe("view-6"); // kept under the shape tag
+    expect((w.raw() as { shape?: string }).shape).toBe("view-7"); // kept under the shape tag
     expect(w.toasts).toEqual([]);
   },
 );
@@ -542,7 +540,7 @@ test("a selection that is one project key opens its board", opts({}), async ($, 
 
 test(
   "unknown key typed: a toast with the CLI reason, no pane; nothing throws",
-  opts({ layout: "card" }),
+  opts({}),
   async ($, on) => {
     const w = world(on);
     await $.session.start(START);
@@ -554,15 +552,13 @@ test(
 );
 
 test(
-  "a word that is neither: a toast that names the three things it could be",
+  "a word that is neither: a toast that names the two things it could be",
   opts({}),
   async ($, on) => {
     const w = world(on);
     await $.session.start(START);
     await $.command.run(RUN("--help"));
-    expect(w.toasts).toEqual([
-      'zinn-show: "--help" is not a task key, a project key or a layout (card, sectioned, table)',
-    ]);
+    expect(w.toasts).toEqual(['zinn-show: "--help" is not a task key or a project key']);
     expect(w.runs).toEqual([]);
   },
 );
@@ -599,108 +595,146 @@ test("a pane that cannot be placed says so in a toast", opts({}), async ($, on) 
   expect(w.toasts).toEqual(["zinn-show: pane waits undrawn (no surface)"]);
 });
 
-for (const layout of ["card", "sectioned", "table"] as const) {
-  test(
-    `layout ${layout}: the pane draws every field of the real task, on both surfaces`,
-    opts({ layout }),
-    async ($, on) => {
-      const w = world(on);
-      await $.session.start(START);
-      await $.command.run(RUN("ZCC-8"));
-      expect(w.view()?.stack[0]?.state).toBe("ready");
-      for (const surface of SURFACES) {
-        const ui = await mount($, surface);
-        const t = text(await ui.drawn());
-        if (surface === "terminal" && layout === "card") {
-          console.log("card tree:", t.slice(0, 600));
-        }
-        for (const must of [
-          "ZCC-8",
-          "Task detail pane",
-          "In Progress",
-          "Medium",
-          "frontend",
-          "ZCC-6",
-          "ZCC-9",
-          "ZCC-16",
-          "modal",
-        ]) {
-          expect(t).toContain(must);
-        }
-        expect(t.includes("2 comments")).toBe(true); // the card drops the comments section, and the tab names their count
-        await ui.unmount();
+test(
+  "ZCC-41 one page draws the whole task on both surfaces, from one read",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    for (const surface of SURFACES) {
+      const ui = await mount($, surface);
+      const t = text(await ui.drawn());
+      for (const must of [
+        "ZCC-8",
+        "Task detail pane",
+        "In Progress",
+        "Medium",
+        "frontend",
+        "ZCC-6",
+        "ZCC-9",
+        "ZCC-16",
+        "meta.agent: sonnet (medium)", // the description's last line
+        '"type":"Markdown"',
+        "Agent picked `table`.",
+        "First note",
+        "2026-10-13",
+      ]) {
+        expect(t).toContain(must);
       }
-    },
-  );
-}
-
-test(
-  "layout from the variable, and switched live by /zinn-show LAYOUT; a relation button opens that task",
-  opts({}),
-  async ($, on) => {
-    const w = world(on, { env: { ZINN_TASK_PANE_LAYOUT: "table" } });
-    await $.session.start(START);
-    await $.command.run(RUN("ZCC-8"));
-    expect(w.view()?.layout).toBeNull(); // nothing chosen in the pane yet: the variable decides
-    await $.command.run(RUN("card"));
-    expect(w.view()?.layout).toBe("card");
-    expect(w.runs).toHaveLength(1); // the layout alone reads nothing and opens nothing new
-    const ui = await mount($);
-    await ui.drawn();
-    await ui.press({ key: "open:ZCC-9" });
-    expect(w.runs.at(-1)).toEqual(["zinn", "task", "view", "ZCC-9", "--json"]);
-    expect(w.view()?.stack.map((x) => x.key)).toEqual(["ZCC-8", "ZCC-9"]);
-    await ui.unmount();
+      expect(t.indexOf("ZCC-8#2") < t.indexOf("ZCC-8#1")).toBe(true);
+      await ui.unmount();
+    }
+    expect(w.runs).toEqual([VIEW_TASK]);
   },
 );
 
 test(
-  "the three pages of a task: overview, the whole description, the comments newest first; the layout switch shows on the overview only",
+  "ZCC-41 a layout option and variable of an older version change nothing",
+  opts({ layout: "card" }),
+  async ($, on) => {
+    world(on, { env: { ZINN_TASK_PANE_LAYOUT: "table" } });
+    await opened($, "ZCC-8");
+    const page = (await looked($)).screen;
+    expect(page).toContain("Description ─");
+    expect(page).toContain("Comments ─");
+    expect(page).toContain("ZCC-8#1"); // the older comment too
+  },
+);
+
+test("ZCC-41 a relation opens that task on top of this one", opts({}), async ($, on) => {
+  const w = world(on);
+  await opened($, "ZCC-8");
+  const ui = await mount($);
+  await ui.drawn();
+  await ui.press({ key: "open:ZCC-9" });
+  expect(w.runs.at(-1)).toEqual(["zinn", "task", "view", "ZCC-9", "--json"]);
+  expect(w.view()?.stack.map((x) => x.key)).toEqual(["ZCC-8", "ZCC-9"]);
+  await ui.unmount();
+});
+
+test(
+  "ZCC-41 every page scrolls in one Box that holds no key of the footer, with the hidden keys outside it",
+  opts({}),
+  async ($, on) => {
+    world(on);
+    const scrollers = async (): Promise<{ inside: Drawn; whole: Drawn }> => {
+      const ui = await mount($);
+      const tree = (await ui.drawn()) as Node;
+      await ui.unmount();
+      const found: Array<Node> = [];
+      const walk = (n: Node | string): void => {
+        if (typeof n === "string") {
+          return;
+        }
+        if (n.props?.["overflowY"] === "scroll") {
+          found.push(n);
+        }
+        (n.children ?? []).forEach(walk);
+      };
+      walk(tree);
+      expect(found).toHaveLength(1);
+      return { inside: look(found[0]), whole: look(tree) };
+    };
+    const page = async (body: string): Promise<void> => {
+      const { inside, whole } = await scrollers();
+      expect(inside.screen).toContain(body);
+      expect([...inside.keys, ...inside.idle]).toEqual([]);
+      for (const key of whole.keys.filter((k) => !/\d/.test(k))) {
+        expect(inside.screen).not.toContain(`[${key}] `);
+      }
+      expect(whole.screen.trimEnd().split("\n").at(-1)).toMatch(/\[[a-z]\] /);
+    };
+    await opened($, "ZCC-8");
+    await page("Comments ─");
+    await pressed($, "m");
+    await page("Move to");
+    await pressed($, "b", "a");
+    await page("Archive ZCC-8 from");
+    await pressed($, "n", "p");
+    await page("Task detail pane");
+    await pressed($, "p");
+    await page("Sandboxes");
+  },
+);
+
+test(
+  "ZCC-41 a relation's title is cut to the pane's width, less the room of the scrollbar",
+  opts({}),
+  async ($, on) => {
+    const first = TASK.relations[0]!;
+    const long = { ...first, task: { ...first.task, title: LONG } };
+    world(on, {
+      task: { exitCode: 0, stdout: JSON.stringify({ ...TASK, relations: [long] }) },
+    });
+    await opened($, "ZCC-8");
+    for (const bodyColumns of [60, 96]) {
+      const { screen } = await looked($, "terminal", { bodyColumns });
+      // The row is a label Box and a Button, which `look` puts on lines of their own.
+      const lines = screen.split("\n");
+      const at = lines.findIndex((x) => x.startsWith("[1] ZCC-6"));
+      const label = lines.slice(0, at).findLast((x) => x !== "")!;
+      expect(`${label}${lines[at]}`).toMatch(/^Depends on  \[1\] ZCC-6 .*…$/);
+      const columns = label.length + lines[at]!.length;
+      expect(columns).toBeLessThanOrEqual(bodyColumns - 3);
+      expect(columns).toBeGreaterThan(bodyColumns - 6);
+    }
+  },
+);
+
+test(
+  "p goes up to the task's board; r reads the top again; a failed re-read keeps what is drawn",
   opts({}),
   async ($, on) => {
     const w = world(on);
     await $.session.start(START);
     await $.command.run(RUN("ZCC-8"));
     const ui = await mount($);
-    const over = text(await ui.drawn());
-    expect(over).toContain("layout: table"); // the layout switch
-    expect(over).not.toContain("meta.agent");
-    await ui.press({ key: "tab:description" });
-    expect(w.view()?.stack[0]?.tab).toBe("description");
-    await ui.unmount();
-    const d = await mount($);
-    const desc = text(await d.drawn());
-    expect(desc).toContain("meta.agent: sonnet (medium)"); // whole: the assignment footer too
-    expect(desc).toContain('"type":"Markdown"');
-    expect(desc).not.toContain("layout:");
-    await d.press({ key: "tab:comments" });
-    await d.unmount();
-    const c = await mount($);
-    const com = text(await c.drawn());
-    expect(com.indexOf("ZCC-8#2") < com.indexOf("ZCC-8#1")).toBe(true);
-    expect(com).toContain("2026-10-13");
-    expect(com).toContain("Agent picked `table`.");
-    expect(w.runs).toHaveLength(1); // a page is drawn from what is held: no read
-    await c.unmount();
-  },
-);
-
-test(
-  "p goes up to the task's board; r reads the top again and keeps the page; a failed re-read keeps what is drawn",
-  opts({}),
-  async ($, on) => {
-    const w = world(on);
-    await $.session.start(START);
-    await $.command.run(RUN("ZCC-8"));
-    const ui = await mount($);
     await ui.drawn();
-    await ui.press({ key: "tab:comments" });
     await ui.press({ key: "nav:refresh" });
     expect(w.runs).toEqual([
       ["zinn", "task", "view", "ZCC-8", "--json"],
       ["zinn", "task", "view", "ZCC-8", "--json"],
     ]);
-    expect(w.view()?.stack[0]?.tab).toBe("comments");
     expect(w.toasts).toEqual(["zinn-show: ZCC-8 re-read"]);
     await ui.press({ key: "nav:board" });
     expect(names(w)).toEqual(["task:ZCC-8:ready", "board:ZCC:ready"]);
@@ -810,26 +844,24 @@ const heldBy = (session: string): Zinn => ({
 const IN_REX = { REX_SERVER: "https://rex.example" };
 const RESUME_ARGV = ["rex", "do", "zinn_resume_session", "task=ZCC-8", `session=${HOLDER}`];
 
-for (const layout of ["sectioned", "table"] as const) {
-  test(
-    `ZCC-33 layout ${layout}: in Rex, a press on another holder's session runs the action by argv, with no notice when it opened`,
-    opts({ layout }),
-    async ($, on) => {
-      const w = world(on, { task: heldBy(HOLDER), env: IN_REX });
-      await $.session.start(START);
-      await $.command.run(RUN("ZCC-8"));
-      const ui = await mount($);
-      const t = text(await ui.drawn());
-      expect(t).toContain("Holder's session");
-      expect(t).toContain(HOLDER);
-      await ui.press({ key: `resume:${HOLDER}` });
-      expect(w.rex).toEqual([RESUME_ARGV]);
-      expect(w.toasts).toEqual([]);
-      expect(w.runs).toHaveLength(1); // no zinn call for a press
-      await ui.unmount();
-    },
-  );
-}
+test(
+  `ZCC-33 in Rex, a press on another holder's session runs the action by argv, with no notice when it opened`,
+  opts({}),
+  async ($, on) => {
+    const w = world(on, { task: heldBy(HOLDER), env: IN_REX });
+    await $.session.start(START);
+    await $.command.run(RUN("ZCC-8"));
+    const ui = await mount($);
+    const t = text(await ui.drawn());
+    expect(t).toContain("Holder's session");
+    expect(t).toContain(HOLDER);
+    await ui.press({ key: `resume:${HOLDER}` });
+    expect(w.rex).toEqual([RESUME_ARGV]);
+    expect(w.toasts).toEqual([]);
+    expect(w.runs).toHaveLength(1); // no zinn call for a press
+    await ui.unmount();
+  },
+);
 
 for (const [label, dir, expected] of [
   ["set", "/data/other zinn", [...RESUME_ARGV, "dir=/data/other zinn"]],
@@ -838,7 +870,7 @@ for (const [label, dir, expected] of [
 ] as const) {
   test(
     `ZCC-35 ZINN_DIR ${label}: the press ${expected.length > RESUME_ARGV.length ? "passes the database as dir" : "leaves the argv unchanged"}`,
-    opts({ layout: "table" }),
+    opts({}),
     async ($, on) => {
       const w = world(on, { task: heldBy(HOLDER), env: { ...IN_REX, ZINN_DIR: dir } });
       await $.session.start(START);
@@ -855,7 +887,7 @@ for (const [label, dir, expected] of [
 
 test(
   "ZCC-33 a refusal, a failed run and a run that cannot start each show a short notice",
-  opts({ layout: "table" }),
+  opts({}),
   async ($, on) => {
     const w = world(on, {
       task: heldBy(HOLDER),
@@ -885,27 +917,23 @@ test(
   },
 );
 
-test(
-  "ZCC-33 outside Rex: plain text, no button, no run",
-  opts({ layout: "table" }),
-  async ($, on) => {
-    const w = world(on, { task: heldBy(HOLDER) });
-    await $.session.start(START);
-    await $.command.run(RUN("ZCC-8"));
-    for (const surface of SURFACES) {
-      const ui = await mount($, surface);
-      const t = text(await ui.drawn());
-      expect(t).toContain(HOLDER); // still drawn
-      expect(t).not.toContain(`resume:${HOLDER}`);
-      await ui.unmount();
-    }
-    expect(w.rex).toEqual([]);
-  },
-);
+test("ZCC-33 outside Rex: plain text, no button, no run", opts({}), async ($, on) => {
+  const w = world(on, { task: heldBy(HOLDER) });
+  await $.session.start(START);
+  await $.command.run(RUN("ZCC-8"));
+  for (const surface of SURFACES) {
+    const ui = await mount($, surface);
+    const t = text(await ui.drawn());
+    expect(t).toContain(HOLDER); // still drawn
+    expect(t).not.toContain(`resume:${HOLDER}`);
+    await ui.unmount();
+  }
+  expect(w.rex).toEqual([]);
+});
 
 test(
   "ZCC-33 the claim is this session's own: the id is drawn as plain text, never a button",
-  opts({ layout: "table" }),
+  opts({}),
   async ($, on) => {
     const w = world(on, { task: heldBy(SELF), env: IN_REX });
     await $.session.start(START);
@@ -919,23 +947,19 @@ test(
   },
 );
 
-test(
-  "ZCC-33 on the desktop surface, even inside Rex: plain text",
-  opts({ layout: "table" }),
-  async ($, on) => {
-    world(on, { task: heldBy(HOLDER), env: IN_REX });
-    await $.session.start(START);
-    await $.command.run(RUN("ZCC-8"));
-    const terminal = await mount($, "terminal");
-    expect(text(await terminal.drawn())).toContain(`resume:${HOLDER}`);
-    await terminal.unmount();
-    const desktop = await mount($, "desktop");
-    const t = text(await desktop.drawn());
-    expect(t).toContain(HOLDER);
-    expect(t).not.toContain(`resume:${HOLDER}`);
-    await desktop.unmount();
-  },
-);
+test("ZCC-33 on the desktop surface, even inside Rex: plain text", opts({}), async ($, on) => {
+  world(on, { task: heldBy(HOLDER), env: IN_REX });
+  await $.session.start(START);
+  await $.command.run(RUN("ZCC-8"));
+  const terminal = await mount($, "terminal");
+  expect(text(await terminal.drawn())).toContain(`resume:${HOLDER}`);
+  await terminal.unmount();
+  const desktop = await mount($, "desktop");
+  const t = text(await desktop.drawn());
+  expect(t).toContain(HOLDER);
+  expect(t).not.toContain(`resume:${HOLDER}`);
+  await desktop.unmount();
+});
 
 // Keys, and the move and the archive of the shown task (ZCC-40).
 type Node = { type?: string; props?: Record<string, unknown>; children?: Array<Node | string> };
@@ -1032,11 +1056,7 @@ test(
         }
       }
     };
-    await page("123odcvmapbrq"); // overview, three relations
-    await pressed($, "d");
-    await page("odcmapbrq");
-    await pressed($, "c");
-    await page("odcmapbrq");
+    await page("123mapbrq"); // the task, three relations
     await pressed($, "m");
     await page("123b"); // three other columns
     await pressed($, "b", "a");
@@ -1062,7 +1082,7 @@ test(
       await pressed($, key);
       const d = await looked($);
       expect(d.idle).toContain(key);
-      expect([...d.keys, ...d.idle].sort().join("")).toBe("123456789abcdmnopqrtvy");
+      expect([...d.keys, ...d.idle].sort().join("")).toBe("123456789abmnpqrty");
       const reads = w.runs.length;
       const ui = await mount($);
       await ui.drawn();
@@ -1075,23 +1095,13 @@ test(
   },
 );
 
-test(
-  "ZCC-40 v steps through table, card and sectioned; t shows all tasks and fewer",
-  opts({}),
-  async ($, on) => {
-    const w = world(on);
-    await opened($, "ZCC-8");
-    for (const layout of ["card", "sectioned", "table"]) {
-      await pressed($, "v");
-      expect(w.view()?.layout).toBe(layout);
-      expect((await looked($)).screen).toContain(`[v] layout: ${layout}`);
-    }
-    await pressed($, "p");
-    expect((await looked($)).screen).toContain("[t] all tasks");
-    await pressed($, "t");
-    expect((await looked($)).screen).toContain("[t] fewer");
-  },
-);
+test("ZCC-40 t shows all tasks and fewer", opts({}), async ($, on) => {
+  world(on);
+  await opened($, "ZCC");
+  expect((await looked($)).screen).toContain("[t] all tasks");
+  await pressed($, "t");
+  expect((await looked($)).screen).toContain("[t] fewer");
+});
 
 test(
   "ZCC-40 without the keyboard the footer is dim and says how to get it; never on mobile",
@@ -1130,7 +1140,7 @@ test(
     expect(w.runs.at(-1)).toEqual(VIEW_TASK); // read again, and no board is open to read
     expect(w.toasts).toEqual(["ZCC-8 moved to Done"]);
     const page = (await looked($)).screen;
-    expect(page).toContain("│ Done │");
+    expect(page).toContain(" · Done · ");
     expect(page).toContain("[m] move");
     const env = envOf(w, "move");
     expect(env["ZINN_CLIENT"]).toBe(`rex/0.9 zinn-claude-code:pane/${VERSION}`);
@@ -1188,7 +1198,7 @@ test(
     expect(w.toasts).toHaveLength(1);
     expect(w.toasts[0]).toContain(message);
     expect(w.runs.at(-1)).toEqual(VIEW_TASK);
-    expect((await looked($)).screen).toContain("│ Done │");
+    expect((await looked($)).screen).toContain(" · Done · ");
     const reads = w.runs.length;
     await w.clock.advance(10);
     expect(w.runs).toHaveLength(reads); // nothing was written, so the key map stays

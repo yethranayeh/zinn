@@ -3,19 +3,14 @@ import type { Views } from "../cli-views";
 import type { BoardColumn, BoardTask, BoardView, ProjectRow } from "./board";
 import type { Item, Row } from "./layouts";
 import type { Span } from "./style";
-import type { TaskView } from "./task";
 
-// The pages beside the task layouts, as plain rows: one board, the list of boards, a task's whole
-// description, a task's comments. Pure: hooks/pane.tsx turns rows into elements. They follow the `table`
-// layout, which reads like the CLI's output: cells split by a dim bar, nothing wraps but prose, everything is
-// cut to the width.
+// The board and the list of boards as plain rows. Pure: hooks/pane.tsx turns rows into elements. They read like
+// the CLI's output: cells split by a dim bar, nothing wraps, everything is cut to the width.
 import { boardMark, claimMarkOf } from "../claims";
 import { priorityInitial } from "../cli-views";
 import { categoryWord, isBacklog, isClosed } from "../columns";
 import { closedCount, openCount } from "./board";
-import { commentWord } from "./layouts";
 import { bold, cut, dim, fmtDate, markOf, sp } from "./style";
-import { DESCRIPTION_MAX } from "./task";
 
 export type Ctx = { width: number; claims?: ClaimCtx };
 
@@ -179,63 +174,5 @@ export function projectRows(projects: ReadonlyArray<ProjectRow>, ctx: Ctx): Arra
     }
     rows.push(pressable({ n: i < 9 ? i + 1 : 0, target: { kind: "board", key: p.key }, spans }));
   });
-  return rows;
-}
-
-const taskHead = (t: TaskView, w: number, what: string): Row => ({
-  kind: "line",
-  spans: [
-    markOf(t.column, t.status === "Archived", t),
-    sp(" "),
-    bold(t.key),
-    dim(BAR),
-    sp(cut(t.title, Math.max(8, w - t.key.length - what.length - 8))),
-    dim(BAR),
-    dim(what),
-  ],
-});
-
-/** The whole description, as the Markdown it is written in (the `meta.*` footer included: it is the assignment). */
-export function descriptionRows(t: TaskView, ctx: Ctx): Array<Row> {
-  const w = Math.max(20, ctx.width);
-  const rows: Array<Row> = [taskHead(t, w, "description"), rule(w)];
-  if (t.description.trim() === "") {
-    rows.push({ kind: "line", spans: [dim("no description")] });
-  } else {
-    rows.push({ kind: "md", text: t.description });
-  }
-  if (t.description.length >= DESCRIPTION_MAX) {
-    rows.push({
-      kind: "line",
-      spans: [dim(`cut at ${DESCRIPTION_MAX} characters: zinn task view ${t.key}`)],
-    });
-  }
-  return rows;
-}
-
-/** The comments, newest first: a dim line with the comment's key and day, then its text as Markdown. */
-export function commentRows(t: TaskView, ctx: Ctx): Array<Row> {
-  const w = Math.max(20, ctx.width);
-  const rows: Array<Row> = [taskHead(t, w, commentWord(t.commentCount)), rule(w)];
-  if (t.comments.length === 0) {
-    rows.push({ kind: "line", spans: [dim("no comments")] });
-  }
-  t.comments.forEach((c, i) => {
-    if (i > 0) {
-      rows.push({ kind: "blank" });
-    }
-    const day = fmtDate(c.createdAt);
-    rows.push({ kind: "line", spans: [bold(c.key || "#"), ...(day ? [dim(BAR), dim(day)] : [])] });
-    rows.push({ kind: "md", text: c.text });
-  });
-  if (t.commentCount > t.comments.length) {
-    rows.push(
-      { kind: "blank" },
-      {
-        kind: "line",
-        spans: [dim(`${t.commentCount - t.comments.length} older: zinn task view ${t.key}`)],
-      },
-    );
-  }
   return rows;
 }

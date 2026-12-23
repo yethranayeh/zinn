@@ -4,8 +4,8 @@
 //
 // `map`: every task key in the store with its column and title, read with `zinn task list --all --json`.
 // Another plugin reads it with `$.state.get({ plugin: 'zinn', key: 'map' } as const)`. Only zinn writes it.
-// `view`: what the pane has open (the top of the stack is drawn) and the layout in force. It is kept under a
-// shape tag, so a session that still holds a value of an older build reads it as empty after a reload.
+// `view`: what the pane has open (the top of the stack is drawn). It is kept under a shape
+// tag, so a session that still holds a value of an older build reads it as empty after a reload.
 
 /** A column's category (Zinn 0.45.0 and later). */
 export type ZinnColumnCategory =
@@ -132,7 +132,6 @@ export type ZinnTaskEntry = {
   state: ZinnLoadState;
   task: ZinnTaskView | null;
   error: string | null;
-  tab: "overview" | "description" | "comments";
   action: ZinnTaskAction | null;
 };
 
@@ -157,7 +156,6 @@ export type ZinnPaneEntry = ZinnTaskEntry | ZinnBoardEntry | ZinnProjectsEntry;
 
 export type ZinnTaskPaneView = {
   stack: Array<ZinnPaneEntry>;
-  layout: "card" | "sectioned" | "table" | null;
 };
 
 declare module "claude-code" {

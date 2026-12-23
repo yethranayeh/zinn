@@ -31,8 +31,7 @@ import {
 import { parseViews } from "../lib/cli-views";
 import { findMentions, parseTaskList } from "../lib/keys";
 import { parseBoard } from "../lib/pane/board";
-import { layoutRows, rowText } from "../lib/pane/layouts";
-import { LAYOUTS } from "../lib/pane/resolve";
+import { rowText, taskRows } from "../lib/pane/layouts";
 import { parseTask } from "../lib/pane/task";
 import { boardRows } from "../lib/pane/views";
 import { HELD_TITLE_MIN, underLines } from "../lib/plan";
@@ -248,29 +247,25 @@ test("board: ◆ for this session, ◇ for another, ? when this session cannot t
   ).toContain("CLM-4 │");
 });
 
-test("pane: one claim line in every layout, in the CLI words, saying whose, since and until; an expired claim says so", () => {
+test("pane: one claim line, in the CLI words, saying whose, since and until; an expired claim says so", () => {
   const at = (c: object | null) => parseTask(JSON.stringify({ ...TASK, claim: c }));
-  for (const layout of LAYOUTS) {
-    const text = (c: object | null, me: string | null = ME) =>
-      layoutRows(layout, at(c), { width: 100, views: V, claims: { me, now: NOW } })
-        .map(rowText)
-        .join("\n");
-    expect(text(claimJson(ME, NOW + HOUR))).toContain(
-      `◆ this session · claude-code_2-1-327_agent (agent) · since ${hm(NOW - HOUR)} · until ${hm(NOW + HOUR)}`,
-    );
-    expect(text(claimJson(OTHER, NOW + HOUR))).toContain("◇ another holder");
-    // This session's own id unknown: whether the claim is its own cannot be told.
-    expect(text(claimJson(ME, NOW + HOUR), null)).toContain(
-      `? Claimed by claude-code_2-1-327_agent (agent) · since ${hm(NOW - HOUR)}`,
-    );
-    expect(text(claimJson(OTHER, NOW - 60_000, "expired"))).toContain(
-      `expired claim · claude-code_2-1-327_agent (agent) · since ${hm(NOW - 60_000 - 2 * HOUR)} · expired ${hm(NOW - 60_000)}`,
-    );
-    expect(text(null)).not.toContain("claim");
-    expect(text(null)).toBe(
-      layoutRows(layout, at(null), { width: 100, views: V }).map(rowText).join("\n"),
-    );
-  }
+  const text = (c: object | null, me: string | null = ME) =>
+    taskRows(at(c), { width: 100, views: V, claims: { me, now: NOW } })
+      .map(rowText)
+      .join("\n");
+  expect(text(claimJson(ME, NOW + HOUR))).toContain(
+    `◆ this session · claude-code_2-1-327_agent (agent) · since ${hm(NOW - HOUR)} · until ${hm(NOW + HOUR)}`,
+  );
+  expect(text(claimJson(OTHER, NOW + HOUR))).toContain("◇ another holder");
+  // This session's own id unknown: whether the claim is its own cannot be told.
+  expect(text(claimJson(ME, NOW + HOUR), null)).toContain(
+    `? Claimed by claude-code_2-1-327_agent (agent) · since ${hm(NOW - HOUR)}`,
+  );
+  expect(text(claimJson(OTHER, NOW - 60_000, "expired"))).toContain(
+    `expired claim · claude-code_2-1-327_agent (agent) · since ${hm(NOW - 60_000 - 2 * HOUR)} · expired ${hm(NOW - 60_000)}`,
+  );
+  expect(text(null)).not.toContain("claim");
+  expect(text(null)).toBe(taskRows(at(null), { width: 100, views: V }).map(rowText).join("\n"));
   expect(claimLine(null, ME, NOW, GLYPHS)).toBeNull();
 });
 

@@ -1,5 +1,5 @@
-// The Zinn pane. `/zinn-show [KEY | PROJECT] [layout]` opens one task, one board, or the list of boards, and the
-// person walks between them inside the pane.
+// The Zinn pane. `/zinn-show [KEY | PROJECT]` opens one task, one board, or the list of boards, and the person
+// walks between them inside the pane. A page scrolls in its own Box and the keys stay in view below it.
 //
 // This module and ./mentions.tsx are the only code that calls `$`, hooks `on(...)` or builds elements. What it
 // draws comes from lib/pane/layouts.ts and lib/pane/views.ts as plain rows. Lib/ never imports the engine.
@@ -13,18 +13,16 @@
 // One read per question: a key from a selection is judged by the `task view` that would load it anyway.
 
 import type { Claim, ClaimCtx } from "../lib/claims";
-import type { Config, EnvReads } from "../lib/pane/config";
+import type { Config } from "../lib/pane/config";
 import type { Item, ItemTarget, Row } from "../lib/pane/layouts";
 import type {
   BoardEntry,
   Entry,
   PaneView,
   ProjectsEntry,
-  Tab,
   TaskAction,
   TaskEntry,
 } from "../lib/pane/model";
-import type { Layout } from "../lib/pane/resolve";
 import type { Span } from "../lib/pane/style";
 import type { TaskView } from "../lib/pane/task";
 import type { ZinnTaskPaneView } from "../types/index";
@@ -40,7 +38,7 @@ import { atom, read, update } from "claude-code";
 
 import { parseBoard, parseProject, parseProjects } from "../lib/pane/board";
 import { parseConfig } from "../lib/pane/config";
-import { commentWord, digit, layoutRows } from "../lib/pane/layouts";
+import { digit, taskRows } from "../lib/pane/layouts";
 import {
   back,
   EMPTY,
@@ -53,20 +51,13 @@ import {
   PROJECTS_KEY,
   push,
   settle,
-  TABS,
 } from "../lib/pane/model";
 import { PERSON_ENV } from "../lib/pane/person";
-import { LAYOUTS, parseArgs, resolveTarget } from "../lib/pane/resolve";
+import { parseArgs, resolveTarget } from "../lib/pane/resolve";
 import { resumeArgv, resumeNotice, RESUME_TIMEOUT_MS } from "../lib/pane/resume";
 import { bold, dim, sp } from "../lib/pane/style";
 import { failureOf, parseTask, projectOf } from "../lib/pane/task";
-import {
-  boardIsCut,
-  boardRows,
-  commentRows,
-  descriptionRows,
-  projectRows,
-} from "../lib/pane/views";
+import { boardIsCut, boardRows, projectRows } from "../lib/pane/views";
 import { zinnEnv } from "./client";
 import { sessionDatabase } from "./database";
 import { unusableText, viewsFor, viewsNow } from "./views";
@@ -81,18 +72,21 @@ type Dollar = EngineInterface;
 const PANE = "zinn-show";
 const COMMAND = "zinn-show";
 /** Bump when an entry's fields change: a session that reloads the plugin then reads an older value as empty. */
-const VIEW_SHAPE = "view-6";
+const VIEW_SHAPE = "view-7";
 const view = atom({ plugin: "zinn", key: "view" } as const, EMPTY, { shape: VIEW_SHAPE });
-/** Rows asked of the inline seat per layout (a request. The dock ignores it). */
-const ROWS_WANTED: Record<Layout, number> = { card: 8, sectioned: 23, table: 11 };
-/** Columns asked of the dock (a request. The inline seat ignores it, and a width the person dragged wins). */
-const COLUMNS_WANTED: Record<Layout, number> = { card: 56, sectioned: 72, table: 80 };
+/**
+ * The room asked for when the pane opens (a request). The inline seat takes the rows. The dock takes the columns,
+ * and a width the person dragged wins.
+ */
+const TASK_SEAT = { rows: 24, columns: 80 } as const;
 const BOARD_SEAT = { rows: 24, columns: 100 } as const;
 const PROJECTS_SEAT = { rows: 20, columns: 80 } as const;
 /** Every key some page of the pane takes. */
-const PANE_KEYS = "123456789abcdmnopqrtvy";
+const PANE_KEYS = "123456789abmnpqrty";
+/** Columns kept free right of a page, for its scrollbar. */
+const SCROLLBAR_ROOM = 3;
 
-let cfg: Config = parseConfig({}, {});
+let cfg: Config = parseConfig({});
 /** Tells the transcript part that a task changed. register.tsx passes it, since mentions.tsx imports this module. */
 let taskChanged: (key: string) => void = () => undefined;
 const errText = (err: unknown): string =>
@@ -390,9 +384,9 @@ async function writeTask(
   }
 }
 
-async function readEnv($: Dollar): Promise<EnvReads> {
-  const none = (): undefined => undefined;
-  return { layout: await $.env.get("ZINN_TASK_PANE_LAYOUT").catch(none) };
+/** Shows a page from its first row. The scroll position otherwise carries over from the page drawn before it. */
+async function toTop($: Dollar): Promise<void> {
+  await $.ui.scroll({ in: PANE, to: "start" }).catch(() => undefined);
 }
 
 /** `/zinn-show <rawArgs>`: a toast for a problem, the pane for success. */
@@ -404,12 +398,6 @@ async function showCommand($: Dollar, rawArgs: string): Promise<void> {
   const args = parseArgs(rawArgs);
   const named = args.key !== null || args.project !== null || args.bad !== null;
   const selected = named ? undefined : (await $.ui.selection().catch(() => undefined))?.text;
-  const now = await read($, view);
-  // `/zinn-show table` with the pane open and nothing else named or selected: only the layout changes.
-  if (!named && args.layout !== null && (selected ?? "").trim() === "" && now.stack.length > 0) {
-    await update($, view, (v) => ({ ...v, layout: args.layout }));
-    return;
-  }
   const target = resolveTarget({ args, selection: selected });
   if (target.kind === "none") {
     $.ui.toast(target.message);
@@ -464,14 +452,10 @@ async function showCommand($: Dollar, rawArgs: string): Promise<void> {
     }
     entry = got.entry;
   }
-  if (args.layout !== null) {
-    await update($, view, (v) => ({ ...v, layout: args.layout }));
-  }
-  const layout = args.layout ?? now.layout ?? cfg.layout;
   await update($, view, (v) => push(v, entry));
   let seat: { rows: number; columns: number } = PROJECTS_SEAT;
   if (entry.kind === "task") {
-    seat = { rows: ROWS_WANTED[layout], columns: COLUMNS_WANTED[layout] };
+    seat = TASK_SEAT;
   } else if (entry.kind === "board") {
     seat = BOARD_SEAT;
   }
@@ -484,7 +468,9 @@ async function showCommand($: Dollar, rawArgs: string): Promise<void> {
   });
   if (!opened.isPlaced) {
     $.ui.toast(`zinn-show: pane waits undrawn (${opened.reason})`);
+    return;
   }
+  await toTop($);
 }
 
 /** Opens the pane on one task, as `/zinn-show KEY` does. The legend's key press uses it. */
@@ -506,7 +492,7 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
   // to the composer, where it interrupts a running turn. Back is `b`, close is `q` (the buttons in the footer), and
   // `closeOnEscape` is not set. Any close that does arrive (the close mark, `q`) resets the view.
   on("ui.close", { id: PANE }, async ($, e, next) => {
-    await update($, view, (v) => ({ ...EMPTY, layout: v.layout }));
+    await update($, view, () => EMPTY);
     return next(e);
   }).catch(($, e, next) => next(e)); // a failing hook never traps the pane: the close goes through
 
@@ -522,8 +508,7 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
       );
     const v = await read($, view);
     const top = v.stack[v.stack.length - 1];
-    const width = e.props.bodyColumns;
-    const layout: Layout = v.layout ?? cfg.layout;
+    const width = e.props.bodyColumns - SCROLLBAR_ROOM;
     const line = (spans: ReadonlyArray<Span>, wrap: "wrap" | "truncate" = "wrap") => (
       <Txt wrap={wrap}>{spans.map(T)}</Txt>
     );
@@ -581,14 +566,6 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
         if (r.kind === "line") {
           return <Box key={`l${i}`}>{line(r.spans, r.wrap === true ? "wrap" : "truncate")}</Box>;
         }
-        if (r.kind === "rels") {
-          return (
-            <Box key={`r${i}`} flexDirection="row" flexWrap="wrap" columnGap={2}>
-              {r.lead === undefined ? null : <Txt wrap="truncate">{r.lead.map(T)}</Txt>}
-              {r.items.map(item)}
-            </Box>
-          );
-        }
         if (r.kind === "resume") {
           return (
             <Box key={`s${i}`} flexDirection="row">
@@ -623,7 +600,7 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
         sp(`  ${x.error ?? "not available"}`, { dimColor: true }),
       ]),
     ];
-    // The overview and the board are drawn from the CLI's task view description (hooks/views.ts).
+    // A task and a board are drawn from the CLI's task view description (hooks/views.ts).
     const views = viewsNow();
     const viewsLine = () => [
       line([sp("✗ ", { color: "error", bold: true }), sp(unusableText(views), { dimColor: true })]),
@@ -677,13 +654,9 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
         body = failedLine(top);
       } else if (top.action !== null) {
         body = actionBody(top.task, top.action);
-      } else if (top.tab === "description") {
-        body = draw(descriptionRows(top.task, { width }));
-      } else if (top.tab === "comments") {
-        body = draw(commentRows(top.task, { width }));
       } else if (views.state === "ready") {
         body = draw(
-          layoutRows(layout, top.task, {
+          taskRows(top.task, {
             width,
             views: views.views,
             claims: await claimCtx($, [top.task.claim]),
@@ -721,13 +694,8 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     // ---- the footer: chrome, the keys always written out ------------------------------------------------
     // One letter has one meaning on every page. Letters, not Esc (see the ui.close hook).
     const isDim = !e.props.isFocused && e.surface !== "mobile"; // the mobile apps have no keyboard to give
-    const choice = (
-      id: string,
-      key: string,
-      label: string,
-      onPress: () => void,
-      isCurrent = false,
-    ): RenderElement => keycap(id, key, [isCurrent ? bold(label) : sp(label)], onPress, isDim);
+    const choice = (id: string, key: string, label: string, onPress: () => void): RenderElement =>
+      keycap(id, key, [sp(label)], onPress, isDim);
     const row = (id: string, choices: ReadonlyArray<RenderElement>): RenderElement => (
       <Box key={id} flexDirection="row" flexWrap="wrap" columnGap={2}>
         {choices}
@@ -772,38 +740,6 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
         }
       }
     } else {
-      if (top?.kind === "task" && task !== null) {
-        const count = task.commentCount;
-        const label: Record<Tab, string> = {
-          overview: "overview",
-          description: "description",
-          comments: count === 0 ? "comments" : commentWord(count),
-        };
-        const hot: Record<Tab, string> = { overview: "o", description: "d", comments: "c" };
-        const pages = TABS.map((tab) =>
-          choice(
-            `tab:${tab}`,
-            hot[tab],
-            label[tab],
-            () => {
-              void update($, view, (x) => onTop(x, (t) => (t.kind === "task" ? { ...t, tab } : t)));
-            },
-            tab === top.tab,
-          ),
-        );
-        // The layout belongs to the overview: the other two pages have one form.
-        if (top.tab === "overview") {
-          pages.push(
-            choice("layout", "v", `layout: ${layout}`, () => {
-              void update($, view, (x) => {
-                const at = LAYOUTS.indexOf(x.layout ?? cfg.layout);
-                return { ...x, layout: LAYOUTS[(at + 1) % LAYOUTS.length]! };
-              });
-            }),
-          );
-        }
-        footer.push(row("tabs", pages));
-      }
       const nav: Array<RenderElement> = [];
       if (task !== null && task.status !== "Archived") {
         nav.push(
@@ -850,6 +786,7 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
             await $.ui.close({ id: PANE });
           } else {
             await update($, view, () => prev);
+            await toTop($);
           }
         });
       };
@@ -873,7 +810,9 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     }
     return (
       <Box flexDirection="column">
-        {body}
+        <Box flexDirection="column" overflowY="scroll" paddingRight={SCROLLBAR_ROOM}>
+          {body}
+        </Box>
         {blank()}
         {footer}
         <Box key="hotkeys" display="none">
@@ -892,7 +831,7 @@ export async function startPane(
   onTaskChanged: (key: string) => void,
 ): Promise<void> {
   taskChanged = onTaskChanged;
-  cfg = parseConfig(options, await readEnv($));
+  cfg = parseConfig(options);
   if (cfg.enabled) {
     try {
       // `immediate` lets a press inside the pane run mid-turn. A command typed mid-turn still waits for idle.
@@ -900,7 +839,7 @@ export async function startPane(
         name: COMMAND,
         description:
           "Zinn pane: /zinn-show KEY a task, /zinn-show PROJECT its board, /zinn-show alone the selection or the list of boards",
-        argumentHint: "[KEY | PROJECT] [layout]",
+        argumentHint: "[KEY | PROJECT]",
         immediate: true,
       });
     } catch (err) {
