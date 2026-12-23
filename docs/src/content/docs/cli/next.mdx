@@ -74,9 +74,9 @@ The line names the holder with its short session or thread ID. With several such
 
 ### Writes to a claimed task
 
-A claim does not stop anyone else from writing to the task. When you release or comment on a task that someone else holds, Zinn prints a line on stderr after the write.
+You can still change a task while someone else is holding it. If you release their claim or comment on the task, Zinn prints a note on stderr with their name.
 
-Moving a task to a review, done or cancelled column, or archiving it, [releases its claim](/docs/cli/next#renewal-and-expiry). You get one line for each released claim:
+Moving a task to a review, done or cancelled column, or archiving it, [releases its claim](/docs/cli/next#renewal-and-expiry). You get one note for each claim you released:
 
 ```text
 You released the claim on MDR-1 held by another session: codex (agent) …18a9973d (1h 45m left)
@@ -88,7 +88,7 @@ You released the claim on MDR-1 held by another session: codex (agent) …18a997
 You commented on MDR-1, claimed by another session: codex (agent) …18a9973d (1h 45m left)
 ```
 
-The line appears only for a live claim that you do not hold. An expired claim is released silently, and a write that changes nothing prints no line. With `--json`, the line still goes to stderr and stdout holds only the JSON. To turn it off, set [`hints.claimedTasks`](/docs/settings#choose-which-hints-to-print) to `false`.
+You don't get a note if their claim has expired, or if your command changed nothing. With `--json`, the note still goes to stderr, and stdout holds only the JSON. To turn it off, set [`hints.claimedTasks`](/docs/settings#choose-which-hints-to-print) to `false`.
 
 ### Claim holders
 

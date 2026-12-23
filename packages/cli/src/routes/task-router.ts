@@ -1134,8 +1134,8 @@ Archived tasks must be unarchived before they can be moved.
 With --from, the move fails with a conflict error unless every task is still in that column.
 If any task cannot be moved, none change.
 Moving a task to a review, done or cancelled column releases its claim.
-When that claim is live and someone else's, stderr says so, including with --json.
-To turn that line off, set hints.claimedTasks to false in settings.
+If someone else was still holding the task, Zinn prints a note with their name on stderr.
+To turn the note off, set hints.claimedTasks to false in settings.
 
 Examples:
   zinn task move MDR-1 MDR-2 Doing
@@ -1212,8 +1212,9 @@ Example: zinn task order MDR-2 before MDR-1`,
 Archive tasks so they no longer appear in active task lists.
 Archiving an archived task does not do anything.
 On bulk changes, if any task cannot be archived, the bulk operation is aborted.
-Archiving a task releases its claim. When that claim is live and someone else's, stderr says so, including with --json.
-To turn that line off, set hints.claimedTasks to false in settings.
+Archiving a task releases its claim.
+If someone else was still holding the task, Zinn prints a note with their name on stderr.
+To turn the note off, set hints.claimedTasks to false in settings.
 
 With --json, one task prints an object and several print an array.
 Each task's changed field is 'false' when it was already in the requested state.
@@ -1296,8 +1297,8 @@ Claiming a task you hold renews your live claim or resumes your expired claim wi
 Claiming someone else's expired claim replaces it. A live claim by someone else is a conflict, unless --force takes it over.
 Agents are told apart by their session or thread, so an agent needs one its host sets, or ZINN_SESSION_ID.
 Archived tasks cannot be claimed. Archiving a task or moving it to a review, done or cancelled column releases its claim.
-When someone else holds a live claim made from the same folder, stderr says so, including with --json.
-To turn that line off, set hints.nearbySessions to [] in settings.
+If someone else is working on another task from the same folder, Zinn prints a note on stderr.
+To turn the note off, set hints.nearbySessions to [] in settings.
 
 Examples:
   zinn task claim MDR-1 --lease 30m

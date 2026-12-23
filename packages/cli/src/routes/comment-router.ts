@@ -173,8 +173,8 @@ export const commentRouter = {
 Create a comment on a task. Comment text cannot be blank.
 ${textFileHelp("--text")}
 Archived tasks can be commented on.
-When someone else holds a live claim on the task, stderr says so, including with --json.
-To turn that line off, set hints.claimedTasks to false in settings.
+If someone else is holding the task, Zinn prints a note with their name on stderr.
+To turn the note off, set hints.claimedTasks to false in settings.
 The printed result is a preview. 'task comment view' shows the full text. --json keeps the full text.
 
 ${dashValueHelp("--text")}
@@ -242,8 +242,8 @@ Example: zinn task comment view 'MDR-1#1'`,
 
 Replace a comment's text. Comment text cannot be blank.
 With --json, changed is false when the text already matches.
-When someone else holds a live claim on the task, stderr says so, including with --json.
-To turn that line off, set hints.claimedTasks to false in settings.
+If someone else is holding the task, Zinn prints a note with their name on stderr.
+To turn the note off, set hints.claimedTasks to false in settings.
 ${textFileHelp("--text")}
 The printed result is a preview. 'task comment view' shows the full text. --json keeps the full text.
 
@@ -287,8 +287,8 @@ Examples:
 
 Permanently delete a comment after confirmation.
 Use --yes to skip the confirmation prompt, for example in scripts or with --json.
-When someone else holds a live claim on the task, stderr says so, including with --json.
-To turn that line off, set hints.claimedTasks to false in settings.
+If someone else is holding the task, Zinn prints a note with their name on stderr.
+To turn the note off, set hints.claimedTasks to false in settings.
 
 Example: zinn task comment delete 'MDR-1#2'`,
   },
