@@ -25,16 +25,18 @@ const notes = (await readdir(releasesDirectory, { recursive: true })).filter(
   (file) => file.endsWith(".mdx") && !EXEMPT_NOTES.has(file),
 );
 
-/** Words a reader sees in a bullet: link targets and the list marker do not count. */
+/** Words a reader sees in a bullet: link targets, key tags and the list marker do not count. */
 function bulletWords(line: string) {
   return line
     .replace(/^\s*-\s+/, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<\/?Kbd\b[^>]*>/g, "")
     .split(/\s+/)
     .filter(Boolean).length;
 }
 
-test("link targets and the list marker do not count as words", () => {
+test("link targets, key tags and the list marker do not count as words", () => {
+  expect(bulletWords("- Press <Kbd>q</Kbd> to close.")).toBe(4);
   expect(
     bulletWords("- `--plain` prints plain text. See [Color output](/docs/scripting/errors)."),
   ).toBe(7);

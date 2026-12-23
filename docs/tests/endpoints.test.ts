@@ -127,6 +127,25 @@ test.each(trustSources)(
   },
 );
 
+/** Key labels as their Markdown twin prints them, without the component's import. */
+function withKeysAsCode(text: string) {
+  return text
+    .replace(/^import Kbd from "[^"]+";\n/m, "")
+    .replace(/<Kbd\b[^>]*>([\s\S]*?)<\/Kbd>/g, (_match, label) => `\`${label.trim()}\``);
+}
+
+/** Links to pages as links to their twins. Not built with markdownTwinPath, so a wrong rule fails the tests. */
+function withTwinLinks(text: string) {
+  return text.replace(/\]\((\/[^)\s#]*)(#[^)\s]*)?\)/g, (match, path, fragment = "") => {
+    if (path.split("/").at(-1)!.includes(".")) {
+      return match;
+    }
+    const target = path.replace(/\/$/, "");
+    const anchor = fragment.split(":~:")[0].replace(/^#$/, "");
+    return `](${target === "" ? "/index.md" : `${target}.md`}${anchor})`;
+  });
+}
+
 async function expectMarkdownTwin(page: string, source: string) {
   const markdownResponse = await server.fetch(`/${page}.md`);
   expect(markdownResponse.status).toBe(200);
@@ -134,13 +153,12 @@ async function expectMarkdownTwin(page: string, source: string) {
   const markdown = await markdownResponse.text();
   const sourceText = await Bun.file(join(contentDirectory, source)).text();
   const lastUpdated = sourceText.match(/^lastUpdated: "([^"]+)"$/m)?.[1];
-  let expectedMarkdown = sourceText
-    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "")
-    .trimStart()
+  let expectedMarkdown = withKeysAsCode(
+    sourceText.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trimStart(),
+  )
     .replace('import AgentSetup from "../../components/AgentSetup.astro";\n', "")
     .replace('import Aside from "../../components/ui/aside/Aside.astro";\n', "")
     .replace(/^import JsonValue from "[^"]+";\n/m, "")
-    .replace(/^import Kbd from "[^"]+";\n/m, "")
     .replace(/^import TerminalRelay from "[^"]+";\n/m, "")
     .replace(/^import TopicIndex from "[^"]+";\n/m, "")
     .replace(/^import TypeShape from "[^"]+";\n/m, "")
@@ -149,7 +167,6 @@ async function expectMarkdownTwin(page: string, source: string) {
     .replace(/^import \{ minimumNodeVersion \} from "[^"]+";\n/m, "")
     .replaceAll("{minimumNodeVersion}", minimumNodeVersion)
     .replace(/^\n/, "")
-    .replace(/<Kbd\b[^>]*>([\s\S]*?)<\/Kbd>/g, (_match, label) => `\`${label.trim()}\``)
     .replace("<AgentSetup />\n\n", "")
     .replace(/^<TerminalRelay\b([\s\S]*?)\/>$/gm, (_match, attributes) => {
       const stream = /variant='(?:info|error)'/.test(attributes) ? "stderr" : "stdout";
@@ -171,18 +188,7 @@ async function expectMarkdownTwin(page: string, source: string) {
   if (lastUpdated) {
     expectedMarkdown = expectedMarkdown.replace(/^(# .+)$/m, `$1\n\nLast updated: ${lastUpdated}`);
   }
-  // Build the expected twin path here, not with markdownTwinPath, so a wrong rule fails this test.
-  expectedMarkdown = expectedMarkdown.replace(
-    /\]\((\/[^)\s#]*)(#[^)\s]*)?\)/g,
-    (match, path, fragment = "") => {
-      if (path.split("/").at(-1)!.includes(".")) {
-        return match;
-      }
-      const target = path.replace(/\/$/, "");
-      const anchor = fragment.split(":~:")[0].replace(/^#$/, "");
-      return `](${target === "" ? "/index.md" : `${target}.md`}${anchor})`;
-    },
-  );
+  expectedMarkdown = withTwinLinks(expectedMarkdown);
   // Components whose Markdown text is generated at build time.
   const generatedComponent = /<(?:JsonValue|TopicIndex|TypeShape|VideoPlayer)\b[^>]*\/>/;
   if (generatedComponent.test(expectedMarkdown)) {
@@ -318,9 +324,10 @@ test("changelog and its Markdown twin list every release entry, newest first", a
     const packageLine = release.packages.map(({ label, url }) => `[${label}](${url})`).join(" | ");
     const packagesAt = markdown.indexOf(`\n${packageLine}\n`, headingAt);
     expect(packagesAt).toBeGreaterThan(headingAt);
-    const notesAt = markdown.indexOf(release.notes, packagesAt);
+    const notes = withTwinLinks(withKeysAsCode(release.notes)).trim();
+    const notesAt = markdown.indexOf(notes, packagesAt);
     expect(notesAt).toBeGreaterThan(packagesAt);
-    markdownCursor = notesAt + release.notes.length;
+    markdownCursor = notesAt + notes.length;
 
     const anchorAt = html.indexOf(`id="${release.anchor}"`, htmlCursor);
     expect(anchorAt).toBeGreaterThanOrEqual(htmlCursor);

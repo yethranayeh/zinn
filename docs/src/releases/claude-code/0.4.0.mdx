@@ -8,10 +8,12 @@ plugins:
   zinn-tools: 0.2.0
 ---
 
+import Kbd from "../../components/ui/kbd/Kbd.astro";
+
 ### Added
 
-- A task in the `/zinn-show` pane can be moved with `m` or archived with `a`. The change is recorded as yours, not the agent's. See [the pane](/integrations/claude-code#the-pane).
-- Using `Ctrl+Q` shortcut inside the input area allows focusing the open pane.
+- A task in the `/zinn-show` pane can be moved with <Kbd>m</Kbd> or archived with <Kbd>a</Kbd>. The change is recorded as yours, not the agent's. See [the pane](/integrations/claude-code#the-pane).
+- Using <Kbd>Ctrl</Kbd>+<Kbd>Q</Kbd> shortcut inside the input area allows focusing the open pane.
 - The pane shows the session that holds a task's claim. See [the pane](/integrations/claude-code#the-pane).
   - If you run Claude Code in a [Rex](https://www.superlogical.com/rex) terminal, clicking another session's ID opens that conversation in Rex. This needs the [Zinn actions for Rex](/integrations/rex/actions) **0.2.0** or newer.
 - `zinn-tools` has a `taskCommand` option which is off by default. It adds `/zinn-task KEY [request]` and `/zt`, which add the task's details to the session's context, so each run costs tokens. See [task command](/integrations/claude-code#task-command).
@@ -21,10 +23,10 @@ plugins:
 ### Changed
 
 - **Breaking options:** The pane now has the full task details in one page. The `layout` option, `ZINN_TASK_PANE_LAYOUT` and the layout argument of `/zinn-show` are gone.
-- **Breaking keys:** In the pane, `b` goes back, `p` goes up a level, `t` shows all tasks and only `q` closes.
+- **Breaking keys:** In the pane, <Kbd>b</Kbd> goes back, <Kbd>p</Kbd> goes up a level, <Kbd>t</Kbd> shows all tasks and only <Kbd>q</Kbd> closes.
 - **Breaking Claude Code:** `zinn` needs Claude Code **2.1.352** or newer, and `zinn-tools` **2.1.346** or newer.
-- **Breaking CLI:** `zinn` needs Zinn CLI [0.48.0](/changelog#release-0480) or newer. With an older CLI, it will inform which version is needed. Otherwise it does not mark task keys.
-- Column colors now match the `zinn`. See [marks](/integrations/claude-code#marks).
+- **Breaking CLI:** `zinn` needs Zinn CLI [0.48.0](/changelog#release-0480) or newer. With an older CLI, it shows which version is needed and does not mark task keys.
+- Column colors now match the `zinn` CLI. See [marks](/integrations/claude-code#marks).
 - When something with the plugin goes wrong, the line under the input area shows the fault in plain words for easier debugging.
 
 ### Fixed
@@ -32,5 +34,5 @@ plugins:
 - Key marks return on a large database. The task list now loads only the fields the plugin uses.
   - The unfixed version could easily go over Claude Code's 4 MiB output limit, while this fix keeps it well under the limits.
 - Turning the `zinn` plugin off in a running session no longer releases that session's claims.
-- Closing the pane with `q` clears the pane history.
+- Closing the pane with <Kbd>q</Kbd> clears the pane history.
   - It used to persist state and reopen to whatever was last on the pane.
