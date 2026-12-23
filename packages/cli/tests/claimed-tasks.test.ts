@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
+import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { formatShortId } from "../src/presentation/activity-presentation";
 import { CLI_PATH, runProcessAsync, withIsolatedZinnDir, withTestDb } from "../test-helpers";
@@ -329,7 +329,7 @@ test("ZINN-750: claimedTasks in zinn.local.json overrides the global value", asy
     const run = async (args: Array<string>, identity: Env) => {
       const result = await runProcessAsync([process.execPath, CLI_PATH, ...args], {
         cwd: repository,
-        env: { ...TEST_ENVIRONMENT, ...identity, HOME: home, ZINN_DIR: undefined },
+        env: { ...TEST_ENVIRONMENT, ...identity, ...homeEnvironment(home), ZINN_DIR: undefined },
       });
       expect(result.code, result.stderr).toBe(0);
       return result.stderr;

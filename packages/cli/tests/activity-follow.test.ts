@@ -41,6 +41,8 @@ async function withFollowedStore(run: (dir: string, start: Start) => Promise<voi
       for (const { proc } of started) {
         proc.kill("SIGKILL");
       }
+      // Windows cannot remove the store while a process still holds its files
+      await Promise.all(started.map(({ proc }) => proc.exited));
     }
   });
 }

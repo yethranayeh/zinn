@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { POSIX_SHELL } from "../../scripts/posix-shell.ts";
@@ -10,6 +10,8 @@ const DEFAULT_TERMINAL_COLUMNS = 200;
 // when a newline crosses its 1024-byte buffer boundary, so raw output keeps LF line endings by itself.
 const OUTPUT_POST_PROCESSING = 0x1;
 const IS_WINDOWS = process.platform === "win32";
+const CONFIRMATION_PROMPT = "[y/N]";
+const PROMPT_POLL_INTERVAL_MS = 20;
 const SIMULATED_TERMINAL_PATH = join(import.meta.dir, "simulated-terminal.ts");
 
 type TerminalRunOptions = {
@@ -95,6 +97,11 @@ function toTerminalKeys(input: string) {
   return IS_WINDOWS ? input.replaceAll("\n", "\r").replaceAll("\x04", "\x1a\r") : input;
 }
 
+/** A Windows terminal writes its own color codes, so only the text of two outputs can be compared there. */
+export function comparableTerminalText(output: string) {
+  return IS_WINDOWS ? Bun.stripANSI(output) : output;
+}
+
 /**
  * Runs the CLI with pipes and a preload that reports them as a terminal.
  * A Windows pseudo-terminal redraws the screen, so it does not return the bytes the CLI wrote.
@@ -129,6 +136,7 @@ async function runCliInSimulatedTerminal(args: Array<string>, options: TerminalR
  * Shared by CLI tests: runs the CLI in a pseudo-terminal, so stdin and stdout are TTYs.
  * stdout and stderr arrive merged, and the terminal's "\r\n" line endings are normalized.
  * On Windows, a run without input uses a simulated terminal, and stderr follows stdout.
+ * Input typed there before the prompt appears can go unanswered, so it waits for the prompt.
  */
 export async function runCliInTerminal(args: Array<string>, options: TerminalRunOptions) {
   if (IS_WINDOWS && options.input === undefined) {
@@ -136,6 +144,10 @@ export async function runCliInTerminal(args: Array<string>, options: TerminalRun
   }
 
   const input = options.input === undefined ? undefined : toTerminalKeys(options.input);
+  const { stderrPath } = options;
+  const promptGoesToFile = stderrPath !== undefined;
+  const inputWhen =
+    options.inputWhen ?? (IS_WINDOWS && !promptGoesToFile ? CONFIRMATION_PROMPT : undefined);
   const decoder = new TextDecoder();
   const terminalClosed = Promise.withResolvers<void>();
   let output = "";
@@ -144,14 +156,14 @@ export async function runCliInTerminal(args: Array<string>, options: TerminalRun
 
   const command = [options.runtime ?? "bun", options.cliPath ?? CLI_PATH, ...args];
   const terminalCommand =
-    options.stderrPath === undefined
+    stderrPath === undefined
       ? command
       : [
           POSIX_SHELL,
           "-c",
           'exec 2>"$1"; shift; exec "$@"',
           "zinn-terminal",
-          options.stderrPath,
+          stderrPath,
           ...command,
         ];
   const terminal = new Bun.Terminal({
@@ -159,10 +171,7 @@ export async function runCliInTerminal(args: Array<string>, options: TerminalRun
     data: (terminal, data) => {
       output += decoder.decode(data, { stream: true });
       const shouldSendInput =
-        input !== undefined &&
-        options.inputWhen !== undefined &&
-        !inputSent &&
-        output.includes(options.inputWhen);
+        input !== undefined && inputWhen !== undefined && !inputSent && output.includes(inputWhen);
       if (shouldSendInput) {
         inputSent = true;
         pendingInput = Promise.resolve().then(async () => {
@@ -179,13 +188,25 @@ export async function runCliInTerminal(args: Array<string>, options: TerminalRun
     terminal.outputFlags = outputFlags & ~OUTPUT_POST_PROCESSING;
   }
 
+  if (IS_WINDOWS && stderrPath !== undefined) {
+    // An earlier run's prompt must not count as this one's
+    writeFileSync(stderrPath, "");
+  }
   const proc = Bun.spawn(terminalCommand, {
     cwd: options.cwd,
     env: options.env,
     terminal,
   });
 
-  if (input !== undefined && options.inputWhen === undefined) {
+  if (input !== undefined && inputWhen === undefined) {
+    if (IS_WINDOWS && stderrPath !== undefined) {
+      while (
+        proc.exitCode === null &&
+        !readFileSync(stderrPath, "utf8").includes(CONFIRMATION_PROMPT)
+      ) {
+        await Bun.sleep(PROMPT_POLL_INTERVAL_MS);
+      }
+    }
     terminal.write(input);
   }
 

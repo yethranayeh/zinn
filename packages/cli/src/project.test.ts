@@ -76,6 +76,11 @@ function runZinnInTerminal(args: Array<string>, directory: string, cwd: string, 
   return runCliInTerminal(args, { cwd, env, input });
 }
 
+/** The error text of a failed command, read from the JSON document when --json printed one. */
+function failureText(stderr: string): string {
+  return stderr.startsWith("{") ? JSON.parse(stderr).error.message : stderr;
+}
+
 function makeRepository(directory: string, localSettings: Record<string, unknown> = {}) {
   const repository = join(directory, "repository");
   const globalDirectory = join(directory, "home", ".zinn");
@@ -182,7 +187,7 @@ test("ZINN_DIR uses its own default and reports unknown defaults from its settin
     const unknown = await invoke("task", "list", "--json");
     expect(unknown.code).toBe(1);
     expect(unknown.stderr).toContain("NOPE");
-    expect(unknown.stderr).toContain(join(store, "settings.json"));
+    expect(failureText(unknown.stderr)).toContain(join(store, "settings.json"));
 
     expect(
       JSON.parse((await invoke("task", "list", "ALT", "--json")).stdout).map(
@@ -223,7 +228,7 @@ test.serial(
       writeFileSync(selectedStoreSettingsPath, JSON.stringify({ defaultProject: 42 }));
       const invalidSelectedStoreSettings = await invoke("task", "list", "--json");
       expect(invalidSelectedStoreSettings.code).toBe(1);
-      expect(invalidSelectedStoreSettings.stderr).toContain(selectedStoreSettingsPath);
+      expect(failureText(invalidSelectedStoreSettings.stderr)).toContain(selectedStoreSettingsPath);
       expect(invalidSelectedStoreSettings.stderr).toContain("defaultProject");
     });
   },
@@ -393,7 +398,7 @@ test("all-projects bypasses an unknown default, conflicts with typed keys, and k
     const defaultUnknown = await invoke("task", "list", "--json");
     expect(defaultUnknown.code).toBe(1);
     expect(defaultUnknown.stderr).toContain("NOPE");
-    expect(defaultUnknown.stderr).toContain(join(repository, "zinn.local.json"));
+    expect(failureText(defaultUnknown.stderr)).toContain(join(repository, "zinn.local.json"));
 
     writeFileSync(join(repository, "zinn.local.json"), JSON.stringify({ defaultProject: "DEF" }));
     expect((await runZinn(["task", "archive", "DEF-1"], join(directory, "store"))).code).toBe(0);
@@ -530,7 +535,7 @@ test("task list and search report conflicting archive flags before resolving an 
       expect(result.stderr).toContain("--archived");
       expect(result.stderr).toContain("--all");
       expect(result.stderr).not.toContain("NOPE");
-      expect(result.stderr).not.toContain(localSettingsPath);
+      expect(failureText(result.stderr)).not.toContain(localSettingsPath);
     }
   });
 });
@@ -567,7 +572,7 @@ test("unknown defaults identify their key and settings file", async () => {
         const result = await invoke(...args);
         expect(result.code).toBe(1);
         expect(result.stderr).toContain("NOPE");
-        expect(result.stderr).toContain(settingsPath);
+        expect(failureText(result.stderr)).toContain(settingsPath);
       }
 
       expect(JSON.parse((await invoke("project", "view", "DEF", "--json")).stdout).name).toBe(
@@ -693,7 +698,7 @@ test("malformed defaultProject settings still fail with a typed key or --all-pro
 
     for (const result of [typed, allProjects]) {
       expect(result.code).toBe(1);
-      expect(result.stderr).toContain(localSettingsPath);
+      expect(failureText(result.stderr)).toContain(localSettingsPath);
       expect(result.stderr).toContain("defaultProject");
     }
   });

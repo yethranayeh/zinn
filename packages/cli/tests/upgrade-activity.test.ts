@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { recordingHookCommand } from "../../../scripts/recording-hook.ts";
 import { latestVersion, MIGRATIONS } from "../../core/src/migrations/registry";
 import { upgradeSchema } from "../../core/src/migrations/runner";
 import { seedBaseline } from "../../core/src/migrations/testing";
@@ -149,10 +150,10 @@ test("ZINN-662: fresh creation and restore record no event, and the first open a
 test("ZINN-662: configured hooks do not receive the upgrade event of the write that opened the database", async () => {
   await withIsolatedZinnDir(async (store) => {
     createOlderDatabase(store);
-    const received = join(store, "received");
+    const received = join(store, "record.stdin");
     writeFileSync(
       join(store, "settings.json"),
-      JSON.stringify({ hooks: { record: { command: `cat >> '${received}'` } } }),
+      JSON.stringify({ hooks: { record: { command: recordingHookCommand(store, "record") } } }),
     );
 
     const created = await runZinnAs(["project", "create", "NEW"], store, UPGRADER);

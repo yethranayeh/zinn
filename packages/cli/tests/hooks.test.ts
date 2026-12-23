@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { recordingHookCommand } from "../../../scripts/recording-hook.ts";
 import { homeEnvironment, TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { CLI_PATH, runProcessAsync, runZinn, withIsolatedZinnDir } from "../test-helpers";
@@ -24,10 +25,7 @@ function readLines(path: string) {
 
 /** A hook that appends its name, stdin, working folder and ZINN_HOOKS to files in `dir`, and prints to stdout. */
 function recordingHook(dir: string, name: string) {
-  const file = (suffix: string) => `'${join(dir, `${name}.${suffix}`)}'`;
-  return {
-    command: `cat >> ${file("stdin")}; pwd >> ${file("cwd")}; printf '%s\\n' "$ZINN_HOOKS" >> ${file("env")}; echo ${name} >> '${join(dir, "order")}'; echo ${name}-output`,
-  };
+  return { command: `${recordingHookCommand(dir, name)} && echo ${name}-output` };
 }
 
 function runZinnIn(
@@ -76,10 +74,13 @@ test("ZINN-161: a CLI change runs each hook once in settings order, in the calle
 test("ZINN-161: a failing or slow hook warns with its name, the change stays saved and zinn exits 0", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["project", "create", "APP"], dir);
-    // A compound command keeps the shell as the parent of sleep, so a timeout must end both
+    // A compound command keeps the shell as the parent of the waiting process, so a timeout must end both
     writeHooks(dir, {
       failing: { command: "exit 3" },
-      slow: { command: "echo slow-started; sleep 10", timeout: 0.5 },
+      slow: {
+        command: `echo slow-started && "${process.execPath}" -e "setTimeout(() => {}, 10000)" && echo slow-ended`,
+        timeout: 0.5,
+      },
     });
 
     const started = Date.now();
@@ -100,15 +101,15 @@ test("ZINN-161: a failing or slow hook warns with its name, the change stays sav
 test("ZINN-161: a hook's own zinn writes run no hooks, and ZINN_HOOKS=0 runs none", async () => {
   await withIsolatedZinnDir(async (dir) => {
     await runZinn(["project", "create", "APP"], dir);
-    const runs = join(dir, "runs");
+    const runs = join(dir, "order");
     writeHooks(dir, {
       writing: {
-        command: `echo run >> '${runs}'; '${process.execPath}' '${CLI_PATH}' task create APP --title Inner > /dev/null`,
+        command: `${recordingHookCommand(dir, "writing")} && "${process.execPath}" "${CLI_PATH}" task create APP --title Inner`,
       },
     });
 
     expect((await runZinn(["task", "create", "APP", "--title", "Outer"], dir)).code).toBe(0);
-    expect(readLines(runs)).toEqual(["run"]);
+    expect(readLines(runs)).toEqual(["writing"]);
     const titles = JSON.parse(
       (await runZinn(["task", "list", "APP", "--json"], dir, { ZINN_HOOKS: "0" })).stdout,
     ).map((item: { title: string }) => item.title);
@@ -117,7 +118,7 @@ test("ZINN-161: a hook's own zinn writes run no hooks, and ZINN_HOOKS=0 runs non
     expect(
       (await runZinn(["task", "create", "APP", "--title", "Quiet"], dir, { ZINN_HOOKS: "0" })).code,
     ).toBe(0);
-    expect(readLines(runs)).toEqual(["run"]);
+    expect(readLines(runs)).toEqual(["writing"]);
   });
 });
 

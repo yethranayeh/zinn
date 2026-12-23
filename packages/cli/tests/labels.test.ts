@@ -14,7 +14,7 @@ import {
   withIsolatedZinnDir,
   withTestDb,
 } from "../test-helpers";
-import { runCliInTerminal } from "../testing";
+import { comparableTerminalText, runCliInTerminal } from "../testing";
 
 test("label list explains global definitions when given a project selector", async () => {
   await withIsolatedZinnDir(async (dir) => {
@@ -496,7 +496,7 @@ test.serial(
           stderrPath,
         });
         expect(cancelled.code).toBe(0);
-        expect(cancelled.output).toContain(row);
+        expect(comparableTerminalText(cancelled.output)).toContain(comparableTerminalText(row));
         expect(readFileSync(stderrPath, "utf8")).not.toContain("First line");
         expect((await runZinn(["label", "list"], dir, colorEnv)).stdout.trimEnd()).toBe(row);
 

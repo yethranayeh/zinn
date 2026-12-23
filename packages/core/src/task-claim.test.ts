@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { openDatabase } from "#sqlite";
+import { recordingHookCommand } from "../../../scripts/recording-hook.ts";
 import {
   activityActionSchema,
   column,
@@ -1480,10 +1481,9 @@ test("ZINN-718 and ZINN-729: claim filtering, returned state and read time agree
 
 test("ZINN-585: hooks receive the claim actions", () => {
   withTestStore((directory) => {
-    const log = join(directory, "hook.log");
     writeFileSync(
       join(directory, "settings.json"),
-      JSON.stringify({ hooks: { log: { command: `cat >> '${log}'` } } }),
+      JSON.stringify({ hooks: { log: { command: recordingHookCommand(directory, "log") } } }),
     );
     withEnvironment({ ZINN_DIR: directory }, () => {
       const app = project.create({ key: "APP" }, alice);
@@ -1494,7 +1494,7 @@ test("ZINN-585: hooks receive the claim actions", () => {
       task.release(key, agentB);
     });
 
-    const actions = readFileSync(log, "utf8")
+    const actions = readFileSync(join(directory, "log.stdin"), "utf8")
       .trim()
       .split("\n")
       .map((line) => JSON.parse(line).action);

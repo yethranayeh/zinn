@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { recordingHookCommand } from "../../../scripts/recording-hook.ts";
 import { activity, project, relation, task } from "../index";
 import { withEnvironment, withTestStore } from "./testing";
 
@@ -17,10 +18,7 @@ const FRACTIONAL_TIMEOUT_SECONDS = 2.01;
 
 /** A hook that appends its name, stdin, working folder and ZINN_HOOKS to files in `logs`. */
 function recordingHook(logs: string, name: string) {
-  const file = (suffix: string) => `'${join(logs, `${name}.${suffix}`)}'`;
-  return {
-    command: `cat >> ${file("stdin")}; pwd >> ${file("cwd")}; printf '%s\\n' "$ZINN_HOOKS" >> ${file("env")}; echo ${name} >> '${join(logs, "order")}'`,
-  };
+  return { command: recordingHookCommand(logs, name) };
 }
 
 function writeHooks(
