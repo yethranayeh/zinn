@@ -291,3 +291,55 @@ test("reads the done treatment from the column category", () => {
     "",
   );
 });
+test("column state outranks the created tone", () => {
+  check(
+    "a Done task created this session keeps the done tone",
+    rowTone("Done", "done", false, true) === "done",
+    "",
+  );
+  check(
+    "a Blocked task created this session keeps the blocked tone",
+    rowTone("Blocked", "todo", false, true) === "blocked",
+    "",
+  );
+  check(
+    "a renamed done-category column created this session keeps the done tone",
+    rowTone("Shipped", "done", false, true) === "done",
+    "",
+  );
+  check(
+    "a Done column with no category created this session keeps the done tone",
+    rowTone("Done", null, false, true) === "done",
+    "",
+  );
+  check(
+    "an In Progress task created this session shows the created tone",
+    rowTone("In Progress", "in_progress", false, true) === "created",
+    "",
+  );
+  check(
+    "a normal task created this session shows the created tone",
+    rowTone("Todo", "todo", false, true) === "created",
+    "",
+  );
+  check(
+    "a Done task not created this session is done",
+    rowTone("Done", "done", false, false) === "done",
+    "",
+  );
+  check(
+    "a Blocked task not created this session is blocked",
+    rowTone("Blocked", "todo", false, false) === "blocked",
+    "",
+  );
+  check(
+    "an unknown task created this session keeps the warning tone",
+    rowTone("Done", "done", true, true) === "warning",
+    "",
+  );
+  check(
+    "an unknown task in a done column keeps the warning tone",
+    rowTone("Done", "done", true, false) === "warning",
+    "",
+  );
+});

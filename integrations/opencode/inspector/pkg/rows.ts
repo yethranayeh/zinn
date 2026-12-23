@@ -238,14 +238,15 @@ export function rowTone(
   if (unknown) {
     return "warning";
   }
-  if (created) {
-    return "created";
-  }
+  // Column state outranks the created tone. The `+` mark still shows creation.
   if (isDoneColumn(column, category)) {
     return "done";
   }
   if (column === "Blocked") {
     return "blocked";
+  }
+  if (created) {
+    return "created";
   }
   return "normal";
 }
