@@ -1,0 +1,13 @@
+---
+version: 0.2.0
+date: "2026-12-23"
+commit: d7780b8a7036361c7ed49c6d9d946c47508c9cfe
+plugins:
+  zinn: 0.2.0
+---
+
+### Added
+
+- `Zinn: Resume session` now takes a `session` argument, so a shortcut or a script can open a known conversation without the session picker. See [keys and arguments](/integrations/rex/actions#keys-and-arguments).
+- `Zinn: Resume session` also takes a `dir` argument, for tasks that live in another Zinn database. The action reads that database, and the tab it opens uses it too.
+  - The new tab needs Rex Server **0.1.0-preview.26** or newer for this. With an older version, it uses the server's own database.
