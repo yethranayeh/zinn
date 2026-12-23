@@ -384,6 +384,17 @@ async function writeTask(
   }
 }
 
+/** Empties the pane's history. Called once the pane is gone, so it never draws the empty page. */
+async function reset($: Dollar): Promise<void> {
+  await update($, view, () => EMPTY);
+}
+
+/** `q`: closes the pane and empties its history. */
+async function quit($: Dollar): Promise<void> {
+  await $.ui.close({ id: PANE });
+  await reset($);
+}
+
 /** Shows a page from its first row. The scroll position otherwise carries over from the page drawn before it. */
 async function toTop($: Dollar): Promise<void> {
   await $.ui.scroll({ in: PANE, to: "start" }).catch(() => undefined);
@@ -490,10 +501,12 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
 
   // No Esc. The engine takes Escape to hand the keys back, so a pane that used Esc to step back left the next Esc
   // to the composer, where it interrupts a running turn. Back is `b`, close is `q` (the buttons in the footer), and
-  // `closeOnEscape` is not set. Any close that does arrive (the close mark, `q`) resets the view.
+  // `closeOnEscape` is not set. The close mark's close empties the history here. The engine does not run this hook
+  // for the module's own `$.ui.close`, so `quit` empties it for `q`.
   on("ui.close", { id: PANE }, async ($, e, next) => {
-    await update($, view, () => EMPTY);
-    return next(e);
+    const closed = await next(e);
+    await reset($);
+    return closed;
   }).catch(($, e, next) => next(e)); // a failing hook never traps the pane: the close goes through
 
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
@@ -712,7 +725,7 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     );
     const close = () =>
       choice("nav:close", "q", "close", () => {
-        void $.ui.close({ id: PANE });
+        void quit($);
       });
     const task = top?.kind === "task" && top.state === "ready" ? top.task : null;
     const action = top?.kind === "task" && task !== null ? top.action : null;

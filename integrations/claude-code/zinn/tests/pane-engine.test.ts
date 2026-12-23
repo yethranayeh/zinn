@@ -39,6 +39,8 @@ type World = {
   registered: Array<string>;
   immediate: Array<boolean>;
   closes: Array<string>;
+  /** How many entries the pane held each time it closed. */
+  heldAtClose: Array<number>;
   selection: { text: string } | undefined;
   view: () => { stack: Array<Seen> } | undefined;
   raw: () => unknown;
@@ -78,6 +80,7 @@ function world(
     registered: [],
     immediate: [],
     closes: [],
+    heldAtClose: [],
     selection: o.selection === undefined ? undefined : { text: o.selection },
     view: () => undefined,
     raw: () => undefined,
@@ -124,6 +127,7 @@ function world(
   });
   on("ui.close", async (_$, e) => {
     w.closes.push(e.id);
+    w.heldAtClose.push(w.view()?.stack.length ?? 0);
     return { value: undefined };
   });
   on("ui.selection", async () => ({ value: w.selection }));
@@ -1367,5 +1371,78 @@ test(
     const reads = w.runs.length;
     await w.clock.advance(10);
     expect(w.runs.slice(reads)).toEqual([VIEW_TASK]); // the key map
+  },
+);
+
+test(
+  "ZCC-43 q empties the history once the pane is gone, so the next /zinn-show starts with one entry",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    await pressed($, "p");
+    await pressed($, "q");
+    expect(w.heldAtClose).toEqual([2]); // still drawn while it closes
+    expect(w.view()?.stack).toEqual([]);
+    await $.command.run(RUN("ZCC-1"));
+    expect(names(w)).toEqual(["task:ZCC-1:ready"]);
+    expect((await looked($)).screen).not.toContain("back to");
+  },
+);
+
+// A test has no close mark to press. A second plugin's close runs the pane's `ui.close` hook as the mark does,
+// which the pane's own call from `q` does not.
+test(
+  "ZCC-43 a close the pane did not call empties the history",
+  {
+    plugins: [
+      {
+        name: "closer",
+        register(on) {
+          on("command.run", { command: "closer" }, async ($) => {
+            await $.ui.close({ id: "zinn-show" });
+            return {};
+          });
+        },
+      },
+    ],
+  },
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    await pressed($, "p");
+    await $.command.run({ ...RUN(""), command: "closer" });
+    expect(w.closes).toEqual(["zinn-show"]);
+    expect(w.view()?.stack).toEqual([]);
+  },
+);
+
+test(
+  "ZCC-43 a write and its read that finish after q bring no entry back",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    await pressed($, "m");
+    let release = (): void => undefined;
+    w.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    const ui = await mount($);
+    await ui.drawn();
+    const moving = ui.press({ key: "hotkey:3" });
+    while (writes(w).length === 0) {
+      await Promise.resolve();
+    }
+    const during = await mount($, "desktop"); // the terminal's drawing is the one being pressed
+    await during.drawn();
+    await during.press({ key: "hotkey:q" });
+    expect(w.view()?.stack).toEqual([]);
+    await during.unmount();
+    release();
+    await moving;
+    await ui.unmount();
+    expect(w.runs.at(-1)).toEqual(VIEW_TASK);
+    expect(w.view()?.stack).toEqual([]);
   },
 );
