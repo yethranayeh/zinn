@@ -7,8 +7,9 @@ model a tool or a command only when you turn it on.
 - **`zinn`**: under each reply, a status mark and a short title for every Zinn task key the reply mentions,
   with a key the store does not have flagged as `✗ not in Zinn`. A task under a live claim says until when it
   is held, in local time: `yours until 14:30` for this session's claim, `held until 14:30` for another's.
-  `/zinn-show` opens a pane on a task, a board or the list of boards. A dim `zinn` in the prompt footer says
-  the plugin is loaded, and names the task this session holds: `zinn ◆ ABC-7`.
+  `/zinn-show` opens a pane on a task, a board or the list of boards, and can move or archive the task it shows.
+  A dim `zinn` in the prompt footer says the plugin is loaded, and names the task this session holds:
+  `zinn ◆ ABC-7`.
 - **`zinn-identity`**: declares the session, subagent, model and effort to Zinn in each shell Claude Code
   starts, so Zinn's activity log tells sessions apart. See [actor identity](https://zinn.sh/docs/cli/identity).
 - **`zinn-tools`**: a `task` tool the model can call to look up a Zinn task by key, and a `/zinn-task KEY [request]`
@@ -20,14 +21,11 @@ model a tool or a command only when you turn it on.
 
 ## Requirements
 
-- Claude Code 2.1.327 or newer, with mods (plugins with a hooks module). `zinn-tools` needs 2.1.346 or newer, and
-  the `zinn` plugin 0.4.0 needs 2.1.352 or newer.
-- The Zinn CLI on `PATH` as `zinn`. Tested with 0.48.0. The plugins read the database through it. The `zinn` plugin
-  0.4.0 needs 0.48.0 or newer: it loads its task list with `--fields`, which keeps the output under Claude Code's
-  4 MiB limit. With an older CLI it names the version to update to and marks no task keys. Before 0.4.0, marks
-  follow each column's category and claims show, both from 0.45.0, and with an older CLI marks follow the
-  column's name or its place on the board. The pane and the footer's claim mark need 0.47.0 or newer. With an
-  older CLI, `/zinn-show` names the side to update instead of drawing a task or board.
+- Claude Code with mods (plugins with a hooks module): 2.1.352 or newer for `zinn`, 2.1.346 for `zinn-tools` and
+  2.1.327 for `zinn-identity`.
+- The Zinn CLI on `PATH` as `zinn`. The plugins read the database through it. The `zinn` plugin needs 0.48.0 or
+  newer: it loads its task list with `--fields`, which keeps the output under Claude Code's 4 MiB limit. With an
+  older CLI it names the version to update to and marks no task keys.
 
 ## Install
 

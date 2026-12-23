@@ -22,7 +22,7 @@ import {
   readTaskJson,
 } from "../lib/task";
 
-const VERSION = "0.2.0-dev"; // the same as .claude-plugin/plugin.json. The check fails when the two differ
+const VERSION = "0.2.0"; // the same as .claude-plugin/plugin.json. The check fails when the two differ
 const LOOKUP_TIMEOUT_MS = 10_000;
 const SUBMIT_DELAY_MS = 100; // lets the command's own row and context land before the prompt is queued
 

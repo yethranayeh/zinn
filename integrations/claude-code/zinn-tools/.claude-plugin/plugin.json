@@ -1,6 +1,6 @@
 {
   "name": "zinn-tools",
-  "version": "0.2.0-dev",
+  "version": "0.2.0",
   "description": "A tool and a command for the model's side of Zinn: look up a Zinn task by key, or load one into the conversation with /zinn-task. Both are off by default: the tool definition is sent with every request, about 230 tokens, and each /zinn-task run adds the task's JSON to the conversation.",
   "author": {
     "name": "Zinn"
