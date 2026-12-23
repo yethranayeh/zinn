@@ -1,7 +1,7 @@
 // The pane loaded by the engine's own host, a stubbed world beneath it, on the
 // terminal and desktop surfaces. `claude plugin test` calls no model. `process.run` is stubbed, so no
 // store is touched. The kit exercises hooks, never a surface's paint: the colour, the
-// seating width and the j-goes-back, q-closes keys are looked at live.
+// seating width and keys taken by hidden Buttons are looked at live.
 
 import type { On, PluginOptions } from "claude-code";
 
@@ -49,6 +49,11 @@ type World = {
   envs: Array<Record<string, string> | undefined>;
   capabilities: Array<Record<string, string> | undefined>;
   rex: Array<Array<string>>;
+  clock: ReturnType<typeof mock.clock>;
+  /** What the store holds of ZCC-8 beside the fixture. A move and an archive the stub takes land here. */
+  changed: Record<string, unknown>;
+  /** A write waits for this before it answers. */
+  hold: Promise<void> | null;
 };
 
 function world(
@@ -62,6 +67,10 @@ function world(
     placed?: boolean;
     capabilities?: Zinn | Array<Zinn>;
     rex?: Zinn | Array<Zinn>;
+    project?: unknown;
+    write?: Zinn;
+    /** The store is locked for every run after a write. */
+    locksAfterWrite?: true;
   } = {},
 ): World {
   const w: World = {
@@ -79,6 +88,9 @@ function world(
     envs: [],
     capabilities: [],
     rex: [],
+    clock: undefined as never,
+    changed: {},
+    hold: null,
   };
   // The test is the state store. The mod keeps its value under a shape tag (`{ shape, value }`, the engine's Shaped).
   let stored: unknown;
@@ -91,6 +103,9 @@ function world(
   w.view = () => (stored as { value?: ReturnType<World["view"]> } | undefined)?.value;
   const REF = { plugin: "zinn", key: "view" } as const;
   on("state.set", REF, async (_$, e) => {
+    if (e.ifVersion !== undefined && e.ifVersion !== version) {
+      return { value: { isSet: false as const, version } };
+    }
     stored = e.value;
     version += 1;
     return { value: { isSet: true as const, version } };
@@ -174,6 +189,15 @@ function world(
         stderr: '{"error":{"code":"storage","message":"database is locked"}}',
       });
     }
+    if (argv[1] === "task" && (argv[2] === "move" || argv[2] === "archive")) {
+      await w.hold;
+      w.locked = o.locksAfterWrite === true;
+      if (o.write !== undefined) {
+        return answer(o.write);
+      }
+      Object.assign(w.changed, argv[2] === "move" ? { column: argv[4] } : { status: "Archived" });
+      return answer({ exitCode: 0, stdout: "{}" });
+    }
     if (argv[0] === "zinn" && argv[1] === "project" && argv[2] === "list") {
       return answer(o.projects ?? { exitCode: 0, stdout: JSON.stringify(PROJECTS) });
     }
@@ -187,7 +211,11 @@ function world(
       }
       return answer({
         exitCode: 0,
-        stdout: JSON.stringify(argv[1] === "project" ? PROJECT : BOARD_TASKS),
+        stdout: JSON.stringify(
+          argv[1] === "project"
+            ? (o.project ?? PROJECT)
+            : BOARD_TASKS.map((t) => (t.key === "ZCC-8" ? { ...t, ...w.changed } : t)),
+        ),
       });
     }
     if (argv[0] === "zinn" && argv[2] === "view") {
@@ -196,7 +224,7 @@ function world(
         return answer(z);
       }
       if (argv[3] === "ZCC-8") {
-        return answer({ exitCode: 0, stdout: JSON.stringify(TASK) });
+        return answer({ exitCode: 0, stdout: JSON.stringify({ ...TASK, ...w.changed }) });
       }
       if (argv[3] === "ZCC-1") {
         return answer({ exitCode: 0, stdout: JSON.stringify(BARE) });
@@ -212,7 +240,7 @@ function world(
     return answer({ exitCode: 127, stdout: "", stderr: "unknown" });
   });
   // A claim is drawn against this session's id and the clock.
-  mock.clock(on, { now: Date.UTC(2026, 9, 12, 9, 0, 0) });
+  w.clock = mock.clock(on, { now: Date.UTC(2026, 9, 12, 9, 0, 0) });
   on("session.id", async () => ({ value: SELF }));
   const env = o.env ?? {};
   on("env.get", async (_$, e) => ({ value: env[e.name] }));
@@ -243,14 +271,15 @@ const names = (w: World): Array<string> =>
   (w.view()?.stack ?? []).map((x) => `${x.kind}:${x.key}:${x.state}`);
 const mount = (
   $: { ui: { mount: (a: never) => Promise<unknown> } },
-  surface: (typeof SURFACES)[number] = "terminal",
+  surface: (typeof SURFACES)[number] | "mobile" = "terminal",
+  props: Record<string, unknown> = {},
 ) =>
   $.ui.mount({
     plugin: "zinn",
     surface,
     component: "Pane",
     requestId: "zinn-show",
-    props: PANE_PROPS,
+    props: { ...(PANE_PROPS as object), ...props },
     viewport: VIEW,
   } as never) as Promise<{
     drawn: () => Promise<unknown>;
@@ -377,7 +406,7 @@ test(
     expect(w.runs).toEqual([["zinn", "task", "view", "ZCC-8", "--json"]]);
     expect(w.opens).toEqual([{ id: "zinn-show", title: "ZCC-8", focus: true }]); // no closeOnEscape
     expect(names(w)).toEqual(["task:ZCC-8:ready"]);
-    expect((w.raw() as { shape?: string }).shape).toBe("view-5"); // kept under the shape tag
+    expect((w.raw() as { shape?: string }).shape).toBe("view-6"); // kept under the shape tag
     expect(w.toasts).toEqual([]);
   },
 );
@@ -438,7 +467,7 @@ test(
     ]) {
       expect(b).toContain(must);
     }
-    expect(b).not.toContain('"boards"]'); // no `p: boards` button: the list is already one step back
+    expect(b).not.toContain("nav:boards"); // no `[p] all boards`: the list is already one step back
     await board.press({ key: "open:ZCC-8" });
     expect(names(w)).toEqual(["projects:*:ready", "board:ZCC:ready", "task:ZCC-8:ready"]);
     await board.unmount();
@@ -453,7 +482,7 @@ test(
 );
 
 test(
-  "/zinn-show PROJECT: its board, two reads side by side; `a` shows every task; an unknown project is a toast",
+  "/zinn-show PROJECT: its board, two reads side by side; `t` shows every task; an unknown project is a toast",
   opts({}),
   async ($, on) => {
     const w = world(on);
@@ -634,7 +663,7 @@ test(
     await $.command.run(RUN("ZCC-8"));
     const ui = await mount($);
     const over = text(await ui.drawn());
-    expect(over).toContain("sectioned"); // the layout switch
+    expect(over).toContain("layout: table"); // the layout switch
     expect(over).not.toContain("meta.agent");
     await ui.press({ key: "tab:description" });
     expect(w.view()?.stack[0]?.tab).toBe("description");
@@ -643,7 +672,7 @@ test(
     const desc = text(await d.drawn());
     expect(desc).toContain("meta.agent: sonnet (medium)"); // whole: the assignment footer too
     expect(desc).toContain('"type":"Markdown"');
-    expect(desc).not.toContain("sectioned");
+    expect(desc).not.toContain("layout:");
     await d.press({ key: "tab:comments" });
     await d.unmount();
     const c = await mount($);
@@ -657,7 +686,7 @@ test(
 );
 
 test(
-  "b goes up to the task's board; r reads the top again and keeps the page; a failed re-read keeps what is drawn",
+  "p goes up to the task's board; r reads the top again and keeps the page; a failed re-read keeps what is drawn",
   opts({}),
   async ($, on) => {
     const w = world(on);
@@ -746,7 +775,7 @@ test("a minimized pane on the desktop app: one line, no buttons", opts({}), asyn
 });
 
 test(
-  "j goes back one entry, and closes when nothing is behind; q closes; there is no Esc",
+  "b goes back one entry, and closes when nothing is behind; q closes; there is no Esc",
   opts({}),
   async ($, on) => {
     const w = world(on);
@@ -905,5 +934,369 @@ test(
     expect(t).toContain(HOLDER);
     expect(t).not.toContain(`resume:${HOLDER}`);
     await desktop.unmount();
+  },
+);
+
+// Keys, and the move and the archive of the shown task (ZCC-40).
+type Node = { type?: string; props?: Record<string, unknown>; children?: Array<Node | string> };
+type Drawn = {
+  screen: string;
+  keys: Array<string>;
+  ownKeys: Array<string>;
+  idle: Array<string>;
+  dimmed: Array<string>;
+};
+
+/** The text on screen, the keys the hidden Buttons take, keys a visible Button carries, keys that do nothing, and the dim text. */
+function look(tree: unknown): Drawn {
+  const out: Drawn = { screen: "", keys: [], ownKeys: [], idle: [], dimmed: [] };
+  const walk = (n: Node | string, isHidden: boolean, isDim: boolean): void => {
+    if (typeof n === "string") {
+      if (!isHidden) {
+        out.screen += n;
+        if (isDim) {
+          out.dimmed.push(n);
+        }
+      }
+      return;
+    }
+    const hidden = isHidden || n.props?.["display"] === "none";
+    if (n.type === "Button" && typeof n.props?.["hotkey"] === "string") {
+      const takers = hidden ? out.keys : out.ownKeys;
+      const isIdle = String(n.props["key"]).startsWith("idle:");
+      (isIdle ? out.idle : takers).push(n.props["hotkey"]);
+    }
+    const label = n.props?.["label"];
+    if (n.children === undefined && typeof label === "string") {
+      walk(label, hidden, isDim || n.props?.["dimColor"] === true);
+    }
+    for (const c of n.children ?? []) {
+      walk(c, hidden, isDim || (n.type === "Text" && n.props?.["dimColor"] === true));
+    }
+    if (n.type !== "Text" && !hidden) {
+      out.screen += "\n";
+    }
+  };
+  walk(tree as Node, false, false);
+  return out;
+}
+
+type Kit = Parameters<typeof mount>[0] & {
+  session: { start: (a: typeof START) => Promise<unknown> };
+  command: { run: (a: ReturnType<typeof RUN>) => Promise<unknown> };
+};
+const looked = async (
+  $: Kit,
+  surface: Parameters<typeof mount>[1] = "terminal",
+  props: Record<string, unknown> = {},
+): Promise<Drawn> => {
+  const ui = await mount($, surface, props);
+  const drawn = look(await ui.drawn());
+  await ui.unmount();
+  return drawn;
+};
+const pressed = async ($: Kit, ...keys: Array<string>): Promise<void> => {
+  for (const key of keys) {
+    const ui = await mount($);
+    await ui.drawn();
+    await ui.press({ key: `hotkey:${key}` });
+    await ui.unmount();
+  }
+};
+const opened = async ($: Kit, args: string): Promise<void> => {
+  await $.session.start(START);
+  await $.command.run(RUN(args));
+};
+const writes = (w: World): Array<Array<string>> =>
+  w.runs.filter((argv) => argv[2] === "move" || argv[2] === "archive");
+const envOf = (w: World, verb: string): Record<string, string> =>
+  w.envs[w.runs.findIndex((argv) => argv[2] === verb)] ?? {};
+const MOVE_TO_DONE = ["zinn", "task", "move", "ZCC-8", "Done", "--from", "In Progress", "--json"];
+const VIEW_TASK = ["zinn", "task", "view", "ZCC-8", "--json"];
+
+test(
+  "ZCC-40 keys: each page takes its own, each once, drawn as a keycap that carries no hotkey itself",
+  opts({}),
+  async ($, on) => {
+    world(on);
+    await opened($, "ZCC-8");
+    const page = async (keys: string): Promise<void> => {
+      for (const surface of SURFACES) {
+        const d = await looked($, surface);
+        expect([...d.keys].sort().join("")).toBe([...keys].sort().join(""));
+        expect(new Set(d.keys).size).toBe(d.keys.length);
+        expect(d.ownKeys).toEqual([]);
+        for (const key of d.keys) {
+          // The archive question takes `b` without showing it.
+          expect(d.screen.includes(`[${key}] `)).toBe(!(keys === "ynb" && key === "b"));
+        }
+      }
+    };
+    await page("123odcvmapbrq"); // overview, three relations
+    await pressed($, "d");
+    await page("odcmapbrq");
+    await pressed($, "c");
+    await page("odcmapbrq");
+    await pressed($, "m");
+    await page("123b"); // three other columns
+    await pressed($, "b", "a");
+    await page("ynb");
+    await pressed($, "n", "p");
+    await page("123456789tpbrq"); // the board
+    await pressed($, "p");
+    await page("123brq"); // the list of boards
+  },
+);
+
+test(
+  "ZCC-40 on the move and archive pages the pane's other keys do nothing, so a second press stays out of the prompt",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    expect((await looked($)).idle).toEqual([]);
+    for (const [key, page] of [
+      ["m", "Move to"],
+      ["a", "Archive ZCC-8"],
+    ] as const) {
+      await pressed($, key);
+      const d = await looked($);
+      expect(d.idle).toContain(key);
+      expect([...d.keys, ...d.idle].sort().join("")).toBe("123456789abcdmnopqrtvy");
+      const reads = w.runs.length;
+      const ui = await mount($);
+      await ui.drawn();
+      await ui.press({ key: `idle:${key}` });
+      await ui.unmount();
+      expect((await looked($)).screen).toContain(page);
+      expect(w.runs).toHaveLength(reads);
+      await pressed($, "b");
+    }
+  },
+);
+
+test(
+  "ZCC-40 v steps through table, card and sectioned; t shows all tasks and fewer",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    for (const layout of ["card", "sectioned", "table"]) {
+      await pressed($, "v");
+      expect(w.view()?.layout).toBe(layout);
+      expect((await looked($)).screen).toContain(`[v] layout: ${layout}`);
+    }
+    await pressed($, "p");
+    expect((await looked($)).screen).toContain("[t] all tasks");
+    await pressed($, "t");
+    expect((await looked($)).screen).toContain("[t] fewer");
+  },
+);
+
+test(
+  "ZCC-40 without the keyboard the footer is dim and says how to get it; never on mobile",
+  opts({}),
+  async ($, on) => {
+    world(on);
+    await opened($, "ZCC-8");
+    const hint = "ctrl+x tab";
+    const focused = await looked($);
+    expect(focused.screen).not.toContain(hint);
+    expect(focused.dimmed).not.toContain("move");
+    const away = await looked($, "terminal", { isFocused: false });
+    expect(away.screen).toContain(hint);
+    expect(away.dimmed).toContain("move");
+    expect(away.keys).toEqual(focused.keys);
+    const phone = await looked($, "mobile", { isFocused: false });
+    expect(phone.screen).not.toContain(hint);
+    expect(phone.dimmed).not.toContain("move");
+  },
+);
+
+test(
+  "ZCC-40 move: the other columns in board order, the empty one too; a press writes with the shown column as --from, as the person",
+  opts({}),
+  async ($, on) => {
+    const w = world(on, { env: { ZINN_CLIENT: "rex/0.9", AI_AGENT: "claude-code_agent" } });
+    await opened($, "ZCC-8");
+    await pressed($, "m");
+    expect(w.runs.at(-1)).toEqual(["zinn", "project", "view", "ZCC", "--json"]);
+    const list = (await looked($)).screen;
+    expect(list).toContain("ZCC-8 | In Progress | Task detail pane");
+    expect(list.match(/\[\d\] .*/g)).toEqual(["[1] Backlog", "[2] TODO", "[3] Done"]);
+    expect(writes(w)).toEqual([]);
+    await pressed($, "3");
+    expect(writes(w)).toEqual([MOVE_TO_DONE]);
+    expect(w.runs.at(-1)).toEqual(VIEW_TASK); // read again, and no board is open to read
+    expect(w.toasts).toEqual(["ZCC-8 moved to Done"]);
+    const page = (await looked($)).screen;
+    expect(page).toContain("│ Done │");
+    expect(page).toContain("[m] move");
+    const env = envOf(w, "move");
+    expect(env["ZINN_CLIENT"]).toBe(`rex/0.9 zinn-claude-code:pane/${VERSION}`);
+    for (const name of ["AI_AGENT", "CLAUDECODE", "CODEX_THREAD_ID", "ZINN_AGENT", "ZINN_MODEL"]) {
+      expect(env[name]).toBe("");
+    }
+    expect(
+      Object.keys(env).filter(
+        (name) => name.includes("SESSION") && name !== "COPILOT_AGENT_SESSION_ID",
+      ),
+    ).toEqual([]);
+    expect(Object.keys(envOf(w, "view"))).toEqual(["ZINN_CLIENT"]); // a read keeps the agent
+    // The key map reads the task again too, from the clock and not inside the press.
+    const before = w.runs.length;
+    await w.clock.advance(10);
+    expect(w.runs.slice(before)).toEqual([VIEW_TASK]);
+    expect(w.envs.at(-1)?.["ZINN_CLIENT"]).toContain("zinn-claude-code:mentions/");
+  },
+);
+
+test(
+  "ZCC-40 move with the task's board behind: the board is read again and shows the new column",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC");
+    await pressed($, "1"); // ZCC-8, the first task in flight
+    await pressed($, "m", "2");
+    expect(w.toasts).toEqual(["ZCC-8 moved to TODO"]);
+    expect(names(w)).toEqual(["board:ZCC:ready", "task:ZCC-8:ready"]);
+    const reads = w.runs.length;
+    await pressed($, "b");
+    expect(w.runs).toHaveLength(reads); // back reads nothing
+    expect((await looked($)).screen).toMatch(/TODO 1\n/);
+  },
+);
+
+test(
+  "ZCC-40 a refused move: the CLI's reason, no success, the task read again and its new column shown",
+  opts({}),
+  async ($, on) => {
+    const message = "ZCC-8 is in Done, not In Progress";
+    const w = world(on, {
+      write: {
+        exitCode: 1,
+        stdout: "",
+        stderr: JSON.stringify({ error: { code: "conflict", message } }),
+      },
+    });
+    await opened($, "ZCC-8");
+    await pressed($, "m");
+    w.changed = { column: "Done" }; // moved elsewhere while the list was open
+    await pressed($, "1");
+    expect(writes(w)).toHaveLength(1);
+    expect(w.toasts).toHaveLength(1);
+    expect(w.toasts[0]).toContain(message);
+    expect(w.runs.at(-1)).toEqual(VIEW_TASK);
+    expect((await looked($)).screen).toContain("│ Done │");
+    const reads = w.runs.length;
+    await w.clock.advance(10);
+    expect(w.runs).toHaveLength(reads); // nothing was written, so the key map stays
+  },
+);
+
+test(
+  "ZCC-40 a move and then a failed read: both are said, and the page takes keys again",
+  opts({}),
+  async ($, on) => {
+    const w = world(on, { locksAfterWrite: true });
+    await opened($, "ZCC-8");
+    await pressed($, "m");
+    await pressed($, "3");
+    expect(w.toasts).toHaveLength(2);
+    expect(w.toasts[0]).toBe("ZCC-8 moved to Done");
+    expect(w.toasts[1]).toContain("not re-read");
+    expect((await looked($)).keys).toContain("m");
+  },
+);
+
+test(
+  "ZCC-40 a digit pressed twice at once writes once and opens no relation; while the write runs only q is a key",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    await pressed($, "m");
+    let release = (): void => undefined;
+    w.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    const ui = await mount($);
+    await ui.drawn();
+    const both = Promise.all([ui.press({ key: "hotkey:3" }), ui.press({ key: "hotkey:3" })]);
+    while (writes(w).length === 0) {
+      await Promise.resolve();
+    }
+    const during = await looked($, "desktop"); // the terminal's drawing is the one being pressed
+    expect(during.screen).toContain("Moving to Done…");
+    expect(during.keys).toEqual(["q"]);
+    release();
+    await both;
+    await ui.unmount();
+    expect(writes(w)).toEqual([MOVE_TO_DONE]);
+    expect(names(w)).toEqual(["task:ZCC-8:ready"]);
+    expect(w.toasts).toEqual(["ZCC-8 moved to Done"]);
+  },
+);
+
+test(
+  "ZCC-40 columns that cannot be read: a toast, and the task's page stays",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    w.locked = true;
+    await pressed($, "m");
+    expect(w.toasts).toHaveLength(1);
+    expect(w.toasts[0]).toContain("database is locked");
+    expect((await looked($)).screen).toContain("[m] move");
+  },
+);
+
+test(
+  "ZCC-40 a column past the ninth has no key and still moves by a click",
+  opts({}),
+  async ($, on) => {
+    const columns = Array.from({ length: 11 }, (_, i) => ({ name: `Step ${i + 1}` }));
+    const w = world(on, { project: { ...PROJECT, columns } });
+    await opened($, "ZCC-8");
+    await pressed($, "m");
+    const list = await looked($);
+    expect([...list.keys].sort().join("")).toBe("123456789b");
+    expect(list.screen).toContain("Step 11");
+    const ui = await mount($);
+    await ui.drawn();
+    await ui.press({ key: "move:Step 11" });
+    await ui.unmount();
+    expect(writes(w)[0]?.[4]).toBe("Step 11");
+  },
+);
+
+test(
+  "ZCC-40 archive: asked first; n and b leave without a write; y archives as the person, and the page stays, marked Archived",
+  opts({}),
+  async ($, on) => {
+    const w = world(on);
+    await opened($, "ZCC-8");
+    for (const cancel of ["n", "b"]) {
+      await pressed($, "a");
+      expect((await looked($)).screen).toContain("Archive ZCC-8 from In Progress?");
+      await pressed($, cancel);
+      expect((await looked($)).screen).toContain("[a] archive");
+    }
+    expect(w.runs).toEqual([VIEW_TASK]);
+    expect(w.closes).toEqual([]);
+    await pressed($, "a", "y");
+    expect(writes(w)).toEqual([["zinn", "task", "archive", "ZCC-8", "--json"]]);
+    expect(envOf(w, "archive")["AI_AGENT"]).toBe("");
+    expect(w.toasts).toEqual(["ZCC-8 archived"]);
+    expect(names(w)).toEqual(["task:ZCC-8:ready"]);
+    const page = await looked($);
+    expect(page.screen).toContain("Archived");
+    expect(page.keys).not.toContain("m"); // an archived task offers neither
+    expect(page.keys).not.toContain("a");
+    const reads = w.runs.length;
+    await w.clock.advance(10);
+    expect(w.runs.slice(reads)).toEqual([VIEW_TASK]); // the key map
   },
 );

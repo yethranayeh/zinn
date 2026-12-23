@@ -40,36 +40,46 @@ export type ProjectRow = { key: string; name: string; active: number; archived: 
 const obj = (v: unknown): Record<string, unknown> | null =>
   typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
-/**
- * Joins the two answers. The project gives the columns in their order (an empty column is still a column). * the list gives the tasks. A task in a column the project does not name gets a column of its own at the
- * end, so nothing the CLI listed is dropped. Throws a short reason on anything that is not a board.
- */
-export function parseBoard(projectStdout: string, tasksStdout: string): BoardView {
-  const p = obj(JSON.parse(projectStdout));
+/** The project's half of a board: its columns in their order, each still without tasks. Throws a short reason. */
+export function parseProject(stdout: string): BoardView {
+  const p = obj(JSON.parse(stdout));
   if (p === null || typeof p["key"] !== "string") {
     throw new Error("expected a project");
   }
-  const rows: unknown = JSON.parse(tasksStdout);
-  if (!Array.isArray(rows)) {
-    throw new Error("expected a JSON array of tasks");
-  }
   const columns: Array<BoardColumn> = [];
-  const byName = new Map<string, BoardColumn>();
   for (const x of Array.isArray(p["columns"]) ? (p["columns"] as Array<unknown>) : []) {
     const c = obj(x);
     if (c === null || typeof c["name"] !== "string") {
       continue;
     }
-    const col: BoardColumn = {
+    columns.push({
       name: c["name"],
       category: categoryOf(c["category"]),
       isFirst: c["is_first"] === true,
       isLast: c["is_last"] === true,
       tasks: [],
-    };
-    columns.push(col);
-    byName.set(col.name, col);
+    });
   }
+  return {
+    key: p["key"],
+    name: str(p["name"]),
+    columns,
+    archivedCount: num(p["archivedTaskCount"]) ?? 0,
+  };
+}
+
+/**
+ * Joins the two answers. The project gives the columns in their order (an empty column is still a column). * the list gives the tasks. A task in a column the project does not name gets a column of its own at the
+ * end, so nothing the CLI listed is dropped. Throws a short reason on anything that is not a board.
+ */
+export function parseBoard(projectStdout: string, tasksStdout: string): BoardView {
+  const board = parseProject(projectStdout);
+  const rows: unknown = JSON.parse(tasksStdout);
+  if (!Array.isArray(rows)) {
+    throw new Error("expected a JSON array of tasks");
+  }
+  const { columns } = board;
+  const byName = new Map(columns.map((c) => [c.name, c]));
   for (const x of rows as Array<unknown>) {
     const t = obj(x);
     if (t === null || typeof t["key"] !== "string" || t["status"] === "Archived") {
@@ -98,12 +108,7 @@ export function parseBoard(projectStdout: string, tasksStdout: string): BoardVie
       claim: claimOf(t["claim"]),
     });
   }
-  return {
-    key: p["key"],
-    name: str(p["name"]),
-    columns,
-    archivedCount: num(p["archivedTaskCount"]) ?? 0,
-  };
+  return board;
 }
 
 /** Parses `zinn project list --json`. Throws a short reason on anything that is not a list. */

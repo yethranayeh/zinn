@@ -20,9 +20,9 @@ import { DESCRIPTION_MAX } from "./task";
 export type Ctx = { width: number; claims?: ClaimCtx };
 
 const BAR = " │ ";
-/** A pressable row starts `n: ` when it has a digit. A row without one is indented by the same three cells. */
+/** A pressable row starts `[n] ` when it has a digit. A row without one is indented by the same four cells. */
 const LEAD_DIGIT = "  ";
-const LEAD_PLAIN = "     ";
+const LEAD_PLAIN = "      ";
 const rule = (w: number): Row => ({
   kind: "line",
   spans: [dim("─".repeat(Math.min(Math.max(20, w), 60)))],
@@ -33,7 +33,7 @@ const pressable = (item: Item): Row => ({
   item,
 });
 
-/** Rows a cut column shows before `a` is pressed. A column in flight is never cut: it is what the board is for. */
+/** Rows a cut column shows before `t` is pressed. A column in flight is never cut: it is what the board is for. */
 export const BACKLOG_ROWS = 10;
 export const CLOSED_ROWS = 5;
 
@@ -113,8 +113,8 @@ export function boardRows(b: BoardView, ctx: Ctx & { showAll: boolean; views: Vi
       spans: [mark, sp(" "), col.tasks.length === 0 ? dim(name) : bold(name), ...word, count],
     });
     for (const t of tasks) {
-      // lead (5) + key + mark cell + bar (3) + priority (1) + bar (3)
-      const room = w - (5 + kw + mw + 3 + 1 + 3);
+      // lead (6) + key + mark cell + bar (3) + priority (1) + bar (3)
+      const room = w - (6 + kw + mw + 3 + 1 + 3);
       const tail = [t.dueAt === null ? "" : `due ${fmtDate(t.dueAt)}`, t.labels.join(", ")]
         .filter(Boolean)
         .join(" · ");
@@ -164,7 +164,7 @@ export function projectRows(projects: ReadonlyArray<ProjectRow>, ctx: Ctx): Arra
   const aw = Math.max(0, ...projects.map((p) => String(p.active).length));
   const nw = Math.max(
     8,
-    Math.min(Math.max(0, ...projects.map((p) => p.name.length)), w - (5 + kw + 3 + 3 + aw + 7)),
+    Math.min(Math.max(0, ...projects.map((p) => p.name.length)), w - (6 + kw + 3 + 3 + aw + 7)),
   );
   projects.forEach((p, i) => {
     const spans: Array<Span> = [

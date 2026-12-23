@@ -11,12 +11,13 @@ import {
   relationLabel,
   VIEWS_MAJOR,
 } from "../lib/cli-views";
-import { closedCount, openCount, parseBoard, parseProjects } from "../lib/pane/board";
+import { closedCount, openCount, parseBoard, parseProject, parseProjects } from "../lib/pane/board";
 import { parseConfig } from "../lib/pane/config";
 import { layoutRows, rowText } from "../lib/pane/layouts";
 import {
   back,
   EMPTY,
+  endAction,
   entryName,
   loadingBoard,
   loadingProjects,
@@ -541,6 +542,60 @@ test("parseBoard: the columns in the project's order, an empty one kept; archive
     parseProjects(JSON.stringify(PROJECTS)).map((p) => `${p.key}:${p.active}:${p.archived}`),
   ).toEqual(["SAM:31:20", "ZCC:20:1", "TS:51:0"]);
   expect(() => parseProjects("{}")).toThrow();
+});
+
+test("ZCC-40 parseProject: every column in order, the empty one too, without tasks", async () => {
+  const p = parseProject(JSON.stringify(PROJECT));
+  expect(p.columns.map((c) => `${c.name}:${c.tasks.length}`)).toEqual([
+    "Backlog:0",
+    "TODO:0",
+    "In Progress:0",
+    "Done:0",
+  ]);
+  expect(() => parseProject("[]")).toThrow();
+});
+
+test("ZCC-40 an action ends when the task is read again or its write ends; push and the tab do not touch it", async () => {
+  const task = parseTask(JSON.stringify(TASK));
+  const ready = { ...loadingTask("ZCC-8"), state: "ready" as const, task };
+  const actionOf = (v: typeof EMPTY, i: number) => {
+    const e = v.stack[i];
+    return e?.kind === "task" ? e.action : undefined;
+  };
+  const asked = push(EMPTY, { ...ready, tab: "comments", action: { kind: "archive" } });
+  const settled = settle(asked, ready).stack[0];
+  expect(settled?.kind === "task" && [settled.action, settled.tab]).toEqual([null, "comments"]);
+  const buried = push(asked, loadingTask("ZCC-6"));
+  expect(actionOf(buried, 0)).toEqual({ kind: "archive" });
+  expect(actionOf(endAction(buried, "ZCC-6"), 0)).toEqual({ kind: "archive" });
+  expect(actionOf(endAction(buried, "ZCC-8"), 0)).toBeNull();
+});
+
+test("ZCC-40 a numbered row with its keycap fits the pane: a relation, a task on a board, a board", async () => {
+  const long = { ...TASK.relations[0]!, task: { ...TASK.relations[0]!.task, title: LONG } };
+  const t = parseTask(JSON.stringify({ ...TASK, relations: [long] }));
+  const b = parseBoard(
+    JSON.stringify(PROJECT),
+    JSON.stringify(BOARD_TASKS.map((x) => ({ ...x, title: LONG }))),
+  );
+  const projects = parseProjects(JSON.stringify([{ ...PROJECTS[0]!, name: LONG }]));
+  const width = 70;
+  const pages = [
+    layoutRows("table", t, { width, views: V }),
+    boardRows(b, { width, showAll: false, views: V }),
+    projectRows(
+      projects.map((p) => ({ ...p, archived: 0 })),
+      { width },
+    ),
+  ];
+  for (const rows of pages) {
+    const widths = rows.flatMap((r) =>
+      r.kind === "rel" ? [rowText(r).length + (r.item.n > 0 ? "[1] ".length : 0)] : [],
+    );
+    expect(widths.length).toBeGreaterThan(0);
+    expect(Math.max(...widths)).toBeLessThanOrEqual(width);
+    expect(new Set(widths).size).toBe(1); // rows with and without a key line up
+  }
 });
 
 test("boardRows: a cut first and last column, in flight never cut; done newest first; digits go to the work in flight first", async () => {

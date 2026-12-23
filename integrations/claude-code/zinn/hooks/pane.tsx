@@ -7,16 +7,26 @@
 // Zero tokens: ui.render only, no tool, no prompt section, no session.append. The command answers `{}` (no
 // text), because a command's text is read by the model on the next request. The store is read by argv only:
 // `zinn task view KEY --json` for a task, `zinn project view KEY --json` plus `zinn task list KEY --json` for a
-// board, `zinn project list --json` for the list of boards. Nothing is written to a Zinn store.
+// board, `zinn project list --json` for the list of boards. The pane writes only on a press on a task's page:
+// `zinn task move` and `zinn task archive`, recorded as the person's own (lib/pane/person.ts).
 //
 // One read per question: a key from a selection is judged by the `task view` that would load it anyway.
 
 import type { Claim, ClaimCtx } from "../lib/claims";
 import type { Config, EnvReads } from "../lib/pane/config";
 import type { Item, ItemTarget, Row } from "../lib/pane/layouts";
-import type { BoardEntry, Entry, PaneView, ProjectsEntry, Tab, TaskEntry } from "../lib/pane/model";
+import type {
+  BoardEntry,
+  Entry,
+  PaneView,
+  ProjectsEntry,
+  Tab,
+  TaskAction,
+  TaskEntry,
+} from "../lib/pane/model";
 import type { Layout } from "../lib/pane/resolve";
 import type { Span } from "../lib/pane/style";
+import type { TaskView } from "../lib/pane/task";
 import type { ZinnTaskPaneView } from "../types/index";
 import type {
   EngineInterface,
@@ -28,12 +38,13 @@ import type {
 
 import { atom, read, update } from "claude-code";
 
-import { parseBoard, parseProjects } from "../lib/pane/board";
+import { parseBoard, parseProject, parseProjects } from "../lib/pane/board";
 import { parseConfig } from "../lib/pane/config";
-import { commentWord, layoutRows } from "../lib/pane/layouts";
+import { commentWord, digit, layoutRows } from "../lib/pane/layouts";
 import {
   back,
   EMPTY,
+  endAction,
   entryName,
   loadingBoard,
   loadingProjects,
@@ -44,9 +55,10 @@ import {
   settle,
   TABS,
 } from "../lib/pane/model";
+import { PERSON_ENV } from "../lib/pane/person";
 import { LAYOUTS, parseArgs, resolveTarget } from "../lib/pane/resolve";
 import { resumeArgv, resumeNotice, RESUME_TIMEOUT_MS } from "../lib/pane/resume";
-import { sp } from "../lib/pane/style";
+import { bold, dim, sp } from "../lib/pane/style";
 import { failureOf, parseTask, projectOf } from "../lib/pane/task";
 import {
   boardIsCut,
@@ -69,7 +81,7 @@ type Dollar = EngineInterface;
 const PANE = "zinn-show";
 const COMMAND = "zinn-show";
 /** Bump when an entry's fields change: a session that reloads the plugin then reads an older value as empty. */
-const VIEW_SHAPE = "view-5";
+const VIEW_SHAPE = "view-6";
 const view = atom({ plugin: "zinn", key: "view" } as const, EMPTY, { shape: VIEW_SHAPE });
 /** Rows asked of the inline seat per layout (a request. The dock ignores it). */
 const ROWS_WANTED: Record<Layout, number> = { card: 8, sectioned: 23, table: 11 };
@@ -77,19 +89,30 @@ const ROWS_WANTED: Record<Layout, number> = { card: 8, sectioned: 23, table: 11 
 const COLUMNS_WANTED: Record<Layout, number> = { card: 56, sectioned: 72, table: 80 };
 const BOARD_SEAT = { rows: 24, columns: 100 } as const;
 const PROJECTS_SEAT = { rows: 20, columns: 80 } as const;
+/** Every key some page of the pane takes. */
+const PANE_KEYS = "123456789abcdmnopqrtvy";
 
 let cfg: Config = parseConfig({}, {});
+/** Tells the transcript part that a task changed. register.tsx passes it, since mentions.tsx imports this module. */
+let taskChanged: (key: string) => void = () => undefined;
 const errText = (err: unknown): string =>
   (err instanceof Error ? err.message : String(err)).slice(0, 160);
 
 type Ran = { ok: true; stdout: string } | { ok: false; code: string | null; error: string };
 
-/** One `zinn` run by argv. Never throws: a failure is a value with the envelope's `code` and one line. */
-async function zinn($: Dollar, argv: Array<string>): Promise<Ran> {
+/**
+ * One `zinn` run by argv. Never throws: a failure is a value with the envelope's `code` and one line.
+ * `env` is set over what every run of the pane gets.
+ */
+async function zinn(
+  $: Dollar,
+  argv: Array<string>,
+  env: Record<string, string> = {},
+): Promise<Ran> {
   try {
     const r = await $.process.run(["zinn", ...argv], {
       timeoutMs: 5000,
-      env: await zinnEnv($, "pane"),
+      env: { ...(await zinnEnv($, "pane")), ...env },
     });
     if (r.exitCode !== 0 || r.isStdoutTruncated) {
       const f = failureOf(r);
@@ -251,11 +274,120 @@ async function refresh($: Dollar): Promise<void> {
   }
   const { entry } = await load($, top);
   if (entry.state === "failed") {
-    $.ui.toast(`zinn-show: ${entryName(top)} not re-read: ${entry.error ?? "not available"}`);
+    $.ui.toast(notReadText(entry));
     return;
   }
-  await update($, view, (v) => settle(v, entry));
-  $.ui.toast(`zinn-show: ${entryName(top)} re-read`);
+  // A move or an archive begun while this read ran goes on: it reads the task again itself.
+  let isBusy = false;
+  await update($, view, (v) => {
+    isBusy = v.stack.some((x) => x.kind === "task" && x.key === entry.key && x.action !== null);
+    return isBusy ? v : settle(v, entry);
+  });
+  if (!isBusy) {
+    $.ui.toast(`zinn-show: ${entryName(top)} re-read`);
+  }
+}
+
+const notReadText = (e: Entry): string =>
+  `zinn-show: ${entryName(e)} not re-read: ${e.error ?? "not available"}`;
+
+/**
+ * Takes the open task's page from one action to the next, and answers the task it shows. Null when the page is not
+ * at `from`: `update` runs the change again when another press landed first, so of two presses one gets the task.
+ */
+async function step(
+  $: Dollar,
+  key: string,
+  from: TaskAction["kind"] | null,
+  action: TaskAction | null,
+): Promise<TaskView | null> {
+  let task: TaskView | null = null;
+  await update($, view, (v) => {
+    task = null;
+    return onTop(v, (t) => {
+      if (t.kind !== "task" || t.key !== key || (t.action?.kind ?? null) !== from) {
+        return t;
+      }
+      task = t.task;
+      return { ...t, action };
+    });
+  });
+  return task;
+}
+
+/** `m`: the page becomes the list of columns, read now. A failed read is a toast and the task's page again. */
+async function chooseColumn($: Dollar, key: string): Promise<void> {
+  if ((await step($, key, null, { kind: "move", columns: null })) === null) {
+    return;
+  }
+  const project = projectOf(key);
+  const r = await zinn($, ["project", "view", project, "--json"]);
+  let columns: Array<string> | null = null;
+  let error = r.ok ? "" : r.error;
+  if (r.ok) {
+    try {
+      columns = parseProject(r.stdout).columns.map((c) => c.name);
+    } catch (err) {
+      error = `bad JSON: ${errText(err)}`;
+    }
+  }
+  const open = await step($, key, "move", columns === null ? null : { kind: "move", columns });
+  if (columns === null && open !== null) {
+    $.ui.toast(`zinn-show: columns of ${project} not read: ${error}`);
+  }
+}
+
+/** A press on a column. It passes the column the page showed, so the CLI refuses when the task has moved since. */
+async function move($: Dollar, key: string, column: string): Promise<void> {
+  const task = await step($, key, "move", { kind: "writing", label: `Moving to ${column}…` });
+  if (task !== null) {
+    await writeTask($, key, {
+      argv: ["task", "move", key, column, "--from", task.column, "--json"],
+      done: `${key} moved to ${column}`,
+      refused: `${key} not moved`,
+    });
+  }
+}
+
+/** `y`: archives the task the page asked about. */
+async function archive($: Dollar, key: string): Promise<void> {
+  const task = await step($, key, "archive", { kind: "writing", label: `Archiving ${key}…` });
+  if (task !== null) {
+    await writeTask($, key, {
+      argv: ["task", "archive", key, "--json"],
+      done: `${key} archived`,
+      refused: `${key} not archived`,
+    });
+  }
+}
+
+/**
+ * Runs one write as the person and says in a toast how it went. The task is read again either way. After a write
+ * the CLI took, so are its board, when that is open behind it, and the key map. Never throws.
+ */
+async function writeTask(
+  $: Dollar,
+  key: string,
+  w: { argv: Array<string>; done: string; refused: string },
+): Promise<void> {
+  const r = await zinn($, w.argv, PERSON_ENV);
+  $.ui.toast(r.ok ? w.done : `zinn-show: ${w.refused}: ${r.error}`);
+  const reads: Array<Promise<Loaded<Entry>>> = [loadTask($, key)];
+  if (r.ok) {
+    taskChanged(key);
+    const { stack } = await read($, view);
+    if (stack.some((x) => x.kind === "board" && x.key === projectOf(key))) {
+      reads.push(loadBoard($, projectOf(key)));
+    }
+  }
+  for (const { entry } of await Promise.all(reads)) {
+    if (entry.state === "failed") {
+      $.ui.toast(notReadText(entry));
+      await update($, view, (v) => endAction(v, entry.key));
+    } else {
+      await update($, view, (v) => settle(v, entry));
+    }
+  }
 }
 
 async function readEnv($: Dollar): Promise<EnvReads> {
@@ -371,7 +503,7 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
   });
 
   // No Esc. The engine takes Escape to hand the keys back, so a pane that used Esc to step back left the next Esc
-  // to the composer, where it interrupts a running turn. Back is `j`, close is `q` (the buttons in the footer), and
+  // to the composer, where it interrupts a running turn. Back is `b`, close is `q` (the buttons in the footer), and
   // `closeOnEscape` is not set. Any close that does arrive (the close mark, `q`) resets the view.
   on("ui.close", { id: PANE }, async ($, e, next) => {
     await update($, view, (v) => ({ ...EMPTY, layout: v.layout }));
@@ -402,16 +534,38 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     const go = (t: ItemTarget) => () => {
       void open($, t);
     };
-    const item = (i: Item) => (
-      <Button
-        key={`open:${i.target.key}`}
-        plain
-        hotkey={i.n > 0 ? String(i.n) : undefined}
-        onPress={go(i.target)}
-      >
-        {i.spans.map(T)}
-      </Button>
-    );
+    // The engine draws a Button's own hotkey as `m: move`. The pane draws `[m] move` instead: the Button that
+    // shows has no hotkey, and a twin in a Box that is not displayed takes the key with the same press.
+    const twins: Array<RenderElement> = [];
+    const taken = new Set<string>();
+    const twin = (key: string, onPress: () => void): void => {
+      taken.add(key);
+      twins.push(
+        <Button key={`hotkey:${key}`} plain hotkey={key} onPress={onPress}>
+          {key}
+        </Button>,
+      );
+    };
+    /** A pressable label with its key as a keycap. A null key draws the label alone. */
+    const keycap = (
+      id: string,
+      key: string | null,
+      label: ReadonlyArray<Span>,
+      onPress: () => void,
+      isDim = false,
+    ): RenderElement => {
+      if (key !== null) {
+        twin(key, onPress);
+      }
+      const spans = key === null ? label : [dim("["), sp(key), dim("] "), ...label];
+      return (
+        <Button key={id} plain dimColor={isDim} onPress={onPress}>
+          {spans.map((s, i) => T(isDim ? sp(s.s, { ...s.style, dimColor: true }) : s, i))}
+        </Button>
+      );
+    };
+    const item = (i: Item) =>
+      keycap(`open:${i.target.key}`, i.n > 0 ? String(i.n) : null, i.spans, go(i.target));
     const draw = (rows: ReadonlyArray<Row>): Array<RenderElement> =>
       rows.map((r, i) => {
         if (r.kind === "blank") {
@@ -474,6 +628,39 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     const viewsLine = () => [
       line([sp("✗ ", { color: "error", bold: true }), sp(unusableText(views), { dimColor: true })]),
     ];
+    const blank = () => <Txt> </Txt>;
+    /** What a task's page draws while the person moves or archives the task. */
+    const actionBody = (task: TaskView, action: TaskAction): Array<RenderElement> => {
+      const head = [
+        line([bold(`${task.key} | ${task.column} | ${task.title}`)], "truncate"),
+        blank(),
+      ];
+      if (action.kind === "writing") {
+        return [...head, line([sp(action.label)])];
+      }
+      if (action.kind === "archive") {
+        return [...head, line([sp(`Archive ${task.key} from ${task.column}?`)])];
+      }
+      if (action.columns === null) {
+        return [...head, line([dim("loading columns…")])];
+      }
+      const others = action.columns.filter((column) => column !== task.column);
+      return [
+        ...head,
+        line([sp(others.length === 0 ? "No other column to move to" : "Move to")]),
+        ...others.map((column, i) => {
+          const n = digit(i);
+          return (
+            <Box key={`column:${i}`} flexDirection="row">
+              {n === 0 ? <Txt>{"    "}</Txt> : null}
+              {keycap(`move:${column}`, n === 0 ? null : String(n), [sp(column)], () => {
+                void move($, task.key, column);
+              })}
+            </Box>
+          );
+        }),
+      ];
+    };
     let body: Array<RenderElement>;
     if (top === undefined) {
       body = [
@@ -488,6 +675,8 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
     } else if (top.kind === "task") {
       if (top.state === "failed" || top.task === null) {
         body = failedLine(top);
+      } else if (top.action !== null) {
+        body = actionBody(top.task, top.action);
       } else if (top.tab === "description") {
         body = draw(descriptionRows(top.task, { width }));
       } else if (top.tab === "comments") {
@@ -529,158 +718,167 @@ export const registerPane = (on: On, _options: PluginOptions): void => {
           : draw(projectRows(top.projects, { width }));
     }
 
-    // ---- the footer: chrome, one row per kind of choice, the keys always written out --------------------
-    const footer: Array<RenderElement> = [];
-    if (top !== undefined && top.kind === "task" && top.state === "ready" && top.task !== null) {
-      const count = top.task.commentCount;
-      const label: Record<Tab, string> = {
-        overview: "overview",
-        description: "description",
-        comments: count === 0 ? "comments" : commentWord(count),
-      };
-      const hot: Record<Tab, string> = { overview: "o", description: "d", comments: "m" };
-      const setTab = (tab: Tab) => () => {
-        void update($, view, (x) => onTop(x, (t) => (t.kind === "task" ? { ...t, tab } : t)));
-      };
-      footer.push(
-        <Box key="tabs" flexDirection="row" columnGap={2}>
-          {TABS.map((tab) => (
-            <Button
-              key={`tab:${tab}`}
-              plain
-              hotkey={hot[tab]}
-              dimColor={tab !== top.tab}
-              onPress={setTab(tab)}
-            >
-              {label[tab]}
-            </Button>
-          ))}
-        </Box>,
-      );
-      // The layout switch belongs to the overview: the other two pages have one form.
-      if (top.tab === "overview") {
-        footer.push(
-          <Box key="switch" flexDirection="row" columnGap={2}>
-            {LAYOUTS.map((l) => (
-              <Button
-                key={`layout:${l}`}
-                plain
-                hotkey={l[0]}
-                dimColor={l !== layout}
-                onPress={() => {
-                  void update($, view, (x) => ({ ...x, layout: l }));
-                }}
-              >
-                {l}
-              </Button>
-            ))}
-          </Box>,
-        );
-      }
-    }
-    // j: back one entry, and close when nothing is behind; q: close. Letters, not Esc (see the ui.close hook).
-    const goBack = () => {
-      void read($, view).then(async (cur) => {
-        const prev = back(cur);
-        if (prev === null) {
-          await $.ui.close({ id: PANE });
-        } else {
-          await update($, view, () => prev);
-        }
+    // ---- the footer: chrome, the keys always written out ------------------------------------------------
+    // One letter has one meaning on every page. Letters, not Esc (see the ui.close hook).
+    const isDim = !e.props.isFocused && e.surface !== "mobile"; // the mobile apps have no keyboard to give
+    const choice = (
+      id: string,
+      key: string,
+      label: string,
+      onPress: () => void,
+      isCurrent = false,
+    ): RenderElement => keycap(id, key, [isCurrent ? bold(label) : sp(label)], onPress, isDim);
+    const row = (id: string, choices: ReadonlyArray<RenderElement>): RenderElement => (
+      <Box key={id} flexDirection="row" flexWrap="wrap" columnGap={2}>
+        {choices}
+      </Box>
+    );
+    const close = () =>
+      choice("nav:close", "q", "close", () => {
+        void $.ui.close({ id: PANE });
       });
-    };
-    const depth = v.stack.length;
-    const under = v.stack[depth - 2];
-    const nav: Array<RenderElement> = [
-      <Button key="nav:back" plain hotkey="j" onPress={goBack}>
-        {under === undefined
+    const task = top?.kind === "task" && top.state === "ready" ? top.task : null;
+    const action = top?.kind === "task" && task !== null ? top.action : null;
+    const footer: Array<RenderElement> = [];
+    if (task !== null && action !== null) {
+      const cancel = () => {
+        void step($, task.key, action.kind, null);
+      };
+      if (action.kind === "move") {
+        footer.push(row("hint", [choice("nav:cancel", "b", "cancel", cancel)]));
+      } else if (action.kind === "archive") {
+        const confirm = () => {
+          void archive($, task.key);
+        };
+        twin("b", cancel); // the key that cancels the move list cancels here too
+        footer.push(
+          row("hint", [
+            choice("archive:yes", "y", "archive", confirm),
+            choice("nav:cancel", "n", "cancel", cancel),
+          ]),
+        );
+      } else {
+        footer.push(row("hint", [close()]));
+      }
+      // The engine types a key no Button takes into the prompt, and the pane loses the keyboard. So a key pressed
+      // twice, or before the columns are read, does nothing here.
+      for (const key of PANE_KEYS) {
+        if (!taken.has(key)) {
+          twins.push(
+            <Button key={`idle:${key}`} plain hotkey={key} onPress={() => undefined}>
+              {key}
+            </Button>,
+          );
+        }
+      }
+    } else {
+      if (top?.kind === "task" && task !== null) {
+        const count = task.commentCount;
+        const label: Record<Tab, string> = {
+          overview: "overview",
+          description: "description",
+          comments: count === 0 ? "comments" : commentWord(count),
+        };
+        const hot: Record<Tab, string> = { overview: "o", description: "d", comments: "c" };
+        const pages = TABS.map((tab) =>
+          choice(
+            `tab:${tab}`,
+            hot[tab],
+            label[tab],
+            () => {
+              void update($, view, (x) => onTop(x, (t) => (t.kind === "task" ? { ...t, tab } : t)));
+            },
+            tab === top.tab,
+          ),
+        );
+        // The layout belongs to the overview: the other two pages have one form.
+        if (top.tab === "overview") {
+          pages.push(
+            choice("layout", "v", `layout: ${layout}`, () => {
+              void update($, view, (x) => {
+                const at = LAYOUTS.indexOf(x.layout ?? cfg.layout);
+                return { ...x, layout: LAYOUTS[(at + 1) % LAYOUTS.length]! };
+              });
+            }),
+          );
+        }
+        footer.push(row("tabs", pages));
+      }
+      const nav: Array<RenderElement> = [];
+      if (task !== null && task.status !== "Archived") {
+        nav.push(
+          choice("task:move", "m", "move", () => {
+            void chooseColumn($, task.key);
+          }),
+          choice("task:archive", "a", "archive", () => {
+            void step($, task.key, null, { kind: "archive" });
+          }),
+        );
+      }
+      if (top?.kind === "board" && top.board !== null && boardIsCut(top.board)) {
+        nav.push(
+          choice("nav:all", "t", top.showAll ? "fewer" : "all tasks", () => {
+            void update($, view, (x) =>
+              onTop(x, (t) => (t.kind === "board" ? { ...t, showAll: !t.showAll } : t)),
+            );
+          }),
+        );
+      }
+      // Up one level, when that level is not already the entry underneath: a task's board, a board's list.
+      const depth = v.stack.length;
+      const under = v.stack[depth - 2];
+      if (top?.kind === "task") {
+        const project = projectOf(top.key);
+        if (!(under?.kind === "board" && under.key === project)) {
+          nav.push(
+            choice("nav:board", "p", `${project} board`, go({ kind: "board", key: project })),
+          );
+        }
+      }
+      if (top?.kind === "board" && under?.kind !== "projects") {
+        nav.push(
+          choice("nav:boards", "p", "all boards", () => {
+            void open($, { kind: "projects", key: PROJECTS_KEY });
+          }),
+        );
+      }
+      // Back one entry, and close when nothing is behind.
+      const goBack = () => {
+        void read($, view).then(async (cur) => {
+          const prev = back(cur);
+          if (prev === null) {
+            await $.ui.close({ id: PANE });
+          } else {
+            await update($, view, () => prev);
+          }
+        });
+      };
+      const backLabel =
+        under === undefined
           ? "back (closes)"
-          : `back to ${entryName(under)}${depth > 2 ? ` (${depth - 1} behind)` : ""}`}
-      </Button>,
-    ];
-    // Up one level, when that level is not already the entry underneath: a task's board, a board's list.
-    if (
-      top !== undefined &&
-      top.kind === "task" &&
-      !(under !== undefined && under.kind === "board" && under.key === projectOf(top.key))
-    ) {
-      nav.push(
-        <Button
-          key="nav:board"
-          plain
-          hotkey="b"
-          onPress={go({ kind: "board", key: projectOf(top.key) })}
-        >{`${projectOf(top.key)} board`}</Button>,
-      );
-    }
-    if (top !== undefined && top.kind === "board") {
-      if (top.board !== null && boardIsCut(top.board)) {
+          : `back to ${entryName(under)}${depth > 2 ? ` (${depth - 1} behind)` : ""}`;
+      nav.push(choice("nav:back", "b", backLabel, goBack));
+      if (top !== undefined && top.state !== "loading") {
         nav.push(
-          <Button
-            key="nav:all"
-            plain
-            hotkey="a"
-            onPress={() => {
-              void update($, view, (x) =>
-                onTop(x, (t) => (t.kind === "board" ? { ...t, showAll: !t.showAll } : t)),
-              );
-            }}
-          >
-            {top.showAll ? "fewer" : "all tasks"}
-          </Button>,
-        );
-      }
-      if (!(under !== undefined && under.kind === "projects")) {
-        nav.push(
-          <Button
-            key="nav:boards"
-            plain
-            hotkey="p"
-            onPress={() => {
-              void open($, { kind: "projects", key: PROJECTS_KEY });
-            }}
-          >
-            boards
-          </Button>,
-        );
-      }
-    }
-    if (top !== undefined && top.state !== "loading") {
-      nav.push(
-        <Button
-          key="nav:refresh"
-          plain
-          hotkey="r"
-          onPress={() => {
+          choice("nav:refresh", "r", "refresh", () => {
             void refresh($);
-          }}
-        >
-          re-read
-        </Button>,
-      );
+          }),
+        );
+      }
+      nav.push(close());
+      footer.push(row("hint", nav));
     }
-    nav.push(
-      <Button
-        key="nav:close"
-        plain
-        hotkey="q"
-        onPress={() => {
-          void $.ui.close({ id: PANE });
-        }}
-      >
-        close
-      </Button>,
-    );
-    footer.push(
-      <Box key="hint" flexDirection="row" columnGap={2}>
-        {nav}
-      </Box>,
-    );
+    if (isDim) {
+      footer.push(line([dim("click here or ctrl+x tab to use keys")]));
+    }
     return (
       <Box flexDirection="column">
         {body}
-        <Txt> </Txt>
+        {blank()}
         {footer}
+        <Box key="hotkeys" display="none">
+          {twins}
+        </Box>
       </Box>
     );
   });
@@ -691,7 +889,9 @@ export async function startPane(
   options: PluginOptions,
   $: Dollar,
   _e: SessionStartInput,
+  onTaskChanged: (key: string) => void,
 ): Promise<void> {
+  taskChanged = onTaskChanged;
   cfg = parseConfig(options, await readEnv($));
   if (cfg.enabled) {
     try {

@@ -8,7 +8,7 @@
 import type { Register } from "claude-code";
 
 import { viewsWanted } from "../lib/cli-views";
-import { registerMentions, startMentions } from "./mentions";
+import { refreshKey, registerMentions, startMentions } from "./mentions";
 import { registerPane, startPane } from "./pane";
 import { loadViews, viewsNow } from "./views";
 
@@ -31,7 +31,7 @@ export const register: Register = (on, options) => {
   on("session.start", async ($, e, next) => {
     const views = viewsWanted(options) ? loadViews($) : Promise.resolve(viewsNow());
     try {
-      await startPane(options, $, e);
+      await startPane(options, $, e, (key) => refreshKey($, key));
     } catch (err) {
       $.ui.log(`zinn: pane start failed: ${errText(err)}`);
     }

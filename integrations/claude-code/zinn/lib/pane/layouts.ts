@@ -315,7 +315,7 @@ function table(t: TaskView, ctx: Ctx): Array<Row> {
       }
       const lw = Math.max(...t.relations.map((r) => labelOf(ctx.views, r).length));
       const kw = Math.max(...t.relations.map((r) => r.key.length));
-      const used = lw + kw + 13; // label + bar + "n: " + key + bar + mark + bar
+      const used = lw + kw + 14; // label + bar + "[n] " + key + bar + mark + bar
       return [
         heading(s.heading ?? "", w),
         ...t.relations.map((r, i): Row => ({

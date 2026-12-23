@@ -121,6 +121,11 @@ export type ZinnProjectRow = { key: string; name: string; active: number; archiv
 
 export type ZinnLoadState = "loading" | "ready" | "failed";
 
+export type ZinnTaskAction =
+  | { kind: "move"; columns: Array<string> | null }
+  | { kind: "archive" }
+  | { kind: "writing"; label: string };
+
 export type ZinnTaskEntry = {
   kind: "task";
   key: string;
@@ -128,6 +133,7 @@ export type ZinnTaskEntry = {
   task: ZinnTaskView | null;
   error: string | null;
   tab: "overview" | "description" | "comments";
+  action: ZinnTaskAction | null;
 };
 
 export type ZinnBoardEntry = {

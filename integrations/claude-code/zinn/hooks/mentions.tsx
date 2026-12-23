@@ -776,6 +776,18 @@ function enqueue($: Dollar, want: { full: true } | { keys: Array<string> }): voi
   }
 }
 
+/** Whether marks are drawn, so the key map is kept fresh. */
+function isMapInUse(): boolean {
+  return cfg !== null && cfg.enabled && cfg.look !== "off";
+}
+
+/** The pane changed a task: its row is read again, as after a zinn write in this session's Bash calls. */
+export function refreshKey($: Dollar, key: string): void {
+  if (isMapInUse()) {
+    enqueue($, { keys: [key] });
+  }
+}
+
 /** One refresh round: the keys by `zinn task view KEY --json`, or the whole map. Never throws. */
 async function refreshRound($: Dollar, full: boolean, keys: Array<string>): Promise<void> {
   const prev = map;
@@ -1205,7 +1217,7 @@ export const registerMentions = (on: On, options: PluginOptions): void => {
   // Observe-only. The call, its command and its result pass through untouched; a zinn WRITE in the command
   // queues a refresh that runs after this hook has returned. Bash only: this mod does not hook PowerShell.
   on("tool.call", { tool: "Bash" }, async ($, e, next) => {
-    if (cfg === null || !cfg.enabled || cfg.look === "off") {
+    if (!isMapInUse()) {
       return next(e);
     }
     let verdict: ReturnType<typeof classify> = { kind: "none" };

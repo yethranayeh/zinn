@@ -1,5 +1,5 @@
 // What the pane keeps in $.state (key `view`): a stack of what was opened (the top
-// one is drawn) and the layout in force. An entry is one task, one board, or the list of boards, so `j`
+// one is drawn) and the layout in force. An entry is one task, one board, or the list of boards, so `b`
 // steps back along the way the person came: boards > ABC > ABC-8 > ABC-6. Pure. types/index.d.ts
 // declares the same shape for the engine.
 import type { BoardView, ProjectRow } from "./board";
@@ -12,6 +12,15 @@ export type LoadState = "loading" | "ready" | "failed";
 export const TABS = ["overview", "description", "comments"] as const;
 export type Tab = (typeof TABS)[number];
 
+/** What the person is doing on a task's page. A page with an action draws that action in place of the task. */
+export type TaskAction =
+  /** Picking the column to move to. `columns` is the board's, in order, null while they are read. */
+  | { kind: "move"; columns: Array<string> | null }
+  /** Asked to confirm the archive. */
+  | { kind: "archive" }
+  /** The write runs. `label` says which. */
+  | { kind: "writing"; label: string };
+
 export type TaskEntry = {
   kind: "task";
   key: string;
@@ -20,6 +29,8 @@ export type TaskEntry = {
   /** One short line when state is failed. */
   error: string | null;
   tab: Tab;
+  /** Null while the task is only read. */
+  action: TaskAction | null;
 };
 
 export type BoardEntry = {
@@ -57,6 +68,7 @@ export const loadingTask = (key: string): TaskEntry => ({
   task: null,
   error: null,
   tab: "overview",
+  action: null,
 });
 export const loadingBoard = (key: string): BoardEntry => ({
   kind: "board",
@@ -85,7 +97,7 @@ export function push(v: PaneView, e: Entry): PaneView {
 
 /**
  * Replace the entry of the same kind and key (the load's answer), wherever it is in the stack. What the
- * person chose on that entry while it loaded or before a refresh (the tab, show all) is kept.
+ * person chose on that entry while it loaded or before a refresh (the tab, show all) is kept. An action is over.
  */
 export function settle(v: PaneView, e: Entry): PaneView {
   return {
@@ -111,7 +123,15 @@ export function onTop(v: PaneView, change: (top: Entry) => Entry): PaneView {
   return top === undefined ? v : { ...v, stack: [...v.stack.slice(0, -1), change(top)] };
 }
 
-/** `j`: pop one. Returns null when there is nothing under the top (the pane then closes). */
+/** Ends what the person is doing on a task's page, wherever the task is in the stack. */
+export function endAction(v: PaneView, key: string): PaneView {
+  return {
+    ...v,
+    stack: v.stack.map((x) => (x.kind === "task" && x.key === key ? { ...x, action: null } : x)),
+  };
+}
+
+/** `b`: pop one. Returns null when there is nothing under the top (the pane then closes). */
 export function back(v: PaneView): PaneView | null {
   return v.stack.length > 1 ? { ...v, stack: v.stack.slice(0, -1) } : null;
 }
