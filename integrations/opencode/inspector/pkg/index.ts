@@ -5,6 +5,7 @@ import { createAttribution } from "./attribution.ts";
 import { createBoardWriter } from "./board-write.ts";
 import { createColumnsReader } from "./columns-reader.ts";
 import { createDetailReader } from "./detail-reader.ts";
+import { createHeldTaskNotesController } from "./held-task-notes-server.ts";
 import { ZinnSnapshot } from "./rpc.ts";
 import { sessionActivityScope } from "./session-scope.ts";
 import { readSessionKeys } from "./sidecar.ts";
@@ -27,11 +28,28 @@ export default Plugin.define({
     });
     const writer = createBoardWriter();
     const columnReader = createColumnsReader();
+    const heldTaskNotes = createHeldTaskNotesController({
+      options: ctx.options,
+      storage: {
+        get: (key) => ctx.storage.get(key),
+        set: (key, value) => ctx.storage.set(key, value as Parameters<typeof ctx.storage.set>[1]),
+        remove: (key) => ctx.storage.remove(key),
+        scan: (options) => ctx.storage.scan(options),
+      },
+      session: {
+        synthetic: (input) =>
+          ctx.session.synthetic(input as unknown as Parameters<typeof ctx.session.synthetic>[0]),
+      },
+    });
+    await heldTaskNotes.ready();
     const attribution = createAttribution({
       reader,
       session: ctx.session,
       directory: ctx.location.directory,
       promptKeys: ctx.options["promptKeys"] === true,
+      observeBoard: (observation) => {
+        heldTaskNotes.observeBoard(observation);
+      },
     });
     const registration = await ctx.rpc.register(ZinnSnapshot, {
       snapshot: (input) => reader.snapshot(input.directory, input.force === true),
@@ -57,12 +75,24 @@ export default Plugin.define({
           ...(input.priority === undefined ? {} : { priority: input.priority }),
         }),
       columns: (input) => columnReader.columns(input.directory, input.key),
+      heldTaskNotes: async () => ({ value: await heldTaskNotes.getSetting() }),
+      setHeldTaskNotes: async (input) => ({
+        value: await heldTaskNotes.setSetting(input.value),
+      }),
     });
 
     const hooks = await Promise.all([
       ctx.session.hook("prompt", (event) => {
-        if (typeof event.sessionID === "string" && typeof event.prompt?.text === "string") {
-          attribution.prompt(event.sessionID, event.prompt.text);
+        if (typeof event.sessionID === "string") {
+          heldTaskNotes.prompt(event.sessionID);
+          if (typeof event.prompt?.text === "string") {
+            attribution.prompt(event.sessionID, event.prompt.text);
+          }
+        }
+      }),
+      ctx.session.hook("experimental.idle", (event) => {
+        if (typeof event.sessionID === "string") {
+          heldTaskNotes.idle(event.sessionID);
         }
       }),
       ctx.session.hook("title", (event) => {
@@ -84,6 +114,7 @@ export default Plugin.define({
         await hook.dispose();
       }
       await registration.dispose();
+      await heldTaskNotes.dispose();
     };
   },
 });

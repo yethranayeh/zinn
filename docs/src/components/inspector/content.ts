@@ -74,7 +74,7 @@ export const inspectorSections: Array<InspectorSection> = [
       },
       {
         kind: "paragraph",
-        text: "OpenCode loads the server and desktop entries from `opencode.json` and the TUI inspector from `cli.json`. Both entries use the same spec, so they share one package download. The `cli.json` object carries the TUI options. OpenCode applies `opencode.json` options to the server and desktop entries, not to the TUI inspector.",
+        text: "OpenCode loads the server and desktop entries from `opencode.json` and the TUI inspector from `cli.json`. Both entries use the same spec, so they share one package download. The `cli.json` object carries the TUI options. OpenCode applies `opencode.json` options to the server and desktop entries, not to the TUI inspector. `heldTaskNotes` is a server option in `opencode.json`, not a `cli.json` option.",
       },
       {
         kind: "paragraph",
@@ -310,7 +310,7 @@ export const inspectorSections: Array<InspectorSection> = [
       },
       {
         kind: "paragraph",
-        text: "Change these from the command palette with `Zinn: settings`. The menu applies a choice immediately, and a value set there overrides the same value in `cli.json` and survives restarts. Reset in the same menu returns to the file's values.",
+        text: "Change these from the command palette with `Zinn: settings`. The menu applies a choice immediately, and a value set there overrides the same value in `cli.json` and survives restarts. Reset in the same menu returns to the file's values. The menu changes the TUI options locally and changes `heldTaskNotes` through the server. Reset to cli.json clears only the TUI values and leaves `heldTaskNotes` as set on the server.",
       },
     ],
   },
@@ -341,6 +341,27 @@ export const inspectorSections: Array<InspectorSection> = [
       {
         kind: "paragraph",
         text: "A claim renews once at least half its lease has passed since its last renewal, so a claim receives at most two heartbeats per lease, about four calls per hour per held claim on a 30 minute lease. An expired claim is not renewed, so a lapse stays visible, and a claim is also not renewed when another holder has taken it or when 24 hours pass without a change to the task. There is no timer, so an idle conversation makes no calls, and renewal adds no board read: it uses the task list the inspector already loaded. Renewal runs only while the conversation is shown in the TUI inspector's sidebar. A conversation in another tab, OpenCode Desktop or `opencode run` does not renew.",
+      },
+    ],
+  },
+  {
+    heading: "Task change notes",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "`heldTaskNotes` is off by default, because a note reaches the model as conversation input. It accepts `off`, `next-turn` and `wake`. A note goes to the conversation's main session, including when a family subagent holds the claim.",
+      },
+      {
+        kind: "paragraph",
+        text: "The inspector reports every change to a held task by someone outside the conversation family, including a person working in another terminal. Changes made by the conversation, its subagents and claim heartbeats are skipped. A note names the task, the actor, the kind of change and a short activity ID, leaves out comment and description text, and names the `zinn task view KEY` command to read the task. When someone else releases or takes over the claim, the note names the task as one you held. Several changes become one note, and a change is reported once.",
+      },
+      {
+        kind: "paragraph",
+        text: "`next-turn` adds the note at the next step or turn and does not start an idle agent. `wake` also starts an idle session. On OpenCode 2.6.7, while a session has a staged revert, OpenCode admits the wake note but starts the session only after the revert is cleared.",
+      },
+      {
+        kind: "paragraph",
+        text: "Nothing is read while the session holds no task. With `wake`, or with `next-turn` while a turn is active, the inspector keeps one `activity wait` per held task and runs one `task view` claim recheck at claim expiry, then starts a new wait if the claim is still held. The wait covers the rest of the claim, rounded up to whole minutes, from 1 minute to 24 hours, and 9 minutes when the expiry is unknown. Measured on a 2 minute lease, one held task made 6 calls in a 6.25 minute window, 57.6 calls per held task per session-hour, with each wait lasting about 120 seconds and each recheck about 50 ms. The first watcher in a server process also makes one `capabilities` call. Offline token counts made with tiktoken 0.12.0 give a single-change note about 50 tokens, 42 to 60 with `o200k_base` and 45 to 60 with `cl100k_base`, and a three-task note 121 tokens with both tokenizers.",
       },
     ],
   },
@@ -394,6 +415,11 @@ export const inspectorSections: Array<InspectorSection> = [
             "Claim renewal",
             "At most two heartbeats per claim per lease, about four per hour per held claim on a 30 minute lease, and only after a turn that ran a tool.",
             "0. There is no timer.",
+          ],
+          [
+            "Task change notes",
+            "With a held task and `heldTaskNotes` set to `next-turn` or `wake`, keeps one `activity wait` per held task, then runs one `task view` claim recheck at claim expiry and restarts the wait while the claim is still held. A measured 6.25 minute window on a 2 minute lease made 6 calls for one held task, 57.6 per held task per session-hour, plus one `capabilities` call the first time a watcher starts in a server process. 0 with `off` or no held task.",
+            "`wake` keeps the same rate while idle. `next-turn` makes 0 calls while idle. 0 with `off` or no held task.",
           ],
         ],
       },

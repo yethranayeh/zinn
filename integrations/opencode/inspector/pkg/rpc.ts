@@ -144,6 +144,20 @@ export const ColumnsReadSchema = Schema.Struct({
   columns: Schema.Array(Schema.String),
 });
 
+export const HeldTaskNotesValueSchema = Schema.Literals(["off", "next-turn", "wake"]);
+export type HeldTaskNotesValue = Schema.Schema.Type<typeof HeldTaskNotesValueSchema>;
+
+export const HeldTaskNotesReadSchema = Schema.Struct({
+  value: HeldTaskNotesValueSchema,
+});
+export type HeldTaskNotesRead = Schema.Schema.Type<typeof HeldTaskNotesReadSchema>;
+
+export const HeldTaskNotesSetInputSchema = Schema.Struct({
+  value: HeldTaskNotesValueSchema,
+});
+
+export const EmptyInputSchema = Schema.Struct({});
+
 export const DetailReadSchema = Schema.Struct({
   kind: Schema.Literals(["ready", "incompatible", "missing", "error"]),
   error: Schema.String,
@@ -199,6 +213,14 @@ export const ZinnSnapshot = Rpc.define({
     columns: {
       input: Schema.toStandardSchemaV1(ColumnsInputSchema),
       output: Schema.toStandardSchemaV1(ColumnsReadSchema),
+    },
+    heldTaskNotes: {
+      input: Schema.toStandardSchemaV1(EmptyInputSchema),
+      output: Schema.toStandardSchemaV1(HeldTaskNotesReadSchema),
+    },
+    setHeldTaskNotes: {
+      input: Schema.toStandardSchemaV1(HeldTaskNotesSetInputSchema),
+      output: Schema.toStandardSchemaV1(HeldTaskNotesReadSchema),
     },
   },
   events: {},

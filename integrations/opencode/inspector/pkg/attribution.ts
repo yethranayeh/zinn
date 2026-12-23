@@ -1,3 +1,4 @@
+import type { Snapshot } from "./rpc.ts";
 import type { Board, Observation, ObservedSource, SessionKeyView } from "./sidecar.ts";
 import type { SnapshotReader } from "./snapshot.ts";
 
@@ -35,6 +36,15 @@ export type AttributionSession = {
   }>;
 };
 
+export type BoardObservation = {
+  sessionID: string;
+  rootSessionID: string;
+  family: ReadonlySet<string>;
+  directory: string;
+  snapshot: Snapshot;
+  timestamp: number;
+};
+
 export type AttributionDeps = {
   reader: Pick<SnapshotReader, "snapshot">;
   session: AttributionSession;
@@ -43,6 +53,7 @@ export type AttributionDeps = {
   promptKeys?: boolean;
   now?: () => number;
   log?: (message: string, fields?: Record<string, unknown>) => void;
+  observeBoard?: (observation: BoardObservation) => void;
 };
 
 export type Attribution = {
@@ -73,7 +84,7 @@ export function createAttribution(deps: AttributionDeps): Attribution {
   const sessionDir = deps.sessionDir ?? defaultSessionDirectory();
   const promptKeys = deps.promptKeys === true;
   const queues = new Map<string, Promise<void>>();
-  const familyCache = new Map<string, { at: number; family: Set<string> }>();
+  const familyCache = new Map<string, { at: number; family: Set<string>; rootSessionID: string }>();
 
   const report = (message: string, fields: Record<string, unknown>): void => {
     try {
@@ -107,14 +118,14 @@ export function createAttribution(deps: AttributionDeps): Attribution {
   const buildFamily = async (
     sessionID: string,
     startInfo: AttributionSessionInfo | null,
-  ): Promise<Set<string>> => {
+  ): Promise<{ family: Set<string>; rootSessionID: string }> => {
     const ids = new Set<string>([sessionID]);
     let root = sessionID;
     let info = startInfo;
 
     // A failed first lookup leaves only the session itself.
     if (info === null) {
-      return ids;
+      return { family: ids, rootSessionID: root };
     }
 
     let current = sessionID;
@@ -160,28 +171,28 @@ export function createAttribution(deps: AttributionDeps): Attribution {
         }
         visited.add(id);
         if (ids.size >= FAMILY_LIMIT) {
-          return ids;
+          return { family: ids, rootSessionID: root };
         }
         ids.add(id);
         queue.push({ id, depth: node.depth + 1 });
       }
     }
 
-    return ids;
+    return { family: ids, rootSessionID: root };
   };
 
   const familyFor = async (
     sessionID: string,
     info: AttributionSessionInfo | null,
     timestamp: number,
-  ): Promise<ReadonlySet<string>> => {
+  ): Promise<{ family: ReadonlySet<string>; rootSessionID: string }> => {
     const cached = familyCache.get(sessionID);
     if (cached !== undefined && timestamp - cached.at <= FAMILY_TTL_MS) {
-      return cached.family;
+      return { family: cached.family, rootSessionID: cached.rootSessionID };
     }
-    const family = await buildFamily(sessionID, info);
-    familyCache.set(sessionID, { at: timestamp, family });
-    return family;
+    const built = await buildFamily(sessionID, info);
+    familyCache.set(sessionID, { at: timestamp, ...built });
+    return built;
   };
 
   const run = async (
@@ -205,7 +216,7 @@ export function createAttribution(deps: AttributionDeps): Attribution {
       observations.push({ key, source: "title", at });
     }
 
-    const family = await familyFor(sessionID, info, timestamp);
+    const { family, rootSessionID } = await familyFor(sessionID, info, timestamp);
     const snapshot = await deps.reader.snapshot(directory, force);
 
     let board: Board | null = null;
@@ -235,6 +246,21 @@ export function createAttribution(deps: AttributionDeps): Attribution {
             ? new Date(renewed).toISOString()
             : at;
         observations.push({ key: task.key, source: "claim", at: claimAt });
+      }
+    }
+
+    if (deps.observeBoard !== undefined) {
+      try {
+        deps.observeBoard({
+          sessionID,
+          rootSessionID,
+          family,
+          directory,
+          snapshot,
+          timestamp,
+        });
+      } catch (error) {
+        report("board observer failed", { sessionID, error: errorText(error) });
       }
     }
 

@@ -51,6 +51,12 @@ export const opencodeInspector = {
       behavior:
         "Renews the claims this conversation holds after a turn that ran a tool, on by default, with about four calls per hour per held claim in use on a 30 minute lease and none while idle.",
     },
+    {
+      name: "heldTaskNotes",
+      default: '"off"',
+      behavior:
+        'Server option in `opencode.json`. Accepts `"off"`, `"next-turn"` or `"wake"`. On a 2 minute lease, the inspector makes 57.6 calls per held task per session-hour while `next-turn` has an active turn and while `wake` is active or idle. It makes 0 calls with `off`, with no held task, or while `next-turn` is idle. A single-change note costs about 50 tokens, 42 to 60 with `o200k_base`, and a three-task note costs 121 tokens with both tokenizers.',
+    },
   ] satisfies Array<InspectorOption>,
 };
 

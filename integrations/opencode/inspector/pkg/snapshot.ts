@@ -89,12 +89,19 @@ export const resolveZinn = (): ZinnCli => {
   return { file: node, prefix: [cli] };
 };
 
-const clientName = () => {
+/** The server's client token, appended to any inherited client chain. */
+export const zinnClientName = (): string => {
   const inherited = process.env.ZINN_CLIENT?.trim() ?? "";
   return inherited.length === 0
     ? `zinn-opencode:inspector-server/${packageJson.version}`
     : `${inherited} zinn-opencode:inspector-server/${packageJson.version}`;
 };
+
+/** The environment for a Zinn child process, carrying the server client token. */
+export const zinnChildEnvironment = (): Record<string, string | undefined> => ({
+  ...process.env,
+  ZINN_CLIENT: zinnClientName(),
+});
 
 export const runZinn = (zinn: ZinnCli, argv: Array<string>, cwd: string): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -112,7 +119,7 @@ export const runZinn = (zinn: ZinnCli, argv: Array<string>, cwd: string): Promis
       [...zinn.prefix, ...argv],
       {
         cwd: cwd || undefined,
-        env: { ...process.env, ZINN_CLIENT: clientName() },
+        env: zinnChildEnvironment(),
         encoding: "utf8",
         timeout: 15_000,
         windowsHide: true,

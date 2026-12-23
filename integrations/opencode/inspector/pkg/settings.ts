@@ -1,6 +1,8 @@
+import type { HeldTaskNotes } from "./held-task-notes.ts";
 import type { CurrentMark, InspectorOptions } from "./options.ts";
 
 import { errorText, isRecord } from "./data.ts";
+import { DEFAULT_HELD_TASK_NOTES, parseHeldTaskNotes } from "./held-task-notes.ts";
 import { readOptions } from "./options.ts";
 
 export const SETTINGS_STORE_KEY = "settings";
@@ -9,6 +11,7 @@ export const SETTING_ROWS = "rows";
 export const SETTING_CURRENT = "current";
 export const SETTING_RENEW_CLAIMS = "renewClaims";
 export const SETTING_TOAST_ON_CHANGE = "toastOnChange";
+export const SETTING_HELD_TASK_NOTES = "heldTaskNotes";
 export const RESET_CHOICE = "reset";
 const ROWS_ONE = "rows:1";
 const ROWS_TWO = "rows:2";
@@ -32,7 +35,9 @@ export type SettingChoice = {
 export type SettingsController = {
   options: () => InspectorOptions;
   hasOverrides: () => boolean;
+  heldTaskNotes: () => HeldTaskNotes;
   apply: (choice: string) => Promise<void>;
+  applyHeldTaskNotes: (value: HeldTaskNotes) => Promise<void>;
   reset: () => Promise<void>;
 };
 export type SettingsMenuHost = {
@@ -77,6 +82,7 @@ export function hasStoredSettings(stored: StoredSettings): boolean {
 export function settingsOptions(
   options: InspectorOptions,
   overridden: boolean,
+  heldTaskNotes: HeldTaskNotes,
 ): Array<SettingChoice> {
   const choices: Array<SettingChoice> = [
     {
@@ -98,6 +104,11 @@ export function settingsOptions(
       title: "Change notices",
       value: SETTING_TOAST_ON_CHANGE,
       description: options.toastOnChange ? "on" : "off",
+    },
+    {
+      title: "Task change notes",
+      value: SETTING_HELD_TASK_NOTES,
+      description: parseHeldTaskNotes(heldTaskNotes),
     },
   ];
   if (overridden) {
@@ -123,6 +134,17 @@ export function nextChoice(setting: string, current: InspectorOptions): string |
     default:
       return undefined;
   }
+}
+/** The next value in the off, next-turn, wake cycle. */
+export function nextHeldTaskNotes(current: HeldTaskNotes): HeldTaskNotes {
+  const value = parseHeldTaskNotes(current);
+  if (value === "off") {
+    return "next-turn";
+  }
+  if (value === "next-turn") {
+    return "wake";
+  }
+  return DEFAULT_HELD_TASK_NOTES;
 }
 export function applySetting(stored: StoredSettings, choice: string): void {
   switch (choice) {
@@ -167,7 +189,8 @@ export async function runSettingsMenu(
 ): Promise<void> {
   for (;;) {
     const current = controller.options();
-    const choices = settingsOptions(current, controller.hasOverrides());
+    const heldTaskNotes = parseHeldTaskNotes(controller.heldTaskNotes());
+    const choices = settingsOptions(current, controller.hasOverrides(), heldTaskNotes);
     let picked: string | undefined;
     try {
       picked = await host.ui.dialog.select({
@@ -180,6 +203,8 @@ export async function runSettingsMenu(
       }
       if (picked === RESET_CHOICE) {
         await controller.reset();
+      } else if (picked === SETTING_HELD_TASK_NOTES) {
+        await controller.applyHeldTaskNotes(nextHeldTaskNotes(heldTaskNotes));
       } else {
         const choice = nextChoice(picked, current);
         if (choice === undefined) {

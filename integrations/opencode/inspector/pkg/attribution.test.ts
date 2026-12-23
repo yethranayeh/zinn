@@ -1,4 +1,8 @@
-import type { AttributionSession, AttributionSessionInfo } from "./attribution.ts";
+import type {
+  AttributionSession,
+  AttributionSessionInfo,
+  BoardObservation,
+} from "./attribution.ts";
 import type { Snapshot, TaskClaim, TaskEntry } from "./rpc.ts";
 import type { Observation } from "./sidecar.ts";
 
@@ -144,6 +148,48 @@ describe("createAttribution", () => {
       expect(sidecar?.current).toEqual({ key: "A-1", source: "explicit", pinned: false, at: T0 });
       expect(sidecar?.touched[0]?.sources).toEqual(["explicit"]);
       expect(calls[0]?.directory).toBe("/located");
+    } finally {
+      temp.cleanup();
+    }
+  });
+
+  test("observeBoard receives the root session, family, directory, snapshot and timestamp", async () => {
+    const temp = withTemp();
+    try {
+      const tasks = [
+        taskEntry("A-1", {
+          claim: claim({ sessionId: "ses_root", renewedAt: T0_MS, expiresAt: T0_MS + 3_600_000 }),
+        }),
+      ];
+      const { reader } = fakeReader(() => snapshotOf(tasks));
+      const { session } = fakeSession({
+        infos: new Map([
+          ["ses_root", { location: { directory: "/located" } }],
+          ["ses_child", { parentID: "ses_root", location: { directory: "/located" } }],
+        ]),
+        children: new Map([["ses_root", ["ses_child"]]]),
+      });
+      const seen: Array<BoardObservation> = [];
+      const attribution = createAttribution({
+        reader,
+        session,
+        directory: "/repo",
+        sessionDir: temp.sessionDir,
+        now: () => T0_MS,
+        observeBoard: (observation) => seen.push(observation),
+      });
+
+      attribution.prompt("ses_child", "look");
+      await attribution.idle();
+
+      expect(seen).toHaveLength(1);
+      expect(seen[0]?.sessionID).toBe("ses_child");
+      expect(seen[0]?.rootSessionID).toBe("ses_root");
+      expect([...(seen[0]?.family ?? [])].sort()).toEqual(["ses_child", "ses_root"]);
+      expect(seen[0]?.directory).toBe("/located");
+      expect(seen[0]?.timestamp).toBe(T0_MS);
+      expect(seen[0]?.snapshot.error).toBe("");
+      expect(seen[0]?.snapshot.tasks.map((task) => task.key)).toEqual(["A-1"]);
     } finally {
       temp.cleanup();
     }

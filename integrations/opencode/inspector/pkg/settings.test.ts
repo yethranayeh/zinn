@@ -1,3 +1,4 @@
+import type { HeldTaskNotes } from "./held-task-notes.ts";
 import type { InspectorOptions } from "./options.ts";
 import type { SettingsController, SettingsMenuHost, StoredSettings } from "./settings.ts";
 
@@ -6,6 +7,7 @@ import { expect, test } from "bun:test";
 import {
   RESET_CHOICE,
   SETTING_CURRENT,
+  SETTING_HELD_TASK_NOTES,
   SETTING_RENEW_CLAIMS,
   SETTING_ROWS,
   SETTING_TOAST_ON_CHANGE,
@@ -13,6 +15,7 @@ import {
   effectiveOptions,
   hasStoredSettings,
   nextChoice,
+  nextHeldTaskNotes,
   resetStoredSettings,
   runSettingsMenu,
   settingsOptions,
@@ -29,7 +32,9 @@ function controller(over: Partial<SettingsController> = {}): SettingsController 
   return {
     options: () => defaults,
     hasOverrides: () => false,
+    heldTaskNotes: () => "off",
     apply: async () => {},
+    applyHeldTaskNotes: async () => {},
     reset: async () => {},
     ...over,
   };
@@ -97,19 +102,41 @@ test("shows one row per setting with its current value", () => {
   const choices = settingsOptions(
     { rows: 2, current: "glyph", renewClaims: false, toastOnChange: false },
     false,
+    "off",
   );
   expect(choices).toEqual([
     { title: "Sidepanel rows", value: SETTING_ROWS, description: "2 rows" },
     { title: "Conversation mark", value: SETTING_CURRENT, description: "glyph" },
     { title: "Renew claims", value: SETTING_RENEW_CLAIMS, description: "off" },
     { title: "Change notices", value: SETTING_TOAST_ON_CHANGE, description: "off" },
+    { title: "Task change notes", value: SETTING_HELD_TASK_NOTES, description: "off" },
   ]);
-  expect(settingsOptions(defaults, false).map((choice) => choice.description)).toEqual([
+  expect(settingsOptions(defaults, false, "off").map((choice) => choice.description)).toEqual([
     "1 row",
     "off",
     "on",
     "on",
+    "off",
   ]);
+});
+
+test("shows the task change notes row with each server value", () => {
+  for (const value of ["off", "next-turn", "wake"] as const) {
+    const row = settingsOptions(defaults, false, value).find(
+      (choice) => choice.value === SETTING_HELD_TASK_NOTES,
+    );
+    expect(row).toEqual({
+      title: "Task change notes",
+      value: SETTING_HELD_TASK_NOTES,
+      description: value,
+    });
+  }
+});
+
+test("cycles task change notes in order and wraps from wake to off", () => {
+  expect(nextHeldTaskNotes("off")).toBe("next-turn");
+  expect(nextHeldTaskNotes("next-turn")).toBe("wake");
+  expect(nextHeldTaskNotes("wake")).toBe("off");
 });
 
 test("cycles each setting to its other value", () => {
@@ -134,7 +161,7 @@ test("cycles each setting to its other value", () => {
 });
 
 test("offers reset only while the store has overrides", () => {
-  const choices = settingsOptions(defaults, true);
+  const choices = settingsOptions(defaults, true, "off");
   const reset = choices.find((choice) => choice.value === RESET_CHOICE);
   expect(reset?.value).toBe(RESET_CHOICE);
   expect(choices[choices.length - 1]?.value).toBe(RESET_CHOICE);
@@ -228,4 +255,90 @@ test("a failed write reports the error and closes the menu", async () => {
   );
   expect(toasts).toEqual(["disk full"]);
   expect(picks).toHaveLength(1);
+});
+
+test("the menu cycles task change notes through the server setter", async () => {
+  const picks = [
+    SETTING_HELD_TASK_NOTES,
+    SETTING_HELD_TASK_NOTES,
+    SETTING_HELD_TASK_NOTES,
+    undefined,
+  ];
+  const seen: Array<string | undefined> = [];
+  let serverValue: HeldTaskNotes = "off";
+  const stored: StoredSettings = {};
+  const localApplied: Array<string> = [];
+  const serverWrote: Array<HeldTaskNotes> = [];
+  const host = menuHost(async (options) => {
+    seen.push(
+      options.options.find((choice) => choice.value === SETTING_HELD_TASK_NOTES)?.description,
+    );
+    return picks.shift();
+  });
+  await runSettingsMenu(
+    host,
+    controller({
+      options: () => effectiveOptions(undefined, stored),
+      heldTaskNotes: () => serverValue,
+      apply: async (choice) => {
+        localApplied.push(choice);
+      },
+      applyHeldTaskNotes: async (value) => {
+        serverWrote.push(value);
+        serverValue = value;
+      },
+    }),
+  );
+  expect(serverWrote).toEqual(["next-turn", "wake", "off"]);
+  expect(seen).toEqual(["off", "next-turn", "wake", "off"]);
+  expect(localApplied).toEqual([]);
+  expect(stored).toEqual({});
+});
+
+test("a failed task change notes write reports the error and closes the menu", async () => {
+  const toasts: Array<string> = [];
+  const picks = [SETTING_HELD_TASK_NOTES, undefined];
+  let opens = 0;
+  const host = menuHost(async () => {
+    opens += 1;
+    return picks.shift();
+  }, toasts);
+  await runSettingsMenu(
+    host,
+    controller({
+      applyHeldTaskNotes: async () => {
+        throw new Error("server unavailable");
+      },
+    }),
+  );
+  expect(toasts).toEqual(["server unavailable"]);
+  expect(picks).toHaveLength(1);
+  expect(opens).toBe(1);
+});
+
+test("reset clears local overrides and leaves task change notes untouched", async () => {
+  const stored: StoredSettings = {
+    rows: 2,
+    current: "glyph",
+    renewClaims: false,
+    toastOnChange: false,
+  };
+  let held: HeldTaskNotes = "wake";
+  const picks = [RESET_CHOICE, undefined];
+  const host = menuHost(async () => picks.shift());
+  await runSettingsMenu(
+    host,
+    controller({
+      hasOverrides: () => hasStoredSettings(stored),
+      heldTaskNotes: () => held,
+      reset: async () => {
+        resetStoredSettings(stored);
+      },
+      applyHeldTaskNotes: async () => {
+        held = "off";
+      },
+    }),
+  );
+  expect(stored).toEqual({});
+  expect(held).toBe("wake");
 });

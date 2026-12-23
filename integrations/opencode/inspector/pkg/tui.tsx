@@ -1,12 +1,16 @@
 /** @jsxImportSource @opentui/solid */
+
 import type { LeftHeldStore } from "./claim-notices.ts";
+import type { HeldTaskNotes } from "./held-task-notes.ts";
 import type { SettingsController, StoredSettings } from "./settings.ts";
 
 import { Plugin } from "@opencode/plugin/tui";
+import { createSignal } from "solid-js";
 
 import { LEFT_HELD_STORE_KEY } from "./claim-notices.ts";
 import { registerCommands } from "./commands.ts";
 import { errorText, log } from "./data.ts";
+import { DEFAULT_HELD_TASK_NOTES, parseHeldTaskNotes } from "./held-task-notes.ts";
 import {
   SETTINGS_STORE_KEY,
   applySetting,
@@ -25,10 +29,19 @@ const tui = Plugin.define({
     const [leftHeld, updateLeftHeld] = ctx.storage.store<LeftHeldStore>(LEFT_HELD_STORE_KEY, {
       initial: {},
     });
+    const [heldTaskNotes, setHeldTaskNotes] = createSignal<HeldTaskNotes>(DEFAULT_HELD_TASK_NOTES);
     const options = () => effectiveOptions(ctx.options, stored);
     const settings: SettingsController = {
       options,
       hasOverrides: () => hasStoredSettings(stored),
+      heldTaskNotes: () => heldTaskNotes(),
+      async applyHeldTaskNotes(value) {
+        const { ZinnSnapshot } = await import("./rpc.js");
+        const read = await ctx.client.rpc(ZinnSnapshot).setHeldTaskNotes({ value });
+        const next = parseHeldTaskNotes(read.value);
+        setHeldTaskNotes(next);
+        log(ctx, "setting changed", { setting: "heldTaskNotes", taskChangeNotes: next });
+      },
       async apply(choice) {
         await updateStored((draft) => {
           applySetting(draft, choice);
@@ -55,6 +68,17 @@ const tui = Plugin.define({
         });
       },
     };
+    void (async () => {
+      try {
+        const { ZinnSnapshot } = await import("./rpc.js");
+        const read = await ctx.client.rpc(ZinnSnapshot).heldTaskNotes({});
+        const value = parseHeldTaskNotes(read.value);
+        setHeldTaskNotes(value);
+        log(ctx, "task change notes loaded", { value });
+      } catch (error) {
+        log(ctx, "task change notes read failed", { error: errorText(error) });
+      }
+    })();
     log(ctx, "plugin options", {
       rows: options().rows,
       overrides: hasStoredSettings(stored),
