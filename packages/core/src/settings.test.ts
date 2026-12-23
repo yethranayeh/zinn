@@ -8,6 +8,7 @@ import {
   chooseDefaultProject,
   DEFAULT_TELEMETRY_MAX_MEGABYTES,
   inspectSettings,
+  resolveNearbySessions,
   resolveSettings,
   resolveTelemetry,
 } from "./settings";
@@ -262,6 +263,25 @@ test("busyTimeoutMs from the codebase file overrides the global one, and 0 is ke
 
   writeJson(join(cwd, "zinn.local.json"), { busyTimeoutMs: 0 });
   expect(resolveSettings({ cwd, env: {}, home }).merged).toEqual({ busyTimeoutMs: 0 });
+});
+
+test("ZINN-720: hints.nearbySessions defaults to the folder, and a local list replaces the global one", () => {
+  const cwd = join(root, "project");
+  mkdirSync(cwd);
+  const localPath = join(cwd, "zinn.local.json");
+  const resolved = () => resolveNearbySessions(resolveSettings({ cwd, env: {}, home }));
+  expect(resolved()).toEqual(["folder"]);
+
+  globalFile({ hints: { nearbySessions: [] } });
+  expect(resolved()).toEqual([]);
+  writeJson(localPath, { hints: {} });
+  expect(resolved()).toEqual([]);
+  writeJson(localPath, { hints: { nearbySessions: ["folder"] } });
+  expect(resolved()).toEqual(["folder"]);
+
+  globalFile({ hints: { nearbySessions: ["folder"] } });
+  writeJson(localPath, { hints: { nearbySessions: [] } });
+  expect(resolved()).toEqual([]);
 });
 
 test("the chosen defaultProject comes from the codebase file before the global one, with the path of the file that sets it", () => {

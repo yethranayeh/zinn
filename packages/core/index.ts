@@ -23,6 +23,7 @@ export type {
   TaskChange,
   TaskClaimChange,
   TaskClaim,
+  NearbyClaim,
   TaskAttribution,
   TaskBlamedValue,
   TaskBlame,
@@ -70,7 +71,7 @@ export type { ReindexResult } from "./src/migrations/reindex.js";
 export type { LockWait, UpgradeResult } from "./src/migrations/upgrade.js";
 export type { OpenPolicy, ReadOnlyReason } from "./src/migrations/open-policy.js";
 export type { ReleaseMode } from "./src/release.js";
-export type { Settings, TelemetryMode } from "./src/schemas/settings.js";
+export type { NearbySessions, Settings, TelemetryMode } from "./src/schemas/settings.js";
 export type {
   ResolvedSettings,
   ResolvedTelemetry,
@@ -157,6 +158,7 @@ export { SETTINGS_VERSION, settingsSchema, telemetryModeSchema } from "./src/sch
 export {
   BYTES_PER_MEGABYTE,
   chooseDefaultProject,
+  resolveNearbySessions,
   resolveSettings,
   resolveTelemetry,
   settingsFileSourceSchema,

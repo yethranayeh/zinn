@@ -53,6 +53,21 @@
 			},
 			"additionalProperties": false
 		},
+		"hints": {
+			"description": "Extra lines that commands print on stderr to point out something useful.",
+			"type": "object",
+			"properties": {
+				"nearbySessions": {
+					"description": "Which live claims of other sessions task claim points out on stderr. \"folder\" means claims made from the same folder. [] turns the line off. Defaults to [\"folder\"]. A local list replaces the global one.",
+					"type": "array",
+					"items": {
+						"type": "string",
+						"enum": ["folder"]
+					}
+				}
+			},
+			"additionalProperties": false
+		},
 		"hooks": {
 			"description": "Commands Zinn runs after each saved change, one after another in the order listed. Read only from the global settings file. zinn.local.json cannot set them.",
 			"type": "object",

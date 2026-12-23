@@ -1,3 +1,5 @@
+import type { Settings } from "./settings";
+
 import { expect, test } from "bun:test";
 
 import { settingsSchema } from "./settings";
@@ -29,6 +31,17 @@ test("settings accept a busy timeout from 0 to SQLite's 32-bit limit, in whole m
   }
 });
 
+test("ZINN-720: settings accept hints with a list of nearby session kinds, which can be empty", () => {
+  const accepted: Array<Settings["hints"]> = [
+    {},
+    { nearbySessions: [] },
+    { nearbySessions: ["folder"] },
+  ];
+  for (const hints of accepted) {
+    expect(settingsSchema.parse({ hints })).toEqual({ hints });
+  }
+});
+
 test("settings reject unknown keys, a storage without a directory and wrong types", () => {
   for (const input of [
     { storge: { directory: "store" } },
@@ -37,6 +50,10 @@ test("settings reject unknown keys, a storage without a directory and wrong type
     { storage: null },
     { storage: { directory: 42 } },
     { $schema: 42 },
+    { hints: { nearby: [] } },
+    { hints: { nearbySessions: "folder" } },
+    { hints: { nearbySessions: ["project"] } },
+    { hints: { nearbySessions: ["folder", "project"] } },
     { hooks: { notify: {} } },
     { hooks: { notify: { command: "" } } },
     { hooks: { notify: { command: "true", timeout: 0 } } },

@@ -8,7 +8,7 @@ import Aside from "../../components/ui/aside/Aside.astro";
 
 # Settings
 
-Without `ZINN_DIR`, Zinn reads the global `~/.zinn/settings.json` and the nearest optional `zinn.local.json` in a codebase. They can choose the data directory, a default project, how long a write waits for a busy database and the telemetry mode. The global file can also set the telemetry limits and configure hooks. With `ZINN_DIR`, Zinn reads only `settings.json` inside that selected directory. Note that `storage.directory` does not cause settings from its target directory to be read.
+Without `ZINN_DIR`, Zinn reads the global `~/.zinn/settings.json` and the nearest optional `zinn.local.json` in a codebase. They can choose the data directory, a default project, how long a write waits for a busy database, which hints commands print and the telemetry mode. The global file can also set the telemetry limits and configure hooks. With `ZINN_DIR`, Zinn reads only `settings.json` inside that selected directory. Note that `storage.directory` does not cause settings from its target directory to be read.
 
 For the files and paths that make up a store, see [Data and backups](/docs/data).
 
@@ -82,6 +82,18 @@ One command at a time can write to a database. A command that needs to write whi
 ```
 
 It is a whole number from `0` to `2147483647` and defaults to `30000`. `0` fails at once instead of waiting. `zinn.local.json` can set it, and the nearest one overrides the global file.
+
+## Choose which hints to print
+
+`hints` controls extra lines that commands print on stderr. After [`task claim`](/docs/cli/next#nearby-claims), Zinn points out live claims that others made from the same folder. `hints.nearbySessions` lists what counts as nearby:
+
+```json
+{
+	"hints": { "nearbySessions": [] }
+}
+```
+
+`"folder"` is the only value and the default. It covers claims made from exactly the same working directory. An empty list turns the line off. `zinn.local.json` can set it, and its list replaces the global one.
 
 ## Run hooks after changes
 

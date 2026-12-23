@@ -1,5 +1,5 @@
 import type { FailureFacts, FailureKind } from "./errors.js";
-import type { Settings, TelemetryMode } from "./schemas/settings.js";
+import type { NearbySessions, Settings, TelemetryMode } from "./schemas/settings.js";
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -18,6 +18,7 @@ export const BYTES_PER_MEGABYTE = 1_048_576;
 export const DEFAULT_TELEMETRY_MODE: TelemetryMode = "local";
 export const DEFAULT_TELEMETRY_MAX_MEGABYTES = 100;
 export const DEFAULT_TELEMETRY_MAX_AGE_DAYS = 90;
+const DEFAULT_NEARBY_SESSIONS: NearbySessions = ["folder"];
 const DO_NOT_TRACK_VARIABLE = "DO_NOT_TRACK";
 const ZINN_NO_TELEMETRY_VARIABLE = "ZINN_NO_TELEMETRY";
 
@@ -197,15 +198,27 @@ function mergeSettings(
     local?.telemetry === undefined
       ? global?.telemetry
       : { ...global?.telemetry, ...local.telemetry };
+  const hints = local?.hints === undefined ? global?.hints : { ...global?.hints, ...local.hints };
   const defaultProject = local?.defaultProject ?? global?.defaultProject;
   const busyTimeoutMs = local?.busyTimeoutMs ?? global?.busyTimeoutMs;
 
   return {
     ...(storage === undefined ? {} : { storage }),
     ...(telemetry === undefined ? {} : { telemetry }),
+    ...(hints === undefined ? {} : { hints }),
     ...(defaultProject === undefined ? {} : { defaultProject }),
     ...(busyTimeoutMs === undefined ? {} : { busyTimeoutMs }),
   };
+}
+
+/**
+ * Which claims count as nearby:
+ *  the merged setting or the default
+ */
+export function resolveNearbySessions({
+  merged,
+}: Pick<ResolvedSettings, "merged">): NearbySessions {
+  return merged.hints?.nearbySessions ?? DEFAULT_NEARBY_SESSIONS;
 }
 
 /** The defaultProject key, decided by local first, global after, or `null` */

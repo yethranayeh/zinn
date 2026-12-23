@@ -60,6 +60,8 @@ The holder is matched by the actor's `sessionId`, then its `threadId`, then its 
 
 Every task result includes `claim`, a `TaskClaim` or `null`. It has `state` (`"live"` or `"expired"`), the holder's `actor_kind`, `actor_name`, `actor_session_id` and `actor_thread_id`, and `claimed_at`, `renewed_at`, `worked_at`, `lease_ms` and `expires_at` in epoch milliseconds. `state` is computed when the task is read. On an older database opened read-only, `claim` is `null`. Claims record the activity actions `claim`, `claim_take`, `claim_heartbeat` and `claim_release` without changing the task's `updated_at`.
 
+`task.nearbyClaims(actor)` returns the live claims in every project that were made from exactly the actor's `directory` and that the actor does not hold. Each `NearbyClaim` has the task's `key`, the holder's `actor_*` fields, `claimed_at` and `expires_at`. It returns an empty array for an actor without a `directory`.
+
 ## Task relations
 
 `relation.create({ sourceTaskKey, targetTaskKey, relation_type }, actor)` creates a relation. Types are `related`, `dependency`, `duplicate` and `subtask`. A pair has at most one relation across all types and both directions. Directed types preserve their source and target. An exact existing relation is an error.

@@ -3,7 +3,13 @@ import type { PresentedActivity } from "./activity-presentation.js";
 import type { TerminalProps } from "./color.js";
 import type { ColumnBoard } from "./column-presentation.js";
 import type { RowCell } from "./row-layout.js";
-import type { Actor, ClaimHolderMatch, TaskSearchMatch, TaskWithKey } from "@zinn-dev/core";
+import type {
+  Actor,
+  ClaimHolderMatch,
+  NearbyClaim,
+  TaskSearchMatch,
+  TaskWithKey,
+} from "@zinn-dev/core";
 
 import { label, matchClaimHolder, task } from "@zinn-dev/core";
 
@@ -209,6 +215,21 @@ function formatClaim(
   return claim.state === "live"
     ? `Claimed by ${holder} until ${expiresAt}`
     : `Claim by ${holder} expired at ${expiresAt}`;
+}
+
+/** One line about one or more claims made from the caller's folder */
+export function formatNearbyClaims(claims: Array<NearbyClaim>, readAt: number) {
+  if (claims.length > 1) {
+    return `Also claimed in this folder: ${claims.length} tasks. List live claims with: zinn task list --all-projects --claimed`;
+  }
+
+  const claim = claims[0]!;
+  const holder =
+    claim.actor_kind === "human" && claim.actor_name !== null
+      ? replaceControlCharacters(claim.actor_name, { keepsLineBreaks: false })
+      : "another session";
+
+  return `Also claimed in this folder: ${claim.key}, by ${holder}, ${formatClaimDuration(readAt - claim.claimed_at)} ago`;
 }
 
 const SEARCH_SOURCE_LABELS = { key: "Task key", title: "Title", description: "Description" };

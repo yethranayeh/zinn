@@ -1013,4 +1013,5 @@ export const task = {
   claim: taskClaim.claim,
   heartbeat: taskClaim.heartbeat,
   release: taskClaim.release,
+  nearbyClaims: taskClaim.nearbyClaims,
 };

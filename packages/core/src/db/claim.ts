@@ -107,6 +107,19 @@ export function getLiveClaimHolderCandidates(now: number, holder: string | Actor
     .all(bindings);
 }
 
+/** Returns every claim live at `now` */
+export function getAllLive(now: number) {
+  if (!hasClaimTable()) {
+    return [];
+  }
+
+  return getDb()
+    .query<TaskClaimRecord>(`SELECT *
+      FROM ${DB_TABLE.taskClaim} AS claim
+      WHERE ${LIVE_CLAIM_SQL}`)
+    .all(liveClaimBindings(now));
+}
+
 /** Returns the claims on any of the given tasks in one query, keyed by task ID */
 export function getByTaskIds(taskIds: ReadonlyArray<string>) {
   const claims = new Map<string, TaskClaimRecord>();

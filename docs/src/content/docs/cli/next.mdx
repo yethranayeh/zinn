@@ -62,6 +62,16 @@ zinn task claim MDR-1 --lease 2h --force
 
 Each command prints the task. With `--json`, it returns the task object with `changed`, like the other single-task write commands. `changed` is `false` when `task release` finds no claim. Task objects carry the claim in `claim` (see [Claim fields](/docs/scripting/json#claims)), and claim failures carry its expiry in `claimExpiresAt` (see [Claim conflicts](/docs/scripting/errors#claim-conflicts)).
 
+### Nearby claims
+
+After a successful `task claim`, Zinn prints one line on stderr when someone else holds a live claim made from the same folder, in any project:
+
+```text
+Also claimed in this folder: MDR-2, by another session, 4m ago
+```
+
+A person's claim shows their name. With several such claims, the line gives their number and the command that lists live claims. Only the exact working directory counts, so a subfolder or another worktree is a different folder. With `--json`, the line still goes to stderr and stdout holds only the JSON, so scripts can parse the result as before. To turn it off, set [`hints.nearbySessions`](/docs/settings#choose-which-hints-to-print) to `[]`.
+
 ### Claim holders
 
 The holder is the [actor](/docs/cli/identity#who-am-i) that claimed the task. Holders are told apart by their session, from `ZINN_SESSION_ID` or the session the agent's host declares, then by their thread, then by actor kind and name. So a person without a session holds a claim by name, and the same agent under a new session ID is a different holder. An agent with neither a session nor a thread cannot claim a task: the command fails with error code `invalid_input` and a message that names `ZINN_SESSION_ID`.

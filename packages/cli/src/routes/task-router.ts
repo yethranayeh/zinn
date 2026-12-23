@@ -5,7 +5,7 @@ import type {
   PresentedTaskDetailHistory,
 } from "../result-schemas.js";
 import type { FlagCorrection, RouteDef } from "../types.js";
-import type { TaskChange, TaskListInput, TaskRelationType } from "@zinn-dev/core";
+import type { Actor, TaskChange, TaskListInput, TaskRelationType } from "@zinn-dev/core";
 import type { ParseArgsOptionsConfig } from "node:util";
 
 import {
@@ -13,6 +13,8 @@ import {
   task,
   project,
   readSnapshot,
+  getProcessSettings,
+  resolveNearbySessions,
   parseTaskKey,
   taskCreateSchema,
   taskEditSchema,
@@ -61,6 +63,7 @@ import { presentComments } from "../presentation/comment-presentation.js";
 import { presentRelations } from "../presentation/relation-presentation.js";
 import { formatTaskBlame } from "../presentation/task-blame-presentation.js";
 import {
+  formatNearbyClaims,
   formatTaskDetail,
   formatTaskList,
   getLabelColorsByName,
@@ -1256,15 +1259,17 @@ Example: zinn task unarchive MDR-1 MDR-2`,
         );
       }
 
+      const actor = currentActor();
       const claimed = task.claim(
         {
           taskKey: positionals[0]!,
           leaseMs,
           force: values.force,
         },
-        currentActor(),
+        actor,
       );
       outputClaimChange(claimed, (entry) => `${entry.key} was unchanged`);
+      noteNearbyClaims(actor);
     },
     help: `${generateCommandUsage("task claim", taskInputs.claim)}
 
@@ -1277,6 +1282,8 @@ Claiming a task you hold renews your live claim or resumes your expired claim wi
 Claiming someone else's expired claim replaces it. A live claim by someone else is a conflict, unless --force takes it over.
 Agents are told apart by their session or thread, so an agent needs one its host sets, or ZINN_SESSION_ID.
 Archived tasks cannot be claimed. Archiving a task or moving it to a review, done or cancelled column releases its claim.
+When someone else holds a live claim made from the same folder, stderr says so, including with --json.
+To turn that line off, set hints.nearbySessions to [] in settings.
 
 Examples:
   zinn task claim MDR-1 --lease 30m
@@ -1452,6 +1459,18 @@ function outputClaimChange(
       }),
     describeUnchanged,
   );
+}
+
+/** Points out live claims that others made from the caller's folder, unless settings turn it off */
+function noteNearbyClaims(actor: Actor) {
+  if (!resolveNearbySessions(getProcessSettings()).includes("folder")) {
+    return;
+  }
+
+  const claims = task.nearbyClaims(actor);
+  if (claims.length > 0) {
+    diagnostic(formatNearbyClaims(claims, Date.now()));
+  }
 }
 
 function parseTaskLabelArgs(args: Array<string>) {

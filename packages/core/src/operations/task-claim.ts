@@ -1,14 +1,23 @@
 import type { Actor } from "../schemas/actor.js";
 import type { TaskClaimInput } from "../schemas/task.js";
-import type { KeyedTask, TaskChange, TaskClaimChange, TaskClaimRecord } from "../types.js";
+import type {
+  KeyedTask,
+  NearbyClaim,
+  TaskChange,
+  TaskClaimChange,
+  TaskClaimRecord,
+} from "../types.js";
 
-import { writeTransaction } from "../db.js";
+import { readSnapshot, writeTransaction } from "../db.js";
+import * as dbActivity from "../db/activity.js";
 import * as dbClaim from "../db/claim.js";
+import * as dbTask from "../db/task.js";
 import { CoreError } from "../errors.js";
 import { actorSchema } from "../schemas/actor.js";
 import { CLAIM_WORK_LIMIT_MS, taskClaimSchema, validateTaskInput } from "../schemas/task.js";
 import {
   attachClaim,
+  attachTaskKey,
   describeClaim,
   getClaimExpiry,
   getTaskByKey,
@@ -123,6 +132,20 @@ export function releaseTaskClaim(
   });
 
   return true;
+}
+
+/** Last folder each task was claimed from, keyed by task ID (`null` if none recorded) */
+function getClaimDirectories(taskIds: Array<string>) {
+  const directories = new Map<string, string | null>();
+
+  // Newest first, so the first claim of each task is its current one
+  for (const event of dbActivity.getAll({ taskIds, actions: ["claim", "claim_take"] })) {
+    if (!directories.has(event.entity_id)) {
+      directories.set(event.entity_id, event.actor_directory);
+    }
+  }
+
+  return directories;
 }
 
 export const taskClaim = {
@@ -243,6 +266,42 @@ export const taskClaim = {
 
       releaseTaskClaim(taskMatch.id, validActor, "release", now);
       return { task: attachClaim(taskMatch), changed: true };
+    });
+  },
+  /**
+   * The live claims made from exactly the actor's directory that the actor does not hold, in every project.
+   * A claim that cannot be compared with the actor counts as someone else's.
+   */
+  nearbyClaims: (actor: Actor): Array<NearbyClaim> => {
+    const validActor = validateTaskInput(actorSchema, actor);
+    const { directory } = validActor;
+
+    if (directory == null) {
+      return [];
+    }
+
+    return readSnapshot(() => {
+      const claimsByTaskId = new Map(
+        dbClaim
+          .getAllLive(Date.now())
+          .filter((claim) => !isClaimHolder(claim, validActor))
+          .map((claim) => [claim.task_id, claim]),
+      );
+
+      // Reading the directories scans the activity table
+      if (claimsByTaskId.size === 0) {
+        return [];
+      }
+
+      const directories = getClaimDirectories([...claimsByTaskId.keys()]);
+      const nearbyTaskIds = [...claimsByTaskId.keys()].filter(
+        (taskId) => directories.get(taskId) === directory,
+      );
+
+      return dbTask.getAllByIds(nearbyTaskIds).map((taskMatch) => ({
+        key: attachTaskKey(taskMatch, taskMatch.project_key).key,
+        ...describeClaim(claimsByTaskId.get(taskMatch.id)!),
+      }));
     });
   },
 };

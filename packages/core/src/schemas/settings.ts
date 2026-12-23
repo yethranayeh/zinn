@@ -17,6 +17,13 @@ export const SETTINGS_VERSION = 1;
 export const telemetryModeSchema = z.enum(["off", "local"]);
 export type TelemetryMode = z.infer<typeof telemetryModeSchema>;
 
+/**
+ * Which claims count as nearby.
+ * - folder: claims made from exactly the caller's working directory
+ */
+export const nearbySessionsSchema = z.array(z.enum(["folder"]));
+export type NearbySessions = z.infer<typeof nearbySessionsSchema>;
+
 /** SQLite takes the busy timeout as a signed 32-bit integer. */
 const MAX_BUSY_TIMEOUT_MS = 2_147_483_647;
 
@@ -76,6 +83,16 @@ export const settingsSchema = z
       .describe(
         "Whether Zinn records local usage measurements, how much space they may use and how long they are kept.",
       ),
+    hints: z
+      .strictObject({
+        nearbySessions: nearbySessionsSchema
+          .optional()
+          .describe(
+            'Which live claims of other sessions task claim points out on stderr. "folder" means claims made from the same folder. [] turns the line off. Defaults to ["folder"]. A local list replaces the global one.',
+          ),
+      })
+      .optional()
+      .describe("Extra lines that commands print on stderr to point out something useful."),
     hooks: z
       .record(
         z.string().min(1),

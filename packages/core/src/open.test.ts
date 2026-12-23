@@ -721,6 +721,7 @@ function operationsWalk() {
       search: () => task.search({ query: "First" }),
       activity: () => task.activity("APP-1"),
       blame: () => task.blame("APP-1"),
+      nearbyClaims: () => task.nearbyClaims({ ...actor, directory: "/work/app" }),
     },
     "task.label": {
       getAll: () => task.label.getAll("APP-1"),

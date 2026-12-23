@@ -65,6 +65,12 @@ export type TaskClaim = { state: "live" | "expired" } & Omit<TaskClaimRecord, "t
     expires_at: number;
   };
 
+/** Someone else's live claim made from the caller's directory */
+export type NearbyClaim = { key: string } & Omit<
+  TaskClaimRecord,
+  "task_id" | "renewed_at" | "worked_at" | "lease_ms"
+> & { expires_at: number };
+
 /** A task with its readable key, before its claim is read. */
 export type KeyedTask = Task & { key: string };
 
