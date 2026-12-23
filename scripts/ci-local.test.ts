@@ -1,14 +1,13 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { formatResults, readJobs, selectJobs } from "./ci-local.ts";
+import { CI_ONLY_JOBS, formatResults, readJobs, selectJobs } from "./ci-local.ts";
 
 const repositoryDirectory = join(import.meta.dir, "..");
+const workflowPath = join(repositoryDirectory, ".github/workflows/test.yml");
 
 test("every CI job runs at least one package script, and each script exists", async () => {
-  const jobs = readJobs(
-    await Bun.file(join(repositoryDirectory, ".github/workflows/test.yml")).text(),
-  );
+  const jobs = readJobs(await Bun.file(workflowPath).text());
   const { scripts } = (await Bun.file(join(repositoryDirectory, "package.json")).json()) as {
     scripts: Record<string, string>;
   };
@@ -20,6 +19,22 @@ test("every CI job runs at least one package script, and each script exists", as
       expect(Object.keys(scripts)).toContain(command.slice("bun run ".length));
     }
   }
+});
+
+test("the jobs left out of a local run exist, and only they run on Windows or wait for a release push", async () => {
+  const { jobs } = Bun.YAML.parse(await Bun.file(workflowPath).text()) as {
+    jobs: Record<string, { "runs-on": string; needs?: string }>;
+  };
+  const special = Object.entries(jobs)
+    .filter(
+      ([name, job]) =>
+        name === "release-push" ||
+        job.needs === "release-push" ||
+        job["runs-on"] !== "ubuntu-latest",
+    )
+    .map(([name]) => name);
+
+  expect(special).toEqual(CI_ONLY_JOBS);
 });
 
 test("a job keeps its bun run scripts without CI arguments and records its systems", () => {

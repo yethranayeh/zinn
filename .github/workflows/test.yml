@@ -36,18 +36,21 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    steps:
-      - name: Check out source
+    steps: &test-steps
+      - &check-out
+        name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Bun
+      - &set-up-bun
+        name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4
 
-      - name: Read minimum Node version
+      - &read-node-version
+        name: Read minimum Node version
         id: node-version
         run: |
           bun --eval '
@@ -55,7 +58,8 @@ jobs:
             console.log(`version=${readNodeMinimum(process.cwd()).version}`);
           ' >> "$GITHUB_OUTPUT"
 
-      - name: Set up Node
+      - &set-up-node
+        name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ steps.node-version.outputs.version }}
@@ -66,11 +70,13 @@ jobs:
           version: 10
           run_install: false
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: bun install
 
       - name: Run tests, shard ${{ matrix.shard }} of 3
-        run: bun run test --shard=${{ matrix.shard }}/3 --timings=scripts/test-timings.json
+        # The measuring scripts run only on macOS and Linux.
+        run: bun run test --shard=${{ matrix.shard }}/3 --timings=scripts/test-timings.json ${{ runner.os == 'Windows' && '--path-ignore-patterns=scripts/measure/**' || '' }}
 
   release:
     runs-on: ubuntu-latest
@@ -225,15 +231,11 @@ jobs:
         run: bun run rex:test
 
   codex:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ubuntu-latest
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &codex-steps
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -275,3 +277,62 @@ jobs:
 
       - name: Run Codex integration tests
         run: bun run codex:test
+
+  # The Windows jobs below run only for a push that releases a package.
+  release-push:
+    runs-on: ubuntu-latest
+    outputs:
+      is_release: ${{ steps.versions.outputs.is_release }}
+    steps:
+      - *check-out
+      - *set-up-bun
+
+      - name: Compare package versions with those before the push
+        id: versions
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git fetch --depth=1 origin "$BEFORE"
+          bun scripts/release-push.ts "$BEFORE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+  test-windows:
+    needs: release-push
+    if: ${{ needs.release-push.outputs.is_release == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        shell: bash
+    steps: *test-steps
+
+  node-sqlite-windows:
+    needs: release-push
+    if: ${{ needs.release-push.outputs.is_release == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - *check-out
+      - *set-up-bun
+      - *read-node-version
+      - *set-up-node
+      - *install
+
+      - name: Check Node SQLite adapter
+        run: bun run test:node
+
+  codex-windows:
+    needs: release-push
+    if: ${{ needs.release-push.outputs.is_release == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps: *codex-steps

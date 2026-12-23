@@ -11,7 +11,7 @@ import {
   isMissingFileError,
   resolveTelemetry,
 } from "@zinn-dev/core";
-import { closeSync, openSync, readdirSync, rmSync, statSync, writeSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, rmSync, statSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { isatty } from "node:tty";
 import { parseArgs } from "node:util";
@@ -336,6 +336,17 @@ function createRecordFileName(date: string, sequence: number) {
   return `${date}-${digits}${RECORD_EXTENSION}`;
 }
 
+/** Deletes a record file. When runs delete the same file at once, Windows can fail one of them after the file is gone. */
+function deleteRecordFile(path: string) {
+  try {
+    rmSync(path, { force: true });
+  } catch (error) {
+    if (existsSync(path)) {
+      throw error;
+    }
+  }
+}
+
 /**
  * Deletes expired record files, then the oldest others until the rest total under the cap.
  * A file another run already removed is not a failure. Any other failure throws and ends the cleanup.
@@ -354,7 +365,7 @@ function deleteOldRecordFiles(
   for (const name of names) {
     const isExpired = name.slice(0, ISO_DATE_LENGTH) < oldestKeptDate;
     if (isExpired) {
-      rmSync(join(folder, name), { force: true });
+      deleteRecordFile(join(folder, name));
     } else {
       kept.push(name);
     }
@@ -371,7 +382,7 @@ function deleteOldRecordFiles(
       break;
     }
 
-    rmSync(path, { force: true });
+    deleteRecordFile(path);
     total -= size;
   }
 }

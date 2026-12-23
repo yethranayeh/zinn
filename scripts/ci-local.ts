@@ -15,6 +15,13 @@ const INTEGRATIONS_DIRECTORY = "integrations/";
 const INTEGRATION_SHARED_JOBS = ["test", "release"];
 // A step's `bun run <script>`, without the arguments that only CI needs (shards, timings, runner paths).
 const RUN_SCRIPT_PATTERN = /^bun run ([\w:-]+)/;
+/** Jobs without a local run: one decides whether the push is a release, the others repeat jobs on Windows. */
+export const CI_ONLY_JOBS = [
+  "release-push",
+  "test-windows",
+  "node-sqlite-windows",
+  "codex-windows",
+];
 // Jobs that download packages: the OpenCode package test installs from npm.
 const DOWNLOADING_JOBS = new Set(["opencode"]);
 const METERED_SKIP_REASON = `metered network, set ${ALLOW_METERED_VARIABLE}=1 to run it`;
@@ -33,10 +40,11 @@ type JobResult = {
   skipReason?: string;
 };
 
-/** Each workflow job with the package scripts its steps run and the systems CI runs it on. */
+/** Each workflow job that can run locally, with the package scripts its steps run and the systems CI runs it on. */
 export function readJobs(workflowText: string): Array<Job> {
   const workflow = Bun.YAML.parse(workflowText) as { jobs: Record<string, WorkflowJob> };
-  return Object.entries(workflow.jobs).map(([name, job]) => ({
+  const localJobs = Object.entries(workflow.jobs).filter(([name]) => !CI_ONLY_JOBS.includes(name));
+  return localJobs.map(([name, job]) => ({
     name,
     commands: job.steps.flatMap((step) => {
       const match = RUN_SCRIPT_PATTERN.exec(step.run?.trim() ?? "");
@@ -168,7 +176,7 @@ async function main() {
       "",
       `Local CI ${failed > 0 ? `failed: ${failed} of ${selected.length} jobs` : "passed"}, ${ran}: ${changes}.${meteredSkips > 0 ? ` ${meteredSkips} of them did not run on this metered network.` : ""}`,
       ...formatResults(results),
-      `Ran on ${process.platform}, load average ${loadAtStart.toFixed(1)} at start and ${loadavg()[0]!.toFixed(1)} at end, ${availableParallelism()} CPUs. CI runs each job on the systems in parentheses.`,
+      `Ran on ${process.platform}, load average ${loadAtStart.toFixed(1)} at start and ${loadavg()[0]!.toFixed(1)} at end, ${availableParallelism()} CPUs. CI runs each job on the systems in parentheses, and repeats test, test:node and codex on Windows when a push releases a package.`,
     ].join("\n"),
   );
   process.exitCode = failed > 0 ? 1 : 0;
