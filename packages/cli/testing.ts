@@ -1,4 +1,7 @@
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { POSIX_SHELL } from "../../scripts/posix-shell.ts";
 
 const CLI_PATH = join(import.meta.dir, "index.ts");
 // task view draws its section separators across the terminal width, so exact-output tests need a fixed one.
@@ -6,6 +9,8 @@ const DEFAULT_TERMINAL_COLUMNS = 200;
 // POSIX OPOST bit in c_oflag. PTY output processing turns LF into CRLF, and macOS duplicates the CR
 // when a newline crosses its 1024-byte buffer boundary, so raw output keeps LF line endings by itself.
 const OUTPUT_POST_PROCESSING = 0x1;
+const IS_WINDOWS = process.platform === "win32";
+const SIMULATED_TERMINAL_PATH = join(import.meta.dir, "simulated-terminal.ts");
 
 type TerminalRunOptions = {
   env: Record<string, string | undefined>;
@@ -32,7 +37,7 @@ export function runCli(
 }
 
 /** On Windows, `detached` opens a console window instead of starting a process group. */
-const RUNS_IN_OWN_GROUP = process.platform !== "win32";
+const RUNS_IN_OWN_GROUP = !IS_WINDOWS;
 
 /** Ends every process in the group, including descendants that would keep the output pipes open. */
 function killGroup(pid: number) {
@@ -85,11 +90,52 @@ export async function runProcessAsync(
   }
 }
 
+/** The keys a Windows console expects: Enter sends CR, and Ctrl-Z with Enter ends the input. */
+function toTerminalKeys(input: string) {
+  return IS_WINDOWS ? input.replaceAll("\n", "\r").replaceAll("\x04", "\x1a\r") : input;
+}
+
+/**
+ * Runs the CLI with pipes and a preload that reports them as a terminal.
+ * A Windows pseudo-terminal redraws the screen, so it does not return the bytes the CLI wrote.
+ */
+async function runCliInSimulatedTerminal(args: Array<string>, options: TerminalRunOptions) {
+  const { stderrPath } = options;
+  const result = await runProcessAsync(
+    [
+      options.runtime ?? "bun",
+      "--preload",
+      SIMULATED_TERMINAL_PATH,
+      options.cliPath ?? CLI_PATH,
+      ...args,
+    ],
+    {
+      cwd: options.cwd,
+      env: {
+        ...options.env,
+        ZINN_TEST_TERMINAL_COLUMNS: String(options.columns ?? DEFAULT_TERMINAL_COLUMNS),
+        ZINN_TEST_STDERR_REDIRECTED: stderrPath === undefined ? "0" : "1",
+      },
+    },
+  );
+  if (stderrPath === undefined) {
+    return { output: result.stdout + result.stderr, code: result.code };
+  }
+  writeFileSync(stderrPath, result.stderr);
+  return { output: result.stdout, code: result.code };
+}
+
 /**
  * Shared by CLI tests: runs the CLI in a pseudo-terminal, so stdin and stdout are TTYs.
  * stdout and stderr arrive merged, and the terminal's "\r\n" line endings are normalized.
+ * On Windows, a run without input uses a simulated terminal, and stderr follows stdout.
  */
 export async function runCliInTerminal(args: Array<string>, options: TerminalRunOptions) {
+  if (IS_WINDOWS && options.input === undefined) {
+    return runCliInSimulatedTerminal(args, options);
+  }
+
+  const input = options.input === undefined ? undefined : toTerminalKeys(options.input);
   const decoder = new TextDecoder();
   const terminalClosed = Promise.withResolvers<void>();
   let output = "";
@@ -101,7 +147,7 @@ export async function runCliInTerminal(args: Array<string>, options: TerminalRun
     options.stderrPath === undefined
       ? command
       : [
-          "/bin/sh",
+          POSIX_SHELL,
           "-c",
           'exec 2>"$1"; shift; exec "$@"',
           "zinn-terminal",
@@ -113,7 +159,7 @@ export async function runCliInTerminal(args: Array<string>, options: TerminalRun
     data: (terminal, data) => {
       output += decoder.decode(data, { stream: true });
       const shouldSendInput =
-        options.input !== undefined &&
+        input !== undefined &&
         options.inputWhen !== undefined &&
         !inputSent &&
         output.includes(options.inputWhen);
@@ -121,7 +167,7 @@ export async function runCliInTerminal(args: Array<string>, options: TerminalRun
         inputSent = true;
         pendingInput = Promise.resolve().then(async () => {
           await options.beforeInput?.();
-          terminal.write(options.input!);
+          terminal.write(input!);
         });
         void pendingInput.catch(() => proc.kill());
       }
@@ -139,8 +185,8 @@ export async function runCliInTerminal(args: Array<string>, options: TerminalRun
     terminal,
   });
 
-  if (options.input !== undefined && options.inputWhen === undefined) {
-    terminal.write(options.input);
+  if (input !== undefined && options.inputWhen === undefined) {
+    terminal.write(input);
   }
 
   const code = await proc.exited;

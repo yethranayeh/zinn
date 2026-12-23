@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
+import { POSIX_SHELL } from "../../../scripts/posix-shell.ts";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation";
 import { errorDocumentSchema } from "../src/errors";
 import { resultSchemas } from "../src/result-schemas";
@@ -139,7 +140,7 @@ test("ZINN-718: claimed list and search share live selection and display", async
     await Bun.write(join(dir, "settings.json"), JSON.stringify({ defaultProject: "OTHER" }));
     const continuation = await runProcessAsync(
       [
-        "/bin/sh",
+        POSIX_SHELL,
         "-c",
         `zinn() { bun "$ZINN_TEST_CLI" "$@"; }\n${first.stderr.slice(commandStart).trimEnd()}`,
       ],
@@ -433,7 +434,7 @@ test("ZINN-719: holder selection applies ownership and exact ID matching in list
     await Bun.write(join(dir, "settings.json"), JSON.stringify({ defaultProject: "OTHER" }));
     const continuation = await runProcessAsync(
       [
-        "/bin/sh",
+        POSIX_SHELL,
         "-c",
         `zinn() { bun "$ZINN_TEST_CLI" "$@"; }\n${first.stderr.slice(commandStart).trimEnd()}`,
       ],
@@ -662,7 +663,7 @@ test("ZINN-729: unclaimed list and search include absent and expired claims", as
     await Bun.write(join(dir, "settings.json"), JSON.stringify({ defaultProject: "OTHER" }));
     const continuation = await runProcessAsync(
       [
-        "/bin/sh",
+        POSIX_SHELL,
         "-c",
         `zinn() { bun "$ZINN_TEST_CLI" "$@"; }\n${first.stderr.slice(commandStart).trimEnd()}`,
       ],

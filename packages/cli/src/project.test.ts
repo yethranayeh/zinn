@@ -58,10 +58,11 @@ function runZinnWithPipedYes(args: Array<string>, directory: string, cwd: string
   delete env.ZINN_DIR;
   const cliPath = join(import.meta.dir, "..", "index.ts");
 
-  return runProcessAsync(
-    ["/bin/sh", "-c", 'printf "y\\n" | exec bun "$@"', "zinn-confirm", cliPath, ...args],
-    { cwd, env },
-  );
+  return runProcessAsync(["bun", cliPath, ...args], {
+    stdin: new TextEncoder().encode("y\n"),
+    cwd,
+    env,
+  });
 }
 
 /** Runs the CLI attached to a pseudo-terminal and types the input; stdout and stderr arrive together. */

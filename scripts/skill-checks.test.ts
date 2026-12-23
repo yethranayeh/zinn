@@ -89,6 +89,7 @@ test.each(["0.0.0", "999.0.0", undefined])(
       for (const file of [
         "verify-installed.ts",
         "skill-checks.ts",
+        "posix-shell.ts",
         "package-fixture.ts",
         "pack-work-tree.ts",
         "archive-cache.ts",

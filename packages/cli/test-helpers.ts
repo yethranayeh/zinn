@@ -198,10 +198,11 @@ export function runZinnAs(args: Array<string>, testDir: string, env: Record<stri
 
 // ? Pipes "y" into the CLI, as a script would; it does not answer a confirmation.
 export function runZinnWithPipedYes(args: Array<string>, testDir: string) {
-  return runProcessAsync(
-    ["/bin/sh", "-c", 'printf "y\\n" | exec bun "$@"', "zinn-confirm", CLI_PATH, ...args],
-    { env: { ...TEST_ENVIRONMENT, ZINN_DIR: testDir }, cwd: testDir },
-  );
+  return runProcessAsync(["bun", CLI_PATH, ...args], {
+    stdin: new TextEncoder().encode("y\n"),
+    env: { ...TEST_ENVIRONMENT, ZINN_DIR: testDir },
+    cwd: testDir,
+  });
 }
 
 export function taskViewContent(output: string) {

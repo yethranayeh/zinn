@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+import { POSIX_SHELL } from "../../../scripts/posix-shell.ts";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { parsedRoutes } from "../src/routes/routes";
 import {
@@ -27,7 +28,7 @@ function jsonError(stderr: string) {
 }
 
 function executeContinuation(directory: string, command: string) {
-  return runProcessAsync(["/bin/sh", "-c", `zinn() { bun "$ZINN_TEST_CLI" "$@"; }\n${command}`], {
+  return runProcessAsync([POSIX_SHELL, "-c", `zinn() { bun "$ZINN_TEST_CLI" "$@"; }\n${command}`], {
     cwd: directory,
     env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, ZINN_TEST_CLI: CLI_PATH },
   });

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { runCli, runProcessAsync } from "../packages/cli/testing.ts";
+import { POSIX_SHELL } from "./posix-shell.ts";
 
 const MAX_DESCRIPTION_CHARACTERS = 1024;
 const MAX_SKILL_LINES = 500;
@@ -108,7 +109,7 @@ export async function checkSkillExamples(options: {
   const script = `set -e\nzinn() { "$ZINN_SKILL_TEST_RUNTIME" "$ZINN_SKILL_TEST_CLI" "$@"; }\n${examples.join(
     "\n",
   )}`;
-  const result = await runProcessAsync(["/bin/sh", "-c", script], {
+  const result = await runProcessAsync([POSIX_SHELL, "-c", script], {
     cwd: directory,
     env,
     timeoutMs: EXAMPLE_TIMEOUT_MS,

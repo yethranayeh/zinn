@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+import { POSIX_SHELL } from "../../../scripts/posix-shell.ts";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { formatShortId } from "../src/presentation/activity-presentation";
@@ -717,7 +718,7 @@ test("activity continuation commands preserve filters, globals and shell-sensiti
       expect(command).toContain("--json");
       expect(command.match(/--starting-after/g)).toHaveLength(1);
       result = await runProcessAsync(
-        ["/bin/sh", "-c", `zinn() { bun "$ZINN_TEST_CLI" "$@"; }\n${command}`],
+        [POSIX_SHELL, "-c", `zinn() { bun "$ZINN_TEST_CLI" "$@"; }\n${command}`],
         {
           cwd: directory,
           env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory, ZINN_TEST_CLI: CLI_PATH },

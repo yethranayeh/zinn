@@ -1,4 +1,4 @@
-import { finishRun } from "./lib.js";
+import { endAsInterrupted, finishRun } from "./lib.js";
 
 /** How often a following command looks for new commits. GNU `tail -f` sleeps one second between checks by default. */
 export const FOLLOW_POLL_INTERVAL_MS = 1_000;
@@ -57,8 +57,8 @@ export function followUntilStopped(
     function interrupt() {
       stopPolling();
       finishRun();
-      // The listener is gone, so the signal now ends the process and the shell sees an interrupt.
-      process.kill(process.pid, INTERRUPT_SIGNAL);
+      // The listener is gone, so an interrupt now ends the process and the shell sees it.
+      endAsInterrupted();
     }
 
     process.once(INTERRUPT_SIGNAL, interrupt);

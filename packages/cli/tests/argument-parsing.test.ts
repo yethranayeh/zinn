@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { POSIX_SHELL } from "../../../scripts/posix-shell.ts";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { errorDocumentSchema } from "../src/errors";
 import { parseRoutes } from "../src/routes/router";
@@ -284,10 +285,13 @@ test("the command shown for a word that begins with a single dash runs as shown,
     const { error } = JSON.parse(refused.stderr);
     expect(error.help).toContain("Usage: zinn project column create");
     const shownArgs = error.message.match(/zinn (.*)$/)[1];
-    const proc = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH], {
-      env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
-      cwd: dir,
-    });
+    const proc = await runProcessAsync(
+      [POSIX_SHELL, "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
+      {
+        env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
+        cwd: dir,
+      },
+    );
     expect(proc.code).toBe(0);
     expect(JSON.parse(proc.stdout)).toMatchObject({ name: "-later" });
   });
@@ -352,7 +356,7 @@ for (const command of relationSuggestionCommands) {
             expect(error.details).toMatchObject({ argument: flag });
             const shownArgs = error.message.match(/zinn ([\s\S]*)$/)![1]!;
             const corrected = await runProcessAsync(
-              ["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
+              [POSIX_SHELL, "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
               { env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir }, cwd: dir },
             );
             expect(corrected.code).toBe(0);
@@ -628,7 +632,7 @@ test("a guessed --status on task create suggests --column and preserves the othe
       }
       const shownArgs = message.match(/zinn (task create [\s\S]*)$/)![1]!;
       const created = await runProcessAsync(
-        ["/bin/sh", "-c", `exec bun "$0"${json ? "" : " --json"} ${shownArgs}`, CLI_PATH],
+        [POSIX_SHELL, "-c", `exec bun "$0"${json ? "" : " --json"} ${shownArgs}`, CLI_PATH],
         {
           env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
           cwd: dir,
@@ -676,7 +680,7 @@ test("task commands with a column filter point --status to --column", async () =
         expect(error.help).toBe(commandUsages.get(command));
         const shownArgs = error.message.match(/zinn (.*)$/)![1]!;
         const corrected = await runProcessAsync(
-          ["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
+          [POSIX_SHELL, "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
           {
             env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
             cwd: dir,
@@ -697,7 +701,7 @@ test("task commands with a column filter point --status to --column", async () =
 test("guessed flag corrections survive either end of a pipe and keep complete JSON usage", async () => {
   await withIsolatedZinnDir(async (dir) => {
     const shellRun = (script: string, args: Array<string>) =>
-      runProcessAsync(["/bin/sh", "-c", script, process.execPath, CLI_PATH, ...args], {
+      runProcessAsync([POSIX_SHELL, "-c", script, process.execPath, CLI_PATH, ...args], {
         env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
         cwd: dir,
       });
@@ -810,7 +814,7 @@ test("a guessed --status or --column on task edit or task move suggests the task
       expect(error.help).toContain(`Usage: zinn ${args.slice(0, 2).join(" ")}`);
       const shownArgs = error.message.match(/zinn (task move .*)$/)[1];
       const proc = await runProcessAsync(
-        ["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
+        [POSIX_SHELL, "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
         {
           env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
           cwd: dir,
@@ -855,10 +859,13 @@ test("the command shown for a value that begins with a dash runs as shown", asyn
     const { error } = JSON.parse(refused.stderr);
     expect(error.help).toContain("Usage: zinn task create");
     const shownArgs = error.message.match(/zinn (.*)$/)[1];
-    const proc = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH], {
-      env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
-      cwd: dir,
-    });
+    const proc = await runProcessAsync(
+      [POSIX_SHELL, "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
+      {
+        env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
+        cwd: dir,
+      },
+    );
     expect(proc.code).toBe(0);
     expect(JSON.parse(proc.stdout)).toMatchObject({ title: "Fix it's bug", description: "- item" });
   });
@@ -879,10 +886,13 @@ test("the command shown for several values that begin with a dash joins each of 
     expect(error.message).toContain("--title='- first'");
     expect(error.message).toContain("--description='- second'");
     const shownArgs = error.message.match(/zinn (.*)$/)[1];
-    const proc = await runProcessAsync(["/bin/sh", "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH], {
-      env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
-      cwd: dir,
-    });
+    const proc = await runProcessAsync(
+      [POSIX_SHELL, "-c", `exec bun "$0" ${shownArgs}`, CLI_PATH],
+      {
+        env: { ...TEST_ENVIRONMENT, ZINN_DIR: dir },
+        cwd: dir,
+      },
+    );
     expect(proc.code).toBe(0);
     expect(JSON.parse(proc.stdout)).toMatchObject({ title: "- first", description: "- second" });
   });

@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { POSIX_SHELL } from "../../../scripts/posix-shell.ts";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation.ts";
 import { TELEMETRY_FOLDER_NAME } from "../../core/src/constant";
 import { latestVersion, MIGRATIONS } from "../../core/src/migrations/registry";
@@ -337,7 +338,7 @@ test(
       // The follower's own exit status goes to a file, since the pipeline reports head's.
       const pipeline = start(
         [
-          "/bin/sh",
+          POSIX_SHELL,
           "-c",
           '{ "$@"; echo $? > "$FOLLOWER_STATUS"; } | head -1',
           "follow-pipe",

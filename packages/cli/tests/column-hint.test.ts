@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { POSIX_SHELL } from "../../../scripts/posix-shell.ts";
 import { TEST_ENVIRONMENT } from "../../../scripts/test-isolation";
 import { errorDocumentSchema } from "../src/errors";
 import {
@@ -55,7 +56,7 @@ function suggestion(stderr: string, json: boolean) {
 
 async function runSuggestion(command: string, directory: string) {
   return runProcessAsync(
-    ["/bin/sh", "-c", command.replace(/^zinn /, 'exec bun "$1" '), "column-hint", CLI_PATH],
+    [POSIX_SHELL, "-c", command.replace(/^zinn /, 'exec bun "$1" '), "column-hint", CLI_PATH],
     {
       cwd: directory,
       env: { ...TEST_ENVIRONMENT, ZINN_DIR: directory },

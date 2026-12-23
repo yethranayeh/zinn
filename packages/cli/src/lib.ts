@@ -56,6 +56,8 @@ const runNotices: Array<string> = [];
 /** Failures that write a log, because the error alone does not say what went wrong */
 const LOGGED_ERROR_CODES: ReadonlyArray<ErrorCode> = ["storage", "internal"];
 const MAX_PARSER_MESSAGE_LENGTH = 1024;
+/** What shells report for a command ended by SIGINT: 128 plus the signal number */
+const INTERRUPTED_EXIT_CODE = 130;
 
 /** Keeps recovery guidance outside the shortened reason and never clips a repair command. */
 export function boundParserMessage(
@@ -256,6 +258,15 @@ export async function confirmAction(
 export const confirmationDescription =
   "Requires --yes with --json or without a terminal. Otherwise prompts on stderr and only y or Y confirms. Declining exits successfully without the requested mutation; interruption exits 130.";
 
+/** Ends this process the way an interrupt ends a command. */
+export function endAsInterrupted() {
+  if (process.platform === "win32") {
+    // Windows has no signals: process.kill would end the process with exit code 1
+    process.exit(INTERRUPTED_EXIT_CODE);
+  }
+  process.kill(process.pid, "SIGINT");
+}
+
 /** Like confirmAction, without opening the database, for commands that bypass the open policy. */
 export async function askConfirmation(
   message: string,
@@ -292,7 +303,7 @@ export async function askConfirmation(
   const prompt = createInterface({ input: process.stdin, output: process.stderr });
   const closed = new AbortController();
   prompt.once("close", () => closed.abort());
-  prompt.once("SIGINT", () => process.kill(process.pid, "SIGINT"));
+  prompt.once("SIGINT", endAsInterrupted);
 
   try {
     const answer = await prompt.question(`${message} [y/N] `, { signal: closed.signal });

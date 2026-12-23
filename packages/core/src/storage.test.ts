@@ -13,6 +13,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { POSIX_SHELL } from "../../../scripts/posix-shell.ts";
 import { homeEnvironment } from "../../../scripts/test-isolation.ts";
 import { CoreError } from "./errors";
 import { getBackupStorage, getConfiguredStorage, getStorage, resolveStorage } from "./storage";
@@ -220,7 +221,7 @@ test("a refused store is not cached, and its mkdir hint handles spaces and shell
         assert.equal(refusal.facts.path, selected);
         assert.equal(existsSync(selected), false);
         const command = refusal.message.match(/`(mkdir -p [^`]+)`/)![1]!;
-        assert.equal(Bun.spawnSync(["/bin/sh", "-c", command]).exitCode, 0);
+        assert.equal(Bun.spawnSync([POSIX_SHELL, "-c", command]).exitCode, 0);
         assert.equal(getStorage().directory, selected);
         assert.equal(existsSync(getStorage().dataDirectory), false);
       },
