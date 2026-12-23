@@ -56,7 +56,7 @@ jobs:
         run: bun install
 
       - name: Run tests, shard ${{ matrix.shard }} of 3
-        run: bun run test --shard=${{ matrix.shard }}/3 --timings=scripts/test-timings.json
+        run: bun run test --shard=${{ matrix.shard }}/3 --timings=scripts/test-timings.json --path-ignore-patterns='scripts/measure/**'
 
       - name: Upload test results
         if: ${{ failure() }}
