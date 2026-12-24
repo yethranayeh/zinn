@@ -22,8 +22,8 @@ async function until(predicate: () => boolean, failure: () => string) {
   }
 }
 
-/** The visible rows of a host PTY stream, applying cursor moves and line erases. */
-function screenText(raw: string, rows = 45, columns = 140): Array<string> {
+/** The visible cells of a host PTY stream, applying cursor moves and line erases. */
+function screenGrid(raw: string, rows = 45, columns = 140): Array<Array<string>> {
   const screen = Array.from({ length: rows }, () => Array.from({ length: columns }, () => " "));
   let row = 0;
   let column = 0;
@@ -83,7 +83,29 @@ function screenText(raw: string, rows = 45, columns = 140): Array<string> {
     }
     index += 1;
   }
-  return screen.map((line) => line.join("").trimEnd());
+  return screen;
+}
+
+function screenText(raw: string, rows = 45, columns = 140): Array<string> {
+  return screenGrid(raw, rows, columns).map((line) => line.join("").trimEnd());
+}
+
+/** The 1-based terminal cell where text last appears on the visible screen. */
+function textPosition(raw: string, text: string): { row: number; column: number } {
+  const screen = screenGrid(raw);
+  let found: { row: number; column: number } | undefined;
+  for (const [row, line] of screen.entries()) {
+    const rowText = line.join("");
+    for (
+      let at = rowText.indexOf(text);
+      at !== -1;
+      at = rowText.indexOf(text, at + 1)
+    ) {
+      found = { row: row + 1, column: at + 1 };
+    }
+  }
+  assert.ok(found !== undefined, `${text} is not on the visible screen`);
+  return found;
 }
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
@@ -322,6 +344,25 @@ export async function verifyHost(
         serverConfig,
         JSON.stringify({ enabled_providers: [], share: "disabled", plugins }),
       );
+      const expectedPackage = (plugins[0] as { package?: string } | undefined)?.package;
+      const reconcileStarted = Date.now();
+      while (true) {
+        const response = await request("/api/plugin");
+        const list = Array.isArray(response) ? response : response.data;
+        const current = list.find((plugin: { id?: string }) => plugin.id === "zinn");
+        const currentPath =
+          current?.source?.type === "local" ? current.source.path : undefined;
+        if (
+          expectedPackage === undefined ? current === undefined : currentPath === expectedPackage
+        ) {
+          break;
+        }
+        assert.ok(
+          Date.now() - reconcileStarted < START_TIMEOUT_MS,
+          `The server did not reconcile ${expectedPackage ?? "removed"} plugin: ${JSON.stringify(current)}`,
+        );
+        await Bun.sleep(POLL_MS);
+      }
       writeFileSync(log, "");
       recordCalls(fixture.directory, cli);
       let output = "";
@@ -658,19 +699,11 @@ export async function verifyHost(
                 .filter((line) => line.startsWith("task move PKG-1"));
             // Cancelling the column picker writes nothing and reopens the detail.
             // The first opening clicks the Move… row instead of pressing its key.
-            let from = output.length;
             await until(
               () => output.includes("Move…"),
               () => `The detail did not offer the move action: ${output.slice(-2000)}`,
             );
-            const moveRow = () => {
-              const drawn = output.slice(0, output.lastIndexOf("Move…"));
-              // oxlint-disable-next-line eslint/no-control-regex -- Locate the row in ANSI cursor commands.
-              const moves = [...drawn.matchAll(/\x1b\[(\d+);(\d+)H/g)];
-              const [, row, column] = moves.at(-1)!;
-              return { row, column };
-            };
-            const { row: moveRowAt, column: moveColumnAt } = moveRow();
+            const { row: moveRowAt, column: moveColumnAt } = textPosition(output, "Move…");
             tui.terminal!.write(`\x1b[<35;${moveColumnAt};${moveRowAt}M`);
             await Bun.sleep(300);
             tui.terminal!.write(`\x1b[<0;${moveColumnAt};${moveRowAt}M`);
@@ -680,8 +713,8 @@ export async function verifyHost(
               () => `The move picker did not open: ${output.slice(-2000)}`,
             );
             await until(
-              () => output.slice(from).includes("Move PKG-1 to"),
-              () => `The move picker did not render: ${output.slice(-2000)}`,
+              () => shownScreen().includes("Move PKG-1 to"),
+              () => `The move picker did not render: ${shownScreen()}`,
             );
             assert.ok(
               callsText().includes("project column list PKG --json"),
@@ -702,11 +735,10 @@ export async function verifyHost(
             // Another client moves the task while its picker is open, so the
             // write's --from guard refuses and the alert says so before reopening.
             // Picking the destination writes at once, with no confirmation step.
-            from = output.length;
             tui.terminal!.write("m");
             await until(
-              () => output.slice(from).includes("Move PKG-1 to"),
-              () => `The move picker did not render again: ${output.slice(-2000)}`,
+              () => shownScreen().includes("Move PKG-1 to"),
+              () => `The move picker did not render again: ${shownScreen()}`,
             );
             run([process.execPath, cli, "task", "move", "PKG-1", "Doing", "--json"], app, env);
             tui.terminal!.write("Review");
@@ -718,8 +750,8 @@ export async function verifyHost(
             );
             assert.deepEqual(pluginMoves(), ["task move PKG-1 Review --from Backlog --json"]);
             await until(
-              () => output.slice(from).includes("Could not move PKG-1"),
-              () => `The refused move did not say so: ${output.slice(-2000)}`,
+              () => shownScreen().includes("Could not move PKG-1"),
+              () => `The refused move did not say so: ${shownScreen()}`,
             );
             const reopenedAfterRefusal = logCount("detail reopened");
             tui.terminal!.write("\r");
@@ -734,18 +766,17 @@ export async function verifyHost(
             // The reopened detail shows the column the other client chose, and moving
             // from there succeeds and puts the fixture store back where it started.
             await until(
-              () => output.slice(from).includes("Doing"),
-              () => `The reopened detail did not show the new column: ${output.slice(-2000)}`,
+              () => shownScreen().includes("Doing"),
+              () => `The reopened detail did not show the new column: ${shownScreen()}`,
             );
             await until(
               () => readyCount() >= 3,
               () => `The reopened detail did not settle after the refused move: ${logText()}`,
             );
-            from = output.length;
             tui.terminal!.write("m");
             await until(
-              () => output.slice(from).includes("Move PKG-1 to"),
-              () => `The move picker did not render a third time: ${output.slice(-2000)}`,
+              () => shownScreen().includes("Move PKG-1 to"),
+              () => `The move picker did not render a third time: ${shownScreen()}`,
             );
             const reopenedAfterRestore = logCount("detail reopened");
             tui.terminal!.write("Backlog");
@@ -837,13 +868,7 @@ export async function verifyHost(
                 () =>
                   `Task detail of ${key} did not offer the holder's session: ${output.slice(-2000)}`,
               );
-              const position = () => {
-                const drawn = output.slice(0, output.lastIndexOf(sessionID));
-                // oxlint-disable-next-line eslint/no-control-regex -- Locate the session in ANSI cursor commands.
-                const moves = [...drawn.matchAll(/\x1b\[(\d+);(\d+)H/g)];
-                const [, row, column] = moves.at(-1)!;
-                return { row, column };
-              };
+              const position = () => textPosition(output, sessionID);
               const sessionRenders = () => {
                 let count = 0;
                 for (
@@ -1074,7 +1099,7 @@ export async function verifyHost(
     });
     const listed = await waitForPlugin("zinn");
     assert.equal(listed.state.status, "active");
-    assert.deepEqual(listed.features, { server: true, tui: true, rpc: true, gui: true });
+    assert.deepEqual(listed.features, { server: true, tui: true, rpc: true });
 
     // The sidecar writer runs in this server. A session no TUI opens proves the prompt hook
     // writes the file and a second prompt proves it is updated.
@@ -1126,12 +1151,6 @@ export async function verifyHost(
     await Bun.sleep(1_500);
     assert.equal(taskLists(), taskListsBeforeIdle, "The sidecar writer read the board while idle");
 
-    const guiResponse = await request(
-      `/api/plugin/gui?id=zinn&directory=${encodeURIComponent(app)}`,
-    );
-    const bundle = guiResponse.data ?? guiResponse;
-    assert.ok(bundle.code.includes("zinn.snapshot"), "GUI bundle did not contain the board RPC");
-    assert.deepEqual(bundle.options, { rows: 2, current: "glyph" });
     await launch(
       [{ package: fixture.extracted, options: { rows: 2, current: "glyph" } }],
       "hidden",

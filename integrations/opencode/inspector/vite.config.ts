@@ -1,4 +1,4 @@
-import { gui } from "@opencode/plugin/gui/vite";
+import { gui } from "@zinn-dev/opencode-plugin-legacy-gui/gui/vite";
 import { defineConfig } from "vite";
 
 /**

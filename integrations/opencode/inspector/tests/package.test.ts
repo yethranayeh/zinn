@@ -36,6 +36,13 @@ test("the packed inspector ships without OpenTUI peers and installs independentl
   // in raw CSS text, which throws on mount.
   expect(gui).not.toMatch(/<style>[^<]*<!>/);
   expect(existsSync(join(consumer.installed, "pkg/tui.tsx"))).toBe(false);
+  expect(manifest.devDependencies["@opencode/plugin"]).toBe("2.6.7");
+  expect(manifest.devDependencies["@opencode/theme"]).toBe("2.6.7");
+  expect(manifest.devDependencies["@opentui/core"]).toBe("0.9.18");
+  expect(manifest.devDependencies["@opentui/solid"]).toBe("0.9.18");
+  expect(manifest.devDependencies["@zinn-dev/opencode-plugin-legacy-gui"]).toBe(
+    "npm:@opencode/plugin@2.3.2",
+  );
   expect(manifest.dependencies).toBeUndefined();
   expect(manifest.peerDependencies["@opencode/plugin"]).toBe(">=2.3.2 <3");
   expect(manifest.peerDependenciesMeta["@opencode/plugin"]).toEqual({ optional: true });
@@ -88,7 +95,7 @@ for (const version of ["0.47.0", "current"]) {
   });
 }
 
-test("OpenCode 2.3.2 loads the extracted artifact, opens picker and detail, changes settings, and applies update and removal", async () => {
+test("OpenCode 2.6.7 loads the extracted artifact, opens picker and detail, changes settings, and applies update and removal", async () => {
   const { verifyHost } = await import("./host-fixture.ts");
   consumer.useCLI(consumer.releasedCLI);
   run(
@@ -104,6 +111,6 @@ test("OpenCode 2.3.2 loads the extracted artifact, opens picker and detail, chan
     );
   }
   const result = await verifyHost(fixture, consumer);
-  expect(result.version).toBe("2.3.2");
+  expect(result.version).toBe("2.6.7");
   expect(result.frames).toHaveLength(5);
 }, 120_000);

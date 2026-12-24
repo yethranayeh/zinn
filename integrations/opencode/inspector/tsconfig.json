@@ -2,7 +2,10 @@
   "extends": "../../../tsconfig.json",
   "compilerOptions": {
     "jsx": "preserve",
-    "jsxImportSource": "@opentui/solid"
+    "jsxImportSource": "@opentui/solid",
+    "paths": {
+      "@opencode/plugin/gui": ["./node_modules/@zinn-dev/opencode-plugin-legacy-gui/dist/gui/index.d.ts"]
+    }
   },
   "include": ["pkg/**/*.ts", "pkg/**/*.tsx", "tests/**/*.ts"]
 }
