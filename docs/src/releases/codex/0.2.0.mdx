@@ -1,0 +1,22 @@
+---
+version: 0.2.0
+date: "2026-12-24"
+commit: 020a1a7188877c0f2539317da27ee976f1ccee87
+plugins:
+  zinn: 0.2.0
+---
+
+### Added
+
+- Ask Codex to show a task, and it opens in a separate task view. You can read its history, open related tasks, edit it and move it there. See [Ask Codex to show a task](/integrations/codex#ask-codex-to-show-a-task).
+- The inspector shows who has claimed a task and lists the tasks that the current chat holds. See [Task claims](/integrations/codex#task-claims).
+  - It tells you when one of those claims is about to expire, has expired or was taken over.
+- If another chat holds a task, you can open that conversation in Rex from the inspector. This needs Zinn CLI [0.48.0](/changelog#release-0480) or newer.
+- Codex keeps its claims from expiring while it works, even with the inspector closed. To turn this off, set `renewClaims` to `false`.
+- If Codex works on an in-progress task without claiming it, it gets one reminder to claim it.
+- You can read a task's history in the inspector.
+
+### Changed
+
+- **Breaking CLI:** the plugin needs Zinn CLI **0.47.0** or newer. Update the CLI before the plugin.
+- Codex has more time to find the tasks mentioned in a chat, because it checks the CLI version only once per lookup.
