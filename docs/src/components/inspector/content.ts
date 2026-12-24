@@ -95,7 +95,7 @@ export const inspectorSections: Array<InspectorSection> = [
       },
       {
         kind: "paragraph",
-        text: "Task details show what `zinn task view` shows, in the same words: the task with its due date, claim and labels, the description, relations, comments, and the created and updated times. When the detail is taller than the dialog, it scrolls with the arrow keys, Page Up, Page Down, Home and End. A live claim carries `◆` when this conversation holds it, `◇` when another holder has it, and `?` while the conversation's sessions are not yet known. An expired claim says when it expired. A claim that records a session or thread shows it, live or expired and including this conversation's own claim. Select another OpenCode conversation's session ID to open that conversation. Task details need Zinn CLI 0.47.0 or newer, and with an older CLI the dialog names the version to install. When the detail is opened from a task key mentioned in this chat, it also says how many times that task was mentioned and shows a short excerpt of the latest mention. Select a related task to open it in the same dialog, then use back to return. Close the dialog with its close control or <kbd>Esc</kbd>. Unknown keys are shown when their project prefix appears among the loaded tasks. Select the ZINN heading to refresh task and label data.",
+        text: "Task details show what `zinn task view` shows, in the same words: the task with its due date, claim and labels, the description, relations, comments, and the created and updated times. When the detail is taller than the dialog, it scrolls with the arrow keys, Page Up, Page Down, Home and End. A live claim carries `◆` when this conversation holds it, `◇` when another holder has it, and `?` while the conversation's sessions are not yet known. An expired claim says when it expired. A claim that records a session or thread shows it, live or expired and including this conversation's own claim. Select another OpenCode conversation's session ID to open that conversation. Task details need Zinn CLI 0.47.0 or newer, and with an older CLI the dialog names the version to install. When the detail is opened from a task key mentioned in this chat, it also says how many times that task was mentioned and shows a short excerpt of the latest mention. Select a related task to open it in the same dialog, then use back to return. Close the dialog with its close control or <kbd>Esc</kbd>. A mentioned key that does not exist is listed as unknown when its project prefix appears among the loaded tasks or the project list, even if the project has no tasks yet. Deleted tasks mentioned in the chat get their own line, separate from unknown keys. Select the line to see which tasks were deleted. Select the ZINN heading to refresh task and label data.",
       },
       {
         kind: "paragraph",
@@ -117,7 +117,7 @@ export const inspectorSections: Array<InspectorSection> = [
     blocks: [
       {
         kind: "paragraph",
-        text: 'The TUI sidebar marks each mentioned task at the left of its row. The one-row layout draws the column state as a glyph. The two-row layout writes the column name out in the second row instead, so it draws no column glyph. Backlog and TODO keep the plain rail in both layouts. A task in a Done column keeps the rail too, coloured green. With `current` set to `"glyph"`, the rail can also carry this conversation\'s activity and claim marks ahead of the column state.',
+        text: 'The TUI sidebar marks each mentioned task at the left of its row. The one-row layout draws the column state as a glyph. The two-row layout writes the column name out in the second row instead, so it draws no column glyph. Backlog and TODO keep the plain rail in both layouts. A task in a Done column keeps the rail too, colored green. Column names and counts are colored by column category as in the `zinn` CLI, in the TUI and OpenCode Desktop. With `current` set to `"glyph"`, the rail can also carry this conversation\'s activity and claim marks ahead of the column state.',
       },
       {
         kind: "table",
@@ -130,7 +130,14 @@ export const inspectorSections: Array<InspectorSection> = [
           ["▪", "The task is archived."],
           ["·", "A column or category the inspector does not recognize."],
           ["+", "The task was created this session."],
-          ["⚠", "The key is not in the store. Unknown keys sit under their own heading."],
+          [
+            "⚠",
+            "The key is not in the store. Unknown keys sit under their own heading, separate from deleted keys.",
+          ],
+          [
+            "+N deleted",
+            "Mentioned task keys that were deleted from the store, on their own line. Selecting the line opens the picker with every deleted key in this chat.",
+          ],
           [
             "⧗",
             "Recorded activity from this conversation. See [Conversation marks](/integrations/opencode/inspector#conversation-marks).",
@@ -294,11 +301,11 @@ export const inspectorSections: Array<InspectorSection> = [
       },
       {
         kind: "paragraph",
-        text: "The tab reads activity for the session and for its thread, because OpenCode records a command the conversation ran in its shell under a thread ID, and joins each change to the board by stored task ID, so a reused key cannot borrow another task's name. A task the board does not hold keeps its recorded key and says `not on the board`. At most the newest 25 changes show, and a final line says `+N more` for the rest. A successful read that finds nothing says the conversation has not changed a task. A failed read says it could not read the activity and shows the error. The synced stamp reads the activity again.",
+        text: "The tab reads a main session's activity with one CLI call per refresh on Zinn CLI 0.50.0 or newer, using the CLI's wider session match. A subagent session, or an older CLI, reads the session and the thread with two calls, because OpenCode records a command the conversation ran in its shell under a thread ID. The tab joins each change to the board by stored task ID, so a reused key cannot borrow another task's name. A task the board does not hold keeps its recorded key and says `not on the board`. At most the newest 25 changes show, and a final line says `+N more` for the rest. A successful read that finds nothing says the conversation has not changed a task. A failed read says it could not read the activity and shows the error. The synced stamp reads the activity again.",
       },
       {
         kind: "paragraph",
-        text: "A closed tab makes no calls. While the tab is open and selected, it reads activity when it opens, at most once a minute, and on each stamp click. While the tab is open it also reads the board at that cadence for task titles and columns, through the same cached read the board summary strip uses, so the two share a read at the shorter of their intervals.",
+        text: "A closed tab makes no calls. While the tab is open and selected, it reads activity when it opens, at most once a minute, and on each stamp click. On Zinn CLI 0.50.0 or newer, a main session makes one `activity list` call per refresh after one `capabilities` check per server process. Subagent sessions and older CLIs make two calls per refresh. While the tab is open it also reads the board at that cadence for task titles and columns, through the same cached read the board summary strip uses, so the two share a read at the shorter of their intervals.",
       },
     ],
   },
@@ -317,7 +324,7 @@ export const inspectorSections: Array<InspectorSection> = [
       },
       {
         kind: "paragraph",
-        text: "Change these from the command palette with `Zinn: settings`. The menu applies a choice immediately, and a value set there overrides the same value in `cli.json` and survives restarts. Reset in the same menu returns to the file's values. The menu changes the TUI options locally and changes `heldTaskNotes` through the server. Reset to cli.json clears only the TUI values and leaves `heldTaskNotes` as set on the server.",
+        text: "Change these from the command palette with `Zinn: settings`. The menu applies a choice immediately, and a value set there overrides the same value in `cli.json` and survives restarts. Reset in the same menu returns to the file's values. The menu changes the TUI options locally and changes `heldTaskNotes` through the server. Reset to cli.json clears only the TUI values and leaves `heldTaskNotes` as set on the server. `heldTaskNotes` needs Zinn CLI 0.49.0 or newer. With an older CLI the notes stay off: no notes arrive, and the plugin makes no repeated failing calls.",
       },
     ],
   },
@@ -330,7 +337,7 @@ export const inspectorSections: Array<InspectorSection> = [
       },
       {
         kind: "paragraph",
-        text: "OpenCode's native shell session ID is recorded by Zinn as a thread ID. An explicit `ZINN_SESSION_ID` and `ZINN_THREAD_ID` pair takes precedence. The inspector recognizes both routes. See [actor identity](/docs/cli/identity#who-am-i) for the CLI contract.",
+        text: "OpenCode's native shell session ID is recorded by Zinn as a thread ID. An explicit `ZINN_SESSION_ID` and `ZINN_THREAD_ID` pair takes precedence. The inspector recognizes both routes. See [actor identity](/docs/cli/identity#who-am-i) for the CLI contract. `ZINN_SESSION_DIR` chooses the folder where the plugin reads and writes the session files that record which tasks each session touched. Without it, the folder is `sessions` inside `ZINN_DIR`, or `~/.zinn/sessions` when `ZINN_DIR` is not set.",
       },
       {
         kind: "paragraph",
@@ -356,7 +363,7 @@ export const inspectorSections: Array<InspectorSection> = [
     blocks: [
       {
         kind: "paragraph",
-        text: "`heldTaskNotes` is off by default, because a note reaches the model as conversation input. It accepts `off`, `next-turn` and `wake`. A note goes to the conversation's main session, including when a family subagent holds the claim.",
+        text: "`heldTaskNotes` is off by default, because a note reaches the model as conversation input. It accepts `off`, `next-turn` and `wake`. A note goes to the conversation's main session, including when a family subagent holds the claim. It needs Zinn CLI 0.49.0 or newer. With an older CLI the notes stay off: no notes arrive, the plugin stops after one `capabilities` check, and it makes no repeated failing calls.",
       },
       {
         kind: "paragraph",
@@ -364,11 +371,11 @@ export const inspectorSections: Array<InspectorSection> = [
       },
       {
         kind: "paragraph",
-        text: "`next-turn` adds the note at the next step or turn and does not start an idle agent. `wake` also starts an idle session. On OpenCode 2.6.7, while a session has a staged revert, OpenCode admits the wake note but starts the session only after the revert is cleared.",
+        text: "`next-turn` adds the note at the next step or turn and does not start an idle agent. A change made while the agent is idle is included at the next turn. `wake` also starts an idle session. On OpenCode 2.6.7, while a session has a staged revert, OpenCode admits the wake note but starts the session only after the revert is cleared.",
       },
       {
         kind: "paragraph",
-        text: "Nothing is read while the session holds no task. With `wake`, or with `next-turn` while a turn is active, the inspector keeps one `activity wait` per held task and runs one `task view` claim recheck at claim expiry, then starts a new wait if the claim is still held. The wait covers the rest of the claim, rounded up to whole minutes, from 1 minute to 24 hours, and 9 minutes when the expiry is unknown. Measured on a 2 minute lease, one held task made 6 calls in a 6.25 minute window, 57.6 calls per held task per session-hour, with each wait lasting about 120 seconds and each recheck about 50 ms. The first watcher in a server process also makes one `capabilities` call. Offline token counts made with tiktoken 0.12.0 give a single-change note about 50 tokens, 42 to 60 with `o200k_base` and 45 to 60 with `cl100k_base`, and a three-task note 121 tokens with both tokenizers.",
+        text: "Nothing is read while the session holds no task. With `wake`, or with `next-turn` while a turn is active, the inspector keeps one `activity wait` per held task and runs one `task view` claim recheck at claim expiry, then starts a new wait if the claim is still held. The wait covers the rest of the claim, rounded up to whole minutes, from 1 minute to 24 hours, and 9 minutes when the expiry is unknown. With Zinn CLI older than 0.49.0, the notes stay off and no wait starts. When a watch has no saved cursor, the inspector first reads `activity list --task KEY --limit 1` for the newest activity to seed the cursor, and reads `activity list --task KEY --since <heldSince>` when newer activity exists to include the changes made since the watch started. A `next-turn` watcher that starts after an idle period uses the saved cursor, so a change made while the agent was idle is included at the next turn. Measured on a 2 minute lease, the wait and claim recheck for one held task made 6 calls in a 6.25 minute window, 57.6 calls per held task per session-hour, with each wait lasting about 120 seconds and each recheck about 50 ms. The baseline and catch-up reads add one or two calls when a claim is first watched, not per turn. The first watcher in a server process also makes one `capabilities` call. Offline token counts made with tiktoken 0.12.0 give a single-change note about 50 tokens, 42 to 60 with `o200k_base` and 45 to 60 with `cl100k_base`, and a three-task note 121 tokens with both tokenizers.",
       },
     ],
   },
@@ -390,7 +397,7 @@ export const inspectorSections: Array<InspectorSection> = [
           ],
           [
             "Desktop board",
-            "No read of its own. While the tab is on screen it shares the board read the summary strip and the session activity tab use, at the refresh interval, and keeps it running when the summary strip is off. One `capabilities` per server process for priority and claim words, shared with the task detail dialog.",
+            "No read of its own. While the tab is on screen it shares the board read the summary strip and the session activity tab use, at the refresh interval, and keeps it running when the summary strip is off. One `capabilities` per server process for priority and claim words, shared with the task detail dialog. A confirmed move or archive writes once and forces one board read.",
             "0 while the tab is closed.",
           ],
           [
@@ -410,13 +417,23 @@ export const inspectorSections: Array<InspectorSection> = [
           ],
           [
             "Desktop session activity",
-            "One `activity list` for the session and one for its thread when the tab opens, at most one of each per minute while the tab is open and selected, and one of each per stamp click. It also reads the board at that cadence for task titles and columns, through the same cached read the summary strip uses, so the two share a read at the shorter of their intervals.",
+            "On Zinn CLI 0.50.0 or newer, a main session makes one `activity list` call per refresh after one `capabilities` check per server process. Subagent sessions and older CLIs make two calls, one for the session and one for its thread. It reads when the tab opens, at most once a minute while the tab is open and selected, and on each stamp click, so at most 60 refreshes per session-hour, or 120 activity calls per hour with two calls per refresh. It also reads the board at that cadence for task titles and columns, through the same cached read the summary strip uses, so the two share a read at the shorter of their intervals.",
             "0 while the tab is closed. Home and drafts make no reads.",
           ],
           [
             "TUI inspector",
-            'A board read on mount, on a header click, and at a turn end after a Zinn command or 60 seconds. Activity probes run on scan events and at most once every 10 minutes. Five mentioned tasks make 10 activity calls at mount, and a turn end inside the window adds none. At one board read per minute, about 60 activity calls per session hour. Moving or archiving from a detail makes no call until asked. Then a move reads the columns once, the confirmed action writes once, and one board read refreshes the panel. With `current` set to `"glyph"`, the sidebar shares one `capabilities` call per process with the task detail dialog, made the first time either needs the CLI\'s views description, and makes 0 with `"off"`. A failed or incompatible read tries again the next time a glyph sidebar opens, settings switch to `"glyph"` or a task detail opens.',
-            "0. The 30 second mark clock makes no CLI call.",
+            'A board read on mount, on a header click, and at a turn end after a Zinn command or 60 seconds. There is no timer, so an idle sidebar makes 0 board reads. One `activity list --since` probe covers every mentioned key that needs a mark. It runs when a new key appears, on a header click, on a turn end after a Zinn command, and otherwise at most once every 10 minutes, so at most 6 untriggered probes per session-hour plus one when a new key needs a mark. Opening a task detail reads `task view` once, and an open detail reads it again at each turn end. A move reads `project column list` once before its picker opens. A confirmed move, archive or edit writes once, forces one board read, and reads the reopened detail once. With `current` set to `"glyph"`, the sidebar shares one `capabilities` call per process with the task detail dialog, made the first time either needs the CLI\'s views description, and makes 0 with `"off"`. A failed or incompatible read tries again the next time a glyph sidebar opens, settings switch to `"glyph"` or a task detail opens.',
+            "0. No timer runs, and the 30 second mark clock makes no CLI call.",
+          ],
+          [
+            "TUI project and label lists",
+            "The sidebar reads `project list` and `label list` with its board reads. Each is cached for 5 minutes, so each makes at most 12 untriggered reads per hour. A header click reads both again, and a turn end after a Zinn command reads the project list again.",
+            "0. No timer.",
+          ],
+          [
+            "TUI deleted-key lookup",
+            "One `activity list --task KEY --show-deleted --action delete --json` for each unknown key mentioned in the chat. A key is checked once per sidebar mount while it stays unknown, at most one call per distinct unknown key per mount, and again only if it leaves the scan and returns. A failed lookup tries again on the next scan change. The rate follows the number of unknown keys, with no timer.",
+            "0.",
           ],
           [
             "Claim renewal",
@@ -425,14 +442,14 @@ export const inspectorSections: Array<InspectorSection> = [
           ],
           [
             "Task change notes",
-            "With a held task and `heldTaskNotes` set to `next-turn` or `wake`, keeps one `activity wait` per held task, then runs one `task view` claim recheck at claim expiry and restarts the wait while the claim is still held. A measured 6.25 minute window on a 2 minute lease made 6 calls for one held task, 57.6 per held task per session-hour, plus one `capabilities` call the first time a watcher starts in a server process. 0 with `off` or no held task.",
-            "`wake` keeps the same rate while idle. `next-turn` makes 0 calls while idle. 0 with `off` or no held task.",
+            "With a held task and `heldTaskNotes` set to `next-turn` or `wake`, keeps one `activity wait` per held task, then runs one `task view` claim recheck at claim expiry and restarts the wait while the claim is still held. When a watch has no saved cursor, it first reads `activity list --task KEY --limit 1` to seed the cursor, and reads `activity list --task KEY --since <heldSince>` when newer activity exists, so one or two extra calls when a claim is first watched, not per turn. A measured 6.25 minute window on a 2 minute lease made 6 calls for one held task, 57.6 per held task per session-hour, plus one `capabilities` call the first time a watcher starts in a server process. 0 with `off` or no held task. Needs Zinn CLI 0.49.0 or newer. With an older CLI the notes stay off, the plugin stops after one `capabilities` check, and it makes 0 watcher calls.",
+            "`wake` keeps the same rate while idle. `next-turn` makes 0 calls while idle. 0 with `off`, no held task or a CLI older than 0.49.0.",
           ],
         ],
       },
       {
         kind: "paragraph",
-        text: "The label list is cached for 5 minutes, so it makes at most 12 reads per hour. The desktop interval is set in the Zinn settings page. The conversation mark uses the same activity reads and adds no call of its own.",
+        text: "The desktop interval is set in the Zinn settings page. The conversation mark uses the same activity reads and adds no call of its own.",
       },
     ],
   },

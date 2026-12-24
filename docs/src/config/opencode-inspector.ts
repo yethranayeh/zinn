@@ -9,8 +9,9 @@ const [versionMajor, versionMinor] = version.split(".");
 // Install the latest minor line, so a patch release does not rewrite the install spec.
 const installRange = `^${versionMajor}.${versionMinor}.0`;
 const installLine = `${versionMajor}.${versionMinor}.x`;
-const verifiedVersion = "2.3.2";
-const [openCodeMajor, openCodeMinor] = verifiedVersion.split(".");
+const minimumOpenCode = "2.3.2";
+const verifiedVersion = "2.3.2 and 2.6.7";
+const [openCodeMajor, openCodeMinor] = minimumOpenCode.split(".");
 const openCodeRange = `${openCodeMajor}.${openCodeMinor}.x`;
 
 export type InspectorOption = {
@@ -55,7 +56,7 @@ export const opencodeInspector = {
       name: "heldTaskNotes",
       default: '"off"',
       behavior:
-        'Server option in `opencode.json`. Accepts `"off"`, `"next-turn"` or `"wake"`. On a 2 minute lease, the inspector makes 57.6 calls per held task per session-hour while `next-turn` has an active turn and while `wake` is active or idle. It makes 0 calls with `off`, with no held task, or while `next-turn` is idle. A single-change note costs about 50 tokens, 42 to 60 with `o200k_base`, and a three-task note costs 121 tokens with both tokenizers.',
+        'Server option in `opencode.json`. Accepts `"off"`, `"next-turn"` or `"wake"`. On a 2 minute lease, the inspector makes 57.6 calls per held task per session-hour while `next-turn` has an active turn and while `wake` is active or idle. It makes 0 calls with `off`, with no held task, or while `next-turn` is idle. Both `next-turn` and `wake` need Zinn CLI 0.49.0 or newer. With an older CLI the notes stay off: no notes arrive, the plugin stops after one `capabilities` check, and it makes no repeated failing calls. A single-change note costs about 50 tokens, 42 to 60 with `o200k_base`, and a three-task note costs 121 tokens with both tokenizers.',
     },
   ] satisfies Array<InspectorOption>,
 };
@@ -237,7 +238,7 @@ export const desktopBottomSlot: AnnotatedFigureData = {
     },
     {
       label: "Category ink",
-      text: "Columns with the done category are colored green.",
+      text: "Column names and counts use the CLI category colors, with done in green and backlog and cancelled dimmed.",
       x: 1130,
       y: 1526,
       width: 348,

@@ -1,0 +1,35 @@
+---
+version: 0.10.0
+date: "2026-12-24"
+---
+
+import Kbd from "../../components/ui/kbd/Kbd.astro";
+
+Works with Zinn CLI 0.47.0 or newer. The TUI was verified on OpenCode 2.3.2 and 2.6.7.
+
+OpenCode 2.6.0 and newer do not load the plugin's Desktop features, such as the board and the activity tab. OpenCode 2.3.2 to 2.5.1 load them.
+
+### Added
+
+- Your agent can now be told when someone else changes a task it holds, for example with a comment or by taking over the claim. This is off by default. Turn it on with `heldTaskNotes` in `opencode.json` or **Task change notes** in `Zinn: settings`. See [Task change notes](/integrations/opencode/inspector#task-change-notes).
+  - Each note is added to the conversation's context, so it costs tokens. A note about one change is about 50 tokens.
+  - `next-turn` never starts a model turn. A working agent reads the note at its next step, and a change made while the agent is idle is delivered at the next turn.
+  - `wake` also starts a model turn if the agent is idle, so the agent reads the note right away.
+  - Both need Zinn CLI [0.49.0](/changelog#release-0490) or newer. With an older CLI, the notes stay off, no notes arrive, and the plugin makes no repeated failing Zinn calls.
+- The TUI shows a message when a task mentioned in the chat moves to another column, is claimed by another session or has its claim released. It checks at the end of a turn.
+  - To turn these messages off, set `toastOnChange` to `false` in `cli.json` or use **Change notices** in `Zinn: settings`.
+- The TUI warns you shortly before a claim held by the open conversation expires, and tells you when it has expired.
+  - After `/clear` or when you next start a session in the same folder, it names the tasks that the earlier conversation still holds.
+- You can edit a task's title, description and priority from its detail in the TUI. Choose **Edit…** or press <Kbd>e</Kbd>. If someone else changed the same field first, nothing is saved and your draft is kept. See [Find and inspect tasks](/integrations/opencode/inspector#find-and-inspect-tasks).
+- Set `ZINN_SESSION_DIR` to choose the folder where the plugin records which tasks each session touched. Without it, the folder is `sessions` inside your Zinn data directory.
+
+### Changed
+
+- Column names and counts are now colored by category, as in the `zinn` CLI. This applies to the TUI and OpenCode Desktop.
+- Deleted tasks mentioned in the chat now have their own line in the TUI sidebar. Before, they were listed as unknown keys. Select the line to see which tasks were deleted.
+- The activity tab in OpenCode Desktop runs one Zinn command per refresh instead of two. This needs Zinn CLI [0.50.0](/changelog#release-0500) or newer. Subagent sessions still need two. See [Desktop session activity](/integrations/opencode/inspector#desktop-session-activity).
+
+### Fixed
+
+- A task created in the current session turns green in the TUI sidebar once it is done. Before, it kept the color of a new task.
+- A mentioned key that does not exist is now listed as unknown even if its project has no tasks yet. Before, the TUI sidebar left it out.
