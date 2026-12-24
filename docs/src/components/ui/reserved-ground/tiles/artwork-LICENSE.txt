@@ -1,0 +1,5 @@
+The images in this folder are not covered by the MIT license in the Zinn repository.
+
+Copyright (c) 2026 Alper Halil. All rights reserved.
+
+See https://github.com/yethranayeh/zinn/blob/main/TRADEMARK.md for the rest.

@@ -4,7 +4,7 @@ Website of Zinn.
 
 ---
 
-Fonts, the favicon and Pixelarticons SVGs are self-hosted, and their attribution and license information are in `public/fonts/` and `public/pixelarticons-LICENSE.txt`.
+Fonts, the favicon and Pixelarticons SVGs are self-hosted, and their attribution and license information are in `public/fonts/`, `public/artwork-LICENSE.txt` and `public/pixelarticons-LICENSE.txt`.
 
 ## Development
 

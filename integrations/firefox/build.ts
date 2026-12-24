@@ -64,10 +64,17 @@ for (const [key, texture] of Object.entries(theme.textures)) {
     await cp(join(source, "textures", key, frame), join(dir, frame));
   }
   await cp(join(source, "icon.svg"), join(dir, "icon.svg"));
+  await cp(join(source, "artwork-LICENSE.txt"), join(dir, "artwork-LICENSE.txt"));
   await Bun.write(join(dir, "manifest.json"), `${JSON.stringify(manifest(texture), null, "\t")}\n`);
 
   const xpi = join(out, `${slug}-${theme.version}.xpi`);
-  const files = ["manifest.json", "icon.svg", texture.frames.light, texture.frames.dark];
+  const files = [
+    "manifest.json",
+    "artwork-LICENSE.txt",
+    "icon.svg",
+    texture.frames.light,
+    texture.frames.dark,
+  ];
   const zip = Bun.spawnSync({ cmd: ["zip", "-X", "-q", xpi, ...files], cwd: dir });
   if (zip.exitCode !== 0) {
     throw new Error(`zip failed for ${slug}: ${zip.stderr.toString()}`);

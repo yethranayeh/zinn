@@ -73,4 +73,6 @@ Plugins, actions and themes for Claude Code, Codex, OpenCode, Rex and Firefox. S
 
 ## License
 
-MIT
+The Zinn software is [MIT licensed](LICENSE).
+
+The name, the logo and the artwork are not part of that license. See [TRADEMARK.md](TRADEMARK.md).
