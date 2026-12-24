@@ -15,6 +15,7 @@ import {
   chronologicalHeldTaskActivities,
   consumeHeldTaskActivity,
   createHeldTaskNotesState,
+  heldTaskActivityListArgs,
   heldTaskActivityWaitArgs,
   heldTaskNotesStateKey,
   parseHeldTaskActivities,
@@ -22,6 +23,7 @@ import {
   parseHeldTaskNotesState,
   pendingHeldTaskNote,
   supportsActivityExcludeSession,
+  supportsActivityWaitTimeout,
   takeHeldTaskNote,
   unwatchHeldTask,
   watchHeldTask,
@@ -217,6 +219,16 @@ type WatcherState = {
   receivedRows: boolean;
 };
 
+type HeldTaskCapabilities = {
+  excludeSession: boolean;
+  activityWait: boolean;
+};
+
+const UNSUPPORTED_CAPABILITIES: HeldTaskCapabilities = {
+  excludeSession: false,
+  activityWait: false,
+};
+
 type RootState = {
   rootSessionID: string;
   directory: string;
@@ -228,6 +240,10 @@ type RootState = {
   retryTimer: unknown;
   hasRetryTimer: boolean;
   deliveryFailures: number;
+  waitFailures: number;
+  waitRetryAt: number | null;
+  waitRetryTimer: unknown;
+  hasWaitRetryTimer: boolean;
 };
 
 function writeDebugLog(message: string, fields?: Record<string, unknown>): void {
@@ -282,8 +298,9 @@ function storedClaimFromSnapshot(snapshot: Snapshot, family: ReadonlySet<string>
 
 /**
  * Watches live claims held by a conversation family and delivers held task notes.
- * Board reads come from attribution. The wait child and one claim recheck are the only
- * feature CLI calls, and neither runs while no task is held.
+ * Board reads come from attribution. The wait child, one activity list read for a watch
+ * without a cursor, and one claim recheck are the feature CLI calls, and none runs while
+ * a next-turn session is inactive.
  */
 export function createHeldTaskNotesController(
   input: HeldTaskNotesControllerOptions = {},
@@ -303,8 +320,8 @@ export function createHeldTaskNotesController(
   const activeSessions = new Set<string>();
   let setting: HeldTaskNotes = "off";
   const settingIsOff = (): boolean => setting === "off";
-  let excludeSessionSupported: boolean | undefined;
-  let capabilitiesPromise: Promise<boolean> | undefined;
+  let cliCapabilities: HeldTaskCapabilities | undefined;
+  let capabilitiesPromise: Promise<HeldTaskCapabilities> | undefined;
   let disposed = false;
   let tail: Promise<void> = Promise.resolve();
 
@@ -330,6 +347,20 @@ export function createHeldTaskNotesController(
     const handle = root.retryTimer;
     root.hasRetryTimer = false;
     root.retryTimer = undefined;
+    try {
+      clearTimer(handle);
+    } catch {
+      // A timer that already fired cannot be cleared.
+    }
+  };
+
+  const clearWaitRetryTimer = (root: RootState): void => {
+    if (!root.hasWaitRetryTimer) {
+      return;
+    }
+    const handle = root.waitRetryTimer;
+    root.hasWaitRetryTimer = false;
+    root.waitRetryTimer = undefined;
     try {
       clearTimer(handle);
     } catch {
@@ -439,6 +470,9 @@ export function createHeldTaskNotesController(
     if (settingIsOff()) {
       return false;
     }
+    if (cliCapabilities !== undefined && !cliCapabilities.activityWait) {
+      return false;
+    }
     if (setting === "wake") {
       return true;
     }
@@ -470,9 +504,9 @@ export function createHeldTaskNotesController(
     }
   };
 
-  const ensureExcludeSession = (directory: string): Promise<boolean> => {
-    if (excludeSessionSupported !== undefined) {
-      return Promise.resolve(excludeSessionSupported);
+  const ensureCapabilities = (directory: string): Promise<HeldTaskCapabilities> => {
+    if (cliCapabilities !== undefined) {
+      return Promise.resolve(cliCapabilities);
     }
     if (capabilitiesPromise !== undefined) {
       return capabilitiesPromise;
@@ -480,20 +514,30 @@ export function createHeldTaskNotesController(
     const probe = run(directory, ["capabilities", "--json"])
       .then((raw) => {
         try {
-          const answer = supportsActivityExcludeSession(JSON.parse(raw) as unknown);
-          excludeSessionSupported = answer;
-          log("held task capabilities checked", { supported: answer });
+          const manifest = JSON.parse(raw) as unknown;
+          const answer: HeldTaskCapabilities = {
+            excludeSession: supportsActivityExcludeSession(manifest),
+            activityWait: supportsActivityWaitTimeout(manifest),
+          };
+          cliCapabilities = answer;
+          log("held task capabilities checked", {
+            excludeSession: answer.excludeSession,
+            activityWait: answer.activityWait,
+          });
+          if (!answer.activityWait) {
+            log("held task notes disabled", { reason: "activity-wait-timeout-unsupported" });
+          }
           return answer;
         } catch (error) {
-          excludeSessionSupported = false;
+          cliCapabilities = UNSUPPORTED_CAPABILITIES;
           reportError("held task capabilities parse failed", error);
-          return false;
+          return UNSUPPORTED_CAPABILITIES;
         }
       })
       .catch((error: unknown) => {
-        excludeSessionSupported = false;
+        cliCapabilities = UNSUPPORTED_CAPABILITIES;
         reportError("held task capabilities check failed", error);
-        return false;
+        return UNSUPPORTED_CAPABILITIES;
       })
       .finally(() => {
         if (capabilitiesPromise === probe) {
@@ -503,6 +547,48 @@ export function createHeldTaskNotesController(
     capabilitiesPromise = probe;
     return probe;
   };
+
+  const ensureWatcherSupported = async (root: RootState): Promise<boolean> => {
+    if (disposed || settingIsOff()) {
+      return false;
+    }
+    const features = await ensureCapabilities(root.directory);
+    if (disposed || settingIsOff()) {
+      return false;
+    }
+    if (!features.activityWait) {
+      stopAllWatchers(root, "unsupported");
+      return false;
+    }
+    return true;
+  };
+
+  function scheduleWatchRetry(root: RootState): void {
+    if (root.hasWaitRetryTimer || disposed) {
+      return;
+    }
+    const retryAt = root.waitRetryAt;
+    if (retryAt === null) {
+      return;
+    }
+    const delay = Math.max(0, retryAt - now());
+    root.hasWaitRetryTimer = true;
+    root.waitRetryTimer = setTimer(() => {
+      root.hasWaitRetryTimer = false;
+      root.waitRetryTimer = undefined;
+      void enqueue(async () => {
+        if (disposed || settingIsOff() || root.waitRetryAt === null) {
+          return;
+        }
+        if (now() < root.waitRetryAt) {
+          scheduleWatchRetry(root);
+          return;
+        }
+        root.waitRetryAt = null;
+        await reconcileWatchers(root);
+      }).catch(() => undefined);
+    }, delay);
+  }
 
   const scheduleRetry = (root: RootState): void => {
     if (root.hasRetryTimer || disposed) {
@@ -606,13 +692,13 @@ export function createHeldTaskNotesController(
   };
 
   const retryPending = async (root: RootState): Promise<void> => {
-    if (disposed) {
-      return;
-    }
     if (pendingHeldTaskNote(root.notes) === undefined) {
       return;
     }
     if (!canDeliver(root)) {
+      return;
+    }
+    if (!(await ensureWatcherSupported(root))) {
       return;
     }
     if (root.retryAt !== null && now() < root.retryAt) {
@@ -700,6 +786,92 @@ export function createHeldTaskNotesController(
     return claim;
   };
 
+  const establishWatchCursor = async (
+    root: RootState,
+    key: string,
+    supported: boolean,
+  ): Promise<void> => {
+    const initial = root.notes.watches[key];
+    if (initial === undefined || initial.cursor !== null) {
+      return;
+    }
+    const runList = async (args: Array<string>): Promise<Array<HeldActivity>> => {
+      const raw = await run(root.directory, args);
+      if (disposed || settingIsOff()) {
+        return [];
+      }
+      return parseHeldTaskActivities(raw, key);
+    };
+
+    let newest: HeldActivity | undefined;
+    try {
+      const listed = await runList(
+        heldTaskActivityListArgs({ taskKey: key, limit: "1", supported }),
+      );
+      newest = chronologicalHeldTaskActivities(listed).at(-1);
+    } catch (error) {
+      reportError("held task baseline activity read failed", error, {
+        root: root.rootSessionID,
+        key,
+      });
+      return;
+    }
+    if (disposed || settingIsOff() || newest === undefined) {
+      return;
+    }
+    const watch = root.notes.watches[key];
+    if (watch === undefined || watch.cursor !== null) {
+      return;
+    }
+
+    const heldSince = watch.heldSince;
+    if (heldSince === null || newest.createdAt < heldSince) {
+      root.notes = watchHeldTask(root.notes, key, { cursor: newest.id });
+      await persistRoot(root);
+      return;
+    }
+
+    let rows: Array<HeldActivity>;
+    try {
+      const raw = await run(
+        root.directory,
+        heldTaskActivityListArgs({ taskKey: key, since: String(heldSince), supported }),
+      );
+      rows = parseHeldTaskActivities(raw, key);
+    } catch (error) {
+      reportError("held task missed activity read failed", error, {
+        root: root.rootSessionID,
+        key,
+      });
+      return;
+    }
+    if (disposed || settingIsOff()) {
+      return;
+    }
+    const current = root.notes.watches[key];
+    if (current === undefined || current.cursor !== null) {
+      return;
+    }
+
+    const ordered = chronologicalHeldTaskActivities(
+      rows.filter((row) => row.createdAt >= heldSince),
+    );
+    if (ordered.length === 0) {
+      root.notes = watchHeldTask(root.notes, key, { cursor: newest.id });
+      await persistRoot(root);
+      return;
+    }
+    root.waitFailures = 0;
+    root.waitRetryAt = null;
+    clearWaitRetryTimer(root);
+    root.notes = consumeHeldTaskActivity(root.notes, {
+      activities: ordered,
+      family: root.family,
+    });
+    await persistRoot(root);
+    await flushNotes(root);
+  };
+
   const handleWaitFailure = async (
     root: RootState,
     watcher: WatcherState,
@@ -722,13 +894,16 @@ export function createHeldTaskNotesController(
     }
     if (claim !== null) {
       root.notes = watchHeldTask(root.notes, key, { expiresAt: claim.expiresAt });
+      root.waitFailures += 1;
+      root.waitRetryAt = now() + retryDelayMs(root.waitFailures);
+      scheduleWatchRetry(root);
       log("held task watcher recheck held", {
         root: root.rootSessionID,
         key,
         expiresAt: claim.expiresAt,
+        retryAt: root.waitRetryAt,
       });
       await persistRoot(root);
-      await reconcileWatchers(root);
       return;
     }
     log("held task watcher recheck not held", {
@@ -736,11 +911,19 @@ export function createHeldTaskNotesController(
       key,
     });
     root.notes = unwatchHeldTask(root.notes, key);
+    if (Object.keys(root.notes.watches).length === 0) {
+      root.waitFailures = 0;
+      root.waitRetryAt = null;
+      clearWaitRetryTimer(root);
+    }
     await persistRoot(root);
     await reconcileWatchers(root);
   };
 
   const handleWaitMatch = async (root: RootState, key: string): Promise<void> => {
+    root.waitFailures = 0;
+    root.waitRetryAt = null;
+    clearWaitRetryTimer(root);
     await persistRoot(root);
     await flushNotes(root);
     if (disposed) {
@@ -783,6 +966,16 @@ export function createHeldTaskNotesController(
   const startWatcher = async (root: RootState, key: string, supported: boolean): Promise<void> => {
     if (root.watchers.has(key)) {
       return;
+    }
+    const initial = root.notes.watches[key];
+    if (initial === undefined) {
+      return;
+    }
+    if (initial.cursor === null) {
+      await establishWatchCursor(root, key, supported);
+      if (disposed || settingIsOff() || root.watchers.has(key)) {
+        return;
+      }
     }
     const watch = root.notes.watches[key];
     if (watch === undefined) {
@@ -867,6 +1060,10 @@ export function createHeldTaskNotesController(
       stopAllWatchers(root, "setting-off");
       return;
     }
+    if (cliCapabilities !== undefined && !cliCapabilities.activityWait) {
+      stopAllWatchers(root, "unsupported");
+      return;
+    }
 
     const keys = Object.keys(root.notes.watches);
     const watched = new Set(keys);
@@ -882,6 +1079,13 @@ export function createHeldTaskNotesController(
       stopAllWatchers(root, "inactive");
       return;
     }
+    if (root.waitRetryAt !== null) {
+      if (now() < root.waitRetryAt) {
+        return;
+      }
+      root.waitRetryAt = null;
+      clearWaitRetryTimer(root);
+    }
 
     const toStart: Array<string> = [];
     for (const key of keys) {
@@ -896,8 +1100,12 @@ export function createHeldTaskNotesController(
       return;
     }
 
-    const supported = await ensureExcludeSession(root.directory);
+    const features = await ensureCapabilities(root.directory);
     if (disposed || settingIsOff()) {
+      return;
+    }
+    if (!features.activityWait) {
+      stopAllWatchers(root, "unsupported");
       return;
     }
     for (const key of toStart) {
@@ -907,7 +1115,7 @@ export function createHeldTaskNotesController(
       if (!(setting === "wake" || rootActive(root))) {
         continue;
       }
-      await startWatcher(root, key, supported);
+      await startWatcher(root, key, features.excludeSession);
     }
   };
 
@@ -932,6 +1140,10 @@ export function createHeldTaskNotesController(
         retryTimer: undefined,
         hasRetryTimer: false,
         deliveryFailures: 0,
+        waitFailures: 0,
+        waitRetryAt: null,
+        waitRetryTimer: undefined,
+        hasWaitRetryTimer: false,
       };
       roots.set(root.rootSessionID, root);
     } else {
@@ -949,6 +1161,14 @@ export function createHeldTaskNotesController(
       observation.family,
       observation.timestamp,
     );
+    const hasExistingWatches = Object.keys(root.notes.watches).length > 0;
+    const hasPending = root.notes.pending.length > 0;
+    const wantsWatcher = setting === "wake" || rootActive(root);
+    if (wantsWatcher && (claims.size > 0 || hasExistingWatches || hasPending)) {
+      if (!(await ensureWatcherSupported(root))) {
+        return;
+      }
+    }
     let notes = root.notes;
     let changed = false;
     const restartKeys = new Set<string>();
@@ -983,6 +1203,11 @@ export function createHeldTaskNotesController(
     }
 
     root.notes = notes;
+    if (Object.keys(root.notes.watches).length === 0) {
+      root.waitFailures = 0;
+      root.waitRetryAt = null;
+      clearWaitRetryTimer(root);
+    }
     for (const key of restartKeys) {
       stopWatcher(root, key, "expiry");
     }
@@ -1043,6 +1268,9 @@ export function createHeldTaskNotesController(
         clearRetryTimer(root);
         root.retryAt = null;
         root.deliveryFailures = 0;
+        clearWaitRetryTimer(root);
+        root.waitRetryAt = null;
+        root.waitFailures = 0;
         stopAllWatchers(root, "setting-off");
         root.notes = emptyNotesState();
         if (storage !== undefined) {
@@ -1061,7 +1289,11 @@ export function createHeldTaskNotesController(
 
     for (const root of roots.values()) {
       await reconcileWatchers(root);
-      if (root.notes.pending.length > 0) {
+      if (
+        root.notes.pending.length > 0 &&
+        canDeliver(root) &&
+        (await ensureWatcherSupported(root))
+      ) {
         clearRetryTimer(root);
         root.retryAt = null;
         await flushNotes(root);
@@ -1120,6 +1352,7 @@ export function createHeldTaskNotesController(
         disposed = true;
         for (const root of roots.values()) {
           clearRetryTimer(root);
+          clearWaitRetryTimer(root);
           stopAllWatchers(root, "dispose");
         }
       }).catch(() => undefined);

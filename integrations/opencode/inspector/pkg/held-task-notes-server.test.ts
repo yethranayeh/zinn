@@ -34,18 +34,52 @@ const CURRENT_MANIFEST = {
         options: {
           "exclude-session": { type: "string", value: { kind: "text", name: "id|@me" } },
           session: { type: "string", value: { kind: "text", name: "id|@me" } },
+          timeout: { type: "string", value: { kind: "duration", name: "duration" } },
         },
       },
     },
   ],
 };
 
-const OLD_MANIFEST = {
+const SUPPORTED_049_MANIFEST = {
   manifestVersion: 1,
   cli: { version: "0.49.0" },
   commands: [
     {
       path: ["activity", "wait"],
+      input: {
+        options: {
+          session: { type: "string", value: { kind: "text", name: "text" } },
+          timeout: { type: "string", value: { kind: "duration", name: "duration" } },
+        },
+      },
+    },
+  ],
+};
+
+const WAIT_WITHOUT_TIMEOUT_MANIFEST = {
+  manifestVersion: 1,
+  cli: { version: "0.48.0" },
+  commands: [
+    {
+      path: ["activity", "wait"],
+      input: {
+        options: {
+          session: { type: "string", value: { kind: "text", name: "text" } },
+          "starting-after": { type: "string" },
+          for: { type: "string" },
+        },
+      },
+    },
+  ],
+};
+
+const NO_WAIT_MANIFEST = {
+  manifestVersion: 1,
+  cli: { version: "0.47.0" },
+  commands: [
+    {
+      path: ["activity", "list"],
       input: {
         options: {
           session: { type: "string", value: { kind: "text", name: "text" } },
@@ -299,6 +333,7 @@ async function createHarness(
     storageInitial?: Record<string, unknown>;
     manifest?: unknown;
     capabilitiesError?: Error;
+    activityRows?: Array<ReturnType<typeof activityRow>>;
     viewClaim?: () => TaskClaim | null | Promise<TaskClaim | null>;
     viewError?: Error;
   } = {},
@@ -317,6 +352,7 @@ async function createHarness(
 
   let manifest: unknown = options.manifest ?? CURRENT_MANIFEST;
   let capabilitiesError = options.capabilitiesError;
+  let activityRows: Array<ReturnType<typeof activityRow>> = options.activityRows ?? [];
   let viewClaim = options.viewClaim ?? (() => null);
   let viewError = options.viewError;
 
@@ -335,6 +371,17 @@ async function createHarness(
           throw capabilitiesError;
         }
         return JSON.stringify(manifest);
+      }
+      if (argv[0] === "activity" && argv[1] === "list") {
+        const sorted = [...activityRows].sort(
+          (left, right) =>
+            right.created_at - left.created_at ||
+            Number(right.id > left.id) - Number(right.id < left.id),
+        );
+        const since = argv.includes("--since") ? Number(argv[argv.indexOf("--since") + 1]) : null;
+        const limit = argv.includes("--limit") ? Number(argv[argv.indexOf("--limit") + 1]) : null;
+        const filtered = sorted.filter((row) => since === null || row.created_at >= since);
+        return JSON.stringify(limit === null ? filtered : filtered.slice(0, limit));
       }
       if (argv[0] === "task" && argv[1] === "view") {
         if (viewError !== undefined) {
@@ -387,6 +434,9 @@ async function createHarness(
     },
     setCapabilitiesError(error: Error | undefined) {
       capabilitiesError = error;
+    },
+    setActivityRows(rows: Array<ReturnType<typeof activityRow>>) {
+      activityRows = rows;
     },
     setViewClaim(value: () => TaskClaim | null | Promise<TaskClaim | null>) {
       viewClaim = value;
@@ -468,7 +518,17 @@ describe("held task notes server controller", () => {
     );
     await harness.controller.settle();
 
-    expect(harness.cliCalls).toEqual([{ directory: "/repo", argv: ["capabilities", "--json"] }]);
+    expect(harness.cliCalls).toEqual([
+      { directory: "/repo", argv: ["capabilities", "--json"] },
+      {
+        directory: "/repo",
+        argv: ["activity", "list", "--task", "HLD-1", "--limit", "1", "--json"],
+      },
+      {
+        directory: "/repo",
+        argv: ["activity", "list", "--task", "HLD-4", "--limit", "1", "--json"],
+      },
+    ]);
     expect(harness.children.map((child) => waitArgs(child))).toEqual([
       [
         "activity",
@@ -500,7 +560,7 @@ describe("held task notes server controller", () => {
       boardObservation([taskEntry("HLD-1", taskClaim())], { family: ["ses_root", "ses_child"] }),
     );
     await harness.controller.settle();
-    expect(harness.cliCalls).toHaveLength(1);
+    expect(harness.cliCalls).toHaveLength(3);
     expect(harness.children).toHaveLength(2);
     await harness.controller.dispose();
   });
@@ -571,8 +631,8 @@ describe("held task notes server controller", () => {
     await harness.controller.dispose();
   });
 
-  test("old CLI manifest omits --exclude-session and client-side filtering still applies", async () => {
-    const harness = await createHarness({ setting: "wake", manifest: OLD_MANIFEST });
+  test("0.49 manifest omits --exclude-session and client-side filtering still applies", async () => {
+    const harness = await createHarness({ setting: "wake", manifest: SUPPORTED_049_MANIFEST });
     harness.controller.observeBoard(
       boardObservation([taskEntry("HLD-1", taskClaim())], {
         family: ["ses_root", "ses_child"],
@@ -619,7 +679,7 @@ describe("held task notes server controller", () => {
     await harness.controller.dispose();
   });
 
-  test("a failed capabilities probe falls back without --exclude-session and without an error", async () => {
+  test("a failed capabilities probe keeps held task notes off without a watcher or an error", async () => {
     const harness = await createHarness({
       setting: "wake",
       capabilitiesError: new Error("old CLI has no capabilities command"),
@@ -628,9 +688,49 @@ describe("held task notes server controller", () => {
       boardObservation([taskEntry("HLD-1", taskClaim())], { family: ["ses_root"] }),
     );
     await harness.controller.settle();
-    expect(harness.children).toHaveLength(1);
-    expect(waitArgs(harness.children[0]!)).not.toContain("--exclude-session");
+    expect(harness.children).toEqual([]);
+    expect(harness.cliCalls).toEqual([{ directory: "/repo", argv: ["capabilities", "--json"] }]);
     expect(harness.session.deliveries).toEqual([]);
+    expect(harness.store.values.has(heldTaskNotesStateKey("ses_root"))).toBe(false);
+    await harness.controller.dispose();
+  });
+
+  test("0.47 manifest without activity wait disables held task notes", async () => {
+    const harness = await createHarness({ setting: "wake", manifest: NO_WAIT_MANIFEST });
+    harness.controller.observeBoard(boardObservation([taskEntry("HLD-1", taskClaim())]));
+    await harness.controller.settle();
+    expect(harness.children).toEqual([]);
+    expect(harness.cliCalls).toEqual([{ directory: "/repo", argv: ["capabilities", "--json"] }]);
+    expect(harness.store.values.has(heldTaskNotesStateKey("ses_root"))).toBe(false);
+
+    harness.controller.prompt("ses_root");
+    harness.controller.idle("ses_root");
+    harness.controller.observeBoard(boardObservation([taskEntry("HLD-1", taskClaim())]));
+    await harness.controller.settle();
+    expect(harness.children).toEqual([]);
+    expect(harness.cliCalls).toEqual([{ directory: "/repo", argv: ["capabilities", "--json"] }]);
+    expect(harness.session.deliveries).toEqual([]);
+    await harness.controller.dispose();
+  });
+
+  test("0.48 manifest with activity wait but no timeout disables held task notes", async () => {
+    const harness = await createHarness({
+      setting: "wake",
+      manifest: WAIT_WITHOUT_TIMEOUT_MANIFEST,
+    });
+    harness.controller.observeBoard(boardObservation([taskEntry("HLD-1", taskClaim())]));
+    await harness.controller.settle();
+    expect(harness.children).toEqual([]);
+    expect(harness.cliCalls).toEqual([{ directory: "/repo", argv: ["capabilities", "--json"] }]);
+    expect(harness.store.values.has(heldTaskNotesStateKey("ses_root"))).toBe(false);
+
+    await harness.controller.setSetting("next-turn");
+    harness.controller.prompt("ses_root");
+    await harness.controller.settle();
+    expect(harness.children).toEqual([]);
+    expect(harness.cliCalls).toEqual([{ directory: "/repo", argv: ["capabilities", "--json"] }]);
+    expect(harness.session.deliveries).toEqual([]);
+    expect(harness.timers.timers.size).toBe(0);
     await harness.controller.dispose();
   });
 
@@ -724,6 +824,160 @@ describe("held task notes server controller", () => {
       delivery: "steer",
       resume: false,
     });
+    await harness.controller.dispose();
+  });
+
+  test("next-turn delivers a change committed while idle at the next turn without repeating it", async () => {
+    const baseline = activityRow({
+      id: "ev_claim",
+      taskKey: "HLD-1",
+      action: "claim",
+      actorSessionId: "ses_root",
+      createdAt: T0 - 1_000,
+    });
+    const idleChange = waitRow("ev00000001", {
+      taskKey: "HLD-1",
+      action: "comment_create",
+      changes: { comment: { key: "HLD-1#1" } },
+      createdAt: T0 + 1_000,
+    });
+    const harness = await createHarness({ setting: "next-turn", activityRows: [baseline] });
+    harness.controller.observeBoard(boardObservation([taskEntry("HLD-1", taskClaim())]));
+    harness.controller.prompt("ses_root");
+    await harness.controller.settle();
+    expect(harness.children).toHaveLength(1);
+    expect(waitArgs(harness.children[0]!)).toEqual([
+      "activity",
+      "wait",
+      "--task",
+      "HLD-1",
+      "--exclude-session",
+      "ses_root",
+      "--starting-after",
+      "ev_claim",
+      "--timeout",
+      "60m",
+      "--json",
+    ]);
+
+    harness.controller.idle("ses_root");
+    await harness.controller.settle();
+    expect(harness.children[0]?.killed).toBe(true);
+
+    harness.controller.prompt("ses_root");
+    await harness.controller.settle();
+    expect(harness.children).toHaveLength(2);
+    expect(waitArgs(harness.children[1]!)).toContain("--starting-after");
+    expect(waitArgs(harness.children[1]!)).toContain("ev_claim");
+
+    await emitRows(harness, harness.children[1]!, [idleChange]);
+    expect(harness.session.deliveries).toEqual([
+      {
+        sessionID: "ses_root",
+        id: "msg_ev00000001",
+        text: "Zinn: someone else changed HLD-1, which you hold. Alex (human) added comment HLD-1#1 (activity …00000001). Read it with: zinn task view HLD-1",
+        description: "Zinn",
+        delivery: "steer",
+        resume: false,
+      },
+    ]);
+    expect(harness.children).toHaveLength(3);
+    expect(waitArgs(harness.children[2]!)).toContain("ev00000001");
+
+    await emitRows(harness, harness.children[2]!, [idleChange]);
+    expect(harness.session.deliveries).toHaveLength(1);
+    await harness.controller.dispose();
+  });
+
+  test("next-turn catches an idle change when the task had no earlier activity", async () => {
+    const harness = await createHarness({ setting: "next-turn" });
+    harness.controller.observeBoard(boardObservation([taskEntry("HLD-1", taskClaim())]));
+    harness.controller.prompt("ses_root");
+    await harness.controller.settle();
+    expect(harness.children).toHaveLength(1);
+    expect(waitArgs(harness.children[0]!)).not.toContain("--starting-after");
+
+    harness.controller.idle("ses_root");
+    await harness.controller.settle();
+    expect(harness.children[0]?.killed).toBe(true);
+
+    harness.setActivityRows([
+      activityRow({
+        id: "ev00000001",
+        taskKey: "HLD-1",
+        action: "comment_create",
+        changes: { comment: { key: "HLD-1#1" } },
+        createdAt: T0 + 1_000,
+      }),
+    ]);
+    harness.controller.prompt("ses_root");
+    await harness.controller.settle();
+    expect(harness.session.deliveries.map((entry) => entry.id)).toEqual(["msg_ev00000001"]);
+    expect(harness.children).toHaveLength(2);
+    expect(waitArgs(harness.children[1]!)).toContain("ev00000001");
+    expect(
+      harness.cliCalls
+        .filter((call) => call.argv[0] === "activity" && call.argv[1] === "list")
+        .map((call) => call.argv),
+    ).toEqual([
+      ["activity", "list", "--task", "HLD-1", "--limit", "1", "--json"],
+      ["activity", "list", "--task", "HLD-1", "--limit", "1", "--json"],
+      ["activity", "list", "--task", "HLD-1", "--since", String(T0), "--json"],
+    ]);
+    await harness.controller.dispose();
+  });
+
+  test("a next-turn idle change is delivered to the root session and ignores family changes", async () => {
+    const harness = await createHarness({
+      setting: "next-turn",
+      activityRows: [
+        activityRow({
+          id: "ev_claim",
+          taskKey: "HLD-1",
+          action: "claim",
+          actorSessionId: "ses_root",
+          createdAt: T0 - 1_000,
+        }),
+      ],
+    });
+    harness.controller.observeBoard(
+      boardObservation([taskEntry("HLD-1", taskClaim())], {
+        family: ["ses_root", "ses_child"],
+      }),
+    );
+    harness.controller.prompt("ses_child");
+    await harness.controller.settle();
+    harness.controller.idle("ses_child");
+    await harness.controller.settle();
+    harness.controller.prompt("ses_child");
+    await harness.controller.settle();
+    expect(harness.children).toHaveLength(2);
+
+    await emitRows(harness, harness.children[1]!, [
+      waitRow("ev00000002", {
+        actorSessionId: "ses_child",
+        action: "comment_create",
+        changes: { comment: { key: "HLD-1#1" } },
+        createdAt: T0 + 1_000,
+      }),
+      waitRow("ev00000003", {
+        actorSessionId: "ses_other",
+        actorName: "Bea",
+        action: "edit",
+        changes: { priority: ["low", "high"] },
+        createdAt: T0 + 2_000,
+      }),
+    ]);
+    expect(harness.session.deliveries).toEqual([
+      {
+        sessionID: "ses_root",
+        id: "msg_ev00000003",
+        text: "Zinn: someone else changed HLD-1, which you hold. Bea (human) edited the priority on HLD-1 (activity …00000003). Read it with: zinn task view HLD-1",
+        description: "Zinn",
+        delivery: "steer",
+        resume: false,
+      },
+    ]);
     await harness.controller.dispose();
   });
 
@@ -934,14 +1188,21 @@ describe("held task notes server controller", () => {
 
     expect(harness.cliCalls.map((call) => call.argv)).toEqual([
       ["capabilities", "--json"],
+      ["activity", "list", "--task", "HLD-1", "--limit", "1", "--json"],
       ["task", "view", "HLD-1", "--json"],
     ]);
-    expect(harness.children).toHaveLength(2);
-    expect(waitArgs(harness.children[1]!)).toContain("120m");
+    expect(harness.children).toHaveLength(1);
+    expect(harness.timers.timers.size).toBe(1);
     const stored = harness.store.values.get(heldTaskNotesStateKey("ses_root")) as {
       watches: Record<string, { expiresAt: number | null; cursor: string | null }>;
     };
     expect(stored.watches["HLD-1"]?.expiresAt).toBe(T0 + 3 * HOUR_MS);
+
+    harness.clock = T0 + HOUR_MS + 1_000;
+    harness.timers.fireNext();
+    await harness.controller.settle();
+    expect(harness.children).toHaveLength(2);
+    expect(waitArgs(harness.children[1]!)).toContain("120m");
 
     harness.setViewClaim(() => taskClaim({ state: "expired", sessionId: "ses_root" }));
     harness.children[1]!.emitExit({ code: 1, signal: null });
@@ -951,6 +1212,45 @@ describe("held task notes server controller", () => {
     expect(harness.store.values.has(heldTaskNotesStateKey("ses_root"))).toBe(false);
     expect(harness.cliCalls.filter((call) => call.argv[0] === "task")).toHaveLength(2);
     expect(harness.session.deliveries).toEqual([]);
+    await harness.controller.dispose();
+  });
+
+  test("a failed wait while the claim is still held backs off instead of looping", async () => {
+    const harness = await createHarness({ setting: "wake" });
+    harness.controller.observeBoard(boardObservation([taskEntry("HLD-1", taskClaim())]));
+    await harness.controller.settle();
+    expect(harness.children).toHaveLength(1);
+    harness.setViewClaim(() => taskClaim());
+
+    harness.children[0]!.emitExit({ code: 1, signal: null });
+    await harness.controller.settle();
+    expect(harness.children).toHaveLength(1);
+    expect(harness.timers.delays).toEqual([1_000]);
+
+    // A prompt inside the backoff window does not start the wait again.
+    harness.controller.prompt("ses_root");
+    await harness.controller.settle();
+    expect(harness.children).toHaveLength(1);
+
+    let elapsed = 0;
+    for (;;) {
+      const next = harness.timers.timers.values().next().value as { delay: number } | undefined;
+      if (next === undefined || elapsed + next.delay > 10_000) {
+        break;
+      }
+      harness.clock += next.delay;
+      elapsed += next.delay;
+      harness.timers.fireAll();
+      await harness.controller.settle();
+      const child = harness.children.at(-1)!;
+      child.emitExit({ code: 1, signal: null });
+      await harness.controller.settle();
+    }
+
+    expect(harness.children).toHaveLength(4);
+    expect(harness.timers.delays).toEqual([1_000, 2_000, 4_000, 8_000]);
+    expect(harness.cliCalls.filter((call) => call.argv[0] === "task")).toHaveLength(4);
+    expect(harness.cliCalls).toHaveLength(9);
     await harness.controller.dispose();
   });
 

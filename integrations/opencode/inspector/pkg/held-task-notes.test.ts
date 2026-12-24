@@ -30,6 +30,7 @@ import {
   selectHeldTaskChanges,
   shortActivityId,
   supportsActivityExcludeSession,
+  supportsActivityWaitTimeout,
   takeHeldTaskNote,
   unwatchHeldTask,
   watchHeldTask,
@@ -121,6 +122,30 @@ describe("supportsActivityExcludeSession", () => {
   });
 });
 
+describe("supportsActivityWaitTimeout", () => {
+  const waitManifest = (options: Record<string, unknown>): unknown => ({
+    manifestVersion: 1,
+    cli: { version: "0.50.0" },
+    commands: [{ path: ["activity", "wait"], input: { options } }],
+  });
+
+  test("accepts activity wait with timeout on CLI 0.49 and 0.50", () => {
+    expect(supportsActivityWaitTimeout(waitManifest({ ...CURRENT_OPTIONS, timeout: {} }))).toBe(
+      true,
+    );
+    expect(supportsActivityWaitTimeout(waitManifest({ session: {}, timeout: {} }))).toBe(true);
+  });
+
+  test("rejects 0.48 activity wait without timeout and 0.47 without activity wait", () => {
+    expect(
+      supportsActivityWaitTimeout(waitManifest({ session: {}, "starting-after": {}, for: {} })),
+    ).toBe(false);
+    expect(supportsActivityWaitTimeout(manifest(OLD_OPTIONS))).toBe(false);
+    expect(supportsActivityWaitTimeout({})).toBe(false);
+    expect(supportsActivityWaitTimeout(null)).toBe(false);
+  });
+});
+
 describe("held task activity arguments", () => {
   test("adds the exclude session flag only when supported and non-empty", () => {
     expect(
@@ -128,6 +153,7 @@ describe("held task activity arguments", () => {
         taskKey: "HLD-1",
         excludeSessionId: "ses_me",
         since: "1700000000000",
+        limit: "1",
         supported: true,
       }),
     ).toEqual([
@@ -139,6 +165,8 @@ describe("held task activity arguments", () => {
       "ses_me",
       "--since",
       "1700000000000",
+      "--limit",
+      "1",
       "--json",
     ]);
 

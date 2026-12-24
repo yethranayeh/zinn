@@ -59,10 +59,16 @@ export function supportsActivityExcludeSession(capabilities: unknown): boolean {
   return false;
 }
 
+/** Whether a capabilities manifest offers `activity wait` with `--timeout`, which held task notes need. */
+export function supportsActivityWaitTimeout(capabilities: unknown): boolean {
+  return hasOption(commandAtPath(capabilities, ["activity", "wait"]), "timeout");
+}
+
 export type HeldTaskActivityListArgsInput = {
   taskKey: string;
   excludeSessionId?: string | null;
   since?: string | null;
+  limit?: string | null;
   supported: boolean;
 };
 
@@ -101,6 +107,7 @@ export function heldTaskActivityListArgs(input: HeldTaskActivityListArgsInput): 
   const args = ["activity", "list", "--task", input.taskKey];
   appendExcludeSession(args, input.excludeSessionId, input.supported);
   appendOptionalValue(args, "--since", input.since);
+  appendOptionalValue(args, "--limit", input.limit);
   args.push("--json");
   return args;
 }
