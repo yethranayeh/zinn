@@ -1,6 +1,6 @@
 {
   "name": "@zinn-dev/cli",
-  "version": "0.50.0-dev",
+  "version": "0.50.0",
   "description": "Task management for coding agents.",
   "keywords": [
     "cli",

@@ -1,6 +1,6 @@
 {
   "name": "@zinn-dev/core",
-  "version": "0.39.0-dev",
+  "version": "0.39.0",
   "private": false,
   "description": "Shared operations and SQLite storage for Zinn.",
   "keywords": [

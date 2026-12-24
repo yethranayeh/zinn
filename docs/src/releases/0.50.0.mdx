@@ -1,0 +1,39 @@
+---
+version: 0.50.0
+date: "2026-12-24"
+cli: 0.50.0
+core: 0.39.0
+---
+
+### Added
+
+- Zinn now informs you when you touch a claimed task in certain ways. See [Writes to a claimed task](/docs/cli/next#writes-to-a-claimed-task).
+  - You also get a note when your action releases a task's claim. Set `hints.claimedTasks` to `false` to turn these notes off.
+- When you claim a task, Zinn tells you if someone else holds a claim made from the same folder, so you can avoid colliding. Set `hints.nearbySessions` to `[]` to turn it off. See [Nearby claims](/docs/cli/next#nearby-claims).
+- Filter activity with `@me` instead of looking up your own ID: `--session @me` shows your changes and `--thread @me` those of your current thread. See [Use @me for yourself](/docs/cli/identity#use-me-for-yourself).
+- Wait on a task you are working on without your own changes ending the wait with `--exclude-session @me` to `activity wait` or `activity list`. See [Watch a task you are working on](/docs/cli/activity#watch-a-task-you-are-working-on).
+  - `--session <id>` now also finds changes that recorded only a thread.
+- New for programs that use the core library:
+  - `task.nearbyClaims` lists the tasks that others have claimed from your folder. See [Task claims](/docs/core/writing#task-claims).
+  - If your program archives a task that someone else had claimed, the result says whose claim ended, in `releasedClaim`. If it comments on such a task, `othersClaim` says who is working on it.
+  - Activity filters can leave out one session with `excludeSessionId`. See [Activity and history](/docs/core/activity#select-a-task-or-project).
+  - `configureDatabase` can take a function as `actor`. This helps if finding out who the user is takes time, because Zinn only calls it when it has to upgrade the database. See [Core](/docs/core#configure-the-library).
+- Added new [option aliases](/docs/cli/help#option-aliases).
+  - `--body-file` does the same as `--description-file` for tasks and `--text-file` for comments.
+  - `--project <key>` names the project for `task create`, `task list`, `task search`, `task next` and `project column list`.
+
+### Changed
+
+- The short ID of an activity event never changes now. Before, an ID you copied could stop working once newer activity was recorded. It is now `…` and the last 8 characters, and `activity view` accepts it. See [Activity](/docs/cli/activity).
+  - Sessions are told apart by the last 8 characters of their ID.
+- Outside agent sessions, Zinn asks git who you are only when a command needs to know, so commands such as `task view` finish sooner. See [Identity](/docs/cli/identity).
+- If you pass `--project` or an extra argument to `label list`, the error explains that [labels](/docs/cli/labels) are shared by all projects.
+
+### Fixed
+
+- When Zinn finds no name for you, as in some containers, it explains how to set one instead of printing a system error. See [Identity](/docs/cli/identity).
+- On Windows, a hook that runs past its timeout is stopped along with the programs it started, so your command no longer waits for them. See [Hooks](/docs/hooks#failures).
+- Windows now behaves like macOS and Linux in more places:
+  - Ctrl-C exits with code `130` instead of `1`, both at a confirmation prompt and while you wait for activity.
+  - A database or backup path that runs through a file is refused, not reported as a missing database.
+  - An unreadable `--description-file` or `--text-file` path appears as you typed it.
