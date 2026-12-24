@@ -1,5 +1,5 @@
 {
-  "description": "Observe task references and supply execution identity for direct Zinn commands.",
+  "description": "Observe task references, supply execution identity and renew this chat's due Zinn claims.",
   "hooks": {
     "PreToolUse": [
       {
@@ -16,7 +16,6 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^(Bash|Agent|collaborationspawn_agent|spawn_agent)$",
         "hooks": [
           {
             "type": "command",

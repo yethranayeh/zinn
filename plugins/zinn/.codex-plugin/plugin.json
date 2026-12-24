@@ -1,6 +1,6 @@
 {
   "name": "zinn",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Experimental local task inspection and execution identity for Codex desktop.",
   "hooks": "./hooks/hooks.json",
   "interface": {
