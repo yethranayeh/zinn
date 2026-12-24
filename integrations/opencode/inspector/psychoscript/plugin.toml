@@ -1,0 +1,7 @@
+id = "zinn"
+name = "Zinn"
+version = "0.11.0-dev"
+contract = "1.23"
+description = "Zinn task inspector and desktop board summary."
+entry = "init.ts"
+capabilities = ["server-rpc"]

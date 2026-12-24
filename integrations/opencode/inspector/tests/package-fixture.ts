@@ -20,6 +20,14 @@ const repository = resolve(import.meta.dir, "../../../..");
 const integration = "integrations/opencode/inspector/";
 export const hostVersion = "2.6.7";
 
+/** Every file under a packed directory, as it appears in the tarball. */
+function memberPaths(directory: string, prefix: string): Array<string> {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = `${prefix}/${entry.name}`;
+    return entry.isDirectory() ? memberPaths(join(directory, entry.name), path) : [path];
+  });
+}
+
 export function run(args: Array<string>, cwd: string, env: Record<string, string | undefined>) {
   const result = Bun.spawnSync(args, { cwd, env, timeout: 120_000 });
   assert.equal(result.exitCode, 0, `${args[0]} failed: ${result.stderr.toString()}`);
@@ -83,7 +91,7 @@ export function packInspector(updated = false) {
     ...manifest.files.flatMap((path: string) => {
       const absolute = join(stage, path);
       return statSync(absolute).isDirectory()
-        ? readdirSync(absolute).map((entry) => `package/${path}/${entry}`)
+        ? memberPaths(absolute, `package/${path}`)
         : [`package/${path}`];
     }),
   ].sort();

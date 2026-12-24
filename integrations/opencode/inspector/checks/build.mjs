@@ -1,5 +1,7 @@
 import { transformSync } from "@babel/core";
 import {
+  cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -18,6 +20,30 @@ const argument = (name) => {
 };
 const source = resolve(argument("--source") ?? join(packageDirectory, "pkg"));
 const output = resolve(argument("--output") ?? join(packageDirectory, "dist"));
+const psychoscriptSource = join(packageDirectory, "psychoscript");
+
+// Files that only serve development in the authored folder, not the shipped plugin.
+const isDevelopmentFile = (name) =>
+  name === "tsconfig.json" ||
+  name === "package.json" ||
+  name === "node_modules" ||
+  name.startsWith(".DS_Store") ||
+  /\.test\.(ts|tsx|js|jsx)$/.test(name);
+
+const copyPsychoscript = (from, to) => {
+  mkdirSync(to, { recursive: true });
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    if (isDevelopmentFile(entry.name)) {
+      continue;
+    }
+    const target = join(to, entry.name);
+    if (entry.isDirectory()) {
+      copyPsychoscript(join(from, entry.name), target);
+    } else {
+      cpSync(join(from, entry.name), target);
+    }
+  }
+};
 
 // Build beside the output so every staged file can be renamed into place atomically.
 mkdirSync(dirname(output), { recursive: true });
@@ -53,21 +79,54 @@ try {
     logLevel: "warn",
   });
 
-  for (const file of ["index.js", "tui.js", "gui-experimental.cjs"]) {
-    if (!readdirSync(stagingDirectory).includes(file)) {
+  // The Psychoscript plugin folder ships authored TypeScript and gets the package version.
+  const packageVersion = JSON.parse(
+    readFileSync(join(packageDirectory, "package.json"), "utf8"),
+  ).version;
+  const manifestPath = join(psychoscriptSource, "plugin.toml");
+  const manifest = readFileSync(manifestPath, "utf8");
+  const versionLine = /^version\s*=\s*"[^"]*"\s*$/m;
+  if (!versionLine.test(manifest)) {
+    throw new Error("psychoscript/plugin.toml has no version line");
+  }
+  if (
+    typeof packageVersion !== "string" ||
+    !/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(packageVersion)
+  ) {
+    throw new Error(`package.json has no valid semver version: ${packageVersion}`);
+  }
+  copyPsychoscript(psychoscriptSource, join(stagingDirectory, "psychoscript"));
+  writeFileSync(
+    join(stagingDirectory, "psychoscript", "plugin.toml"),
+    manifest.replace(versionLine, `version = "${packageVersion}"`),
+  );
+
+  const requiredFiles = [
+    "index.js",
+    "tui.js",
+    "gui-experimental.cjs",
+    "psychoscript/plugin.toml",
+    "psychoscript/init.ts",
+  ];
+  for (const file of requiredFiles) {
+    if (!existsSync(join(stagingDirectory, file))) {
       throw new Error(`The build did not produce ${file}`);
     }
   }
 
-  // Replace the old files only after the whole build has succeeded.
-  const stagedFiles = readdirSync(stagingDirectory);
+  // Replace the old entries only after the whole build has succeeded.
+  const stagedEntries = readdirSync(stagingDirectory);
   mkdirSync(output, { recursive: true });
-  for (const file of stagedFiles) {
-    renameSync(join(stagingDirectory, file), join(output, file));
+  for (const entry of stagedEntries) {
+    const target = join(output, entry);
+    if (existsSync(target)) {
+      renameSync(target, join(stagingDirectory, `.old-${entry}`));
+    }
+    renameSync(join(stagingDirectory, entry), target);
   }
-  for (const file of readdirSync(output)) {
-    if (!stagedFiles.includes(file)) {
-      rmSync(join(output, file), { recursive: true, force: true });
+  for (const entry of readdirSync(output)) {
+    if (!stagedEntries.includes(entry)) {
+      rmSync(join(output, entry), { recursive: true, force: true });
     }
   }
 } finally {
