@@ -96,11 +96,7 @@ function textPosition(raw: string, text: string): { row: number; column: number 
   let found: { row: number; column: number } | undefined;
   for (const [row, line] of screen.entries()) {
     const rowText = line.join("");
-    for (
-      let at = rowText.indexOf(text);
-      at !== -1;
-      at = rowText.indexOf(text, at + 1)
-    ) {
+    for (let at = rowText.indexOf(text); at !== -1; at = rowText.indexOf(text, at + 1)) {
       found = { row: row + 1, column: at + 1 };
     }
   }
@@ -350,8 +346,7 @@ export async function verifyHost(
         const response = await request("/api/plugin");
         const list = Array.isArray(response) ? response : response.data;
         const current = list.find((plugin: { id?: string }) => plugin.id === "zinn");
-        const currentPath =
-          current?.source?.type === "local" ? current.source.path : undefined;
+        const currentPath = current?.source?.type === "local" ? current.source.path : undefined;
         if (
           expectedPackage === undefined ? current === undefined : currentPath === expectedPackage
         ) {

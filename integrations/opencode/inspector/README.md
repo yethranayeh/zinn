@@ -4,7 +4,7 @@
 
 Task inspection in the OpenCode TUI, plus an experimental board summary in OpenCode Desktop. Read mentioned tasks, open their details, and find tasks with `/zinn`.
 
-Requires OpenCode 2.3.2 and Zinn CLI 0.47.0 or newer on `PATH`.
+Requires OpenCode 2.3.2 or a later 2.x release and Zinn CLI 0.47.0 or newer on `PATH`. The TUI and server features are tested on OpenCode 2.6.7. The experimental Desktop summary loads on OpenCode 2.3.2 to 2.5.1 and not on 2.6.0 or newer.
 
 Add `@zinn-dev/opencode@^0.10.0` to the `plugins` array in `~/.config/opencode/opencode.json` for the server and desktop entries. Add the same spec to `~/.config/opencode/cli.json` with your inspector options:
 

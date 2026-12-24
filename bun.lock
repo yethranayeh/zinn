@@ -37,7 +37,7 @@
     },
     "integrations/opencode/inspector": {
       "name": "@zinn-dev/opencode",
-      "version": "0.10.0",
+      "version": "0.11.0-dev",
       "devDependencies": {
         "@babel/core": "7.29.7",
         "@babel/preset-typescript": "7.27.1",
