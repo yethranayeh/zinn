@@ -1,6 +1,6 @@
 {
   "name": "zinn-tools",
-  "version": "0.3.0-dev",
+  "version": "0.3.0",
   "description": "The model's side of Zinn: a tool that looks up a task by key, the command /zinn-task that loads a task into the conversation, and notes that tell the agent when someone else changes a task it has claimed. All three are off by default, because they cost tokens: about 230 with every request for the tool, the size of the task for each /zinn-task, and about 100 for a note.",
   "author": {
     "name": "Zinn"

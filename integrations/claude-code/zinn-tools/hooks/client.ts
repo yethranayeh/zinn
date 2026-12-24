@@ -3,7 +3,7 @@ import type { EngineInterface } from "claude-code";
 
 import { clientChain, clientToken } from "../lib/client";
 
-const VERSION = "0.3.0-dev"; // the same as .claude-plugin/plugin.json. The check fails when the two differ
+const VERSION = "0.3.0"; // the same as .claude-plugin/plugin.json. The check fails when the two differ
 
 export { VERSION };
 
