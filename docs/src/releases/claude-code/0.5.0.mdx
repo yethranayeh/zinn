@@ -1,0 +1,29 @@
+---
+version: 0.5.0
+date: "2026-12-24"
+commit: af80ef91e26a4d6a9c7aa660c7b40d07677b8c00
+plugins:
+  zinn: 0.5.0
+  zinn-identity: 0.1.0
+  zinn-tools: 0.3.0
+---
+
+### Added
+
+- `zinn-tools` has a `heldTaskNotes` option, which is off by default. It tells the agent when you or someone else changes a task the agent has claimed. See [notes about claimed tasks](/integrations/claude-code#notes-about-claimed-tasks).
+  - Each note is added to the session's context, so it costs tokens. A note about one change costs about 100.
+  - With `next-turn`, a working agent reads the note at its next step. An idle agent reads it with your next message. The note does not start a turn.
+  - With `wake`, an idle agent starts a turn to read the note. If you have text in the prompt, the note waits for your message.
+  - The option needs Zinn CLI [0.50.0](/changelog#release-0500) or newer. With an older CLI, the agent gets no notes.
+- When you continue a conversation with `claude --resume`, the `/zinn-show` pane opens again on the page you left. You can still go back to the pages before it. See [the pane](/integrations/claude-code#the-pane).
+  - Before, the pane was gone and you had to open the task again.
+  - If you switch with `/resume`, the pane shows the page that was open in that conversation.
+
+### Changed
+
+- **Breaking Claude Code:** `zinn-tools` needs Claude Code **2.1.357** or newer.
+
+### Fixed
+
+- An open `/zinn-show` pane stays on its page after `/clear` and `/branch`, and shows the latest version of it.
+  - Before, the pane stayed open but lost its page and said that nothing was opened.
