@@ -30,7 +30,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "pagefind": "1.6.0",
     "satori": "0.60.0",
-    "steerdown": "0.2.2",
+    "steerdown": "0.2.3",
     "typescript": "^5",
     "wrangler": "4.147.0"
   }
